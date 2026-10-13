@@ -2,6 +2,8 @@
 
 PUDForge is a Warcraft II map editor for Windows. It reads and writes `.pud` files for both the Battle.net edition and Warcraft II Remastered.
 
+![Downloads](https://img.shields.io/github/downloads/pudforge/PUDForge/total)
+
 [Download the latest release](https://github.com/pudforge/PUDForge/releases/latest)
 [Feature walkthrough](https://www.youtube.com/watch?v=nTLuCuUqlOg)
 
