@@ -631,6 +631,30 @@
 /* 1916 said a version was skipped by the start-up check. Left unused. */
 
 #define IDS_REPORT_SENT_FOLLOW    1893
+/* Report an Issue from a right-click: the item at the end of every context
+   menu, the window's title, and what the thing under the pointer is called
+   when nothing more particular can be said. */
+#define IDS_REPORT_MENU_ABOUT     1926
+#define IDS_REPORT_TITLE_ABOUT    1927
+#define IDS_REPORT_THING_MAP      1928
+#define IDS_REPORT_THING_MINIMAP  1929
+#define IDS_REPORT_THING_PALETTE  1930
+#define IDS_REPORT_THING_FORM     1931
+#define IDS_REPORT_THING_TERRAIN  1932
+#define IDS_REPORT_THING_UNITS    1933
+#define IDS_REPORT_THING_STATUS   1934
+#define IDS_REPORT_THING_TOOLBAR  1935
+#define IDS_REPORT_THING_EDITOR   1936
+/* Crash reports: what the crashed process says, and the offer at the next
+   start. */
+#define IDS_CRASH_STOPPED         1937
+#define IDS_CRASH_OFFER_MAIN      1938
+#define IDS_CRASH_OFFER_TEXT      1939
+#define IDS_CRASH_SEND            1940
+#define IDS_CRASH_DONT_SEND       1941
+#define IDS_CRASH_SENT            1942
+#define IDS_CRASH_NOT_SENT        1943
+#define IDS_CRASH_DETAILS         1944
 
 // ------------------------------------------------------ restrictions, redux
 /* 1800 and 1801 said which of the two states the map was in, for a read-only

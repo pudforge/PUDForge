@@ -33,6 +33,7 @@
 #include "Icons.hpp"
 #include "PaletteGrid.hpp"
 #include "Strings.hpp"
+#include "Report.hpp"
 #include "Tools.hpp"   // StatsPageProc, the statistics tab's page
 #include "resource.h"
 #include "strings.h"
@@ -197,17 +198,17 @@ POINT ListMenuAt(HWND list, POINT screen, int row) {
 /// The form beside the list already offers this a field at a time, which is the
 /// right grain when you know which field you changed and the wrong one when what
 /// you know is that this unit should not have been touched at all. Only offered
-/// where there is something to put back.
+/// where there is something to put back; the menu opens either way, because
+/// reporting an issue with the row is always on offer.
 /// @return whether the user asked for it
 bool OfferRowReset(HWND owner, HWND list, POINT screen, int row,
                    bool changed, const std::wstring& name) {
-  if (row < 0 || !changed) return false;
+  if (row < 0) return false;
   HMENU menu = CreatePopupMenu();
   if (!menu) return false;
-  AppendMenuW(menu, MF_STRING, 1, Format(IDS_ROW_RESET, name.c_str()).c_str());
+  if (changed) AppendMenuW(menu, MF_STRING, 1, Format(IDS_ROW_RESET, name.c_str()).c_str());
   const POINT at = ListMenuAt(list, screen, row);
-  const int picked = int(TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD,
-                                        at.x, at.y, 0, owner, nullptr));
+  const int picked = TrackContextMenu(menu, at.x, at.y, owner, name);
   DestroyMenu(menu);
   return picked == 1;
 }

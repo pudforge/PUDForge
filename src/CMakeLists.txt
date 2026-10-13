@@ -214,14 +214,12 @@ if (WIN32)
       "on a Windows machine after changing either PNG.")
   endif()
 
-  # Report an Issue was compiled out in 0.1.69 on the theory that its
-  # WINHTTP import and its POST to a workers.dev host were what got the exe
-  # called a virus. Measured afterwards, that was wrong: 0.1.67, which
-  # carries all of it, is clean on every engine, and the flag starts with
-  # 0.1.69. Check for Updates brought WINHTTP back in 0.1.71. What keeps
-  # this off is only that nobody has asked for it back; docs/releasing.md
-  # has the measurements.
-  option(PF_ENABLE_REPORT "Build Help > Report an Issue, which posts over HTTPS" OFF)
+  # Report an Issue was compiled out from 0.1.69 to 0.1.79 on the theory that
+  # its WINHTTP import and its POST to a workers.dev host were what got the exe
+  # called a virus. Measured afterwards, that was wrong: 0.1.67, which carries
+  # all of it, is clean on every engine; docs/releasing.md has the numbers. It
+  # is built always now, because the right-click item and crash reports rest
+  # on it too.
 
   # The Remastered edition ships its artwork as PNG atlases rather than the
   # .grp files the Battle.net edition keeps in archives, and reading them is a
@@ -253,6 +251,8 @@ if (WIN32)
     PUDForgeWin/Sounds.cpp
     PUDForgeWin/UpdateFeed.cpp
     PUDForgeWin/Update.cpp
+    PUDForgeWin/Report.cpp
+    PUDForgeWin/Crash.cpp
     PUDForgeWin/PUDForge.rc)
   target_include_directories(PUDForgeWin PRIVATE
     PUDForgeCore
@@ -284,18 +284,14 @@ if (WIN32)
   # winmm: PlaySound, for the unit voices. The clips are the game's own bytes,
   # so nothing is decoded here and no third-party audio library is involved.
   # winhttp and bcrypt: Check for Updates reads the releases feed and checks
-  # the download against the hash the release notes state.
-  target_link_libraries(PUDForgeWin PRIVATE pudforge comctl32 shell32 ole32 shlwapi msimg32 winmm winhttp bcrypt)
+  # the download against the hash the release notes state; winhttp is also
+  # Report an Issue. dbghelp walks the stack of a crash (Crash.cpp).
+  target_link_libraries(PUDForgeWin PRIVATE pudforge comctl32 shell32 ole32 shlwapi msimg32 winmm winhttp bcrypt dbghelp)
   # The source, the library and the definition move together: the definition
   # reaches the resource compiler too, which is what drops the menu item, the
   # dialog and its strings, so an off build carries none of the words either.
   if (PF_ENABLE_HD_ART)
     target_compile_definitions(PUDForgeWin PRIVATE PF_ENABLE_HD_ART=1)
-  endif()
-  if (PF_ENABLE_REPORT)
-    target_sources(PUDForgeWin PRIVATE PUDForgeWin/Report.cpp)
-    target_link_libraries(PUDForgeWin PRIVATE winhttp)
-    target_compile_definitions(PUDForgeWin PRIVATE PF_ENABLE_REPORT=1)
   endif()
   set_target_properties(PUDForgeWin PROPERTIES OUTPUT_NAME PUDForge)
   # Before the resource compiler runs, so the .rc always embeds artwork built

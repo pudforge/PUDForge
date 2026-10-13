@@ -651,7 +651,6 @@ BEGIN
   IDS_RESET_ALL_NONE    "Nothing to reset. This map already uses the values Warcraft II uses."
   IDS_RESET_ALL_DONE    "Reset %d to default"
   IDS_DEFAULTS_CLEARED  "Cleared ""Use the game default table"", or this change would not reach the game."
-#ifdef PF_ENABLE_REPORT
   IDS_REPORT_VERSION    "PUDForge %ls"
   IDS_REPORT_HINT       "Your report is published to the PUDForge issue list, where you can follow its progress. Please do not include personal information."
   IDS_REPORT_SENDING    "Sending the report…"
@@ -661,7 +660,26 @@ BEGIN
   IDS_REPORT_TITLE      "Report an Issue"
   IDS_REPORT_SENT_MAIN  "Thank you. Your report was received."
   IDS_REPORT_SENT_FOLLOW "You can follow its progress here:"
-#endif
+  /* %ls is what was right-clicked: a unit, a button, a panel. */
+  IDS_REPORT_MENU_ABOUT "Report an Issue with %ls…"
+  IDS_REPORT_TITLE_ABOUT "Report an Issue with %ls"
+  IDS_REPORT_THING_MAP  "the map"
+  IDS_REPORT_THING_MINIMAP "the minimap"
+  IDS_REPORT_THING_PALETTE "the palette"
+  IDS_REPORT_THING_FORM "the properties"
+  IDS_REPORT_THING_TERRAIN "the Terrain panel"
+  IDS_REPORT_THING_UNITS "the Units panel"
+  IDS_REPORT_THING_STATUS "the status bar"
+  IDS_REPORT_THING_TOOLBAR "the toolbar"
+  IDS_REPORT_THING_EDITOR "PUDForge"
+  IDS_CRASH_STOPPED     "PUDForge stopped because of an error. When you start PUDForge again, you can send a report about the error."
+  IDS_CRASH_OFFER_MAIN  "PUDForge stopped because of an error the last time."
+  IDS_CRASH_OFFER_TEXT  "Send a report about the error to the PUDForge issue list? The report is public. It contains the PUDForge and Windows versions, where the error occurred, and the message log. It does not contain your map."
+  IDS_CRASH_SEND        "&Send Report"
+  IDS_CRASH_DONT_SEND   "&Do Not Send"
+  IDS_CRASH_SENT        "Sent the crash report. Thank you."
+  IDS_CRASH_NOT_SENT    "Could not send the crash report. PUDForge asks again at the next start."
+  IDS_CRASH_DETAILS     "Show the report"
 
   /* ------------------------------------------------------------- updates */
   IDS_UPDATE_TITLE      "Check for Updates"

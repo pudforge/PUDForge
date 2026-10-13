@@ -10,6 +10,7 @@
 #include "GameData.hpp"
 #include "Icons.hpp"
 #include "Strings.hpp"
+#include "Report.hpp"
 #include "resource.h"
 #include "strings.h"
 
@@ -117,9 +118,7 @@ int AskDockMenu(HWND owner, POINT at, int pinned, bool on_right,
   AppendMenuW(menu, MF_STRING | (on_right ? MF_GRAYED | MF_CHECKED : MF_ENABLED),
               UINT(IDM_DOCK_RIGHT), Str(IDS_DOCK_RIGHT).c_str());
 
-  const int picked = int(TrackPopupMenu(
-      menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, at.x, at.y, 0,
-      owner, nullptr));
+  const int picked = TrackContextMenu(menu, at.x, at.y, owner);
   DestroyMenu(menu);
   if (picked == IDM_COLUMNS_AUTO) return kPaletteFitPanel;
   if (picked == IDM_COLUMNS_SCALE) return kPaletteScaleTiles;

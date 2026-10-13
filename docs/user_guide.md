@@ -390,6 +390,22 @@ release notes, and puts it where the running one is. If that folder needs
 administrator permission, Windows asks for it once. The editor then offers to
 restart; otherwise the new version runs from the next start.
 
+## Reporting an issue
+
+**Help ▸ Report an Issue…** sends what you type to the PUDForge issue list on
+GitHub. The reply gives a link to the issue. Reports are public, so do not
+include personal information.
+
+Every right-click menu ends with **Report an Issue with …**, which names the
+thing you clicked: a unit, a palette entry, a button or a panel. Where a right
+click opens no menu of its own, it opens one with only this item. The report
+starts with that name.
+
+When PUDForge stops because of an error, it keeps a report in
+`%LOCALAPPDATA%\PUDForge\crashes`. At the next start it asks whether to send
+it; **Show the report** shows exactly what goes. **Do Not Send** keeps the
+report off the list for good; closing the window asks again next time.
+
 ## Resetting the editor
 
 **Tools ▸ Options… ▸ Reset Everything** discards everything PUDForge has
@@ -481,6 +497,9 @@ PUDForge.exe --render map.pud --out shot.png --tiles 0,0,64,64 --scale 2 --grid
 PUDForge.exe --tilesheet 0 --out forest.png
 PUDForge.exe --version
 ```
+
+`--test-crash` stops the editor with an error on purpose, to check that a
+crash report is written.
 
 `--install-update <path>` is what an update runs, elevated, to copy the new exe
 over the old one. It is not meant to be typed.

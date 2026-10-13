@@ -96,6 +96,7 @@
 <li><a href="#tools">Tools</a></li>
 <li><a href="#options">Options</a></li>
 <li><a href="#updates">Updates</a></li>
+<li><a href="#reporting-an-issue">Reporting an issue</a></li>
 <li><a href="#resetting-the-editor">Resetting the editor</a></li>
 <li><a href="#keyboard-reference">Keyboard reference</a></li>
 <li class="sub"><a href="#file">File</a></li>
@@ -457,6 +458,10 @@ Path=D:\Games\Warcraft II</pre>
 <h2 id="updates">Updates</h2>
 <p><strong>Help ▸ Check for Updates…</strong> asks the PUDForge releases page for the newest version. The editor does not check by itself. When there is a newer version, a window shows what is new and offers <strong>Update Now</strong> or <strong>Later</strong>.</p>
 <p>Update Now downloads the new <code>PUDForge.exe</code>, checks it against the hash in the release notes, and puts it where the running one is. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start.</p>
+<h2 id="reporting-an-issue">Reporting an issue</h2>
+<p><strong>Help ▸ Report an Issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>
+<p>Every right-click menu ends with <strong>Report an Issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
+<p>When PUDForge stops because of an error, it keeps a report in <code>%LOCALAPPDATA%\PUDForge\crashes</code>. At the next start it asks whether to send it; <strong>Show the report</strong> shows exactly what goes. <strong>Do Not Send</strong> keeps the report off the list for good; closing the window asks again next time.</p>
 <h2 id="resetting-the-editor">Resetting the editor</h2>
 <p><strong>Tools ▸ Options… ▸ Reset Everything</strong> discards everything PUDForge has stored: the options, the window size and layout, the view settings, the list of recent maps, and the game installation path. The command lists what will be discarded and asks for confirmation.</p>
 <p>No map file is affected and the open map stays open. The defaults apply from the next start, and the editor asks again which installation to use.</p>
@@ -633,6 +638,7 @@ Path=D:\Games\Warcraft II</pre>
 PUDForge.exe --render map.pud --out shot.png --tiles 0,0,64,64 --scale 2 --grid
 PUDForge.exe --tilesheet 0 --out forest.png
 PUDForge.exe --version</pre>
+<p><code>--test-crash</code> stops the editor with an error on purpose, to check that a crash report is written.</p>
 <p><code>--install-update &lt;path&gt;</code> is what an update runs, elevated, to copy the new exe over the old one. It is not meant to be typed.</p>
 <p>Rendering uses the same code the canvas paints with, so the output matches the editor. <code>--data &lt;folder&gt;</code> overrides the game installation for that run.</p>
 <p>PUDForge is a windowed application, so a shell does not wait for it and does not receive its exit code. Run it with <code>Start-Process -Wait</code> from PowerShell if the exit code is needed.</p>

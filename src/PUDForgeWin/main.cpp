@@ -31,9 +31,8 @@
 #include "Form.hpp"
 #include "Icons.hpp"
 #include "Log.hpp"
-#ifdef PF_ENABLE_REPORT
 #include "Report.hpp"
-#endif
+#include "Crash.hpp"
 #include "Radial.hpp"
 #include "Tools.hpp"
 #include "Host.hpp"
@@ -816,8 +815,12 @@ struct App : Host {
     item(IDM_MAP_STATS, IDS_CONTEXT_STATS, canvas.map() != nullptr);
 
     context_tile_ = {tx, ty};
-    TrackPopupMenu(popup, TPM_RIGHTBUTTON, screen.x, screen.y, 0, main, nullptr);
+    // Named for the unit when there is one, which is what the report is about.
+    const int picked = TrackContextMenu(
+        popup, screen.x, screen.y, main,
+        type_name.empty() ? Str(IDS_REPORT_THING_MAP) : type_name);
     DestroyMenu(popup);
+    if (picked) SendMessageW(main, WM_COMMAND, WPARAM(picked), 0);
   }
 
   void OnHoverTile(int tx, int ty) override {
@@ -1976,11 +1979,9 @@ struct App : Host {
         ShowFurniture();
         return true;
 
-#ifdef PF_ENABLE_REPORT
       case IDM_HELP_REPORT:
         ShowReportIssue(main, instance);
         return true;
-#endif
 
       case IDM_HELP_GUIDE:
         if (!OpenUserGuide(main)) OnStatus(Str(IDS_GUIDE_FAILED), true);
@@ -2508,6 +2509,8 @@ LRESULT CALLBACK MainProc(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
 }  // namespace
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int show) {
+  InstallCrashHandler();
+
   // A headless capture runs and exits before anything is created — no window,
   // no message loop, no window server — which is what makes map rendering
   // checkable from a terminal, over SSH and in CI.
@@ -2521,6 +2524,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int show) {
       LocalFree(argv);
       return code;
     }
+    if (argv && WantsTestCrash(argc, argv)) TestCrash();
     if (argv && WantsCapture(argc, argv)) {
       const int code = RunCapture(argc, argv);
       LocalFree(argv);
@@ -2672,12 +2676,19 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, LPWSTR, int show) {
   // The exe a previous update moved aside, now that nothing runs from it.
   RemoveOldExe();
 
+  // Once the window is up, so the question has something to stand on.
+  if (const std::wstring said = OfferCrashReports(app.main); !said.empty()) {
+    app.OnStatus(said, false);
+  }
+
   HACCEL accel = LoadAcceleratorsW(instance, MAKEINTRESOURCEW(IDR_ACCELERATORS));
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
     if (accel && TranslateAcceleratorW(app.main, accel, &msg)) continue;
     TranslateMessage(&msg);
+    ReportBeforeDispatch(msg);
     DispatchMessageW(&msg);
+    ReportAfterRightClick(msg, app.main);
   }
 
   if (app.sprites) pf_sprite_set_free(app.sprites);

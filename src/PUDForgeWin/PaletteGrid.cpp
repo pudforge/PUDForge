@@ -1,4 +1,5 @@
 #include "PaletteGrid.hpp"
+#include "Report.hpp"
 
 #include <commctrl.h>
 #include <windowsx.h>
@@ -196,6 +197,17 @@ LRESULT PaletteGrid::Handle(UINT message, WPARAM wparam, LPARAM lparam) {
         }
       }
       on_context(at, id);
+      return 0;
+    }
+
+    // What Report an Issue calls the cell under the pointer: its tooltip,
+    // which is the name a person already reads there.
+    case kMsgReportName: {
+      auto* query = reinterpret_cast<ReportQuery*>(lparam);
+      const int hit = HitTest(int(query->at.x), int(query->at.y));
+      if (hit >= 0 && entries_[size_t(hit)].heading.empty()) {
+        query->name = entries_[size_t(hit)].label;
+      }
       return 0;
     }
 

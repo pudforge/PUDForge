@@ -7,6 +7,7 @@
 
 #include "Icons.hpp"   // kChangedInk, which the lists beside a form share
 #include "Strings.hpp"
+#include "Report.hpp"
 #include "strings.h"
 
 namespace pfwin {
@@ -428,23 +429,29 @@ int Form::RowAt(int x, int y) const {
 }
 
 void Form::OfferReset(int index, POINT screen) {
-  if (!reset || index < 0 || index >= int(rows_.size())) return;
-  Live& live = rows_[size_t(index)];
-  // Only a row that has something to put back. A menu whose one item does
-  // nothing is a menu that answers a question you did not ask.
-  if (!changed || !changed(live.row.id)) return;
   HMENU menu = CreatePopupMenu();
   if (!menu) return;
-  // The row is named in the item, because the pointer is the only thing that
-  // says which row this is about and it is about to be over a menu instead.
-  const std::wstring label = live.row.label.empty()
-                                 ? Str(IDS_FORM_RESET_ONE)
-                                 : Format(IDS_FORM_RESET, live.row.label.c_str());
-  AppendMenuW(menu, MF_STRING, 1, label.c_str());
-  const int picked = int(TrackPopupMenu(menu, TPM_RIGHTBUTTON | TPM_RETURNCMD,
-                                        screen.x, screen.y, 0, hwnd_, nullptr));
+  const bool on_row = index >= 0 && index < int(rows_.size());
+  // Reset only for a row that has something to put back. A reset item that
+  // does nothing answers a question you did not ask; the report item that
+  // TrackContextMenu adds is always a real one.
+  const bool resettable = on_row && reset && changed &&
+                          changed(rows_[size_t(index)].row.id);
+  if (resettable) {
+    const Live& live = rows_[size_t(index)];
+    // The row is named in the item, because the pointer is the only thing that
+    // says which row this is about and it is about to be over a menu instead.
+    const std::wstring label = live.row.label.empty()
+                                   ? Str(IDS_FORM_RESET_ONE)
+                                   : Format(IDS_FORM_RESET, live.row.label.c_str());
+    AppendMenuW(menu, MF_STRING, 1, label.c_str());
+  }
+  const int picked = TrackContextMenu(
+      menu, screen.x, screen.y, hwnd_,
+      on_row ? rows_[size_t(index)].row.label : std::wstring());
   DestroyMenu(menu);
-  if (picked != 1) return;
+  if (picked != 1 || !resettable) return;
+  Live& live = rows_[size_t(index)];
   if (!reset(live.row.id)) return;
   filling_ = true;
   const int64_t value = read ? read(live.row.id) : 0;

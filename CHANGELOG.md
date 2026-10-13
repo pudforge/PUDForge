@@ -37,6 +37,15 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.1.80
+
+**New**
+
+- Help, Report an Issue sends your text to the PUDForge issue list. The reply
+  gives a link to the issue.
+- Each right-click menu has Report an Issue with the item that you clicked.
+- After a crash, PUDForge asks at the next start to send a crash report.
+
 ## 0.1.79
 
 **Fixed**
