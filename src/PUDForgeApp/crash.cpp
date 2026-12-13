@@ -209,7 +209,9 @@ void installSystemHandler() {
     _set_purecall_handler([] { raiseCode(0xE5D0000C); });
     _set_invalid_parameter_handler([](const wchar_t*, const wchar_t*, const wchar_t*, unsigned, uintptr_t) { raiseCode(0xE5D0000D); });
     signal(SIGABRT, [](int) { raiseCode(0xE5D0000A); });
+#ifdef _MSC_VER  // (MinGW's runtime libraries don't export it, and its abort() shows no dialog to turn off)
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+#endif
 }
 
 #else

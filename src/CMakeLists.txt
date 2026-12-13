@@ -460,7 +460,8 @@ if (PF_BUILD_APP)
     target_compile_definitions(w2r_probe PRIVATE UNICODE _UNICODE)
   endif()
   if(WIN32 AND NOT MSVC)
-    target_link_libraries(PUDForgeApp PRIVATE winhttp bcrypt)  # (MSVC takes them from the #pragmas: help dialogs, updates)
+    # (MSVC takes these from the #pragmas: help dialogs, updates, crash reports, the game watcher, file types, mods)
+    target_link_libraries(PUDForgeApp PRIVATE winhttp bcrypt dbghelp psapi shell32 advapi32)
   endif()
   # Check for Updates and Report an Issue off Windows: libcurl, loaded at run
   # time (help_dialogs.cpp), so only its header is needed here. Without it the
