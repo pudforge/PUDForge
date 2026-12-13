@@ -5,7 +5,7 @@
     <key>CFBundleExecutable</key>
     <string>PUDForge</string>
     <key>CFBundleIdentifier</key>
-    <string>io.github.pudforge</string>
+    <string>io.github.pudforge.PUDForge</string>
     <key>CFBundleName</key>
     <string>PUDForge</string>
     <key>CFBundleDisplayName</key>

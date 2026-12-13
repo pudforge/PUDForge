@@ -23,6 +23,7 @@
 #include "tips.h"
 #include "theme.h"
 #include "ui_icons.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -101,6 +102,8 @@ public:
     std::function<void(int id)> onPick;
     std::function<void(int id)> onActivate;  // a double click, or Enter
     std::function<void(draw::Point)> onMenu;  // the right button, anywhere on the grid
+    // Alt or Ctrl with the left button (the terrain mask and the patch terrains): true when it was taken.
+    std::function<bool(int id, unsigned mods)> onModClick;
 
     void setColumns(int lo, int hi, int cell100) { lo_ = lo, hi_ = hi, cell100_ = cell100, fixed_ = false, fit(); }
     void setFixedCell(int cell100) { cell100_ = cell100, fixed_ = true, fit(); }
@@ -186,6 +189,10 @@ public:
             const int i = indexAt(e.pt);
             if (i < 0) return true;
             const int id = entries_[size_t(i)].id;
+            if ((e.mods & (draw::kAlt | draw::kCtrl)) && onModClick && onModClick(id, e.mods)) {
+                invalidate();
+                return true;
+            }
             if (e.kind == MouseKind::DoubleClick && onActivate) {
                 setSelected(id);
                 onActivate(id);
@@ -466,7 +473,7 @@ public:
         for (int terrain = 0; terrain <= PF_TERRAIN_UNKNOWN; ++terrain) {
             if (byTerrain[terrain].empty()) continue;
             const char* name = pf_terrain_name(terrain, tileset);
-            entries.push_back({-1, name ? widen(name) : std::wstring(L"Other"), true});
+            entries.push_back({-1, name ? widen(name) : std::wstring(pfe::tr(L"Other")), true});
             for (int tile : byTerrain[terrain]) {
                 entries.push_back({tile, format(L"0x%04X", unsigned(tile)), false});
                 ++count_;
@@ -544,7 +551,7 @@ int showTilePicker(const pf_tileset_art* art, int tileset, int current) {
     if (view.count() == 0) return -1;
     kit::Dialog d;
     d.setContent(view);
-    d.setButtons({{L"OK", 1, true}, {L"Cancel", 0, false, true}});
+    d.setButtons({{pfe::tr(L"OK"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     // A pick is not a commit: the value can be read before OK, and a wrong one corrected without reopening.
     d.setAllow([&view](int r) { return r != 1 || view.chosen() >= 0; });
     d.setEnabledFor(1, view.chosen() >= 0);
@@ -554,6 +561,101 @@ int showTilePicker(const pf_tileset_art* art, int tileset, int current) {
     const int r = d.run(*app().main, L"Select a Tile", {kit::px(620), kit::px(520)});
     return r == 1 ? view.chosen() : -1;
 }
+
+// ------------------------------------------------------------------ the variations strip
+
+// The drawings of the selected tiles' groups (StarDraft's TER-47): the mouse over one shows it on the map over those
+// tiles, a click gives it to them (one undo step, the symmetry's copies too).
+class VariationStrip : public draw::View {
+public:
+    std::vector<int> tiles;
+    const pf_tileset_art* art = nullptr;
+    std::map<int, std::shared_ptr<draw::Bitmap>> pics;
+
+    static int cell() { return kit::px(30); }
+    int heightFor(int w) const {
+        const int per = std::max(1, (w + kit::px(2)) / (cell() + kit::px(2)));
+        const int rows = (int(tiles.size()) + per - 1) / per;
+        return rows * (cell() + kit::px(2));
+    }
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        Editor* e = app().ed();
+        for (size_t i = 0; i < tiles.size(); ++i) {
+            const Rect r = rectOf(int(i));
+            auto& pic = pics[tiles[i]];
+            if (!pic) pic = tileBitmap(art, tiles[i]);
+            if (pic) drawPicture(c, *pic, r);
+            else c.fill(r, t.ctl);
+            // The drawing a selected tile has now is marked: the strip says what is there as well as what could be.
+            if (e && hasTile(*e, tiles[i])) c.fill({r.left + 2, r.bottom - kit::px(4), r.right - 2, r.bottom - 2}, t.accent);
+            c.frame(r, int(i) == hovered_ ? t.accentBright : t.border, int(i) == hovered_ ? 2 : 1);
+        }
+    }
+    bool mouse(const draw::MouseEvent& m) override {
+        const int at = indexAt(m.pt);
+        switch (m.kind) {
+        case draw::MouseKind::Move:
+            if (at != hovered_) {
+                hovered_ = at;
+                variationPreview() = at >= 0 ? tiles[size_t(at)] : -1;
+                previewChanged();
+                invalidate();
+            }
+            return true;
+        case draw::MouseKind::Leave:
+            hovered_ = -1;
+            variationPreview() = -1;
+            previewChanged();
+            invalidate();
+            return true;
+        case draw::MouseKind::Down:
+            if (m.button != 0 || at < 0) return true;
+            if (Editor* e = app().ed()) {
+                const int n = e->SetSelectionVariation(tiles[size_t(at)]);
+                if (n > 0) {
+                    app().mapEdited();
+                    app().status(format(pfe::tr(L"Gave %ls drawing 0x%04X"), plural(n, L"tile", L"tiles").c_str(), unsigned(tiles[size_t(at)])));
+                } else {
+                    app().status(pfe::tr(L"Those tiles already have that drawing"));
+                }
+            }
+            return true;
+        default:
+            return false;
+        }
+    }
+    std::wstring tip(draw::Point p) override {
+        const int at = indexAt(p);
+        return at >= 0 ? format(pfe::tr(L"Tile 0x%04X: click to give it to the selected tiles of its kind"), unsigned(tiles[size_t(at)])) : std::wstring();
+    }
+    bool sameItem(draw::Point a, draw::Point b) const override { return indexAt(a) == indexAt(b); }
+    draw::Cursor cursor(draw::Point p) override { return indexAt(p) >= 0 ? draw::Cursor::Hand : draw::Cursor::Arrow; }
+
+private:
+    Rect rectOf(int i) const {
+        const int step = cell() + kit::px(2);
+        const int per = std::max(1, (width() + kit::px(2)) / step);
+        const int x = (i % per) * step, y = (i / per) * step;
+        return {x, y, x + cell(), y + cell()};
+    }
+    int indexAt(draw::Point p) const {
+        for (size_t i = 0; i < tiles.size(); ++i)
+            if (rectOf(int(i)).contains(p)) return int(i);
+        return -1;
+    }
+    static bool hasTile(const Editor& e, int tile) {
+        const pfwin::TileRect& b = e.terrain_selection();
+        for (int y = b.y; y < b.y + b.h; ++y)
+            for (int x = b.x; x < b.x + b.w; ++x)
+                if (e.TerrainSelected(x, y) && pf_map_tile_at(e.map(), x, y) == tile) return true;
+        return false;
+    }
+    static void previewChanged() {
+        if (app().main) app().main->mapView().invalidate();
+    }
+    int hovered_ = -1;
+};
 
 // ------------------------------------------------------------------ the panels
 
@@ -574,18 +676,19 @@ public:
         shape_.segs = {{int(UiIcon::ShapeSquare), {}, -1, L"Square brush"},
                        {int(UiIcon::ShapeCircle), {}, -1, L"Round brush"},
                        {int(UiIcon::Spray), {}, -1, L"Spray"},
-                       {int(UiIcon::Fill), {}, -1, L"Fill"}};
+                       {int(UiIcon::Fill), {}, -1, L"Fill. Ctrl+click terrains in the palette to fill in patches of several"},
+                       {int(UiIcon::Shuffle), {}, -1, {}}};
         shape_.onClick = [this](int i) {
             if (Editor* e = app().ed()) {
-                e->brush_shape = i == 3 ? Editor::kShapeFill : i;
+                e->brush_shape = i == 3 ? Editor::kShapeFill : i == 4 ? Editor::kShapeJumble : i;
                 arm(*e);
                 app().editorChanged();
             }
         };
-        addRow(shapeLabel_, L"Shape", shape_);
+        addRow(shapeLabel_, pfe::tr(L"Shape"), shape_);
 
         size_.setRange(0, pf_brush_size_count() - 1);
-        size_.setTip(L"Brush size. Also Alt+wheel, or [ and ]");
+        size_.setTip(pfe::tr(L"Brush size. Also Alt+wheel, or [ and ]"));
         // By rung, not by tiles: the ladder is the core's (pf_brush_size), from a corner up.
         size_.onChange = [this](int i) {
             if (Editor* e = app().ed()) {
@@ -594,8 +697,32 @@ public:
                 app().editorChanged();
             }
         };
-        addRow(sizeLabel_, L"Size", size_);
+        addRow(sizeLabel_, pfe::tr(L"Size"), size_);
         add(sizeValue_, {});
+
+        // The height (StarDraft's TER-20): linked, the brush is as high as it is wide.
+        link_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Link)));
+        link_.setStyle(kit::IconStyle::Boxed);
+        link_.setTip(pfe::tr(L"Link the height to the width"));
+        link_.onClick = [this] {
+            if (Editor* e = app().ed()) {
+                e->brush_height = e->BrushLinked() ? e->BrushWidth() : 0;
+                arm(*e);
+                app().editorChanged();
+            }
+        };
+        add(link_, {});
+        height_.setRange(1, pf_brush_size_count() - 1);
+        height_.setTip(pfe::tr(L"Brush height, when it is not linked to the width"));
+        height_.onChange = [this](int i) {
+            if (Editor* e = app().ed()) {
+                e->brush_height = pf_brush_size(i);
+                arm(*e);
+                app().editorChanged();
+            }
+        };
+        // In the Size row, after the link: a row of its own squeezed the palette.
+        add(height_, {});
     }
     ~BrushPanel() override { scroll_.setContent(nullptr); }
 
@@ -603,7 +730,7 @@ public:
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
-        if (!app().doc()) c.text({0, 0, width(), height()}, L"No map", t.faint, draw::kCenter | draw::kMiddle);
+        if (!app().doc()) c.text({0, 0, width(), height()}, L"None", t.faint, draw::kCenter | draw::kMiddle);
     }
     void documentChanged() override {
         rebuild();
@@ -626,6 +753,7 @@ public:
         for (View* v : children()) v->setVisible(e != nullptr);
         if (e) {
             if (stale() || grid_.entries().empty()) rebuild();
+            if (e->BrushLinked() != placedLinked_) place();
             sync(*e);
             int rung = 0;
             for (int i = 0; i < pf_brush_size_count(); ++i)
@@ -633,15 +761,28 @@ public:
             size_.setValue(rung);
             // The bottom rung is a corner, smaller than a tile: "0" would read as a brush that paints nothing.
             sizeValue_.setText(e->BrushIsCorner() ? L"½" : std::to_wstring(e->brush_size));
-            for (int i = 0; i < 4; ++i)
-                shape_.setOn(i, i == 3 ? e->brush_shape == Editor::kShapeFill : e->brush_shape == i);
+            for (int i = 0; i < 5; ++i)
+                shape_.setOn(i, i == 3 ? e->brush_shape == Editor::kShapeFill : i == 4 ? e->brush_shape == Editor::kShapeJumble : e->brush_shape == i);
+            shape_.segs[4].tip = commandTip("brush.jumble") + pfe::tr(L": mix the terrains already under the brush");
             // Size means nothing to the bucket.
             size_.setEnabled(e->brush_shape != Editor::kShapeFill);
+            link_.setOn(e->BrushLinked());
+            link_.setEnabled(e->brush_shape != Editor::kShapeFill);
+            int hrung = 1;
+            for (int i = 1; i < pf_brush_size_count(); ++i)
+                if (pf_brush_size(i) <= e->BrushHeight()) hrung = i;
+            height_.setValue(hrung);
+            height_.setEnabled(!e->BrushLinked() && e->brush_shape != Editor::kShapeFill);
+            if (!e->BrushLinked() && !e->BrushIsCorner())
+                sizeValue_.setText(std::to_wstring(e->brush_size) + L"\u00d7" + std::to_wstring(e->BrushHeight()));
             static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
             for (int i = 1; i < 5; ++i) mirror_.setOn(i, (e->mirrors & kFlags[i]) != 0);
             mirror_.setOn(0, e->SymmetryGroupOps().size() <= 1);
             mirror_.setOn(5, e->symmetry_turns() == 2);
             mirror_.setOn(6, e->symmetry_turns() == 4);
+            // The height's slider only while it is not linked; the movement brush has none.
+            if (!hasHeight() || e->BrushLinked()) height_.setVisible(false);
+            if (!hasHeight()) link_.setVisible(false);
         }
         invalidate();
     }
@@ -662,6 +803,10 @@ protected:
     virtual int middleRows() const { return 0; }
     virtual void placeFoot(int&, int, int) {}
     virtual int footRows() const { return 0; }
+    // Where the rows from Shape to the Mirror row are, once they are laid out.
+    virtual void rowsArea(Rect) {}
+    // Whether the brush can be higher than it is wide (TER-20): the terrain brush can, the movement brush cannot.
+    virtual bool hasHeight() const { return true; }
 
     // Arms this panel's brush. Every row describes what a stroke lays, and setting one while the select tool is in hand
     // used to change a brush the next click would not use: Round, drag, and a rectangle.
@@ -693,7 +838,7 @@ protected:
                 symmetryChanged();
             }
         };
-        addRow(mirrorLabel_, L"Mirror", mirror_);
+        addRow(mirrorLabel_, pfe::tr(L"Mirror"), mirror_);
     }
 
     void addRow(kit::Label& label, const wchar_t* text, draw::View& field) {
@@ -711,8 +856,10 @@ protected:
     static int rowStep() { return kit::px(26) + kit::px(6); }
 
     void sizingMenu(draw::View& from, draw::Point at) {
-        paletteMenu(from, at, id(), [this] { refresh(); });
+        paletteMenu(from, at, id(), [this] { refresh(); }, leadMenu());
     }
+    // The panel's own items before the sizing ones.
+    virtual std::vector<kit::MenuItem> leadMenu() { return {}; }
     // Scaled, the tile picker's cell: a 32-pixel tile with room for the selected cell's band.
     void applySizing() {
         const bool scaled = paletteScaled(id());
@@ -734,17 +881,35 @@ protected:
         // gap in the middle; a short panel gives up palette (which scrolls) before it gives up a row.
         const int natural = grid_.heightFor(w);
         const int room = height() - 2 * pad - below;
-        const int ph = natural <= room ? natural : std::max(std::min(natural, kit::px(72)), room);
+        // At least two rows of tiles: one and a half rows hid the terrain being looked for.
+        const int ph = natural <= room ? natural : std::max(std::min(natural, kit::px(140)), room);
         scroll_.setFrame({pad, pad, pad + w, pad + ph});
         scroll_.refresh();
         int y = pad + ph + kit::px(4);
         name_.setFrame({pad, y, pad + w, y + nameH});
         y += nameH + kit::px(8);
+        const int rowsTop = y;
         placeRow(shapeLabel_, shape_, y, pad, w);
-        const int valueW = kit::px(26);
-        placeRow(sizeLabel_, size_, y, pad, w - valueW);
-        sizeValue_.setFrame({pad + w - valueW + kit::px(4), y - rowStep(), pad + w, y - rowStep() + kit::px(26)});
+        // Size: the width's slider, the link, and while unlinked the height's slider beside it (W x H in the value).
+        Editor* ed = app().ed();
+        placedLinked_ = !ed || ed->BrushLinked();
+        const int valueW = hasHeight() && !placedLinked_ ? kit::px(40) : kit::px(26);
+        const int linkW = hasHeight() ? kit::px(26) + kit::px(4) : 0;
+        const int fieldL = pad + kit::px(54), fieldR = pad + w - valueW;
+        sizeLabel_.setFrame({pad, y, fieldL, y + kit::px(26)});
+        if (hasHeight() && !placedLinked_) {
+            const int half = (fieldR - fieldL - linkW) / 2;
+            size_.setFrame({fieldL, y, fieldL + half, y + kit::px(26)});
+            link_.setFrame({fieldL + half + kit::px(2), y, fieldL + half + linkW - kit::px(2), y + kit::px(26)});
+            height_.setFrame({fieldL + half + linkW, y, fieldR, y + kit::px(26)});
+        } else {
+            size_.setFrame({fieldL, y, fieldR - linkW, y + kit::px(26)});
+            link_.setFrame({fieldR - linkW + kit::px(4), y, fieldR, y + kit::px(26)});
+        }
+        sizeValue_.setFrame({fieldR + kit::px(4), y, pad + w, y + kit::px(26)});
+        y += rowStep();
         placeMiddle(y, pad, w);
+        rowsArea({pad, rowsTop, pad + w, y - kit::px(6)});
         placeRow(mirrorLabel_, mirror_, y, pad, w);
         placeFoot(y, pad, w);
     }
@@ -754,8 +919,10 @@ protected:
     Grid grid_;
     kit::Label name_;
     kit::Label shapeLabel_, sizeLabel_, mirrorLabel_, sizeValue_;
+    bool placedLinked_ = true;  // the Size row was laid out for a linked brush
     Segments shape_, mirror_;
-    kit::Slider size_;
+    kit::Slider size_, height_;
+    kit::IconButton link_;
 };
 
 // The terrains, one cell each (the dark drawing of a pair is the Shade row's), and Custom: one tile from the whole
@@ -765,9 +932,10 @@ public:
     TerrainPanel() {
         // The brush or a shape tool (shape_tools.cpp): what a drag on the map does with the terrain.
         draw_.segs = {{int(UiIcon::Brush), {}, -1, {}},   {int(UiIcon::Line), {}, -1, {}},    {int(UiIcon::Rect), {}, -1, {}},
-                      {int(UiIcon::RectFill), {}, -1, {}}, {int(UiIcon::Ellipse), {}, -1, {}}, {int(UiIcon::EllipseFill), {}, -1, {}}};
+                      {int(UiIcon::RectFill), {}, -1, {}}, {int(UiIcon::Ellipse), {}, -1, {}}, {int(UiIcon::EllipseFill), {}, -1, {}},
+                      {int(UiIcon::Contour), {}, -1, {}},  {int(UiIcon::Polygon), {}, -1, {}}};
         draw_.onClick = [](int i) { app().run(kDrawCommands[i]); };
-        addRow(drawLabel_, L"Draw", draw_);
+        addRow(drawLabel_, pfe::tr(L"Draw"), draw_);
         detail_.segs = {{int(UiIcon::DetailPlain), {}, -1, L"Plain: plain terrain tiles"},
                         {int(UiIcon::DetailMixed), {}, -1, L"Mixed: mixed plain and detailed terrain tiles"},
                         {int(UiIcon::DetailFull), {}, -1, L"Detail: detailed terrain tiles"}};
@@ -779,7 +947,7 @@ public:
                 app().editorChanged();
             }
         };
-        addRow(detailLabel_, L"Detail", detail_);
+        addRow(detailLabel_, pfe::tr(L"Detail"), detail_);
         // Three answers to one question: a tick for Mix beside two radios said a stroke could be dark and mixed.
         shade_.segs = {{int(UiIcon::ShadeLight), {}, -1, L"Light: paint the light shade"},
                        {int(UiIcon::ShadeDark), {}, -1, L"Dark: paint the dark shade"},
@@ -793,34 +961,44 @@ public:
                 app().editorChanged();
             }
         };
-        addRow(shadeLabel_, L"Shade", shade_);
+        add(shade_, {});  // beside Detail, in its row: a row of its own squeezed the palette
         addMirrorRow();
         // The whole-map terrain edits, beside the brushes that do the same job a tile at a time.
         replace_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Replace)));
         replace_.setStyle(kit::IconStyle::Face);
-        replace_.setTip(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map");
+        replace_.setTip(pfe::tr(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map"));
         replace_.onClick = [] { app().run("tools.replaceTerrain"); };
         decorate_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Jumble)));  // (the Wand is the Magic Wand's)
         decorate_.setStyle(kit::IconStyle::Face);
-        decorate_.setTip(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map");
+        decorate_.setTip(pfe::tr(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map"));
         decorate_.onClick = [] { app().run("tools.decorateTerrain"); };
         add(replace_, {});
         add(decorate_, {});
+        // Alt+click a terrain: paint only over it (TER-29); Ctrl+click: fill in patches with it too (TER-26).
+        grid_.onModClick = [this](int id, unsigned mods) { return modClick(id, mods); };
+        stripLabel_.setText(pfe::tr(L"Variations"));
+        stripLabel_.setTone(kit::LabelTone::Dim);
+        add(stripLabel_, {});
+        add(strip_, {});
     }
 
     std::string id() const override { return "terrain"; }
-    std::wstring title() const override { return L"Terrain"; }
+    std::wstring title() const override { return pfe::tr(L"Terrain"); }
     int icon() const override { return int(UiIcon::Terrain); }
 
 protected:
     Tool brushTool() const override { return Tool::kPaint; }
     Mode ownMode() const override { return Mode::kTerrain; }
-    int middleRows() const override { return 3; }
+    int middleRows() const override { return 2; }
     int footRows() const override { return 1; }
     void placeMiddle(int& y, int x, int w) override {
         placeRow(drawLabel_, draw_, y, x, w);
-        placeRow(detailLabel_, detail_, y, x, w);
-        placeRow(shadeLabel_, shade_, y, x, w);
+        // Detail and Shade share a row: three icons each, the tooltips say which.
+        const int lw = kit::px(54), h = kit::px(26), gap = kit::px(8), half = (w - lw - gap) / 2;
+        detailLabel_.setFrame({x, y, x + lw, y + h});
+        detail_.setFrame({x + lw, y, x + lw + half, y + h});
+        shade_.setFrame({x + lw + half + gap, y, x + w, y + h});
+        y += rowStep();
     }
     void placeFoot(int& y, int x, int) override {
         const int h = kit::px(kit::kButtonH), gap = kit::px(6);
@@ -830,6 +1008,97 @@ protected:
         replace_.setFrame({at, y, at + side, y + h});
         decorate_.setFrame({at + side + gap, y, at + 2 * side + gap, y + h});
         y += h;
+    }
+
+    bool stripShown() const { return !strip_.tiles.empty(); }
+
+    bool modClick(int id, unsigned mods) {
+        Editor* e = app().ed();
+        if (!e || id >= pf_brush_count()) return false;
+        const int terrain = pf_brush_terrain(id);
+        const std::wstring name = widen(pf_terrain_name(terrain, tileset_) ? pf_terrain_name(terrain, tileset_) : "?");
+        if (mods & draw::kAlt) {
+            const bool in = e->TogglePaintOnlyOver(terrain);
+            app().status(e->paint_only_over.empty() ? std::wstring(pfe::tr(L"Painting goes over every terrain again"))
+                                                    : format(in ? pfe::tr(L"Painting goes over %ls too") : pfe::tr(L"Painting no longer goes over %ls"), name.c_str()));
+        } else {
+            const bool in = e->TogglePatchTerrain(terrain);
+            if (e->brush_shape != Editor::kShapeFill) e->brush_shape = Editor::kShapeFill, arm(*e);
+            app().status(format(in ? pfe::tr(L"Fill lays %ls in patches too") : pfe::tr(L"Fill no longer lays %ls"), name.c_str()));
+        }
+        app().editorChanged();
+        return true;
+    }
+
+    std::vector<kit::MenuItem> leadMenu() override {
+        std::vector<kit::MenuItem> items;
+        Editor* e = app().ed();
+        if (!e) return items;
+        // Mix 1 is the largest patches, 10 single tiles (StarDraft's Mix setting).
+        kit::MenuItem patches;
+        patches.label = pfe::tr(L"Patch Size");
+        static const struct { const wchar_t* label; int mix; } kSizes[] = {{L"Large", 2}, {L"Medium", 5}, {L"Small", 8}};
+        for (const auto& k : kSizes) {
+            kit::MenuItem it;
+            it.label = pfe::tr(k.label);
+            it.radio = true;
+            it.checked = e->patch_mix == k.mix;
+            const int mix = k.mix;
+            it.run = [mix] {
+                if (Editor* ed = app().ed()) ed->patch_mix = mix, app().setNumber("Terrain/PatchMix", mix), app().editorChanged();
+            };
+            patches.sub.push_back(std::move(it));
+        }
+        items.push_back(std::move(patches));
+        kit::MenuItem clearPatches;
+        clearPatches.label = pfe::tr(L"Fill With One Terrain");
+        clearPatches.enabled = !e->patch_terrains.empty();
+        clearPatches.run = [] {
+            if (Editor* ed = app().ed()) ed->patch_terrains.clear(), app().editorChanged();
+        };
+        items.push_back(std::move(clearPatches));
+        kit::MenuItem clearMask;
+        clearMask.label = pfe::tr(L"Paint Over Every Terrain");
+        clearMask.enabled = !e->paint_only_over.empty();
+        clearMask.run = [] {
+            if (Editor* ed = app().ed()) ed->paint_only_over.clear(), app().editorChanged();
+        };
+        items.push_back(std::move(clearMask));
+        return items;
+    }
+
+    // The tiles of the selection's groups, each group's drawings in a row.
+    void syncStrip(Editor& e) {
+        std::vector<int> tiles;
+        for (int group : e.SelectionGroups())
+            for (int t : e.TileVariations(group << 4)) tiles.push_back(t);
+        // Only while a selection tool is in hand: then the brush's rows say nothing, and the strip takes their place.
+        if (tiles.size() < 2 || !Editor::IsTerrainSelectTool(e.tool())) tiles.clear();
+        if (tiles != strip_.tiles || art_ != strip_.art) {
+            strip_.tiles = std::move(tiles);
+            strip_.art = art_;
+            strip_.pics.clear();
+            strip_.invalidate();
+        }
+        cover();
+    }
+
+    void rowsArea(Rect r) override {
+        rowsArea_ = r;
+        cover();
+    }
+    // The strip over the brush's rows, or the rows.
+    void cover() {
+        const bool on = stripShown();
+        for (draw::View* v : std::initializer_list<draw::View*>{&shapeLabel_, &shape_, &sizeLabel_, &size_, &sizeValue_, &link_, &height_, &drawLabel_,
+                                                               &draw_, &detailLabel_, &detail_, &shade_})
+            v->setVisible(!on);
+        stripLabel_.setVisible(on);
+        strip_.setVisible(on);
+        if (!on) return;
+        const Rect r = rowsArea_;
+        stripLabel_.setFrame({r.left, r.top, r.right, r.top + kit::px(20)});
+        strip_.setFrame({r.left, r.top + kit::px(24), r.right, std::min(r.bottom, r.top + kit::px(24) + strip_.heightFor(r.width()))});
     }
 
     bool stale() const override {
@@ -856,7 +1125,7 @@ protected:
             const char* name = pf_terrain_name(pf_brush_terrain(i), tileset_);
             entries.push_back({i, name ? widen(name) : std::wstring()});
         }
-        entries.push_back({pf_brush_count(), customTile_ >= 0 ? format(L"Tile 0x%04X", unsigned(customTile_)) : std::wstring(L"Select a Tile")});
+        entries.push_back({pf_brush_count(), customTile_ >= 0 ? format(pfe::tr(L"Tile 0x%04X"), unsigned(customTile_)) : std::wstring(pfe::tr(L"Select a Tile"))});
         grid_.setEntries(std::move(entries));
         place();
     }
@@ -873,7 +1142,8 @@ protected:
         detail_.setOn(0, policy == PF_VARIATION_PLAIN);
         detail_.setOn(1, policy == PF_VARIATION_ANY);
         detail_.setOn(2, policy == PF_VARIATION_DECORATED);
-        for (int i = 0; i < 6; ++i) {
+        syncStrip(e);
+        for (int i = 0; i < 8; ++i) {
             const pfe::Command* c = app().commands.find(kDrawCommands[i]);
             draw_.setOn(i, c && c->isChecked());
             draw_.segs[size_t(i)].tip = commandTip(kDrawCommands[i]);
@@ -895,11 +1165,30 @@ protected:
                     }
         }
         std::shared_ptr<draw::Bitmap> pic = brush < pf_brush_count() ? pics_[size_t(brush)] : customPic_;
-        if (pic) return drawPicture(c, *pic, r);
+        if (pic) {
+            drawPicture(c, *pic, r);
+            // The mask and the patches, as a mark in the corner: the palette says what a stroke will do.
+            if (Editor* e = app().ed(); e && brush < pf_brush_count()) {
+                const int terrain = pf_brush_terrain(brush);
+                const int badge = std::max(kit::px(12), r.width() / 4);
+                auto mark = [&](int icon, Rect at) {
+                    c.roundBox(at, draw::rgb(20, 20, 22), kit::theme().accent, float(kit::px(3)));
+                    c.icon(at, icon, draw::rgb(255, 255, 255), badge - kit::px(4));
+                };
+                if (!e->paint_only_over.empty() && e->MaskAllows(terrain))
+                    mark(int(UiIcon::Filter), {r.right - badge - 2, r.top + 2, r.right - 2, r.top + 2 + badge});
+                if (!e->patch_terrains.empty() &&
+                    std::find(e->patch_terrains.begin(), e->patch_terrains.end(), terrain) != e->patch_terrains.end())
+                    mark(int(UiIcon::Shuffle), {r.left + 2, r.bottom - badge - 2, r.left + 2 + badge, r.bottom - 2});
+            }
+            return;
+        }
         // Custom with nothing picked yet: say what the cell is for.
         const kit::Theme& t = kit::theme();
-        c.fill(r, t.ctl);
-        centredText(c, {r.left + 3, r.top, r.right - 3, r.bottom}, L"Select a Tile", t.dim);
+        // An empty slot, not a white tile: the panel's own ground with a dashed edge, in both themes.
+        c.fill(r, t.panel);
+        c.frame(r, t.border, 1, draw::LineStyle::Dash);
+        centredText(c, {r.left + 3, r.top, r.right - 3, r.bottom}, pfe::tr(L"Select a Tile"), t.dim);
     }
 
     void picked(int id) override {
@@ -921,7 +1210,7 @@ protected:
             e->SetBrush(id);
             e->SetTool(Tool::kPaint);
             if (!art_) {
-                app().status(L"No artwork loaded", 1);
+                app().status(pfe::tr(L"No artwork loaded"), 1);
             } else if (const int tile = showTilePicker(art_, tileset_, e->custom_tile); tile >= 0) {
                 e->custom_tile = tile;
             }
@@ -933,8 +1222,11 @@ protected:
     }
 
 private:
-    static constexpr const char* kDrawCommands[6] = {"tool.paint", "tool.line", "tool.rectangle", "tool.rectangleFilled", "tool.ellipse", "tool.ellipseFilled"};
-    kit::Label detailLabel_, shadeLabel_, drawLabel_;
+    static constexpr const char* kDrawCommands[8] = {"tool.paint", "tool.line", "tool.rectangle", "tool.rectangleFilled", "tool.ellipse", "tool.ellipseFilled",
+                                                     "tool.contour", "tool.polygon"};
+    kit::Label detailLabel_, drawLabel_, stripLabel_;
+    VariationStrip strip_;
+    Rect rowsArea_{};  // where the brush's rows are, which the strip covers
     Segments detail_, shade_, draw_;
     kit::IconButton replace_, decorate_;
     const pf_tileset_art* art_ = nullptr;
@@ -951,21 +1243,23 @@ public:
     MovementPanel() {
         // The bucket floods what the terrain says, which a layer that is not drawn has nothing to do with.
         shape_.setShown(3, false);
+        shape_.setShown(4, false);  // (Jumble mixes terrains, which this layer has none of)
         addMirrorRow();
     }
 
     std::string id() const override { return "movement"; }
-    std::wstring title() const override { return L"Movement"; }
+    std::wstring title() const override { return pfe::tr(L"Movement"); }
     int icon() const override { return int(UiIcon::Movement); }
 
 protected:
     Tool brushTool() const override { return Tool::kWalkable; }
+    bool hasHeight() const override { return false; }
     Mode ownMode() const override { return Mode::kMovement; }
     int reset() const { return pf_movement_class_count(); }
 
     void rebuild() override {
         std::vector<Grid::Entry> entries;
-        entries.push_back({reset(), L"Reset"});
+        entries.push_back({reset(), pfe::tr(L"Reset")});
         for (int i = 0; i < pf_movement_class_count(); ++i) {
             // Named but not offered: a value a real map holds still reads as something under the pointer, without
             // being a cell to paint more of.
@@ -999,7 +1293,7 @@ protected:
         c.fill(r, fromRgb(rgb));
         const char* name = id == reset() ? nullptr : pf_movement_class_name(id);
         const draw::Font was = c.setFont(c.font({draw::Face::Ui, kit::px(11)}));
-        centredText(c, {r.left + 2, r.top + 2, r.right - 2, r.bottom - 2}, id == reset() ? std::wstring(L"Reset") : name ? widen(name) : L"?",
+        centredText(c, {r.left + 2, r.top + 2, r.right - 2, r.bottom - 2}, id == reset() ? std::wstring(pfe::tr(L"Reset")) : name ? widen(name) : L"?",
                     inkOn(rgb));
         c.setFont(was);
     }
@@ -1028,7 +1322,7 @@ void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, s
     const bool scaled = paletteScaled(panelId);
     for (int scale = 0; scale < 2; ++scale) {
         kit::MenuItem it;
-        it.label = scale ? L"Scale the Tiles Automatically" : L"Fit to the Panel";
+        it.label = scale ? pfe::tr(L"Scale the Tiles Automatically") : pfe::tr(L"Fit to the Panel");
         it.radio = true;
         it.checked = scaled == (scale != 0);
         it.run = [panelId, scale, changed] {
@@ -1037,8 +1331,10 @@ void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, s
         };
         items.push_back(std::move(it));
     }
-    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, L"the palette"));
+    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, pfe::tr(L"the palette")));
 }
+
+std::shared_ptr<draw::Bitmap> tileBitmap(const pf_tileset_art* art, int tile) { return tilePicture(art, tile); }
 
 std::shared_ptr<draw::Bitmap> terrainPicture(const pf_tileset_art* art, int terrain, int tileset) {
     if (auto pic = tilePicture(art, pf_solid_tile(terrain, 0))) return pic;

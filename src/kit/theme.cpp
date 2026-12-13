@@ -75,10 +75,30 @@ Color accentSwatch(int i) {
     return i == 0 ? kDefaultBlue : color(b.L, b.C, kAccents[i].hue);
 }
 
-void setThemeColors(bool light, int accent) {
+Color hueSwatch(double hue) {
+    const Oklch b = oklch(kDefaultBlue);
+    return color(b.L, b.C, hue);
+}
+
+int nearestAccent(Color c, double maxDegrees, double& hue) {
+    hue = oklch(c).h;
+    int best = -1;
+    double bestD = maxDegrees;
+    for (int i = 0; i < kAccentCount; ++i) {
+        const double h = kAccents[i].hue < 0 ? oklch(kDefaultBlue).h : kAccents[i].hue;
+        double d = std::fabs(h - hue);
+        d = std::min(d, 360 - d);
+        if (d <= bestD) best = i, bestD = d;
+    }
+    return best;
+}
+
+void setThemeColors(bool light, int accent, double hue) {
     using draw::rgb;
     accent = std::clamp(accent, 0, kAccentCount - 1);
-    const double h = kAccents[accent].hue < 0 ? oklch(kDefaultBlue).h : kAccents[accent].hue;
+    const bool ownHue = hue >= 0;
+    if (ownHue) accent = -1;  // (not the default blue: its fixed values are not used)
+    const double h = ownHue ? hue : kAccents[accent].hue < 0 ? oklch(kDefaultBlue).h : kAccents[accent].hue;
     Theme& t = theme();
     t.light = light;
     if (!light) {
@@ -88,12 +108,13 @@ void setThemeColors(bool light, int accent) {
         t.border = rgb(60, 60, 64), t.borderHot = rgb(88, 88, 94), t.borderStrong = rgb(110, 110, 118);
         t.rowHot = rgb(46, 46, 50), t.hot = rgb(62, 62, 66);
         t.good = rgb(127, 201, 138), t.goodFill = rgb(28, 49, 34), t.goodLine = rgb(61, 107, 71), t.warn = rgb(224, 164, 88), t.bad = rgb(232, 104, 96);
-        t.accent = accentSwatch(accent);
+        t.accent = ownHue ? hueSwatch(hue) : accentSwatch(accent);
         t.accentBright = color(0.807, 0.105, h), t.accentLine = color(0.515, 0.094, h), t.accentFill = t.accentLine;
         t.sel = color(0.296, 0.041, h), t.selHot = color(0.349, 0.052, h), t.onText = color(0.951, 0.017, h);
         t.chip = color(0.282, 0.022, h), t.chipLine = color(0.373, 0.030, h), t.chipDim = rgb(38, 38, 41);
         t.badFill = rgb(64, 32, 32), t.badFillHot = rgb(84, 40, 38);
         t.thumb = rgb(84, 84, 90), t.thumbHot = rgb(120, 120, 128), t.rowLine = rgb(44, 46, 52), t.gripDot = rgb(110, 110, 116);
+        t.mutedAccent = rgb(128, 128, 134);
         if (accent == 0)  // the default blue keeps its own values exactly
             t.chip = rgb(34, 42, 52), t.chipLine = rgb(52, 66, 80), t.accentBright = rgb(130, 200, 255), t.accentLine = t.accentFill = rgb(47, 109, 153),
             t.sel = rgb(23, 48, 63), t.selHot = rgb(30, 62, 82), t.onText = rgb(230, 240, 250);
@@ -110,6 +131,7 @@ void setThemeColors(bool light, int accent) {
         t.chip = color(0.955, 0.022, h), t.chipLine = color(0.84, 0.045, h), t.chipDim = rgb(238, 238, 241);
         t.badFill = rgb(253, 234, 232), t.badFillHot = rgb(250, 218, 214);
         t.thumb = rgb(196, 196, 204), t.thumbHot = rgb(150, 150, 160), t.rowLine = rgb(226, 227, 232), t.gripDot = rgb(150, 150, 158);
+        t.mutedAccent = rgb(128, 128, 136);
     }
 }
 

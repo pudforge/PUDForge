@@ -90,6 +90,8 @@ public:
     virtual int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) = 0;
     // The page became the one shown (the first time: after the window has its size).
     virtual void shown() {}
+    // The page holds changes that OK would write (its tab shows the changed dot, StarDraft's VIEW-67).
+    virtual bool edited() const { return false; }
 };
 
 std::unique_ptr<Page> makePropertiesPage(pf_map* map);

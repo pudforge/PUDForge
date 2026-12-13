@@ -79,6 +79,13 @@ draw::Rect ListView::rowRect(int i) const {
     return {0, y, rowsRight(), y + rh};
 }
 
+std::wstring ListView::tip(draw::Point p) {
+    if (rowTip)
+        if (const int r = rowAt(p); r >= 0)
+            if (std::wstring t = rowTip(r); !t.empty()) return t;
+    return count_ > 0 ? tip_ : std::wstring();
+}
+
 int ListView::rowAt(draw::Point pt) const {
     const int rh = rowPx();
     if (rh <= 0 || pt.y < headerH() || pt.y >= height() || pt.x < 0 || pt.x >= rowsRight()) return -1;

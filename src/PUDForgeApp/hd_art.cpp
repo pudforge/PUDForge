@@ -11,7 +11,9 @@
 #include "main_window.h"
 #include "sdl_host.h"
 #include "text.h"
+#include "ui_text.h"
 #include "unit_icons.h"
+#include "work_pill.h"
 
 namespace pfapp {
 namespace {
@@ -33,6 +35,12 @@ bool gWanted = false;
 int gTilePx = 0;  // the size asked for; 0: not read from the settings yet
 std::shared_ptr<Job> gJob;
 int gTimer = 0;
+int gPill = 0;  // the import's progress pill (work_pill.h)
+
+void endPill() {
+    if (gPill) endWork(gPill);
+    gPill = 0;
+}
 
 void artworkChanged() {
     forgetUnitIcons();
@@ -49,6 +57,7 @@ void stopTimer() {
 
 void giveUp() {
     stopTimer();
+    endPill();
     if (!gJob) return;
     std::lock_guard<std::mutex> hold(gJob->lock);
     gJob->progress.cancel = true;
@@ -58,6 +67,7 @@ void giveUp() {
 
 void finish() {
     stopTimer();
+    endPill();
     std::shared_ptr<Job> job = std::move(gJob);
     pf_hd_cache* cache = nullptr;
     {
@@ -65,13 +75,13 @@ void finish() {
         cache = job->result;
         job->result = nullptr;
     }
-    if (!cache) return app().status(L"Could not read the Warcraft II Remastered artwork.", 2);
+    if (!cache) return app().status(pfe::tr(L"Could not read the Warcraft II Remastered artwork"), 2);
     app().data.adoptHd(cache);
     artworkChanged();
     const double mb = double(pf_hd_cache_bytes(cache)) / (1024.0 * 1024.0);
-    if (job->progress.fromCache) app().status(format(L"Remastered artwork on (%.0f MB): the map shows it when you zoom in past 100%%.", mb));
+    if (job->progress.fromCache) app().status(format(pfe::tr(L"Turned the Remastered artwork on (%.0f MB): the map shows it when you zoom in past 100%%"), mb));
     else
-        app().status(format(L"Remastered artwork imported in %.1f s (%.0f MB): the map shows it when you zoom in past 100%%.",
+        app().status(format(pfe::tr(L"Imported the Remastered artwork in %.1f s (%.0f MB): the map shows it when you zoom in past 100%%"),
                             double(SDL_GetTicks() - job->startedMs) / 1000.0, mb));
 }
 
@@ -85,8 +95,9 @@ void poll() {
     }
     if (done) return finish();
     const int total = gJob->progress.total, step = gJob->progress.done;
-    app().status(total > 0 ? format(L"Importing the Remastered artwork: %d of %d sheets...", step, total)
-                           : std::wstring(L"Importing the Remastered artwork..."));
+    const std::wstring text = total > 0 ? format(pfe::tr(L"Importing the Remastered artwork: %d of %d sheets"), step, total)
+                                        : std::wstring(pfe::tr(L"Importing the Remastered artwork"));
+    workProgress(gPill, step, total, text);
     if (app().host) gTimer = app().host->timer(250, poll);
 }
 
@@ -98,7 +109,7 @@ void ensure() {
         if (!data.hdReady()) return;
         data.adoptHd(nullptr);
         artworkChanged();
-        app().status(L"Remastered artwork off.");
+        app().status(pfe::tr(L"Turned the Remastered artwork off"));
         return;
     }
     const int px = hdTilePx();
@@ -107,7 +118,7 @@ void ensure() {
     if ((data.hdReady() && data.hdTilePx() == px) || gJob) return;
     HdRequest request;
     if (!data.prepareHd(px, request))
-        return app().status(L"There is no Warcraft II Remastered artwork on this computer.", 1);
+        return app().status(pfe::tr(L"There is no Warcraft II Remastered artwork on this computer"), 1);
     if (const std::string dir = dataDir(); !dir.empty()) request.cachePath = dir + "hd-" + std::to_string(px) + ".cache";
     auto job = std::make_shared<Job>();
     job->startedMs = SDL_GetTicks();
@@ -124,7 +135,8 @@ void ensure() {
         work();
         return finish();
     }
-    app().status(L"Importing the Remastered artwork...");
+    // The pill's Stop turns the artwork off: the import ends, and nothing it made is kept (UX-44).
+    gPill = beginWork(pfe::tr(L"Importing the Remastered artwork"), [] { app().later([] { setHdArt(false); }); });
     std::thread(work).detach();
     gTimer = app().host->timer(250, poll);
 }
@@ -163,7 +175,7 @@ void setHdTilePx(int px) {
 bool hdArtAvailable() { return !app().data.hdFolder().empty(); }
 
 void setHdArt(bool on) {
-    if (on && !hdArtAvailable()) return app().status(L"There is no Warcraft II Remastered artwork on this computer.", 1);
+    if (on && !hdArtAvailable()) return app().status(pfe::tr(L"There is no Warcraft II Remastered artwork on this computer"), 1);
     gWanted = on;
     app().setNumber(kSetting, on ? hdTilePx() : 0);
     ensure();

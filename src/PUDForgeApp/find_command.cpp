@@ -13,6 +13,7 @@
 #include "res/ui_icons.h"
 #include "sdl_host.h"
 #include "text.h"
+#include "ui_text.h"
 #include "text_field.h"
 #include "theme.h"
 
@@ -51,7 +52,7 @@ std::vector<Row> allRows() {
         if (c.menu.empty() && c.id.rfind("tool.", 0) != 0) continue;
         Row r;
         r.id = c.id;
-        r.name = accessFree(widen(c.label));
+        r.name = accessFree(pfe::tr(accessFree(widen(c.label))));
         std::wstring path = accessFree(widen(c.menu.empty() ? std::string("Tool bar") : c.menu));
         for (size_t at; (at = path.find(L'/')) != std::wstring::npos;) path.replace(at, 1, L" > ");
         r.path = path;
@@ -156,7 +157,7 @@ public:
     std::string chosen;
 
     explicit FindCommand(std::wstring query) : all_(allRows()) {
-        field_.setPlaceholder(L"Find a command by name, menu or key");
+        field_.setPlaceholder(pfe::tr(L"Find a command by name, menu or key"));
         field_.setPlain(true);
         field_.onChange = [this] { refresh(); };
         field_.onEnter = [this] { take(list_.cursor()); };
@@ -170,7 +171,7 @@ public:
             list_.ensureVisible(next);
         };
         list_.setRowHeight(kRowH);
-        list_.setEmptyHint(L"None");
+        list_.setEmptyHint(pfe::tr(L"None"));
         list_.label = [this](int i) { return all_[size_t(rows_[size_t(i)])].name; };
         list_.paintRow = [this](draw::Canvas& c, int i, Rect r, kit::RowState s) { paintRow(c, i, r, s); };
         list_.onActivate = [this](int i) { take(i); };
@@ -236,7 +237,9 @@ private:
         const draw::Color name = !can ? t.faint : s.selected && !t.light ? t.onText : t.text;  // (the light sel is pale)
         c.text({x, r.top + kit::px(3), r.right - kit::px(12), mid + kit::px(1)}, row.name, name, draw::kMiddle | draw::kEllipsis);
         const draw::Font was = c.setFont(c.font({draw::Face::Ui, kit::px(11)}));
-        c.text({x, mid + kit::px(1), r.right - kit::px(12), r.bottom - kit::px(3)}, row.path, t.dim, draw::kMiddle | draw::kEllipsis);
+        // A gray command says why in place of its menus (UX-41).
+        const std::wstring why = can ? std::wstring() : app().whyNot(row.id);
+        c.text({x, mid + kit::px(1), r.right - kit::px(12), r.bottom - kit::px(3)}, why.empty() ? row.path : why, t.dim, draw::kMiddle | draw::kEllipsis);
         if (!row.keys.empty()) c.text({x, mid + kit::px(1), r.right - kit::px(12), r.bottom - kit::px(3)}, row.keys, t.dim, draw::kRight | draw::kMiddle);
         c.setFont(was);
     }
@@ -273,7 +276,7 @@ void showFindCommand() {
     if (pick.chosen.empty()) return;
     const pfe::Command* c = app().commands.find(pick.chosen);
     if (!c) return;
-    if (!c->canRun()) return app().status(L"Not available now: " + accessFree(widen(c->label)), 1);
+    if (!c->canRun()) return app().refused(c->id);
     app().run(c->id);
 }
 

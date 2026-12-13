@@ -1,7 +1,15 @@
 name: CI
 
-# The release build is Windows: the job `build` makes and releases the exe.
-# The job `test` builds and tests the SDL3 editor on Linux and macOS.
+# The release. A push to master whose version.h has no tag yet builds the SDL3 editor (src/PUDForgeApp) for Windows,
+# Linux and macOS, runs the tests, and makes the tag v<version> and a GitHub release with every system's download
+# (docs/releasing.md). Any other push or pull request builds and tests and releases nothing.
+#
+#   test     Linux (GCC, Clang) and macOS: build and test, on every run
+#   version  the version and whether this run releases it
+#   windows  build, test, sign (SignPath, when set up), package: PUDForge-v<version>-windows.zip and PUDForge.exe
+#   linux    (releases only) the tar and the AppImage, built on the oldest supported Ubuntu
+#   macos    (releases only) the universal .app, signed and notarized when the Apple secrets are set, zipped
+#   release  (releases only) the tag, the notes from CHANGELOG.md and the files
 on:
   push:
     branches: [master]
@@ -18,8 +26,8 @@ permissions:
 
 jobs:
   # The SDL3 editor on the other two systems: it builds (GCC and Clang on
-  # Linux, Apple's Clang on macOS) and the tests pass. Nothing is released
-  # from here; .github/workflows/preview.yml packages the same builds.
+  # Linux, Apple's Clang on macOS) and the tests pass. The release's own Linux
+  # and macOS builds are the jobs `linux` and `macos` below.
   test:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -54,8 +62,40 @@ jobs:
       - name: Test
         run: ctest --test-dir build -j4 --output-on-failure
 
-  build:
+  # The version the binary already carries, rather than a second one kept here:
+  # version.h feeds the title bar, About, --version and the VERSIONINFO block
+  # Explorer reads, and a release tagged anything else would be a release
+  # nobody could identify from the program.
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      release: ${{ steps.read.outputs.release }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Read version
+        id: read
+        run: |
+          version=$(sed -nE 's/^#define PF_APP_VERSION_STR[[:space:]]+"([^"]+)".*/\1/p' src/PUDForgeEditor/version.h)
+          [ -n "$version" ] || { echo "::error::no PF_APP_VERSION_STR in version.h"; exit 1; }
+          # Asked of the remote rather than of the checkout: actions/checkout
+          # fetches no tags, so a local `git tag -l` would call every version new
+          # and every run would try to release.
+          release=false
+          if [ -z "$(git ls-remote --tags origin "refs/tags/v$version")" ]; then
+            if [ "${{ github.event_name }}" = push ] && [ "${{ github.ref }}" = refs/heads/master ]; then release=true; fi
+            echo "v$version is new"
+          else
+            echo "v$version is already released - bump version.h to cut another"
+          fi
+          echo "release: $release"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "release=$release" >> "$GITHUB_OUTPUT"
+
+  windows:
     name: windows-2022
+    needs: version
     # Pinned rather than latest so the toolset is the one the desktop builds
     # use. It is not a fix for the scanner verdict: docs/releasing.md has
     # the measurements, and no toolset or flag moved it.
@@ -64,17 +104,17 @@ jobs:
     # signing is configured at all: `if:` can read env and cannot read secrets.
     env:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    outputs:
+      signed: ${{ steps.package.outputs.signed }}
     steps:
       - uses: actions/checkout@v5
 
-      # The Remastered artwork module is in the shipped build. It reads the
-      # user's own install and is off until they turn it on, so a machine
-      # without Remastered gets the client it always had.
+      # PF_PUBLIC_BUILD: the tools that wait for a review are left out of what ships.
       - name: Configure
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_ENABLE_HD_ART=ON
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PUBLIC_BUILD=ON
 
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release -- -m
 
       # Every run keeps its exe for a week, release or not, so a build can be
       # put in front of a scanner before it is a release rather than after.
@@ -90,55 +130,29 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release -j4 --output-on-failure
 
-      # The version the binary already carries, rather than a second one kept
-      # here: version.h feeds the title bar, About, --version and the
-      # VERSIONINFO block Explorer reads, and a release tagged anything else
-      # would be a release nobody could identify from the exe.
-      - name: Read version
-        id: version
-        shell: pwsh
+      # The program that ships says the version the release is named after (a stale, unrelinked exe would not).
+      - name: Check the program
+        shell: bash
         run: |
-          $file = 'src/PUDForgeEditor/version.h'
-          $match = Select-String -Path $file -Pattern '#define PF_APP_VERSION_STR\s+"([^"]+)"'
-          if (-not $match) { throw "no PF_APP_VERSION_STR in $file" }
-          $version = $match.Matches[0].Groups[1].Value
-          # Asked of the remote rather than of the checkout: actions/checkout
-          # fetches no tags, so a local `git tag -l` would call every version new
-          # and every run would try to release.
-          $existing = git ls-remote --tags origin "refs/tags/v$version"
-          $isNew = [string]::IsNullOrWhiteSpace($existing)
-          # Whether this run releases, answered once. Three steps below need it
-          # — upload, sign, publish — and three copies of the condition would be
-          # three chances to change two of them.
-          $release = $isNew -and
-                     ('${{ github.event_name }}' -eq 'push') -and
-                     ('${{ github.ref }}' -eq 'refs/heads/master')
-          "version=$version"  | Out-File $env:GITHUB_OUTPUT -Append
-          "is_new=$($isNew.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Append
-          "release=$($release.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Append
-          if ($isNew) {
-            "v$version is new - this run will release it"
-          } else {
-            "v$version is already released - bump version.h to cut another"
-          }
+          build/Release/PUDForge.exe --version | tee version.txt
+          grep -q "PUDForge ${{ needs.version.outputs.version }} " version.txt
 
       # ----------------------------------------------------------- signing
       #
       # Signed by SignPath Foundation, which signs open source for free. The
       # point is not the padlock. Windows attaches reputation to the *signer*,
       # and that outlives any single build, so a signed release inherits what
-      # every release before it earned. Unsigned, every release is a file the
-      # world has never seen before, which is why a browser calls it a virus.
+      # every release before it earned.
       #
       # SignPath will not take the binary handed to it. It reads the artifact
       # back out of this workflow run through GitHub's own API, so what gets
       # signed is provably what this run built rather than whatever the holder
       # of the API token chose to upload. That round trip is the reason the exe
-      # is uploaded as an artifact before it is signed, and the reason the
-      # upload has to happen in the same run.
+      # is uploaded as an artifact before it is signed, and before the zip is
+      # made: the zip carries the signed exe.
       - name: Upload the unsigned exe for signing
         id: unsigned
-        if: steps.version.outputs.release == 'true'
+        if: needs.version.outputs.release == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: PUDForge-unsigned
@@ -147,12 +161,12 @@ jobs:
       # Skipped rather than failed when SignPath is not configured. The token
       # is the one part that cannot be committed, so its absence is exactly
       # what "not set up yet" looks like, and holding a release back over it
-      # would help nobody. The Release step says out loud which way it went, so
+      # would help nobody. The Package step says out loud which way it went, so
       # an unsigned release cannot pass quietly for a signed one.
       - name: Sign
         id: sign
         if: >-
-          steps.version.outputs.release == 'true' &&
+          needs.version.outputs.release == 'true' &&
           env.SIGNPATH_API_TOKEN != '' &&
           vars.SIGNPATH_ORGANIZATION_ID != ''
         uses: signpath/github-action-submit-signing-request@v2
@@ -165,27 +179,170 @@ jobs:
           wait-for-completion: true
           output-artifact-directory: signed
 
-      # Only from master, and only once per version. version.h asks for a patch
-      # bump on every commit, so a commit that bumps it ships and a commit that
-      # does not just builds — rather than failing on a tag that already exists.
+      # The zip is the download and what the SDL3 program's own updater installs (updates.cpp: the release's
+      # `-windows.zip`, checked against GitHub's SHA-256 of it). PUDForge.exe alone is for the retired Win32
+      # client's updater, which knows that one name (docs/releasing.md, "The update from the Win32 client").
+      - name: Package
+        id: package
+        shell: pwsh
+        run: |
+          $v = '${{ needs.version.outputs.version }}'
+          $exe = 'signed/PUDForge.exe'
+          $signed = Test-Path $exe
+          if ($signed) {
+            "signed: packaging $exe"
+          } else {
+            $exe = 'build/Release/PUDForge.exe'
+            "NOT SIGNED: no SignPath configuration in this repository (or not a release) - packaging the build output as it is"
+          }
+          New-Item -ItemType Directory pack, dist | Out-Null
+          Copy-Item $exe pack/PUDForge.exe
+          Copy-Item -Recurse build/Release/res pack/res
+          Copy-Item build/Release/user-guide.html pack/
+          if (Test-Path build/Release/fonts) { Copy-Item -Recurse build/Release/fonts pack/fonts }
+          Compress-Archive -Path pack/* -DestinationPath "dist/PUDForge-v$v-windows.zip"
+          Copy-Item $exe dist/PUDForge.exe
+          Get-ChildItem dist | Format-Table Name, Length
+          "signed=$($signed.ToString().ToLower())" | Out-File $env:GITHUB_OUTPUT -Append
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-windows
+          path: dist/*
+          retention-days: 7
+
+  linux:
+    needs: version
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+    # The oldest Ubuntu GitHub still runs: the AppImage runs on any system with this glibc (2.35) or a newer one. The
+    # C++ library is linked in (GCC 12's: the system's is GCC 11's, older than the program needs).
+    runs-on: ubuntu-22.04
+    env:
+      CC: gcc-12
+      CXX: g++-12
+    steps:
+      - uses: actions/checkout@v5
+
+      # SDL's build dependencies (its docs/README-linux.md), libcurl's header (the Help menu's network, loaded at run
+      # time), and FUSE-free AppImage tools need nothing more.
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config gcc-12 g++-12 libcurl4-openssl-dev file \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \
+            libegl1-mesa-dev libdbus-1-dev libudev-dev
+
+      - name: Configure
+        run: >-
+          cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPF_PUBLIC_BUILD=ON
+          "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
+      # A tar rather than a zip: it keeps the program's executable bit.
+      - name: Package
+        run: |
+          v=${{ needs.version.outputs.version }}
+          build/PUDForge --version | grep -q "PUDForge $v "
+          mkdir -p pack/PUDForge dist
+          cp build/PUDForge build/user-guide.html pack/PUDForge/
+          cp -r build/res pack/PUDForge/res
+          if [ -d build/fonts ]; then cp -r build/fonts pack/PUDForge/fonts; fi
+          # (Tools > Open .pud Files with PUDForge copies the icons from here into ~/.local/share/icons)
+          cp -r packaging/linux/icons pack/PUDForge/icons
+          tar -C pack -czf "dist/PUDForge-v$v-linux-x86_64.tar.gz" PUDForge
+          bash packaging/linux/appimage.sh pack/PUDForge "dist/PUDForge-v$v-x86_64.AppImage"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-linux
+          path: dist/*
+          retention-days: 7
+
+  macos:
+    needs: version
+    if: needs.version.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-15
+    # packaging/macos/mac_dist.sh reads them; each is empty until it is set (docs/releasing.md, "Signing for macOS"),
+    # and the script then signs ad hoc and says that it did.
+    env:
+      APPLE_CERT_P12: ${{ secrets.APPLE_CERT_P12 }}
+      APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+    outputs:
+      notarized: ${{ steps.package.outputs.notarized }}
+    steps:
+      - uses: actions/checkout@v5
+
+      # One program for Apple silicon and Intel Macs.
+      - name: Configure
+        run: >-
+          cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PUBLIC_BUILD=ON -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
+      # (shell: bash is bash with pipefail: the script's failure is not hidden by tee)
+      - name: Package
+        id: package
+        shell: bash
+        run: |
+          v=${{ needs.version.outputs.version }}
+          lipo -info build/PUDForge.app/Contents/MacOS/PUDForge
+          build/PUDForge.app/Contents/MacOS/PUDForge --version | grep -q "PUDForge $v "
+          mkdir -p dist
+          bash packaging/macos/mac_dist.sh build/PUDForge.app "dist/PUDForge-v$v-macos.zip" | tee dist.txt
+          if grep -q "^Notarized:" dist.txt; then echo "notarized=true" >> "$GITHUB_OUTPUT"; else echo "notarized=false" >> "$GITHUB_OUTPUT"; fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-macos
+          path: dist/*
+          retention-days: 7
+
+  # Only from master, and only once per version. version.h asks for a patch
+  # bump on every commit, so a commit that bumps it ships and a commit that
+  # does not just builds - rather than failing on a tag that already exists.
+  # Runs only when every system built and passed, so a release is never
+  # missing a system.
+  release:
+    needs: [version, windows, linux, macos]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: pack-*
+          path: packs
+          merge-multiple: true
+
       - name: Release
-        if: steps.version.outputs.release == 'true'
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $v = '${{ steps.version.outputs.version }}'
-          # The signed file when signing ran, the build output when it did not.
-          # Which of the two it is decides what is uploaded *and* what the notes
-          # say about it: an unsigned release described as a signed one is the
-          # single thing here worth never shipping.
-          $exe = 'signed/PUDForge.exe'
-          $signed = Test-Path $exe
-          if ($signed) {
-            "signed: releasing $exe"
-          } else {
-            $exe = 'build/Release/PUDForge.exe'
-            "NOT SIGNED: no SignPath configuration in this repository - releasing the build output as it is"
+          $v = '${{ needs.version.outputs.version }}'
+          $signed = '${{ needs.windows.outputs.signed }}' -eq 'true'
+          $notarized = '${{ needs.macos.outputs.notarized }}' -eq 'true'
+          $zip = "PUDForge-v$v-windows.zip"
+          $mac = "PUDForge-v$v-macos.zip"
+          $image = "PUDForge-v$v-x86_64.AppImage"
+          $tar = "PUDForge-v$v-linux-x86_64.tar.gz"
+          foreach ($f in @('PUDForge.exe', $zip, $mac, $image, $tar)) {
+            if (-not (Test-Path "packs/$f")) { throw "packs/$f is missing" }
           }
           # The notes are CHANGELOG.md's section for this version, verbatim:
           # the words somebody wrote while making the change are better than
@@ -193,8 +350,6 @@ jobs:
           # the file exists. A version with no section still ships - a release
           # held back over a missing heading helps nobody - it just carries the
           # standing text alone.
-          # Read through .NET, so the em dashes in it survive whatever the
-          # runner's default codepage turns out to be.
           $lines = [System.IO.File]::ReadAllLines((Resolve-Path CHANGELOG.md))
           $from = ($lines | Select-String -Pattern "^## $([regex]::Escape($v))\s*$" |
                    Select-Object -First 1).LineNumber
@@ -208,62 +363,60 @@ jobs:
           } else {
             "no '## $v' section in CHANGELOG.md - shipping the standing text alone"
           }
-          # The hash of the exact file about to be uploaded, published beside
-          # it. Taken after signing rather than before, because signing rewrites
-          # the file and a hash of the unsigned one would match nothing anybody
-          # can download.
-          $sha = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
-          # Assembled outside the array below: a backtick inside a
-          # double-quoted PowerShell string is an escape character, and one
-          # markdown code span is not worth two levels of quoting.
-          $shaLine = '- SHA-256 `' + $sha + '`'
+          # The retired Win32 client's updater checks its download against the
+          # first SHA-256 in the notes, so PUDForge.exe's hash comes first, and
+          # the changelog must not say SHA-256 above it.
+          if ($body -match 'SHA-256') {
+            "::warning::the changelog section says SHA-256: the Win32 client's updater would read that hash first and refuse the update"
+          }
+          function Hash($f) { (Get-FileHash "packs/$f" -Algorithm SHA256).Hash.ToLower() }
+          # Assembled outside double quotes: a backtick inside a double-quoted
+          # PowerShell string is an escape character.
+          $sums = @(
+            '- SHA-256 `' + (Hash 'PUDForge.exe') + '` PUDForge.exe',
+            '- SHA-256 `' + (Hash $zip) + '` ' + $zip,
+            '- SHA-256 `' + (Hash $mac) + '` ' + $mac,
+            '- SHA-256 `' + (Hash $image) + '` ' + $image,
+            '- SHA-256 `' + (Hash $tar) + '` ' + $tar
+          )
           # What is true of every release, under whatever this one changed.
           # Built as an array rather than a here-string: a PowerShell
           # here-string wants its closing '@ in column 0, which is not
           # something a YAML block scalar can promise.
           $standing = @(
-            'A Warcraft II map editor for Windows.',
+            'A Warcraft II map editor for Windows, macOS and Linux.',
             '',
-            '`PUDForge.exe` is the whole download. It is statically linked, so',
-            'there is no Visual C++ redistributable to install, and everything',
-            'the window needs - icons, strings, the user guide - is inside it.',
+            '- **Windows**: `' + $zip + '`. Unpack it and run `PUDForge.exe`; keep the `res` folder beside it.',
+            '- **macOS** 11 or later, Apple silicon and Intel: `' + $mac + '`. Unpack it and move PUDForge to Applications.',
+            '- **Linux** x86_64: `' + $image + '` (make it executable and run it), or `' + $tar + '`.',
+            '- `PUDForge.exe` alone is for the update from PUDForge 0.1.80 and older. To install, use the Windows zip.',
             '',
-            'It does need a Warcraft II install for the tilesets, sprites and',
+            'It needs a Warcraft II install for the tilesets, sprites and',
             "portraits: that data is Blizzard's and is not redistributable, so",
             'it is not here. Either Battle.net Edition or Warcraft II',
-            'Remastered works, and dropping the exe into the game folder is',
-            'enough.',
+            'Remastered works.',
             '',
-            'A copy you already have installs this release itself, from Help,',
-            'Check for Updates.',
+            'A copy you already have finds this release itself: Help, Check for',
+            'Updates. On Windows it also installs it.',
             ''
           )
-          # Only one of these is ever true, so only one is ever said. An
-          # unsigned release used to carry a page about false positives here;
-          # it read as a warning label, so now it carries the hash and nothing
-          # else. docs/releasing.md keeps the explanation for whoever asks.
-          $trust = if ($signed) {
-            @(
-              '### Checking the download',
-              '',
-              'The exe is signed by SignPath Foundation, which gives open',
-              'source projects free code signing. Windows shows the publisher',
-              'in the file properties and in any prompt about running it, so',
-              'a copy that came from somewhere else is one you can tell apart.',
-              '',
-              $shaLine
-            )
-          } else {
-            @(
-              '### Checking the download',
-              '',
-              $shaLine
+          $trust = @('### Checking the download', '')
+          if ($signed) {
+            $trust += @(
+              'The Windows program is signed by SignPath Foundation, which gives',
+              'open source projects free code signing. Windows shows the publisher',
+              'in the file properties and in any prompt about running it.',
+              ''
             )
           }
-          $notes = ($standing + $trust) -join "`n"
+          if ($notarized) {
+            $trust += @('The macOS app is signed with a Developer ID and notarized by Apple.', '')
+          } else {
+            $trust += @('The macOS app is not notarized: open it the first time with right-click, Open.', '')
+          }
+          $notes = ($standing + $trust + $sums) -join "`n"
           if ($body) { $notes = "$body`n`n---`n`n$notes" }
-          # PUDForgeTest.exe is deliberately not uploaded: it is a byte copy of
-          # the same binary under a second name, for running the editor while
-          # still being able to relink it. Shipping it suggests two programs.
-          gh release create "v$v" $exe `
-            --title "PUDForge $v" --notes $notes
+          if ($signed) { 'Windows: signed' } else { 'Windows: NOT SIGNED' }
+          if ($notarized) { 'macOS: notarized' } else { 'macOS: NOT NOTARIZED' }
+          $files = @('PUDForge.exe', $zip, $mac, $image, $tar) | ForEach-Object { "packs/$_" }
+          gh release create "v$v" @files --target '${{ github.sha }}' --title "PUDForge $v" --notes $notes

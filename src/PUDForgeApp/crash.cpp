@@ -23,6 +23,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "version.h"
+#include "ui_text.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -328,12 +329,12 @@ void askAboutCrashes() {
     const bool always = app().text("Crash/Send") == "always";
     std::string note;
     if (!always) {
-        kit::Label head(L"PUDForge closed unexpectedly. Send a report?");
-        kit::Label body(L"The report says where PUDForge stopped, its version, your system, the name of the map in front and the last "
-                        L"lines of the message log. It is published to the PUDForge issue list, with your user folder left out.",
+        kit::Label head(pfe::tr(L"PUDForge closed unexpectedly. Send a report?"));
+        kit::Label body(pfe::tr(L"The report says where PUDForge stopped, its version, your system, the name of the map in front and the last "
+                        L"lines of the message log. It is published to the PUDForge issue list, with your user folder left out."),
                         kit::LabelTone::Dim);
         body.setWrap(true);
-        kit::Label ask(L"What did you do before the crash? (optional)");
+        kit::Label ask(pfe::tr(L"What did you do before the crash? (optional)"));
         kit::TextField text;
         text.setMultiline(true);
         text.setWrap(true);
@@ -349,7 +350,7 @@ void askAboutCrashes() {
         kit::Dialog d;
         d.setContent(pane);
         enum { kNo = 0, kSend = 1, kAlways = 2 };
-        d.setButtons({{L"Do Not Send", kNo, false, true, true}, {L"Always Send", kAlways}, {L"Send", kSend, true}});
+        d.setButtons({{pfe::tr(L"Do Not Send"), kNo, false, true, true}, {pfe::tr(L"Always Send"), kAlways}, {pfe::tr(L"Send"), kSend, true}});
         const int r = runDialog(d, L"PUDForge", kit::px(480), kit::px(220));
         if (r != kSend && r != kAlways) {
             for (const fs::path& dir : unsent) pfe::markCrashReport(dir, "not sent: the user said no");
@@ -362,10 +363,10 @@ void askAboutCrashes() {
     std::wstring why;
     for (size_t i = 0; i < unsent.size(); ++i)
         if (!sendOne(unsent[i], i == 0 ? note : std::string(), why)) {
-            app().status(L"The crash report was not sent: " + why + L" PUDForge will offer it again at the next start.", 1);
+            app().status(pfe::tr(L"The crash report was not sent: ") + why + pfe::tr(L" PUDForge will offer it again at the next start."), 1);
             return;
         }
-    app().status(unsent.size() == 1 ? L"Crash report sent. Thank you." : L"Crash reports sent. Thank you.");
+    app().status(unsent.size() == 1 ? pfe::tr(L"Crash report sent. Thank you.") : pfe::tr(L"Crash reports sent. Thank you."));
 }
 
 }  // namespace pfapp

@@ -13,6 +13,7 @@
 #include "list_view.h"
 #include "text.h"
 #include "text_field.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -62,12 +63,12 @@ struct Archive {
         if (mpq) pf_mpq_free(mpq), mpq = nullptr;
         maps.clear();
         bytes = readAll(path);
-        if (bytes.empty()) return format(L"Could not read %ls.", widen(path).c_str());
+        if (bytes.empty()) return format(pfe::tr(L"Could not read %ls."), widen(path).c_str());
         mpq = pf_mpq_open_memory(bytes.data(), bytes.size(), nullptr);
-        if (!mpq) return L"That file is not an archive PUDForge can read.";
+        if (!mpq) return pfe::tr(L"That file is not an archive PUDForge can read.");
         for (int i = 0, n = pf_mpq_file_count(mpq); i < n; ++i)
             if (const char* e = pf_mpq_file_name(mpq, i); e && isMapName(e)) maps.push_back(e);
-        return maps.empty() ? L"That archive holds no maps." : L"";
+        return maps.empty() ? pfe::tr(L"That archive holds no maps.") : L"";
     }
 };
 
@@ -87,7 +88,7 @@ void showOpenFromArchive() {
 
     std::vector<int> rows;  // indices into archive.maps, after the filter
     kit::TextField find;
-    find.setPlaceholder(L"Find a map");
+    find.setPlaceholder(pfe::tr(L"Find a map"));
     kit::ListView list;
     kit::Label note;
     note.setTone(kit::LabelTone::Dim);
@@ -124,12 +125,12 @@ void showOpenFromArchive() {
         note.setFrame({0, p.height() - nh, p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{L"Browse...", kBrowse, false, false, true, 0, true}, {L"Open", kOpen, true}, {L"Cancel", kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Browse..."), kBrowse, false, false, true, 0, true}, {pfe::tr(L"Open"), kOpen, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
     d.stepped = [&](int) {
         const std::string other = openFileDialog({{"Warcraft II archives (*.mpq)", "mpq;MPQ"}, {"All files", "*"}}, app().data.folder());
         if (other.empty()) return;
         Archive next;
-        if (const std::wstring w = next.open(other); !w.empty()) return message(L"Open from an Archive", w, true);
+        if (const std::wstring w = next.open(other); !w.empty()) return message(pfe::tr(L"Open from an Archive"), w, true);
         std::swap(archive.bytes, next.bytes), std::swap(archive.mpq, next.mpq), std::swap(archive.maps, next.maps);
         path = other;
         find.setText({});
@@ -143,11 +144,11 @@ void showOpenFromArchive() {
     const std::string& entry = archive.maps[size_t(rows[size_t(row)])];
     size_t len = 0;
     uint8_t* payload = pf_mpq_read(archive.mpq, entry.c_str(), &len);
-    if (!payload) return app().status(format(L"Could not read %ls from the archive.", widen(entry).c_str()), 2);
+    if (!payload) return app().status(format(pfe::tr(L"Could not read %ls from the archive"), widen(entry).c_str()), 2);
     const std::vector<uint8_t> bytes(payload, payload + len);
     pf_buffer_free(payload);
     // The name inside the archive, not a path: there is no file on disk, so Save asks where.
-    if (app().openBytes(bytes, nameOf(entry))) app().status(format(L"Opened %ls from the archive.", widen(nameOf(entry)).c_str()));
+    if (app().openBytes(bytes, nameOf(entry))) app().status(format(pfe::tr(L"Opened %ls from the archive"), widen(nameOf(entry)).c_str()));
 }
 
 }  // namespace pfapp

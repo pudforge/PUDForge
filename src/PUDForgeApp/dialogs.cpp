@@ -3,12 +3,14 @@
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "check_box.h"
 #include "label.h"
 #include "res/ui_icons.h"
 #include "main_window.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -107,8 +109,32 @@ int ask(const std::wstring& title, const std::wstring& text, std::vector<kit::Di
     return d.run(*app().main, title, {iconW + w + kit::px(32), h + kit::px(16 + 24 + 28 + 16)});
 }
 
+int askWithCheck(const std::wstring& title, const std::wstring& text, std::vector<kit::DialogButton> buttons, const std::wstring& check,
+                 bool& checked, MsgIcon icon) {
+    if (!app().main || !app().host) return buttons.empty() ? kit::kDialogClosed : buttons.front().result;
+    if (icon == MsgIcon::Automatic) icon = buttons.size() > 1 ? MsgIcon::Question : MsgIcon::Info;
+    MessageContent content(text, icon);
+    kit::CheckBox box(check, checked);
+    const int w = kit::px(420), iconW = content.hasIcon() ? kit::px(MessageContent::kIconW + MessageContent::kIconGap) : 0;
+    const draw::Point ts = textSize(text, w);
+    const int h = std::max(ts.y, content.hasIcon() ? kit::px(MessageContent::kIconW) : 0);
+    content.textH = ts.y;
+    const int boxH = kit::px(28);
+    // The check under the text, in line with it (past the icon).
+    draw::View pane;
+    pane.add(content, {0, 0, iconW + ts.x, h});
+    pane.add(box, {iconW, h + kit::px(12), iconW + ts.x, h + kit::px(12) + boxH});
+    pane.setSize(iconW + ts.x, h + kit::px(12) + boxH);
+    kit::Dialog d;
+    d.setContent(pane);
+    d.setButtons(std::move(buttons));
+    const int r = d.run(*app().main, title, {iconW + w + kit::px(32), h + kit::px(12) + boxH + kit::px(16 + 24 + 28 + 16)});
+    checked = box.on();
+    return r;
+}
+
 void message(const std::wstring& title, const std::wstring& text, bool error) {
-    ask(title, text, {{L"OK", 1, true, true}}, error ? MsgIcon::Error : MsgIcon::Info);
+    ask(title, text, {{pfe::tr(L"OK"), 1, true, true}}, error ? MsgIcon::Error : MsgIcon::Info);
 }
 
 std::string openFileDialog(const std::vector<FileFilter>& filters, const std::string& folder) {

@@ -9,11 +9,13 @@
 
 #include "app.h"
 #include "canvas_imgui.h"
+#include "native_shell.h"
 #include "panel.h"
 #include "tab_strip.h"
 #include "res/ui_icons.h"
 #include "text_field.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -52,6 +54,7 @@ public:
     static constexpr int kBelow = 21;  // the tip's top below the pointer's hot spot (the arrow's height)
 
     void moved(draw::View& root, draw::Point pt, std::wstring t) {
+        t = keysText(t);  // (macOS: the Mac key symbols)
         if (&root != owner_) hide(), cancel(), text_.clear(), popped_ = false, owner_ = &root;
         at_ = pt;
         if (t == text_) return;
@@ -149,7 +152,7 @@ std::wstring feedbackNameAt(draw::View& root, draw::Point at, const std::wstring
     const draw::Point ro = root.origin();
     for (draw::View* v = root.viewAt(at, local); v; v = v->parent()) {  // (past `root`: the panel it is in)
         // (a tab's tip is the map's path: a public issue must not quote the user's folders)
-        if (dynamic_cast<kit::TabStrip*>(v)) return L"the map tabs";
+        if (dynamic_cast<kit::TabStrip*>(v)) return pfe::tr(L"the map tabs");
         const draw::Point o = v->origin();
         if (std::wstring t = feedbackShort(v->feedbackName({at.x + ro.x - o.x, at.y + ro.y - o.y})); !t.empty()) return t;
         if (auto* p = dynamic_cast<Panel*>(v)) return L"the " + p->name() + L" panel";
@@ -160,7 +163,7 @@ std::wstring feedbackNameAt(draw::View& root, draw::Point at, const std::wstring
 void contextMenu(draw::View& from, draw::Point at, std::vector<kit::MenuItem> items, const std::wstring& on) {
     if (!items.empty() && !items.back().separator) items.push_back({}), items.back().separator = true;
     kit::MenuItem fb;
-    fb.label = L"Report Feedback on " + (on.empty() ? std::wstring(L"PUDForge") : on) + L"...";
+    fb.label = pfe::tr(L"Report Feedback on ") + (on.empty() ? std::wstring(L"PUDForge") : on) + L"...";
     fb.icon = int(UiIcon::Feedback);
     const std::wstring about = on;
     fb.run = [about] { app().later([about] { reportFeedback(about); }); };

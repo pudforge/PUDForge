@@ -2,8 +2,10 @@
 // of start locations before a save.
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <memory>
+#include <thread>
 
 #include "app_commands.h"
 #include "check_box.h"
@@ -18,9 +20,12 @@
 #include "link.h"
 #include "list_view.h"
 #include "render_cli.h"
+#include "sdl_host.h"
 #include "text.h"
 #include "text_field.h"
+#include "ui_text.h"
 #include "unit_icons.h"
+#include "work_pill.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -52,14 +57,14 @@ void showConvertUnits() {
     from.searchable = to.searchable = true;
     // Off by default: the whole map is what this tool is for, and a scope that silently followed a selection made
     // somewhere else is how you convert three units and wonder where the rest went.
-    kit::CheckBox selectedOnly(L"Only the selected units", false);
+    kit::CheckBox selectedOnly(pfe::tr(L"Only the selected units"), false);
     selectedOnly.setEnabled(ed.HasSelection());
     kit::Label note;
     note.setWrap(true);
     note.setTone(kit::LabelTone::Dim);
     kit::Form form;
     form.setLabelWidth(90);
-    form.addRow(L"Turn every", from);
+    form.addRow(pfe::tr(L"Turn every"), from);
     form.addRow(L"into", to);
     form.addRow(L"", selectedOnly);
 
@@ -91,17 +96,17 @@ void showConvertUnits() {
         note.setFrame({0, fh + kit::px(4), p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{L"Convert", 1, true}, {L"Cancel", 0, false, true}});
+    d.setButtons({{pfe::tr(L"Convert"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     refresh();
     if (runDialog(d, L"Convert Units", w, fh + kit::px(44)) != 1) return;
     const int f = ids[size_t(from.value())], t = ids[size_t(to.value())];
     const Editor::BulkResult r = ed.ReplaceUnitType(f, t, selectedOnly.on());
     const char* name = pf_unit_name(f);
     if (r.changed > 0) {
-        app().status(format(L"Converted %d %ls; %d could not stand there.", r.changed, name ? widen(name).c_str() : L"", r.skipped));
+        app().status(format(pfe::tr(L"Converted %d %ls; %d could not stand there"), r.changed, name ? widen(name).c_str() : L"", r.skipped));
         app().mapEdited();
     } else {
-        app().status(L"Nothing converted.", 1);
+        app().status(pfe::tr(L"Nothing converted"), 1);
     }
 }
 
@@ -124,7 +129,7 @@ std::wstring aiText(int (*fn)(const pf_ai_scripts*, int, char*, int), const pf_a
 void showAiScripts(int start) {
     pf_ai_scripts* scripts = app().data.openAiScripts();
     if (!scripts) {
-        message(L"AI Scripts", L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first.");
+        message(pfe::tr(L"AI Scripts"), pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first."));
         return;
     }
     const int count = pf_ai_scripts_count(scripts);
@@ -167,7 +172,7 @@ void showAiScripts(int start) {
     kit::Dialog d;
     d.setContent(pane);
     d.setResizable(true);
-    d.setButtons({{L"Close", 0, true, true}});
+    d.setButtons({{pfe::tr(L"Close"), 0, true, true}});
     runDialog(d, L"AI Scripts", kit::px(820), kit::px(500));
     pf_ai_scripts_free(scripts);
 }
@@ -176,12 +181,35 @@ namespace {
 
 // ------------------------------------------------------------------ export to a PNG
 
+// An export on its thread (showExportPng).
+struct Export {
+    std::atomic<bool> done{false}, stop{false};
+    bool ok = false;
+    int w = 0, h = 0;
+    std::string error;
+};
+
+void exportDone(const Export& job, const std::string& path) {
+    if (job.stop) return app().status(pfe::tr(L"Stopped the export"));
+    if (!job.ok) return app().status(pfe::tr(L"Could not write the image"), 2);
+    app().status(format(pfe::tr(L"Wrote %ls, %d x %d pixels"), widen(path).c_str(), job.w, job.h));
+}
+
+void pollExport(std::shared_ptr<Export> job, int pill, std::string path) {
+    if (!job->done) {
+        if (app().host) app().host->timer(100, [job, pill, path] { pollExport(job, pill, path); });
+        return;
+    }
+    endWork(pill);
+    exportDone(*job, path);
+}
+
 void showExportPng() {
     Document* doc = app().doc();
     if (!doc) return;
     const pf_map* map = doc->map;
     const pfwin::TileRect sel = doc->ed->terrain_selection();
-    kit::CheckBox units(L"Units", true), grid(L"Tile grid", false), onlySel(L"Only the terrain rectangle", false);
+    kit::CheckBox units(pfe::tr(L"Units"), true), grid(pfe::tr(L"Tile grid"), false), onlySel(pfe::tr(L"Only the terrain rectangle"), false);
     // Only offered when there is one to offer.
     onlySel.setEnabled(!sel.empty());
     std::vector<kit::DropdownItem> scales;
@@ -206,39 +234,61 @@ void showExportPng() {
     form.addRow(L"", units);
     form.addRow(L"", grid);
     form.addRow(L"", onlySel);
-    form.addRow(L"Scale", scale);
+    form.addRow(pfe::tr(L"Scale"), scale);
     form.addRow(L"", size);
     const int w = kit::px(340);
     form.setFrame({0, 0, w, 0});
     kit::Dialog d;
     d.setContent(form);
-    d.setButtons({{L"Export...", 1, true}, {L"Cancel", 0, false, true}});
+    d.setButtons({{pfe::tr(L"Export..."), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (runDialog(d, L"Export the Map to a PNG", w, form.contentHeight()) != 1) return;
 
     const pfwin::TileRect r = region();
+    const std::string stem = doc->name.substr(0, doc->name.find_last_of('.'));
+    std::string path = saveFileDialog((stem.empty() ? std::string("map") : stem) + ".png", {{"PNG images (*.png)", "png;PNG"}, {"All files", "*"}});
+    if (path.empty()) return;
+    if (path.find('.', path.find_last_of("\\/") + 1) == std::string::npos) path += ".png";
+    // The picture is made on a thread from a copy of the map and units of its own, so the map can be edited (or
+    // closed) meanwhile; a progress pill shows it, and its Stop drops the picture (UX-44).
+    size_t savedLen = 0;
+    pf_status st = PF_OK;
+    uint8_t* saved = pf_map_save(map, &savedLen, &st);
+    pf_map* copy = saved ? pf_map_open(saved, savedLen, &st) : nullptr;
+    if (saved) pf_buffer_free(saved);
+    if (!copy) return app().status(pfe::tr(L"Could not write the image"), 2);
+    auto job = std::make_shared<Export>();
     // The picture `PUDForge --render` draws too (render_cli.h): every unit facing the same way, so two exports of one
     // map can be compared, scaled by whole pixels.
     pfe::MapImage what;
     what.x0 = r.x, what.y0 = r.y, what.cols = r.w, what.rows = r.h;
     what.scale = scale.value() + 1;
     what.art = app().art();
-    what.sprites = units.on() ? doc->sprites : nullptr;
+    pf_sprite_set* sprites = nullptr;
+    if (units.on() && what.art && (sprites = pf_sprite_set_create())) app().data.addMissingSprites(copy, sprites);
+    what.sprites = sprites;
     what.grid = grid.on();
-    std::vector<uint32_t> px;
-    int ow = 0, oh = 0;
-    if (!pfe::composeMapImage(map, what, px, ow, oh)) return app().status(L"Could not write the image.", 2);
-    const std::string stem = doc->name.substr(0, doc->name.find_last_of('.'));
-    std::string path = saveFileDialog((stem.empty() ? std::string("map") : stem) + ".png", {{"PNG images (*.png)", "png;PNG"}, {"All files", "*"}});
-    if (path.empty()) return;
-    if (path.find('.', path.find_last_of("\\/") + 1) == std::string::npos) path += ".png";
-    size_t len = 0;
-    uint8_t* png = pf_png_encode(px.data(), ow, oh, &len);
-    std::string error;
-    const bool ok = png && pfe::writeFile(pathOf(path), std::string_view(reinterpret_cast<const char*>(png), len), error);
-    if (png) pf_buffer_free(png);
-    if (!ok) return app().status(L"Could not write the image.", 2);
-    app().status(format(L"Wrote %ls, %d x %d pixels.", widen(path).c_str(), ow, oh));
-    app().log(format(L"Exported %ls", widen(path).c_str()));
+    auto work = [job, copy, sprites, what, path] {
+        std::vector<uint32_t> px;
+        int ow = 0, oh = 0;
+        if (pfe::composeMapImage(copy, what, px, ow, oh) && !job->stop) {
+            size_t len = 0;
+            uint8_t* png = pf_png_encode(px.data(), ow, oh, &len);
+            job->ok = png && !job->stop && pfe::writeFile(pathOf(path), std::string_view(reinterpret_cast<const char*>(png), len), job->error);
+            if (png) pf_buffer_free(png);
+        }
+        job->w = ow, job->h = oh;
+        pf_map_free(copy);
+        if (sprites) pf_sprite_set_free(sprites);
+        job->done = true;
+    };
+    // A snapshot or a test has no loop to hear back on: it waits.
+    if (!app().host || app().settingsOff) {
+        work();
+        return exportDone(*job, path);
+    }
+    const int pill = beginWork(pfe::tr(L"Exporting the map to a PNG"), [job] { job->stop = true; });
+    std::thread(work).detach();
+    pollExport(job, pill, path);
 }
 
 // ------------------------------------------------------------------ select Warcraft II data
@@ -256,7 +306,7 @@ void gameDataChanged() {
         app().main->editorChanged();
         app().main->menusChanged();
     }
-    app().status(L"Warcraft II data: " + widen(app().data.folder()));
+    app().status(pfe::tr(L"Warcraft II data: ") + widen(app().data.folder()));
     app().log(L"Warcraft II data: " + widen(app().data.folder()));
 }
 
@@ -278,25 +328,25 @@ bool chooseGameData(bool required) {
     const std::string current = app().data.folder();
     if (!current.empty() && std::none_of(found.begin(), found.end(), [&](const GameInstall& g) { return key(g.path) == key(current); }))
         found.insert(found.begin(), {"In use", current});
-    kit::Label head(found.empty() && required ? L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you "
-                                                L"already own. None was found here: use Browse to point at the folder the game is in."
-                    : required ? L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you already "
-                                 L"own. Choose which one to use."
-                    : found.empty() ? L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. None was "
-                                    L"found here: use Browse to point at one."
-                                  : L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. Choose "
-                                    L"which one to use.");
+    kit::Label head(found.empty() && required ? pfe::tr(L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you "
+                                                L"already own. None was found here: use Browse to point at the folder the game is in.")
+                    : required ? pfe::tr(L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you already "
+                                 L"own. Choose which one to use.")
+                    : found.empty() ? pfe::tr(L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. None was "
+                                    L"found here: use Browse to point at one.")
+                                  : pfe::tr(L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. Choose "
+                                    L"which one to use."));
     head.setWrap(true);
-    kit::Label note(required ? L"PUDForge needs Warcraft II: War2Combat, Warcraft II Battle.net Edition or Warcraft II Remastered. Quit "
-                               L"closes PUDForge."
-                             : L"Choosing an installation reloads the artwork straight away. Closing this keeps the one already in use.",
+    kit::Label note(required ? pfe::tr(L"PUDForge needs Warcraft II: War2Combat, Warcraft II Battle.net Edition or Warcraft II Remastered. Quit "
+                               L"closes PUDForge.")
+                             : pfe::tr(L"Choosing an installation reloads the artwork straight away. Closing this keeps the one already in use."),
                     kit::LabelTone::Dim);
     note.setWrap(true);
-    kit::Link guide(L"How to set up PUDForge (User Guide)", [] { app().run("help.guide"); });
+    kit::Link guide(pfe::tr(L"How to set up PUDForge (User Guide)"), [] { app().run("help.guide"); });
     kit::ListView list;
-    list.setColumns({{L"Installation", 190}, {L"Folder", 0}});
+    list.setColumns({{pfe::tr(L"Installation"), 190}, {pfe::tr(L"Folder"), 0}});
     list.cell = [&](int i, size_t k) { return widen(k == 0 ? found[size_t(i)].label : found[size_t(i)].path); };
-    list.setEmptyHint(L"No installation found");
+    list.setEmptyHint(pfe::tr(L"None"));
     list.setCount(int(found.size()));
     // On the folder in use, so that OK confirms the current choice rather than switching to whichever is listed first.
     for (int i = 0; i < int(found.size()); ++i)
@@ -318,13 +368,13 @@ bool chooseGameData(bool required) {
         guide.setFrame({0, p.height() - lh, p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{L"Browse...", kBrowse, false, false, true, 0, true}, {L"OK", kOk, true}, {required ? L"Quit" : L"Cancel", kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Browse..."), kBrowse, false, false, true, 0, true}, {pfe::tr(L"OK"), kOk, true}, {required ? pfe::tr(L"Quit") : pfe::tr(L"Cancel"), kCancel, false, true}});
     d.setEnabledFor(kOk, !found.empty());
     d.stepped = [&](int) {
         const std::string folder = pickFolder(current);
         if (folder.empty()) return;
         const std::string data = findDataIn(folder);
-        if (data.empty()) return message(L"Select Warcraft II Data", L"No Warcraft II data in that folder. Point at the folder the game is installed in.", true);
+        if (data.empty()) return message(pfe::tr(L"Select Warcraft II Data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
         found.push_back({"Chosen", data});
         list.setCount(int(found.size()));
         list.selectOnly(int(found.size()) - 1);
@@ -341,7 +391,7 @@ bool chooseGameData(bool required) {
         return true;
     }
     if (!app().data.adoptTree(chosen)) {
-        message(L"Select Warcraft II Data", L"No Warcraft II data in that folder. Point at the folder the game is installed in.", true);
+        message(pfe::tr(L"Select Warcraft II Data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
         return chooseGameData(required);
     }
     app().setText("Game/Path", chosen);
@@ -372,26 +422,33 @@ MoreCommands registerTools(addToolsCommands);
 // a campaign map really can have one start location.
 bool showGameSetup(bool required) { return chooseGameData(required); }
 
-void offerStartLocations(Document& d) {
+bool offerStartLocations(Document& d) {
     const int units = pf_map_unit_count(d.map);
     int starts = 0;
     for (int i = 0; i < units; ++i) {
         pf_unit u{};
         if (pf_map_unit(d.map, i, &u) == PF_OK && pf_unit_in_group(u.type, PF_GROUP_START_LOCATIONS)) ++starts;
     }
-    if (units == 0 || starts >= 2) return;
-    if (ask(L"Start Locations",
-            format(L"This map has %d units but only %d start locations, so the game cannot start a match on it.\n\nPlace the missing "
-                   L"start locations before saving?",
-                   units, starts),
-            {{L"&Place Them", 1, true}, {L"Save &As It Is", 0, false, true}}) != 1)
-        return;
+    if (units == 0 || starts >= 2 || app().number("Save/AskStartLocations", 1) == 0) return true;
+    enum { kCancel = 0, kPlace = 1, kAnyway = 2 };
+    bool quiet = false;
+    const int r = askWithCheck(pfe::tr(L"Start Locations"),
+                               format(pfe::tr(L"This map has %d units but only %d start locations, so the game cannot start a match on it.\n\n"
+                                              L"Place the missing start locations before saving?"),
+                                      units, starts),
+                               {{pfe::tr(L"&Place Them"), kPlace, true}, {pfe::tr(L"Save &Anyway"), kAnyway}, {pfe::tr(L"Cancel"), kCancel, false, true}},
+                               pfe::tr(L"Do not ask again"), quiet, MsgIcon::Warning);
+    if (r == kCancel || r == ui::kit::kDialogClosed) return false;
+    // (a Cancel keeps asking: only an answer is remembered; Options > General asks again)
+    if (quiet) app().setNumber("Save/AskStartLocations", 0);
+    if (r != kPlace) return true;
     pf_map_checkpoint(d.map), pf_map_set_step_name(d.map, "Place Start Locations");
     const int placed = pf_map_place_start_locations(d.map, PF_MIRROR_NONE);
     // An operation that did nothing must not take an undo step.
     if (placed <= 0) pf_map_undo(d.map);
-    app().status(placed == 1 ? L"1 start location placed." : format(L"%d start locations placed.", std::max(0, placed)));
+    app().status(placed == 1 ? pfe::tr(L"Placed 1 start location") : format(pfe::tr(L"Placed %d start locations"), std::max(0, placed)));
     app().mapEdited();
+    return true;
 }
 
 }  // namespace pfapp

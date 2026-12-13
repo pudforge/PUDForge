@@ -118,8 +118,13 @@ struct Command {
     std::function<void()> run;
     std::function<bool()> enabled;  // empty: always
     std::function<bool()> checked;  // empty: never checked (no mark)
+    // Why it cannot run now, as a sentence that says what to do ("Select units first"); asked only while it cannot
+    // run (StarDraft's UX-41, SHL-22). Empty or an empty text: the reason is clear without one.
+    std::function<std::string()> whyNot;
 
     bool canRun() const { return run && (!enabled || enabled()); }
+    // The reason while it cannot run; empty while it can, or when it has none.
+    std::string reason() const { return canRun() || !whyNot ? std::string() : whyNot(); }
     bool isChecked() const { return checked && checked(); }
 };
 
@@ -137,5 +142,23 @@ public:
 private:
     std::vector<Command> commands_;
 };
+
+// The default two-key shortcuts (StarDraft's SHL-32): every command in a menu with no default key of its own gets
+// "<first>, <letter or digit>", the first key by the top menu it is in (`firsts`: "View" -> "Ctrl+K"; a menu with no
+// entry gets none). The second key is the label's access key if it is free, else a letter of its words' starts, else
+// any letter of the label, else any free letter or digit; when a first key has no second key left, the next first key
+// in `firsts` that has one is used. A first key that is a single key anywhere, a fixed key, or a key already given is
+// never used, so the result has no clash (Keymap::clashes). `keys` is in the command table's order and gets the new
+// defaults; `menuOf` and `labelOf` give a command's menu and label by id (empty: not in a menu).
+struct ChordFirst {
+    std::string menu;   // a top menu: "View"
+    std::string first;  // "Ctrl+K"
+};
+void addChordDefaults(std::vector<KeyCommand>& keys, const Commands& commands, const std::vector<ChordFirst>& firsts,
+                      const std::vector<FixedKey>& fixed = {});
+
+// The shared list picker's search (StarDraft's views_list_pick.inc): `text` matches when it holds every word of
+// `query`, in any order and case (ASCII folding; an empty query matches everything).
+bool matchesWords(const std::wstring& text, const std::wstring& query);
 
 }  // namespace pfe

@@ -89,10 +89,19 @@ jobs:
           cp -r packaging/linux/icons pack/PUDForge/icons
           tar -C pack -czf PUDForge-linux-x86_64.tar.gz PUDForge
 
+      # The release's AppImage script (packaging/linux/appimage.sh), tried on every preview so master finds it working.
+      # Not a reason to hold a preview back: the tar is the preview's download.
+      - name: AppImage
+        continue-on-error: true
+        run: bash packaging/linux/appimage.sh pack/PUDForge PUDForge-x86_64.AppImage
+
       - uses: actions/upload-artifact@v7
         with:
           name: pack-linux
-          path: PUDForge-linux-x86_64.tar.gz
+          path: |
+            PUDForge-linux-x86_64.tar.gz
+            PUDForge-x86_64.AppImage
+          if-no-files-found: error
           retention-days: 7
 
       - uses: actions/upload-artifact@v7
@@ -136,13 +145,10 @@ jobs:
           build/PUDForge.app/Contents/MacOS/PUDForge --snapshot snapshot-macos.png 2>&1 | tee snap.txt
           ! grep -q "no icon atlases" snap.txt
 
-      # Not signed with a Developer ID: signed ad hoc, so the bundle is whole (the linker signs only the program, and
-      # the resources are copied in after it). ditto keeps the modes and the signature that a plain zip would lose.
+      # The release's script (packaging/macos/mac_dist.sh) without the Apple secrets: signed ad hoc, so the bundle is
+      # whole (the linker signs only the program, and the resources are copied in after it), and zipped by ditto.
       - name: Package
-        run: |
-          codesign --force --deep --sign - build/PUDForge.app
-          codesign --verify --strict --deep --verbose=2 build/PUDForge.app
-          ditto -c -k --keepParent build/PUDForge.app PUDForge-macos-arm64.zip
+        run: bash packaging/macos/mac_dist.sh build/PUDForge.app PUDForge-macos-arm64.zip
 
       - uses: actions/upload-artifact@v7
         with:
@@ -182,10 +188,11 @@ jobs:
           mv PUDForge-windows.zip "PUDForge-$tag-windows.zip"
           mv PUDForge-linux-x86_64.tar.gz "PUDForge-$tag-linux-x86_64.tar.gz"
           mv PUDForge-macos-arm64.zip "PUDForge-$tag-macos-arm64.zip"
+          if [ -f PUDForge-x86_64.AppImage ]; then mv PUDForge-x86_64.AppImage "PUDForge-$tag-x86_64.AppImage"; fi
           {
             echo "Preview of the SDL3 rewrite, from \`next\` at ${{ github.sha }}. Not signed: Windows may warn, and on"
             echo "macOS open the app the first time with right-click, Open (or run \`xattr -dr com.apple.quarantine PUDForge.app\`)."
-            echo "On Linux, unpack the tar and run \`PUDForge/PUDForge\`."
+            echo "On Linux, run the AppImage (make it executable first), or unpack the tar and run \`PUDForge/PUDForge\`."
             echo
             echo "What is done and what is not: docs/REWRITE.md. Tell us what you think: open an issue or post on Discord."
             echo

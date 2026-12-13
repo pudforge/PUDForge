@@ -23,6 +23,9 @@ bool playGameSound(const std::string& path, float gain, float pitch = 1, int fro
 void playSamples(const std::vector<float>& mono, int rate, float gain);
 // The archive path of what `type` is heard doing (kind: pf_sound_kind), one of its lines at random; empty: nothing.
 std::string unitSoundPath(int type, int kind);
+// The volume of every sound, 0 to 1 (the setting Sound/Volume, 0 to 100 %; Options > Sounds).
+float soundVolume();
+void setSoundVolume(int percent);
 // Snapshots and tests play nothing.
 void setSoundsSilent(bool silent);
 bool soundsSilent();

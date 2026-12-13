@@ -6,12 +6,15 @@
 #include <cstdlib>
 
 #include "app_commands.h"
+#include "diagnostics.h"
 #include "display_card.h"
 #include "key_hints.h"
+#include "native_shell.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
 #include "tips.h"
+#include "ui_text.h"
 #include "ui_icons.h"
 #include "updates.h"
 
@@ -78,6 +81,22 @@ private:
 
 // ------------------------------------------------------------------ a group of tabbed panels
 
+// Only the panel with the focus shows the accent (StarDraft's SHL-102): a panel without it paints itself and its
+// children with the theme's mutedAccent, from its paint to its paintOver (which kit::View pairs).
+class MutedAccent {
+public:
+    void begin(const draw::View& panel) {
+        kit::Theme& t = kit::theme();
+        saved_ = t.accent;
+        const draw::View* f = app().host ? app().host->focusedView(panel) : nullptr;
+        if (!(f && (f == &panel || panel.isAncestorOf(*f)))) t.accent = t.mutedAccent;
+    }
+    void end() { kit::theme().accent = saved_; }
+
+private:
+    draw::Color saved_{};
+};
+
 class DockGroupView : public draw::View {
 public:
     DockGroupView(MainWindow& w, pfe::DockSide side, int index) : win_(w), side_(side), index_(index) {}
@@ -106,6 +125,7 @@ public:
     Rect headerRect() const { return {0, 0, width(), kit::px(kHeaderH)}; }
 
     void paint(draw::Canvas& c) override {
+        muted_.begin(*this);
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         const int hh = kit::px(kHeaderH);
@@ -136,6 +156,7 @@ public:
         menuBox_ = {width() - kit::px(26), kit::px(3), width() - kit::px(4), hh - kit::px(3)};
         c.icon(menuBox_, int(UiIcon::Dropdown), hot_ == -2 ? t.text : t.dim, kit::px(16));
     }
+    void paintOver(draw::Canvas&) override { muted_.end(); }
 
     int tabAt(draw::Point p) const {
         for (size_t i = 0; i < tabs_.size(); ++i)
@@ -216,6 +237,7 @@ public:
     }
 
 private:
+    MutedAccent muted_;
     MainWindow& win_;
     pfe::DockSide side_;
     int index_;
@@ -273,6 +295,7 @@ public:
     }
 
     void paint(draw::Canvas& c) override {
+        muted_.begin(*this);
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         const int sh = stripH();
@@ -316,7 +339,10 @@ public:
         c.text({inset, 0, std::max(inset, width() - inset), sh - 1}, panel_.name(), t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
     }
     // A line round the window: it has no frame of the system's.
-    void paintOver(draw::Canvas& c) override { c.frame({0, 0, width(), height()}, kit::theme().border); }
+    void paintOver(draw::Canvas& c) override {
+        muted_.end();
+        c.frame({0, 0, width(), height()}, kit::theme().border);
+    }
 
     bool mouse(const draw::MouseEvent& e) override {
         if (dragging_) {
@@ -391,6 +417,7 @@ private:
         return win_.screenToLocal();
     }
 
+    MutedAccent muted_;
     MainWindow& win_;
     Panel& panel_;
     int hot_ = 0;  // 1 close, 2 duplicate, 3 collapse
@@ -421,17 +448,133 @@ SDL_HitTestResult floatHitTest(SDL_Window* win, const SDL_Point* p, void* data) 
 
 // ------------------------------------------------------------------ the tool bar
 
+// The modes as one segmented control (StarDraft's VIEW-1, SHL-58, views_modebar.inc): the segments side by side in a
+// box rounded only at its ends, the chosen mode in the selection's color; each its icon and its name, the icons alone
+// when the names do not fit. A click picks on the release while the mouse is still on the segment, as a button.
+class ModeStrip : public draw::View {
+public:
+    struct Seg {
+        const char* command;
+        UiIcon icon;
+        const wchar_t* name;
+    };
+    static constexpr int kCount = 3;
+    static const Seg& seg(int k) {
+        static const Seg kSegs[kCount] = {{"mode.terrain", UiIcon::Terrain, L"Terrain"}, {"mode.units", UiIcon::Units, L"Units"},
+                                          {"mode.movement", UiIcon::Movement, L"Movement"}};
+        return kSegs[k];
+    }
+    // The width with the names, and with the icons alone (at the display scale).
+    static int namedWidth() { return kCount * kit::px(102); }
+    static int iconWidth() { return kCount * kit::px(34); }
+
+    int segmentAt(draw::Point p) const {
+        if (p.x < 0 || p.y < 0 || p.x >= width() || p.y >= height() || width() < kCount) return -1;
+        return std::min(p.x / (width() / kCount), kCount - 1);
+    }
+    Rect segmentRect(int k) const {
+        const int bw = width() / kCount;
+        return {k * bw, 0, k + 1 == kCount ? width() : (k + 1) * bw, height()};
+    }
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        c.fill({0, 0, width(), height()}, t.bg);
+        const int is = kit::px(16), gap = kit::px(5), over = kit::px(8);
+        const bool names = width() >= namedWidth();
+        for (int k = 0; k < kCount; ++k) {
+            const pfe::Command* cmd = app().commands.find(seg(k).command);
+            const bool active = cmd && cmd->isChecked(), can = cmd && cmd->canRun();
+            const bool down = held_ == k && inside_, hot = hot_ == k && can;
+            const Rect r = segmentRect(k);
+            c.pushClip(r);
+            Rect box = r;
+            if (k > 0) box.left -= over;
+            if (k + 1 < kCount) box.right += over;
+            c.roundBox(box, active ? t.sel : down ? t.ctlDown : hot ? t.ctlHot : t.ctl, active ? t.accentLine : t.border, float(kit::px(kit::kRadius)));
+            if (k + 1 < kCount) c.fill({r.right - 1, r.top + 1, r.right, r.bottom - 1}, t.border);
+            const draw::Color col = !can ? t.faint : active ? t.accent : t.text;
+            const int nameW = names ? c.measure(seg(k).name) : 0;
+            const int x0 = names ? r.left + (r.width() - (is + gap + nameW)) / 2 : r.left + (r.width() - is) / 2;
+            c.icon({x0, r.top, x0 + is, r.bottom}, int(seg(k).icon), col, is);
+            if (names) c.text({x0 + is + gap, r.top, r.right, r.bottom}, seg(k).name, col, draw::kMiddle);
+            c.popClip();
+        }
+    }
+    bool mouse(const draw::MouseEvent& e) override {
+        switch (e.kind) {
+        case draw::MouseKind::Move: {
+            const int k = segmentAt(e.pt);
+            if (held_ >= 0) {
+                if ((k == held_) != inside_) inside_ = !inside_, invalidate();
+            } else if (k != hot_) {
+                hot_ = k, invalidate();
+            }
+            return true;
+        }
+        case draw::MouseKind::Leave:
+            if (hot_ >= 0) hot_ = -1, invalidate();
+            return false;
+        case draw::MouseKind::Down:
+        case draw::MouseKind::DoubleClick:
+            if (e.button != 0) return false;
+            held_ = segmentAt(e.pt);
+            if (held_ < 0) return false;
+            inside_ = true;
+            if (draw::Host* h = host()) h->capture(*this, true);
+            invalidate();
+            return true;
+        case draw::MouseKind::Up: {
+            if (e.button != 0 || held_ < 0) return false;
+            const int k = std::exchange(held_, -1);
+            const bool pick = segmentAt(e.pt) == k;
+            inside_ = false;
+            if (draw::Host* h = host()) h->capture(*this, false);
+            invalidate();
+            if (pick) {
+                const std::string id = seg(k).command;
+                const pfe::Command* cmd = app().commands.find(id);
+                if (cmd && !cmd->canRun()) app().refused(id);
+                else app().run(id);
+            }
+            return true;
+        }
+        default: return false;
+        }
+    }
+    void captureLost() override {
+        held_ = -1, inside_ = false;
+        invalidate();
+    }
+    std::wstring tip(draw::Point p) override {
+        const int k = segmentAt(p);
+        return k < 0 ? std::wstring() : commandTip(seg(k).command);
+    }
+    draw::Cursor cursor(draw::Point) override { return draw::Cursor::Hand; }
+
+private:
+    int held_ = -1, hot_ = -1;
+    bool inside_ = false;
+};
+
 class Toolbar : public draw::View {
 public:
     struct Entry {
         const char* command;
         UiIcon icon;
     };
+    // The modes' strip's place in the entries.
+    static bool isModes(const char* id) { return id && std::string(id) == "#modes"; }
+    // The paste's turn buttons: after the modes only while something is on the cursor to place (SHL-58).
+    static bool pasteButton(const char* id) {
+        return id && (std::string(id) == "edit.rotateClip" || std::string(id) == "edit.flipClip" || std::string(id) == "edit.mirrorClip");
+    }
     Toolbar() {
         static const Entry kEntries[] = {
             {"file.new", UiIcon::New},        {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
             {"edit.undo", UiIcon::Undo},      {"edit.redo", UiIcon::Redo},          {nullptr, UiIcon::Count},
-            {"mode.terrain", UiIcon::Terrain}, {"mode.units", UiIcon::Units},        {"mode.movement", UiIcon::Movement}, {nullptr, UiIcon::Count},
+            {"#modes", UiIcon::Count},
+            {"edit.rotateClip", UiIcon::TurnRight}, {"edit.flipClip", UiIcon::MirrorLeftRight}, {"edit.mirrorClip", UiIcon::MirrorTopBottom},
+            {nullptr, UiIcon::Count},
             {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::SelectTiles},   {"tool.lasso", UiIcon::Lasso},    {"tool.wand", UiIcon::Wand},
             {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::PlaceUnit},
             {"tool.erase", UiIcon::Erase},    {nullptr, UiIcon::Count},
@@ -439,15 +582,17 @@ public:
             {"view.grid", UiIcon::Grid},      {"view.display", UiIcon::Show},       {"view.zoomOut", UiIcon::ZoomOut}, {"view.zoomIn", UiIcon::ZoomIn},
             {"view.fit", UiIcon::Fit},        {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings}, {"tools.generate", UiIcon::Generate},
         };
+        add(modes_, {});
         for (const Entry& e : kEntries) {
             entries_.push_back(e);
-            if (!e.command) {
+            if (!e.command || isModes(e.command)) {
                 buttons_.push_back(nullptr);
                 continue;
             }
             const std::string id = e.command;
             auto b = std::make_unique<kit::IconButton>(kit::IconGlyph::ofIcon(int(e.icon)), kit::IconStyle::Bare, L"", [id] { app().run(id); });
             add(*b, {});
+            if (pasteButton(e.command)) b->setVisible(false);
             buttons_.push_back(std::move(b));
         }
         add(feedback_, {});
@@ -455,10 +600,10 @@ public:
         update_.setVisible(false);
     }
     void refresh() {
-        feedback_.setTip(L"Report Feedback");
+        feedback_.setTip(pfe::tr(L"Report Feedback"));
         // A newer release is known (the quiet check at the start): its notes and Install (StarDraft's SHL-61, SVC-19).
         update_.setVisible(updateAvailable());
-        if (updateAvailable()) update_.setTip(L"PUDForge " + updateVersion() + L" is available: what is new, and install it");
+        if (updateAvailable()) update_.setTip(L"PUDForge " + updateVersion() + pfe::tr(L" is available: what is new, and install it"));
         for (size_t i = 0; i < entries_.size(); ++i) {
             if (!buttons_[i]) continue;
             const pfe::Command* c = app().commands.find(entries_[i].command);
@@ -467,17 +612,44 @@ public:
             buttons_[i]->setEnabled(c->canRun());
             buttons_[i]->setOn(c->isChecked());
         }
+        const bool pasting = app().ed() && app().ed()->pasting() && !(app().main && app().main->startShown());
+        if (pasting != pasting_) pasting_ = pasting, resized();
+        modes_.invalidate();
     }
     void resized() override {
         const int s = kit::px(30), gap = kit::px(2), sep = kit::px(12);
-        int x = kit::px(6);
         const int y = (height() - s) / 2;
+        // The modes have their names when the whole bar fits with them (the turn buttons counted while they show).
+        int fixedW = kit::px(6) + 2 * (s + gap) + kit::px(12);  // (the left edge; Feedback and Update at the right)
+        for (const Entry& e : entries_) {
+            if (!e.command) fixedW += sep;
+            else if (!isModes(e.command) && (!pasteButton(e.command) || pasting_)) fixedW += s + gap;
+        }
+        if (pasting_) fixedW += sep;
+        const bool names = fixedW + ModeStrip::namedWidth() <= width();
+        int x = kit::px(6);
         seps_.clear();
-        for (auto& b : buttons_) {
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            const char* id = entries_[i].command;
+            auto& b = buttons_[i];
+            if (isModes(id)) {
+                const int w = names ? ModeStrip::namedWidth() : ModeStrip::iconWidth();
+                modes_.setFrame({x, y, x + w, y + s});
+                x += w + gap;
+                continue;
+            }
             if (!b) {
                 seps_.push_back(x + sep / 2 - gap);
                 x += sep;
                 continue;
+            }
+            if (pasteButton(id)) {
+                b->setVisible(pasting_);
+                if (!pasting_) continue;
+                if (i > 0 && isModes(entries_[i - 1].command)) {  // a line between the modes and the turns
+                    seps_.push_back(x + sep / 2 - gap);
+                    x += sep;
+                }
             }
             b->setFrame({x, y, x + s, y + s});
             x += s + gap;
@@ -508,6 +680,8 @@ private:
     std::vector<Entry> entries_;
     std::vector<std::unique_ptr<kit::IconButton>> buttons_;
     std::vector<int> seps_;
+    ModeStrip modes_;
+    bool pasting_ = false;
     kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report Feedback",
                               [] { app().later([] { reportFeedback({}); }); }};
     kit::IconButton update_{kit::IconGlyph::ofIcon(int(UiIcon::Update)), kit::IconStyle::Bare, L"", [] { app().later(showReleaseNotes); },
@@ -544,6 +718,7 @@ public:
             if (std::wstring sel = selectionText(); !sel.empty()) cells.push_back(sel);
             cells.push_back(modeToolText());
         }
+        if (std::wstring diag = diagnosticsCell(); !diag.empty()) cells.insert(cells.begin(), diag);  // (Options > Appearance)
         // (16 px in the corner for the window's size grip: SHL-116)
         int right = width() - kit::px(16);
         for (const std::wstring& s : cells) {
@@ -565,7 +740,7 @@ public:
 // ------------------------------------------------------------------ the window
 
 MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::make_unique<StatusBar>()) {
-    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeHistoryPanel, makeLogPanel,
+    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeUnitsListPanel, makeHistoryPanel, makeLogPanel,
                       makeCustomTerrainPanel})
         if (auto p = make()) panels_.push_back(std::move(p));
     add(menuBar_, {});
@@ -574,9 +749,10 @@ MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::m
     add(map_, {});
     add(start_, {});
     add(*status_, {});
+    docTabs_.scrolls = true;  // (many maps: the tabs scroll and the active one comes into view, SHL-44)
     docTabs_.onSelect = [](int i) { app().activate(i); };
     docTabs_.onAdd = [this] { app().later([this] { showStart(true); }); };
-    docTabs_.addTip = L"Start Page: a new map, an open or a recent one";
+    docTabs_.addTip = pfe::tr(L"Start Page: a new map, an open or a recent one");
     docTabs_.addIcon = int(UiIcon::Add);
     docTabs_.onClose = [](int i) { app().later([i] { app().closeDocument(i); }); };
     docTabs_.onMove = [](int from, int to) {
@@ -693,7 +869,7 @@ void MainWindow::duplicatePanel(const std::string& id) {
     applyLayout();
     asItself(*p, [&] { p->documentChanged(); });
     saveLayout();
-    app().status(L"Made " + p->name() + L", a copy of " + p->title() + L" with a pick of its own");
+    app().status(pfe::tr(L"Made ") + p->name() + pfe::tr(L", a copy of ") + p->title() + pfe::tr(L" with a pick of its own"));
 }
 
 void MainWindow::closePanel(const std::string& id) {
@@ -740,20 +916,20 @@ void MainWindow::panelMenu(draw::View& from, draw::Point at, const std::string& 
         items.push_back(std::move(m));
     };
     if (std::find(kCopyable.begin(), kCopyable.end(), pfe::DockLayout::baseOf(id)) != kCopyable.end())
-        add(L"Duplicate " + name, [this, id] { duplicatePanel(id); });
+        add(pfe::tr(L"Duplicate ") + name, [this, id] { duplicatePanel(id); });
     const bool floating = dock_.isFloating(id);
     pfe::DockSide side = pfe::DockSide::Right;
     int g = 0, t = 0;
     const bool docked = dock_.find(id, side, g, t);
-    add(L"Float " + name, [this, id] {
+    add(pfe::tr(L"Float ") + name, [this, id] {
             float sx = 0, sy = 0;
             SDL_GetGlobalMouseState(&sx, &sy);
             floatPanel(id, {int(sx) - 40, int(sy) - 12});
         }, !floating);
-    add(L"Dock Left", [this, id] { dockPanel(id, pfe::DockSide::Left); }, !(docked && side == pfe::DockSide::Left));
-    add(L"Dock Right", [this, id] { dockPanel(id, pfe::DockSide::Right); }, !(docked && side == pfe::DockSide::Right));
+    add(pfe::tr(L"Dock Left"), [this, id] { dockPanel(id, pfe::DockSide::Left); }, !(docked && side == pfe::DockSide::Left));
+    add(pfe::tr(L"Dock Right"), [this, id] { dockPanel(id, pfe::DockSide::Right); }, !(docked && side == pfe::DockSide::Right));
     items.push_back({}), items.back().separator = true;
-    add(L"Close " + name, [this, id] { closePanel(id); });
+    add(pfe::tr(L"Close ") + name, [this, id] { closePanel(id); });
     contextMenu(from, at, std::move(items), L"the " + name + L" panel");
 }
 
@@ -820,7 +996,7 @@ void MainWindow::layout() {
     if (w <= 0 || h <= 0) return;
     if (groups_.empty() && (!dock_.left.groups.empty() || !dock_.right.groups.empty())) rebuildDocks();
     // Map only: the map is the window; the rest waits, hidden, as it was.
-    menuBar_.setVisible(!mapOnly_);
+    menuBar_.setVisible(!mapOnly_ && !nativeMenuBar());  // (macOS: the system's menu bar has the menus)
     for (auto& g : groups_) g->setVisible(!mapOnly_);
     if (mapOnly_) {
         for (auto& s : splitters_) remove(*s);
@@ -837,7 +1013,7 @@ void MainWindow::layout() {
     }
     int y = 0;
     menuBar_.setFrame({0, 0, w, kit::px(kMenuH)});
-    y = kit::px(kMenuH);
+    y = nativeMenuBar() ? 0 : kit::px(kMenuH);
     toolbar_->setVisible(barsShown_);
     if (barsShown_) {
         toolbar_->setFrame({0, y, w, y + kit::px(kToolH)});
@@ -877,8 +1053,16 @@ void MainWindow::layout() {
         const int total = area.height() - sp * (n - 1);
         int gy = area.top;
         int auto_ = 0, fixed = 0;
+        // The minimap alone in a group that was not dragged: as high as the map's shape asks, at most half the column
+        // (SHL-7).
+        auto shaped = [&](int i) {
+            const pfe::DockGroup& g = col.groups[size_t(i)];
+            if (i >= n - 1 || g.height > 0 || g.panels.size() != 1 || g.panels.front() != "minimap") return 0;
+            return std::clamp(kit::px(kHeaderH) + minimapHeightFor(area.width()), kit::px(kHeaderH + 40), std::max(kit::px(kHeaderH + 40), total / 2));
+        };
         for (int i = 0; i < n; ++i) {
             if (col.groups[size_t(i)].height > 0 && i < n - 1) fixed += kit::px(col.groups[size_t(i)].height);
+            else if (const int sh = shaped(i)) fixed += sh;
             else ++auto_;
         }
         const int share = auto_ ? std::max(kit::px(60), (total - fixed) / auto_) : 0;
@@ -887,7 +1071,7 @@ void MainWindow::layout() {
             for (auto& g : groups_)
                 if (g->side() == side && g->index() == i) gv = g.get();
             const pfe::DockGroup& grp = col.groups[size_t(i)];
-            int gh = grp.height > 0 && i < n - 1 ? kit::px(grp.height) : share;
+            int gh = grp.height > 0 && i < n - 1 ? kit::px(grp.height) : shaped(i) ? shaped(i) : share;
             if (i == n - 1) gh = area.bottom - gy;
             gh = std::max(gh, kit::px(kHeaderH + 20));
             if (gv) gv->setFrame({area.left, gy, area.right, std::min(area.bottom, gy + gh)}), gv->place();
@@ -1182,7 +1366,7 @@ void MainWindow::setMapOnly(bool on) {
     mapOnly_ = on;
     layout();
     menusChanged();
-    if (on) app().status(L"Map only. Press F11 or Esc to show the menus and panels again.");
+    if (on) app().status(pfe::tr(L"Map only. Press F11 or Esc to show the menus and panels again."));
 }
 
 void MainWindow::setKeyHintsShown(bool on) {
@@ -1194,6 +1378,7 @@ void MainWindow::setKeyHintsShown(bool on) {
 
 void MainWindow::modifiersChanged() {
     if (keyHints_) status_->invalidate();
+    map_.invalidate();  // (the mark at the pointer: what the key does there)
 }
 
 void MainWindow::saveLayout() {
@@ -1298,6 +1483,7 @@ void MainWindow::statusChanged() { status_->invalidate(); }
 
 void MainWindow::menusChanged() {
     menuBar_.setMenus(buildMenus());
+    nativeMenusChanged();
     start_.refresh();  // (the recent list is a menu and a list of the page)
 }
 
@@ -1355,7 +1541,7 @@ std::optional<pfe::KeyChord> chordOf(const draw::KeyEvent& e) {
 
 bool MainWindow::shortcutFrom(const draw::View& window, const draw::KeyEvent& e) {
     if (!e.down) return false;
-    if (e.key == draw::Key::F10 && !e.mods) {
+    if (e.key == draw::Key::F10 && !e.mods && !nativeMenuBar()) {
         menuBar_.openMenu(0, true);
         return true;
     }
@@ -1376,22 +1562,29 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
     if (pendingChord_) {
         const pfe::KeyChord first = *std::exchange(pendingChord_, std::nullopt);
         for (const pfe::KeyCommand* c : app().keymap.second(first, *chord)) {
-            app().run(c->id);
+            const pfe::Command* cmd = app().commands.find(c->id);
+            if (cmd && !cmd->canRun()) app().refused(c->id);
+            else app().run(c->id);
             return true;
         }
+        if (chord->key != "Esc")
+            app().status(format(pfe::tr(L"No command has %ls, %ls"), widen(pfe::chordText(first)).c_str(), widen(pfe::chordText(*chord)).c_str()), 1);
+        else app().status(L"");
         return true;
     }
     if (app().keymap.isPrefix(*chord)) {
         pendingChord_ = chord;
-        app().status(widen(pfe::chordText(*chord)) + L" was pressed. Waiting for the second key.");
+        app().status(widen(pfe::chordText(*chord)) + pfe::tr(L" was pressed. Waiting for the second key."));
         return true;
     }
+    std::string gray;  // the first command of the key that cannot run now (SHL-22: the key says why)
     for (const pfe::KeyCommand* c : app().keymap.single(*chord)) {
         const pfe::Command* cmd = app().commands.find(c->id);
         if (cmd && cmd->canRun()) {
             app().run(c->id);
             return true;
         }
+        if (cmd && gray.empty()) gray = c->id;
     }
     // A command's own shortcut text when the keymap does not know it (the Zoom submenu's).
     for (const pfe::Command& cmd : app().commands.all()) {
@@ -1400,6 +1593,12 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
             app().run(cmd.id);
             return true;
         }
+    }
+    // A key with Ctrl or Alt, or a function key, is taken here with the reason; a plain key (Esc, Del, a letter) goes
+    // on to the view, which may have a use for it.
+    if (!gray.empty() && (chord->ctrl || chord->alt || (chord->key.size() > 1 && chord->key[0] == 'F'))) {
+        app().refused(gray);
+        return true;
     }
     return false;
 }
@@ -1412,7 +1611,7 @@ bool MainWindow::key(const draw::KeyEvent& e) {
         invalidate();
         return true;
     }
-    if (e.key == draw::Key::F10 && !e.mods) {
+    if (e.key == draw::Key::F10 && !e.mods && !nativeMenuBar()) {
         menuBar_.openMenu(0, true);
         return true;
     }

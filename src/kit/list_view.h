@@ -67,6 +67,10 @@ public:
     const std::vector<Column>& columns() const { return cols_; }
     // The text in the middle of an empty list (dim, wrapped to the width).
     void setEmptyHint(std::wstring t);
+    // The tooltip over the rows (UX-71): `rowTip` for a row when it is set and gives one, else this; empty: none.
+    void setTip(std::wstring t) { tip_ = std::move(t); }
+    std::function<std::wstring(int)> rowTip;
+    std::wstring tip(draw::Point p) override;
     void setMode(SelectMode m);
     SelectMode mode() const { return mode_; }
 
@@ -103,6 +107,7 @@ public:
     bool text(const draw::TextEvent& e) override;
 
 private:
+    std::wstring tip_;
     // Sizes in pixels.
     int headerH() const;
     int viewH() const;

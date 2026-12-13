@@ -13,9 +13,11 @@
 #include "display_card.h"
 #include "floating_card.h"
 #include "main_window.h"
+#include "terrain_panel.h"
 #include "text.h"
 #include "theme.h"
 #include "ui_icons.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -64,22 +66,23 @@ Row layerRow(const wchar_t* label, int overlay, const char* id) {
 
 std::vector<Group> groups() {
     return {
-        {L"", {cmdRow(L"Grid", "view.grid")}},
+        {L"", {cmdRow(pfe::tr(L"Grid"), "view.grid")}},
+        // Each layer of what the map holds (VIEW-79): not overlays, so Turn Off All and the dot leave them.
         {L"Map content",
-         {{L"Units", [] {
-               if (!haveDoc()) return;
-               E().unit_filter = E().unit_filter == PF_UNITS_NONE ? PF_UNITS_ALL : PF_UNITS_NONE;
-               overlayChanged();
-           },
-           [] { return haveDoc() && E().unit_filter != PF_UNITS_NONE; }, "view.units.all"},
-          cmdRow(L"Animated water", "view.water")}},
+         {cmdRow(pfe::tr(L"Terrain"), "view.content.terrain"), cmdRow(pfe::tr(L"Ground units"), "view.content.ground"), cmdRow(pfe::tr(L"Flying units"), "view.content.air"),
+          cmdRow(pfe::tr(L"Buildings"), "view.content.buildings"), cmdRow(pfe::tr(L"Start locations"), "view.content.starts"), cmdRow(pfe::tr(L"Animated water"), "view.water")}},
         {L"Markers",
-         {cmdRow(L"Resources and start locations", "view.special"), cmdRow(L"Active and passive", "view.activity"),
-          cmdRow(L"Sight and range of the selection", "view.reach"), cmdRow(L"Symmetry axes", "view.symAxes")}},
+         {cmdRow(pfe::tr(L"Resources and start locations"), "view.special"), cmdRow(pfe::tr(L"Too close to a gold mine"), "view.mineZones"),
+          cmdRow(pfe::tr(L"Active and passive"), "view.activity"),
+          cmdRow(pfe::tr(L"Sight and range of the selection"), "view.reach"), cmdRow(pfe::tr(L"Symmetry axes"), "view.symAxes")}},
         {L"Ground",
-         {layerRow(L"Passability", PF_OVERLAY_MOVEMENT, "view.passability"), layerRow(L"Regions", PF_OVERLAY_REGIONS, "view.layer.regions"),
-          layerRow(L"Tile numbers", PF_OVERLAY_TILES, "view.layer.tiles"), cmdRow(L"Walkable ground", "view.pathing.islands"),
-          cmdRow(L"Rush routes", "view.pathing.routes")}},
+         {layerRow(pfe::tr(L"Passability"), PF_OVERLAY_MOVEMENT, "view.passability"), layerRow(pfe::tr(L"Regions"), PF_OVERLAY_REGIONS, "view.layer.regions"),
+          layerRow(pfe::tr(L"Tile numbers"), PF_OVERLAY_TILES, "view.layer.tiles"), cmdRow(pfe::tr(L"Walkable ground"), "view.pathing.islands"),
+          cmdRow(pfe::tr(L"Rush routes"), "view.pathing.routes")}},
+        // StarDraft's TER-83, one at a time (terrain_extras.cpp).
+        {L"Terrain flags",
+         {cmdRow(pfe::tr(L"Walkable"), "view.flag.walkable"), cmdRow(pfe::tr(L"Buildable"), "view.flag.buildable"), cmdRow(pfe::tr(L"Water"), "view.flag.water"),
+          cmdRow(pfe::tr(L"Forest"), "view.flag.forest"), cmdRow(pfe::tr(L"Rock"), "view.flag.rock"), cmdRow(pfe::tr(L"Wall"), "view.flag.wall")}},
     };
 }
 
@@ -259,7 +262,7 @@ public:
             swatch(b.player, x, y);
             c.text({x + kit::px(16), y, x + kit::px(36), y + rowH()}, format(L"%d", b.player + 1), t.text, draw::kMiddle | draw::kLeft);
             x += kit::px(40);
-            const std::wstring what = r.reachable ? format(L"%d tiles, about %.0f s", r.steps, pfe::walkSeconds(r.steps)) : std::wstring(L"No way on foot");
+            const std::wstring what = r.reachable ? format(pfe::tr(L"%d tiles, about %.0f s"), r.steps, pfe::walkSeconds(r.steps)) : std::wstring(pfe::tr(L"No way on foot"));
             c.text({x, y, rr.right - kit::px(6), y + rowH()}, what, r.reachable ? t.text : t.warn, draw::kMiddle | draw::kLeft | draw::kEllipsis);
             y += rowH();
         }
@@ -340,6 +343,31 @@ void addCommands() {
             overlayChanged();
         },
         [] { return app().main != nullptr; }, [] { return app().main && view().showSymmetryAxes; });
+    // View > Map Content: each layer shown or left out (pf_hide_layer); a hidden layer stays on the map.
+    struct Layer {
+        const char* id;
+        const char* label;
+        int bit;
+    };
+    static const Layer kLayers[] = {{"terrain", "&Terrain", PF_HIDE_TERRAIN},
+                                    {"ground", "&Ground Units", PF_HIDE_GROUND_UNITS},
+                                    {"air", "&Flying Units", PF_HIDE_AIR_UNITS},
+                                    {"buildings", "&Buildings", PF_HIDE_BUILDINGS},
+                                    {"starts", "&Start Locations", PF_HIDE_START_LOCATIONS}};
+    for (const Layer& l : kLayers) {
+        const int bit = l.bit;
+        defineCommand(std::string("view.content.") + l.id, l.label, "View/Map &Content", {}, [bit] {
+                E().hidden_layers ^= bit;
+                overlayChanged();
+            },
+            haveDoc, [bit] { return haveDoc() && !(E().hidden_layers & bit); });
+    }
+    // The zone where a town hall may not stand, round each gold mine (OBJ-81).
+    defineCommand("view.mineZones", "Too Close to a Gold &Mine", "View/&Display", {}, [] {
+            view().showMineZones = !view().showMineZones;
+            overlayChanged();
+        },
+        haveDoc, [] { return app().main && view().showMineZones; });
     menuGapBefore("view.offAll");
     menuGapBefore("view.passability");
 
@@ -394,7 +422,8 @@ bool anyOverlayOn() {
     if (!app().main || !haveDoc()) return false;
     const Editor& e = E();
     const MapView& v = view();
-    return e.mark_special_units || e.show_activity || e.overlay != PF_OVERLAY_NONE || v.showReach || v.showIslands || v.showRoutes;
+    return e.mark_special_units || e.show_activity || e.overlay != PF_OVERLAY_NONE || v.showReach || v.showIslands || v.showRoutes ||
+           v.showMineZones || terrainFlagView() >= 0;
 }
 
 void turnOffAllOverlays() {
@@ -405,9 +434,10 @@ void turnOffAllOverlays() {
     e.overlay = PF_OVERLAY_NONE;
     MapView& v = view();
     if (v.showReach) app().setNumber("View/Reach", 0);
-    v.showReach = v.showIslands = v.showRoutes = false;
+    v.showReach = v.showIslands = v.showRoutes = v.showMineZones = false;
+    terrainFlagView() = -1;
     overlayChanged();
-    app().status(L"Every overlay is off.");
+    app().status(pfe::tr(L"Turned every overlay off"));
 }
 
 void refreshRushCard() {

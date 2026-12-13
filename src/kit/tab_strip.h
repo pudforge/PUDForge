@@ -4,7 +4,9 @@
 // panel tabs). A tab can have an icon and a close (x): a click on the x, or a middle click, closes it. A tab with
 // unsaved changes shows a dot where the x is, until the mouse is over it. A tab with no x and no dot has its icon and
 // text in its middle (in both looks). Drag a tab along the row to move it (unless `movable` is false). Left and
-// Right (Home, End) choose the tabs. The tabs do not scroll: when they do not all fit, each gets an equal share.
+// Right (Home, End) choose the tabs. When they do not all fit, each gets an equal share; or, with `scrolls` (the
+// document tabs, StarDraft's SHL-44), each keeps its width and the row scrolls sideways with the wheel, and the chosen
+// tab scrolls into view.
 //
 // The strip does not own the documents: it shows `tabs` and tells the owner what the user did. onSelect and onClose
 // give the index; onMove gives (from, to), and the strip has already moved the tab (and its selection) to there, so the
@@ -47,6 +49,10 @@ public:
     bool movable = true;
     // true: a tab with no x and no dot is as wide as its text and padding (no minimum width): many short page names fit.
     bool fitText = false;
+    // true (Tabs look): tabs that do not all fit keep their widths and scroll (see above), the + stays at the right.
+    bool scrolls = false;
+    // How far the row is scrolled (0: the first tab at the left edge).
+    int scrollX() const { return scroll_; }
 
     TabLook look() const { return look_; }
     void setLook(TabLook l) {
@@ -90,6 +96,8 @@ private:
     void selectByUser(int i);
     void moveTab(int from, int to);
     void dragTo(int x);
+    int tabsWidth() const;   // the room for the tabs (the width without the +)
+    void reveal(int i);      // scrolls tab `i` into view
     void setCapture(bool on);
 
     std::vector<Tab> tabs_;
@@ -106,6 +114,8 @@ private:
     int drag_ = -1;            // the tab being dragged (-1: none); its place follows the mouse
     bool dragging_ = false;    // moved far enough to be a drag, not a click
     int dragX_ = 0;
+    int scroll_ = 0;           // (scrolls) how far the row is scrolled
+    bool reveal_ = false;      // (scrolls) the chosen tab is to be scrolled into view at the next paint
     // Dies with the strip: a handler that destroys the strip is seen by the code that called the handler.
     std::shared_ptr<int> alive_ = std::make_shared<int>(0);
 };

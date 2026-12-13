@@ -1,5 +1,9 @@
-// File > Generate a Map: layered noise cut into terrain at the shares the sliders ask for, with the preview made on
-// every change so it is the map Create gives (the preview *is* that map: Create hands it over).
+// File > New Map: one window for every way to make a map (StarDraft's SHL-73 to SHL-75, the "One page for a new map"
+// trade-off): Start from Blank (the tileset and the size, asked before the map exists, because changing the tileset
+// afterwards repaints every tile) or Generate (layered noise cut into terrain at the shares the sliders ask for). The
+// preview is made on every change so it is the map Create gives (a generated preview *is* that map: Create hands it
+// over). Create is gray while the choices make no map, and its tooltip and the note under the preview say why. The
+// choices stay for the session. File > Generate a Map opens the same window at Generate.
 
 #include <SDL3/SDL.h>
 
@@ -17,8 +21,11 @@
 #include "form.h"
 #include "label.h"
 #include "slider.h"
+#include "tab_strip.h"
 #include "text.h"
 #include "text_field.h"
+#include "ui_icons.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -144,14 +151,25 @@ int numberIn(const kit::TextField& f, int fallback) {
 
 class Generator {
 public:
-    explicit Generator(int tileset) {
-        s_.tileset = tileset;
+    explicit Generator(const Settings& s) : s_(s) {
         build();
         regenerate();
     }
+    const Settings& settings() const { return s_; }
+    // The shared choices from the Blank page: the preview again with them.
+    void setShape(int size, int tileset) {
+        if (s_.size == size && s_.tileset == tileset) return;
+        s_.size = size, s_.tileset = tileset;
+        show();
+        regenerate();
+    }
+    // Why Create cannot take this (empty: it can).
+    std::wstring problem() const { return preview_ ? std::wstring() : pfe::tr(L"Those settings do not make a map: lower the water or raise the land."); }
     ~Generator() {
         if (preview_) pf_map_free(preview_);
     }
+    static int previewSideOf() { return kit::px(14 * kit::kFormRowH); }
+    static int leftW() { return kit::px(kLeftW); }
     // The map on screen, handed over.
     pf_map* take() { return std::exchange(preview_, nullptr); }
     bool made() const { return preview_ != nullptr; }
@@ -197,11 +215,11 @@ private:
         set_.onChange = [this](int i) { s_.tileset = std::clamp(i, 0, 3), regenerate(); };
 
         auto share = [](const wchar_t* of) { return [of](int v) { return format(L"%d%% %ls", v, of); }; };
-        auto across = [](int v) { return format(L"about %d tiles across", std::max(1, 1000 / std::max(1, v))); };
-        water_ = std::make_unique<ValueSlider>(0, 80, share(L"of the map"));
-        coast_ = std::make_unique<ValueSlider>(0, 80, share(L"of the map"));
-        forest_ = std::make_unique<ValueSlider>(0, 80, share(L"of the land"));
-        rock_ = std::make_unique<ValueSlider>(0, 80, share(L"of the land"));
+        auto across = [](int v) { return format(pfe::tr(L"about %d tiles across"), std::max(1, 1000 / std::max(1, v))); };
+        water_ = std::make_unique<ValueSlider>(0, 80, share(pfe::tr(L"of the map")));
+        coast_ = std::make_unique<ValueSlider>(0, 80, share(pfe::tr(L"of the map")));
+        forest_ = std::make_unique<ValueSlider>(0, 80, share(pfe::tr(L"of the land")));
+        rock_ = std::make_unique<ValueSlider>(0, 80, share(pfe::tr(L"of the land")));
         land_ = std::make_unique<ValueSlider>(kOctaveLeast, kOctaveMost, across);
         coastline_ = std::make_unique<ValueSlider>(kOctaveLeast, kOctaveMost, across);
         detail_ = std::make_unique<ValueSlider>(kOctaveLeast, kOctaveMost, across);
@@ -269,20 +287,20 @@ private:
         };
 
         form_.setLabelWidth(84);
-        form_.addRow(L"Size", size_);
-        form_.addRow(L"Tileset", set_);
-        form_.addRow(L"Water", *water_);
-        form_.addRow(L"Coast", *coast_);
-        form_.addRow(L"Forest", *forest_);
-        form_.addRow(L"Rock", *rock_);
-        form_.addRow(L"Landmass", *land_);
-        form_.addRow(L"Coastline", *coastline_);
-        form_.addRow(L"Detail", *detail_);
-        form_.addRow(L"Bases", basesRow_);
-        form_.addRow(L"Seed", seedRow_);
+        form_.addRow(pfe::tr(L"Size"), size_);
+        form_.addRow(pfe::tr(L"Tileset"), set_);
+        form_.addRow(pfe::tr(L"Water"), *water_);
+        form_.addRow(pfe::tr(L"Coast"), *coast_);
+        form_.addRow(pfe::tr(L"Forest"), *forest_);
+        form_.addRow(pfe::tr(L"Rock"), *rock_);
+        form_.addRow(pfe::tr(L"Landmass"), *land_);
+        form_.addRow(pfe::tr(L"Coastline"), *coastline_);
+        form_.addRow(pfe::tr(L"Detail"), *detail_);
+        form_.addRow(pfe::tr(L"Bases"), basesRow_);
+        form_.addRow(pfe::tr(L"Seed"), seedRow_);
         form_.addRow(L"", mines_);
         form_.addRow(L"", starts_);
-        form_.addRow(L"Mirror", mirrorRow_);
+        form_.addRow(pfe::tr(L"Mirror"), mirrorRow_);
 
         note_.setTone(kit::LabelTone::Dim);
         pane_.add(form_, {});
@@ -373,10 +391,10 @@ private:
         }
         const int wantedMines = std::max(2, s_.clearings);
         std::wstring shorts;
-        if (s_.mines && placedMines_ < wantedMines) shorts = format(L"%d of %d mines", placedMines_, wantedMines);
+        if (s_.mines && placedMines_ < wantedMines) shorts = format(pfe::tr(L"%d of %d mines"), placedMines_, wantedMines);
         if (s_.starts && placedStarts_ < s_.clearings) {
             if (!shorts.empty()) shorts += L", ";
-            shorts += format(L"%d of %d starts", placedStarts_, s_.clearings);
+            shorts += format(pfe::tr(L"%d of %d starts"), placedStarts_, s_.clearings);
         }
         note_.setText(shorts.empty() ? format(L"%d x %d", s_.size, s_.size) : format(L"%d x %d: only room for %ls", s_.size, s_.size, shorts.c_str()));
         note_.setTone(shorts.empty() ? kit::LabelTone::Dim : kit::LabelTone::Warn);
@@ -425,23 +443,163 @@ private:
     std::array<std::unique_ptr<MirrorToggle>, 5> mirrorButtons_;
 };
 
-}  // namespace
+// The Blank page: the tileset, the size and the blank map's picture.
+class BlankPage {
+public:
+    BlankPage(int size, int tileset) {
+        std::vector<kit::DropdownItem> sets, sizes;
+        for (int t = 0; t < 4; ++t) sets.push_back({tilesetName(t)});
+        for (int n : kSizes) sizes.push_back({format(pfe::tr(L"%d x %d tiles"), n, n)});
+        set_.setItems(sets);
+        size_.setItems(sizes);
+        set_.setValue(std::clamp(tileset, 0, 3));
+        size_.setValue(int(std::find(std::begin(kSizes), std::end(kSizes), size) - std::begin(kSizes)));
+        if (size_.value() < 0 || size_.value() > 3) size_.setValue(1);
+        set_.onChange = size_.onChange = [this](int) { preview(); };
+        form_.setLabelWidth(84);
+        form_.addRow(pfe::tr(L"Tileset"), set_);
+        form_.addRow(pfe::tr(L"Size"), size_);
+        note_.setTone(kit::LabelTone::Dim);
+        note_.setText(pfe::tr(L"Every tile the tileset's plain ground; no units."));
+        pane_.add(form_, {});
+        pane_.add(note_, {});
+        pane_.place = [this](Pane& p) {
+            const int lw = Generator::leftW(), side = Generator::previewSideOf();
+            form_.setFrame({0, 0, lw, p.height()});
+            box_ = {lw + kit::px(16), 0, lw + kit::px(16) + side, side};
+            note_.setFrame({box_.left, side + kit::px(4), box_.right, p.height()});
+        };
+        pane_.draw = [this](Canvas& c) {
+            const kit::Theme& t = kit::theme();
+            c.fill(box_, t.panel);
+            if (bmp_.width() > 0) {
+                c.nearest(true);
+                c.bitmap(bmp_, {0, 0, bmp_.width(), bmp_.height()}, box_);
+                c.nearest(false);
+            }
+            c.frame({box_.left - 1, box_.top - 1, box_.right + 1, box_.bottom + 1}, t.border);
+        };
+        preview();
+    }
+    draw::View& content() { return pane_; }
+    int size() const { return kSizes[std::clamp(size_.value(), 0, 3)]; }
+    int tileset() const { return std::clamp(set_.value(), 0, 3); }
+    void setShape(int size, int tileset) {
+        set_.setValue(std::clamp(tileset, 0, 3));
+        const int at = int(std::find(std::begin(kSizes), std::end(kSizes), size) - std::begin(kSizes));
+        if (at >= 0 && at < 4) size_.setValue(at);
+        preview();
+    }
 
-void showGenerate() {
-    const int tileset = app().doc() ? pf_map_tileset(app().doc()->map) : PF_TILESET_FOREST;
-    Generator gen(tileset);
-    kit::Dialog d;
-    d.setContent(gen.content());
+private:
+    void preview() {
+        pf_status st = PF_OK;
+        if (pf_map* m = pf_map_create(size(), size(), tileset(), &st)) {
+            const int w = pf_map_width(m), h = pf_map_height(m);
+            bmp_.resize(w, h);
+            pf_map_compose_minimap(m, nullptr, bmp_.pixels(), size_t(w) * size_t(h));
+            for (int i = 0; i < w * h; ++i) bmp_.pixels()[i] |= 0xFF000000u;
+            bmp_.opaque = true;
+            bmp_.changed();
+            pf_map_free(m);
+        }
+        pane_.invalidate();
+    }
+
+    Pane pane_;
+    kit::Form form_;
+    kit::Dropdown set_, size_;
+    kit::Label note_;
+    draw::Bitmap bmp_;
+    Rect box_;
+};
+
+// The window's choices for the rest of the session (SHL-73): the page, the blank map's and the generator's.
+struct NewMapChoices {
+    bool known = false;
+    bool generate = false;
+    int size = 64, tileset = PF_TILESET_FOREST;
+    Settings gen;
+};
+NewMapChoices& choices() {
+    static NewMapChoices c;
+    return c;
+}
+
+void showNewMapAt(bool generate) {
+    NewMapChoices& was = choices();
+    if (!was.known) {
+        // The first time: the open map's tileset, as a second map is usually for the same campaign.
+        was.known = true;
+        was.tileset = was.gen.tileset = app().doc() ? pf_map_tileset(app().doc()->map) : PF_TILESET_FOREST;
+    }
+    BlankPage blank(was.size, was.tileset);
+    Generator gen(was.gen);
     enum { kCancel = 0, kCreate = 1, kRandomize = 2 };
+    kit::Dialog d;
+
+    // Start from: the two pages, one shown under the choice.
+    Pane root;
+    kit::TabStrip from(kit::TabLook::Segmented);
+    from.movable = false;
+    from.setTabs({{pfe::tr(L"Blank"), int(UiIcon::New), false, false, pfe::tr(L"A map of one terrain, to paint yourself")},
+                  {pfe::tr(L"Generate"), int(UiIcon::Generate), false, false, pfe::tr(L"Land, water, gold and start locations made for you")}});
+    kit::Label fromLabel(pfe::tr(L"Start from"));
+    fromLabel.setTone(kit::LabelTone::Dim);
+    root.add(fromLabel, {});
+    root.add(from, {});
+    root.add(blank.content(), {});
+    root.add(gen.content(), {});
+    const int headH = kit::px(kit::kButtonH + 16);
+    root.place = [&](Pane& p) {
+        const int lw = kit::px(84);
+        fromLabel.setFrame({0, 0, lw, kit::px(kit::kButtonH)});
+        from.setFrame({lw, 0, lw + kit::px(240), kit::px(kit::kButtonH)});
+        blank.content().setFrame({0, headH, p.width(), p.height()});
+        gen.content().setFrame({0, headH, p.width(), p.height()});
+    };
+    bool onGenerate = generate;
+    auto showPage = [&](bool g) {
+        // The shared choices go across: the tileset and the size are one choice, whichever page made it.
+        if (g && !onGenerate) gen.setShape(blank.size(), blank.tileset());
+        if (!g && onGenerate) blank.setShape(gen.settings().size, gen.settings().tileset);
+        onGenerate = g;
+        from.select(g ? 1 : 0);
+        blank.content().setVisible(!g);
+        gen.content().setVisible(g);
+        const std::wstring why = g ? gen.problem() : std::wstring();
+        d.setEnabledFor(kCreate, why.empty());
+        d.setTipFor(kCreate, why);
+        d.setEnabledFor(kRandomize, g);
+        d.setTipFor(kRandomize, g ? pfe::tr(L"New numbers for every setting but the size") : pfe::tr(L"Generate only"));
+    };
+    from.onSelect = [&](int i) { showPage(i == 1); };
+    d.setContent(root);
     // At the left, away from Create: it throws the whole sheet away and rolls it again, which is the one button here
     // nobody wants to press by aiming at Create.
-    d.setButtons({{L"Randomize", kRandomize, false, false, true, 0, true}, {L"Create", kCreate, true}, {L"Cancel", kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Randomize"), kRandomize, false, false, true, 0, true}, {pfe::tr(L"Create"), kCreate, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
     d.stepped = [&](int r) {
-        if (r == kRandomize) gen.randomize();
+        if (r == kRandomize && onGenerate) gen.randomize();
     };
-    gen.onMade = [&](bool made) { d.setEnabledFor(kCreate, made); };
-    d.setEnabledFor(kCreate, gen.made());
-    if (runDialog(d, L"Generate a Map", gen.contentW(), gen.contentH()) != kCreate) return;
+    gen.onMade = [&](bool) {
+        if (!onGenerate) return;
+        const std::wstring why = gen.problem();
+        d.setEnabledFor(kCreate, why.empty());
+        d.setTipFor(kCreate, why);
+    };
+    onGenerate = !generate;  // (so showPage takes the page as a change, and the choices go across once)
+    blank.content().setVisible(false), gen.content().setVisible(false);
+    showPage(generate);
+    const int result = runDialog(d, L"New Map", gen.contentW(), headH + gen.contentH());
+    was.generate = onGenerate;
+    was.gen = gen.settings();
+    was.size = onGenerate ? gen.settings().size : blank.size();
+    was.tileset = onGenerate ? gen.settings().tileset : blank.tileset();
+    if (result != kCreate) return;
+    if (!onGenerate) {
+        app().newMap(blank.size(), blank.size(), blank.tileset());
+        return;
+    }
     pf_map* made = gen.take();
     if (!made) return;
     // Generated before any artwork was attached, the generator chose from all sixteen variations of every group and
@@ -453,7 +611,12 @@ void showGenerate() {
         pf_map_set_tileset_art(made, nullptr);
     }
     app().adoptMap(made, {}, {});
-    app().status(L"Generated.");
+    app().status(pfe::tr(L"Generated the map"));
 }
+
+}  // namespace
+
+void showNewMap() { showNewMapAt(choices().generate); }
+void showGenerate() { showNewMapAt(true); }
 
 }  // namespace pfapp

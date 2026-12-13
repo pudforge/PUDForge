@@ -101,6 +101,9 @@ public:
     std::function<void()> onFocusLost;
     // The mouse left the field (the field gets that event itself; a parent that draws over the field needs it too).
     std::function<void()> onHoverEnd;
+    // The tooltip (UX-71); empty: none.
+    void setTip(std::wstring t) { tip_ = std::move(t); }
+    std::wstring tip(draw::Point) override { return tip_; }
 
     void paint(draw::Canvas& c) override;
     bool mouse(const draw::MouseEvent& e) override;
@@ -200,7 +203,7 @@ private:
     void resetBlink();
 
     TextModel model_;
-    std::wstring placeholder_, comp_;
+    std::wstring placeholder_, comp_, tip_;
     size_t compCur_ = 0;  // the composition's caret, in units
     // End on a wrapped line puts the caret after the line's last character. That position is also the next line's
     // start, so the caret stays on the line it ended (this is the model position it applies to; ~0: none).

@@ -14,6 +14,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "theme.h"
+#include "ui_text.h"
 #include "unit_icons.h"
 
 namespace pfapp {
@@ -29,9 +30,12 @@ public:
     InspectorPanel() {
         form_.setLabelWidth(64);
         owner_.onChange = [this](int row) { setOwner(row); };
-        state_.setItems({{L"Active"}, {L"Passive"}});
+        state_.setItems({{pfe::tr(L"Active")}, {pfe::tr(L"Passive")}});
         state_.onChange = [this](int row) { setActive(row == 0); };
-        state_.setTip(L"Passive is 0, active is 1.");
+        state_.setTip(pfe::tr(L"Whether the selected units act on their own (active) or wait (passive)"));
+        owner_.setTip(pfe::tr(L"The player that owns the selected units"));
+        amount_.setTip(pfe::tr(L"The gold or oil that the selected mines and patches hold (Enter applies it)"));
+        typeProps_.setTip(pfe::tr(L"The properties of every unit of this type, in Map Properties"));
         amount_.setFilter([](wchar_t ch) { return std::iswdigit(ch) != 0; });
         amount_.setMaxLength(7);
         amount_.onEnter = [this] { setAmount(); };
@@ -46,7 +50,7 @@ public:
     }
 
     std::string id() const override { return "inspector"; }
-    std::wstring title() const override { return L"Inspector"; }
+    std::wstring title() const override { return pfe::tr(L"Inspector"); }
     int icon() const override { return int(UiIcon::Info); }
 
     void resized() override { layout(); }
@@ -63,7 +67,7 @@ public:
         c.fill({0, 0, width(), height()}, t.panel);
         Editor* e = app().ed();
         const Rect all{0, 0, width(), height()};
-        if (!e) return c.text(all, L"No map", t.faint, draw::kCenter | draw::kMiddle);
+        if (!e) return c.text(all, L"None", t.faint, draw::kCenter | draw::kMiddle);
         if (units_.empty()) return c.text(all, L"Select a unit first", t.faint, draw::kCenter | draw::kMiddle);
         form_.layout(c);
         layout();
@@ -106,7 +110,7 @@ public:
         const char* name = pf_unit_name(first_.type);
         if (single) {
             headline_ = name ? widen(name) : L"unknown";
-            subline_ = format(L"Standing at %d, %d", first_.x, first_.y);
+            subline_ = format(pfe::tr(L"Standing at %d, %d"), first_.x, first_.y);
         } else {
             headline_ = plural(int(units_.size()), L"unit", L"units") + L" selected";
             subline_ = types.size() == 1 && name ? widen(name) : plural(int(types.size()), L"kind", L"kinds");
@@ -137,21 +141,21 @@ public:
         if (shape != shape_ || (amount && first_.type != amountType_)) {
             shape_ = shape, amountType_ = amount ? first_.type : -1;
             form_.clear();
-            form_.addRow(L"Player", owner_);
-            if (flags) form_.addRow(L"State", state_);
+            form_.addRow(pfe::tr(L"Player"), owner_);
+            if (flags) form_.addRow(pfe::tr(L"State"), state_);
             if (amount) {
                 // The game names it per resource ("Gold Left:"), which only answers with the game's strings installed.
                 char label[64] = {};
                 pf_resource_label(pf_unit_resource(first_.type), label, int(sizeof label));
-                std::wstring l = label[0] ? widen(label) : std::wstring(L"Amount");
+                std::wstring l = label[0] ? widen(label) : std::wstring(pfe::tr(L"Amount"));
                 if (!l.empty() && l.back() == L':') l.pop_back();
                 form_.addRow(l, amount_);
                 // In gold, as the game and the statistics count it; the file keeps it in 2,500s, which is why a typed
                 // number can come back rounded, so the note says so before it happens.
-                form_.addNote(format(L"In steps of 2,500; anything else rounds to the nearest. A new one is placed with %lld.",
+                form_.addNote(format(pfe::tr(L"In steps of 2,500; anything else rounds to the nearest. A new one is placed with %lld."),
                                      (long long)pf_resource_amount(pf_unit_default_value(first_.type))));
             }
-            if (!single && !flags) form_.addNote(L"Resources keep their amounts; select one at a time to change it.");
+            if (!single && !flags) form_.addNote(pfe::tr(L"Resources keep their amounts; select one at a time to change it."));
         }
         // One type: the button names it. Several: there is no one sheet row to name.
         typeProps_.setVisible(types.size() == 1 && app().commands.find("map.units") != nullptr);
@@ -172,7 +176,7 @@ private:
         if (index >= 0 && pf_map_unit(e->map(), index, &after) == PF_OK) {
             // The name the unit answers to now, which handing it to the other race may have changed.
             const char* n = pf_unit_name(after.type);
-            app().status(format(L"%ls updated", n ? widen(n).c_str() : L""));
+            app().status(format(pfe::tr(L"Updated %ls"), n ? widen(n).c_str() : L""));
         }
         app().mapEdited();
         app().editorChanged();
@@ -193,7 +197,7 @@ private:
             return refresh();
         }
         const char* who = pf_player_name(owner);
-        app().status(format(n == 1 ? L"%d unit given to %ls" : L"%d units given to %ls", n, who ? widen(who).c_str() : L"that player"));
+        app().status(format(n == 1 ? pfe::tr(L"Gave %d unit to %ls") : pfe::tr(L"Gave %d units to %ls"), n, who ? widen(who).c_str() : pfe::tr(L"that player")));
         app().mapEdited();
         app().editorChanged();
     }
@@ -204,7 +208,7 @@ private:
         if (units_.size() == 1) return updated(e->SetUnitOwnerAndValue(units_[0].index, units_[0].u.owner, active ? 1 : 0));
         // Resources are left alone: their value is an amount, not a flag.
         if (e->SetSelectedActivity(active ? 1 : 0)) {
-            app().status(active ? L"Set active." : L"Set passive.");
+            app().status(active ? pfe::tr(L"Set the units active") : pfe::tr(L"Set the units passive"));
             app().mapEdited();
             app().editorChanged();
         }

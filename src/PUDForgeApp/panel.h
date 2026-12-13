@@ -51,6 +51,9 @@ void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, s
 
 // The panels, made once by the main window (each kind in its own file).
 std::unique_ptr<Panel> makeMinimapPanel();
+// The minimap's height for the map in front at `width` pixels, its frame's padding in (the column's layout).
+int minimapHeightFor(int width);
+std::unique_ptr<Panel> makeUnitsListPanel();
 std::unique_ptr<Panel> makeTerrainPanel();
 std::unique_ptr<Panel> makeUnitsPanel();
 std::unique_ptr<Panel> makeMovementPanel();

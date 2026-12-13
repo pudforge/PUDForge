@@ -10,11 +10,24 @@
 
 namespace pfapp {
 
+// A public build (cmake -DPF_PUBLIC_BUILD=ON, StarDraft's SHL-78): a tool that waits for a review defines its
+// commands only when this is false, so a release never shows it.
+#ifdef PF_PUBLIC_BUILD
+inline constexpr bool kPublicBuild = true;
+#else
+inline constexpr bool kPublicBuild = false;
+#endif
+
 // Adds a command. Commands are listed in their menu in the order they are added; `keys` are its default keys.
 bool haveDocument();
 void defineCommand(std::string id, std::string label, std::string menu, std::vector<std::string> keys, std::function<void()> run,
                    std::function<bool()> enabled = haveDocument, std::function<bool()> checked = {}, bool radio = false,
                    pfe::KeyScope scope = pfe::KeyScope::Everywhere);
+
+// Why a command cannot run while it is gray, as what to do: "Select units first." (StarDraft's UX-41). Shown in its
+// tooltip, Find Command and the status bar when its key is pressed. A command with none and no map open says "open a
+// map" (App::whyNot).
+void commandWhyNot(const std::string& id, std::function<std::string()> why);
 
 void registerCommands();
 // The commands of the dialogs and tools: each file adds its own with a static Commands registrar, so a new dialog

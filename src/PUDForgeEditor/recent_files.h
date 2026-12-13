@@ -19,6 +19,9 @@ bool samePath(const std::string& a, const std::string& b);
 
 // `path` first, once (an earlier entry of the same file goes), the list cut at `max`.
 std::vector<std::string> recentAdded(std::vector<std::string> list, const std::string& path, size_t max = kRecentMax);
+// A palette's recent picks (StarDraft's palette "Recent" row): `item` first, once, the list cut at `max` (8 units a map).
+constexpr size_t kRecentPicksMax = 8;
+std::vector<int> recentPicked(std::vector<int> list, int item, size_t max = kRecentPicksMax);
 // The list without `path` (any entry of the same file).
 std::vector<std::string> recentRemoved(std::vector<std::string> list, const std::string& path);
 

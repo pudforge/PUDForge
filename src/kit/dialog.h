@@ -66,10 +66,14 @@ public:
     // neither a click, Enter nor the close box takes it. `allow(result)` says when it may close.
     void setAllow(std::function<bool(int)> allow);
     void setEnabledFor(int result, bool on);
+    // A button's tooltip: why a disabled one cannot be pressed (StarDraft's SHL-75: Create gives the problem). Empty: none.
+    void setTipFor(int result, std::wstring tip);
     // A button's text (a wizard's Next, which is Import on the last step).
     void setTextFor(int result, std::wstring text);
     // Called with the result of a step button (DialogButton::step), which does not close the dialog.
     std::function<void(int)> stepped;
+    // F1 in the dialog: its help (StarDraft's SHL-111: the page of what has the focus). Null: F1 does nothing here.
+    std::function<void()> onHelp;
     bool closed() const { return done_; }
     // The result of the close, or kDialogClosed while the dialog is open.
     int result() const { return done_ ? result_ : kDialogClosed; }

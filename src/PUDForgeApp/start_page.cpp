@@ -12,6 +12,7 @@
 #include "tips.h"
 #include "ui_icons.h"
 #include "version.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -114,12 +115,12 @@ void StartPage::paint(draw::Canvas& c) {
         const Rect box{x1, y, x2, y + boxH};
         c.roundBox(box, t.panel, ready ? t.border : t.warn, float(kit::px(kit::kRadius)));
         c.icon({box.left + inPad, box.top, box.left + inPad + is, box.bottom}, int(ready ? UiIcon::Folder : UiIcon::Warning), ready ? t.dim : t.warn, is);
-        const std::wstring label = ready ? L"Change..." : L"Browse...";
+        const std::wstring label = ready ? pfe::tr(L"Change...") : pfe::tr(L"Browse...");
         const int bw = std::max(kit::px(kit::kButtonMinW), c.measure(label) + kit::px(28));
         const Rect button{box.right - inPad - bw, box.top + (boxH - bh) / 2, box.right - inPad, box.top + (boxH - bh) / 2 + bh};
         const int tx = box.left + inPad + is + kit::px(10), tr = button.left - kit::px(12);
-        const std::wstring head = ready ? L"Warcraft II data" : L"Warcraft II was not found";
-        const std::wstring sub = ready ? widen(app().data.folder()) : L"PUDForge draws maps with the game's own artwork. Choose the folder the game is in.";
+        const std::wstring head = ready ? pfe::tr(L"Warcraft II data") : pfe::tr(L"Warcraft II was not found");
+        const std::wstring sub = ready ? widen(app().data.folder()) : pfe::tr(L"PUDForge draws maps with the game's own artwork. Choose the folder the game is in.");
         c.text({tx, box.top + kit::px(7), tr, box.top + kit::px(26)}, head, t.text, draw::kMiddle | draw::kEllipsis);
         c.text({tx, box.top + kit::px(26), tr, box.top + kit::px(45)}, sub, t.dim, draw::kMiddle | (ready ? draw::kPathEllipsis : draw::kEllipsis));
         const bool over = hot(button);
@@ -127,8 +128,8 @@ void StartPage::paint(draw::Canvas& c) {
         else c.roundBox(button, over ? t.selHot : t.sel, t.accentLine, float(kit::px(kit::kRadius)));
         c.text(button, label, ready ? t.text : t.onText, draw::kCenter | draw::kMiddle);
         spots_.push_back({button, [] { app().later([] { showGameSetup(false); }); },
-                          ready ? L"Choose another Warcraft II installation" : L"Choose the folder Warcraft II is installed in",
-                          L"the Warcraft II data banner"});
+                          ready ? pfe::tr(L"Choose another Warcraft II installation") : pfe::tr(L"Choose the folder Warcraft II is installed in"),
+                          pfe::tr(L"the Warcraft II data banner")});
         y = box.bottom + kit::px(28);
     }
 
@@ -154,7 +155,7 @@ void StartPage::paint(draw::Canvas& c) {
             c.text({r.left + inPad, ty, r.right - inPad, r.bottom - inPad}, kCards[k].text, on ? t.dim : t.faint, draw::kWrap);
             if (focused) kit::paintFocusRing(c, r);
             if (on) spots_.push_back({r, [k] { runCard(k); }, commandTip(kCards[k].command), std::wstring(L"the ") + kCards[k].name + L" card"});
-            else spots_.push_back({r, nullptr, L"Choose the Warcraft II folder first: a map is drawn with the game's artwork", std::wstring(L"the ") + kCards[k].name + L" card"});
+            else spots_.push_back({r, nullptr, pfe::tr(L"Choose the Warcraft II folder first: a map is drawn with the game's artwork"), std::wstring(L"the ") + kCards[k].name + L" card"});
         }
         y += cardH + kit::px(32);
     }
@@ -180,14 +181,14 @@ void StartPage::paint(draw::Canvas& c) {
             const bool over = hot(r), focused = hasFocus() && kit::keyboardFocus() && focusRow_ == int(i);
             if (over) c.roundBox(r, t.ctlHot, t.borderHot, float(kit::px(kit::kRadius)));
             if (focused) kit::paintFocusRing(c, r);
-            spots_.push_back({r, [this, i] { openRow(i); }, widen(row.path), L"the recent map " + widen(row.name), int(i)});
+            spots_.push_back({r, [this, i] { openRow(i); }, widen(row.path), pfe::tr(L"the recent map ") + widen(row.name), int(i)});
             const int iy = (r.top + r.bottom - is) / 2;
             c.icon({r.left + kit::px(8), iy, r.left + kit::px(8) + is, iy + is}, int(UiIcon::Map), row.found ? t.dim : t.faint, is);
             // The remove button: under the mouse, and always on a row that is not found.
             const int bw = kit::px(kit::kIconBox);
             const Rect rm{r.right - kit::px(4) - bw, r.top + (lineH - bw) / 2, r.right - kit::px(4), r.top + (lineH - bw) / 2 + bw};
             const bool showRemove = over || !row.found;
-            const std::wstring date = row.found ? widen(pfe::recentDate(row.saved)) : L"Not found";
+            const std::wstring date = row.found ? widen(pfe::recentDate(row.saved)) : pfe::tr(L"Not found");
             const int dateW = c.measure(date) + kit::px(8);
             const int dateRight = rm.left - kit::px(8);
             const std::wstring name = widen(row.name);
@@ -221,10 +222,10 @@ void StartPage::paint(draw::Canvas& c) {
             spots_.push_back({r, std::move(run), tip, L"the " + text + L" link"});
             x = r.right + kit::px(4);
         };
-        link(L"User Guide", UiIcon::Help, [] { app().later([] { app().run("help.guide"); }); }, commandTip("help.guide"));
-        link(L"GitHub", UiIcon::Link, [] { openUrl(kGitHubUrl); }, L"Open PUDForge's page on GitHub");
-        link(L"Report an Issue", UiIcon::Feedback, [] { app().later([] { app().run("help.report"); }); },
-             L"Report a problem or an idea. You can also right-click anything");
+        link(pfe::tr(L"User Guide"), UiIcon::Help, [] { app().later([] { app().run("help.guide"); }); }, commandTip("help.guide"));
+        link(L"GitHub", UiIcon::Link, [] { openUrl(kGitHubUrl); }, pfe::tr(L"Open PUDForge's page on GitHub"));
+        link(pfe::tr(L"Report an Issue"), UiIcon::Feedback, [] { app().later([] { app().run("help.report"); }); },
+             pfe::tr(L"Report a problem or an idea. You can also right-click anything"));
         c.text({x, y, x2, y + bh}, L"PUDForge " PF_APP_VERSION_WSTR, t.faint, draw::kMiddle | draw::kRight);
         y += bh;
     }
@@ -247,7 +248,7 @@ void StartPage::removeRow(size_t i) {
     const std::string p = rows_[i].path;
     app().later([p] {
         app().removeRecent(p);
-        app().status(L"Removed " + widen(pfe::fileNameOf(p)) + L" from the recent list.");
+        app().status(pfe::tr(L"Removed ") + widen(pfe::fileNameOf(p)) + pfe::tr(L" from the recent list."));
     });
 }
 
@@ -256,12 +257,12 @@ void StartPage::rowMenu(size_t i, draw::Point at) {
     const pfe::RecentRow row = rows_[i];
     std::vector<kit::MenuItem> items;
     kit::MenuItem open;
-    open.label = L"Open";
+    open.label = pfe::tr(L"Open");
     open.enabled = row.found;
     open.run = [this, i] { openRow(i); };
     items.push_back(open);
     kit::MenuItem folder;
-    folder.label = L"Show in Folder";
+    folder.label = pfe::tr(L"Show in Folder");
     folder.icon = int(UiIcon::Folder);
     folder.enabled = !row.folder.empty() && std::filesystem::is_directory(pathOf(row.folder));
     folder.run = [f = row.folder] {
@@ -272,11 +273,11 @@ void StartPage::rowMenu(size_t i, draw::Point at) {
     };
     items.push_back(folder);
     kit::MenuItem rm;
-    rm.label = L"Remove from List";
+    rm.label = pfe::tr(L"Remove from List");
     rm.icon = int(UiIcon::Close);
     rm.run = [this, i] { removeRow(i); };
     items.push_back(rm);
-    contextMenu(*this, at, items, L"the recent map " + widen(row.name));
+    contextMenu(*this, at, items, pfe::tr(L"the recent map ") + widen(row.name));
 }
 
 bool StartPage::mouse(const draw::MouseEvent& e) {
@@ -353,7 +354,7 @@ std::wstring StartPage::tip(draw::Point p) {
 
 std::wstring StartPage::feedbackName(draw::Point p) {
     const Spot* s = spotAt(p);
-    return s ? s->name : std::wstring(L"the start page");
+    return s ? s->name : std::wstring(pfe::tr(L"the start page"));
 }
 
 bool StartPage::sameItem(draw::Point a, draw::Point b) const { return spotAt(a) == spotAt(b); }

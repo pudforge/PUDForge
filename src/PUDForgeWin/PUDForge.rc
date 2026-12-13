@@ -41,7 +41,7 @@ IDB_UI_ICONS BITMAP "ui-icons.bmp"
 // The user guide, embedded whole so the editor documents itself with no install
 // and no network. Built from docs/user_guide.md by scripts/make-help.ps1;
 // RCDATA because it is bytes rather than a type the resource compiler knows.
-IDR_USER_GUIDE RCDATA "user-guide.html"
+IDR_USER_GUIDE RCDATA "../PUDForgeApp/res/user-guide.html"
 
 IDR_MENU MENU
 BEGIN

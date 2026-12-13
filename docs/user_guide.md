@@ -89,6 +89,33 @@ Messages worth keeping, such as the result of a bulk edit or the number of
 units a paste could not place, are also written to the log
 (**Tools ▸ Log…**, or Ctrl+L).
 
+### The panels
+
+The panels are docked at the left and the right of the map, or float in
+windows of their own. Drag a panel's tab to move it; right-click the tab to
+duplicate, float, dock or close it. The **View** menu shows a closed panel
+again.
+
+| Panel | Contents |
+|---|---|
+| Minimap | The whole map; click or drag to move the view |
+| Terrain, Units, Movement | The palettes of the three modes |
+| Inspector | The selected units' properties |
+| History | Every edit; click a step to go back to it |
+| Custom Terrain | Saved pieces of terrain to place again |
+| Log | The messages of this session |
+
+Press **F1** to open the part of this guide about the panel or dialog that has
+the focus.
+
+### The log
+
+The log keeps every message of the session with its time, newest last. A
+message that is the same as the one before it is counted (×2, ×3) instead of
+added again; an error is always added. The log opens by itself when an error
+comes, and its tab shows how many errors there are. Right-click the log to
+copy all of it or to clear it.
+
 ## Modes
 
 The editor has two modes: terrain and units. **T** selects terrain mode and
@@ -153,7 +180,7 @@ controller, starting resources and AI script.
 | Click | Place one unit |
 | Drag | Place a row of units as a single undo step |
 | Ctrl+click | Adopt the type and owner of the unit under the pointer |
-| Q | Find a unit by typing part of its name |
+| Q | Find a unit (in Terrain mode: a terrain or custom terrain) by typing part of its name |
 | Double-click | Open the unit under the pointer |
 | Enter | Open properties for the selected unit |
 | 1 to 8 | Assign the selection to that player |
@@ -478,7 +505,7 @@ Every key the editor accepts. **F1** opens this guide.
 | Key | Function |
 |---|---|
 | Space | Terrain ring: hold and release, or tap then click |
-| Q | Find a unit by typing |
+| Q | Find a unit, or in Terrain mode a terrain, by typing |
 | T, U | Terrain mode, unit mode |
 | Ctrl+T | Drag a rectangle of terrain |
 | Ctrl+U | Click or band-select units |

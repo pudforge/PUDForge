@@ -19,6 +19,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "unit_icons.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -107,7 +108,7 @@ public:
             add(*f, {});
         }
         middle_.setText(L"Middle");
-        middle_.setTip(L"Centre on the middle of the map");
+        middle_.setTip(pfe::tr(L"Centre on the middle of the map"));
         middle_.onClick = [this] {
             e_.SetSymmetryCentre(-1, -1);
             symmetrySaved();
@@ -158,9 +159,9 @@ private:
         if (!e_.last_refusal.empty()) n = widen(e_.last_refusal) + L" ";
         const int copies = int(e_.SymmetryCopies().size());
         const int group = int(e_.SymmetryGroupOps().size());
-        if (group <= 1) n += L"No symmetry: an edit is made once.";
-        else n += format(L"Each edit is made %d times: here and at %ls. The centre snaps to whole and half tiles.", copies + 1,
-                         copies == 1 ? L"1 copy" : format(L"%d copies", copies).c_str());
+        if (group <= 1) n += pfe::tr(L"No symmetry: an edit is made once.");
+        else n += format(pfe::tr(L"Each edit is made %d times: here and at %ls. The centre snaps to whole and half tiles."), copies + 1,
+                         copies == 1 ? pfe::tr(L"1 copy") : format(pfe::tr(L"%d copies"), copies).c_str());
         note_.setText(n);
     }
 
@@ -182,7 +183,7 @@ private:
         std::vector<kit::DropdownItem> items;
         for (int p = 0; p < 8; ++p) {
             kit::DropdownItem it;
-            it.label = format(L"Player %d", p + 1);
+            it.label = format(pfe::tr(L"Player %d"), p + 1);
             it.swatch = playerColour(p);
             items.push_back(std::move(it));
         }
@@ -324,7 +325,7 @@ bool MapView::pickSymmetryCentre(draw::Point p) {
     int cx2 = 0, cy2 = 0;
     e->SymmetryCentre(cx2, cy2);
     symmetryChanged();
-    app().status(format(L"The symmetry centre is at %ls, %ls.", halfTiles(cx2).c_str(), halfTiles(cy2).c_str()));
+    app().status(format(pfe::tr(L"Put the symmetry centre at %ls, %ls"), halfTiles(cx2).c_str(), halfTiles(cy2).c_str()));
     invalidate();
     return true;
 }

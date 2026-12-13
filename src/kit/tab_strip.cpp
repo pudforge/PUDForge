@@ -28,6 +28,7 @@ void TabStrip::setTabs(std::vector<Tab> tabs) {
     drag_ = -1;
     dragging_ = false;
     dirty_ = true;
+    reveal_ = true;
     invalidate();
 }
 
@@ -41,7 +42,19 @@ void TabStrip::setChanged(int i, bool changed) {
 void TabStrip::select(int i) {
     if (i < -1 || i >= count() || i == sel_) return;
     sel_ = i;
+    reveal_ = true;
     invalidate();
+}
+
+int TabStrip::tabsWidth() const { return width() - (onAdd && look_ == TabLook::Tabs ? px(kAddW) : 0); }
+
+void TabStrip::reveal(int i) {
+    if (!scrolls || i < 0 || size_t(i) >= widths_.size()) return;
+    int left = 0;
+    for (int k = 0; k < i; ++k) left += widths_[size_t(k)];
+    const int right = left + widths_[size_t(i)], w = tabsWidth();
+    if (left < scroll_) scroll_ = left;
+    else if (right > scroll_ + w) scroll_ = right - w;
 }
 
 void TabStrip::selectByUser(int i) {
@@ -74,13 +87,17 @@ void TabStrip::measureWidths(draw::Canvas& c) {
         widths_[size_t(i)] = std::clamp(natural, fit ? 0 : px(kMinTabW), px(kMaxTabW));
         total += widths_[size_t(i)];
     }
+    if (scrolls && look_ == TabLook::Tabs) {
+        scroll_ = std::clamp(scroll_, 0, std::max(0, total - w));
+        return;
+    }
     if (total > w)
         for (int& tw : widths_) tw = std::max(1, w / n);
 }
 
 draw::Rect TabStrip::tabRect(int i) const {
     if (i < 0 || size_t(i) >= widths_.size() || widths_.size() != tabs_.size()) return {};
-    int x = 0;
+    int x = -scroll_;
     for (int k = 0; k < i; ++k) x += widths_[size_t(k)];
     return {x, 0, x + widths_[size_t(i)], height()};
 }
@@ -100,8 +117,9 @@ draw::Rect TabStrip::closeRect(int i) const {
 
 draw::Rect TabStrip::addRect() const {
     if (!onAdd || look_ != TabLook::Tabs || widths_.size() != tabs_.size()) return {};
-    int x = 0;
+    int x = -scroll_;
     for (int tw : widths_) x += tw;
+    x = std::min(x, tabsWidth());  // (a scrolled row's + stays at the right edge)
     return {x, 0, x + px(kAddW), height()};
 }
 
@@ -109,6 +127,7 @@ draw::Rect TabStrip::addRect() const {
 TabStrip::Hit TabStrip::hitAt(draw::Point p) const {
     if (dirty_ || p.y < 0 || p.y >= height()) return {};
     if (addRect().contains(p)) return {-1, false, true};
+    if (p.x >= tabsWidth()) return {};  // (a scrolled row's tabs past the + are not there)
     for (int i = 0; i < count(); ++i) {
         const draw::Rect r = tabRect(i);
         if (p.x >= r.left && p.x < r.right) return {i, closeRect(i).contains(p)};
@@ -133,10 +152,12 @@ void TabStrip::captureLost() {
 
 void TabStrip::paint(draw::Canvas& c) {
     if (dirty_) measureWidths(c), dirty_ = false;
+    if (reveal_) reveal(sel_), reveal_ = false;
     const Theme& th = theme();
     const int n = count(), w = width(), h = height(), rad = px(kRadius);
     if (n == 0 && !onAdd) return;
     if (look_ != TabLook::Segmented) c.fill({0, h - px(1), w, h}, th.border);  // the line under the flat tabs (their bars cover it)
+    c.pushClip({0, 0, scrolls ? tabsWidth() : w, h});
     for (int i = 0; i < n; ++i) {
         const draw::Rect box = boxRect(i);
         const bool sel = i == sel_, hot = i == hot_;
@@ -153,15 +174,16 @@ void TabStrip::paint(draw::Canvas& c) {
         const Color col = look_ == TabLook::Segmented ? (sel ? th.accent : th.text) : (sel || hot ? th.text : th.dim);
         drawTab(c, i, box, col);
     }
+    if (hasFocus() && sel_ >= 0) {
+        if (keyboardFocus()) paintFocusRing(c, boxRect(sel_), px(2));
+        else c.frame(boxRect(sel_), th.accent);
+    }
+    c.popClip();
     if (const draw::Rect add = addRect(); !add.empty()) {
         const draw::Rect box{add.left + px(3), add.top + px(3), add.right - px(3), add.bottom - px(4)};
         if (hotAdd_) c.roundBox(box, th.hot, draw::kNone, rad);
         if (addIcon >= 0) c.icon(box, addIcon, hotAdd_ ? th.text : th.dim, px(kIconPx));
         else c.text(box, L"+", hotAdd_ ? th.text : th.dim, draw::kMiddle | draw::kCenter);
-    }
-    if (hasFocus() && sel_ >= 0) {
-        if (keyboardFocus()) paintFocusRing(c, boxRect(sel_), px(2));
-        else c.frame(boxRect(sel_), th.accent);
     }
 }
 
@@ -270,6 +292,19 @@ bool TabStrip::mouse(const draw::MouseEvent& e) {
             hotAdd_ = h.add;
             invalidate();
         }
+        return true;
+    }
+    case MouseKind::Wheel: {
+        // (scrolls) the wheel moves the row sideways, either way it turns; nothing to do while it all fits
+        if (!scrolls || dirty_ || widths_.empty()) return false;
+        int total = 0;
+        for (int tw : widths_) total += tw;
+        const int most = std::max(0, total - tabsWidth());
+        if (most == 0) return false;
+        const float d = e.exact ? (e.horizontal ? e.panX : e.panY) : -e.wheel * float(px(60));
+        scroll_ = std::clamp(scroll_ + int(d), 0, most);
+        hot_ = -1, hotClose_ = false;
+        invalidate();
         return true;
     }
     case MouseKind::Leave:

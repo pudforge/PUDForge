@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "dialog.h"
+#include "ui_text.h"
 
 namespace pfapp {
 
@@ -16,8 +17,12 @@ void message(const std::wstring& title, const std::wstring& text, bool error = f
 // The button's result; the cancel button's (or kDialogClosed) when the window is closed. A button's "&" marks its
 // access key: typing the letter presses it.
 int ask(const std::wstring& title, const std::wstring& text, std::vector<ui::kit::DialogButton> buttons, MsgIcon icon = MsgIcon::Automatic);
+// ask() with a check box under the text ("Do not ask again"): `checked` gives its start and gets what it was when the
+// dialog closed.
+int askWithCheck(const std::wstring& title, const std::wstring& text, std::vector<ui::kit::DialogButton> buttons, const std::wstring& check,
+                 bool& checked, MsgIcon icon = MsgIcon::Automatic);
 inline bool confirm(const std::wstring& title, const std::wstring& text, const std::wstring& yes) {
-    return ask(title, text, {{yes, 1, true}, {L"Cancel", 0, false, true}}) == 1;
+    return ask(title, text, {{yes, 1, true}, {pfe::tr(L"Cancel"), 0, false, true}}) == 1;
 }
 
 struct FileFilter {

@@ -11,6 +11,7 @@
 #include "map_view.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -49,9 +50,9 @@ void MapView::beginResize() {
     focus();
     // War2mod keeps trigger bytecode in OILM, which is not a grid of tiles: a resize scrambles it.
     if (pf_map_oil_map_used(map()) > 0)
-        app().status(L"This map stores triggers in OILM, and resizing will break them. Esc leaves without a change.", 1);
+        app().status(pfe::tr(L"This map stores triggers in OILM, and resizing will break them. Esc leaves without a change."), 1);
     else
-        app().status(L"Drag a side or a corner to crop or extend, drag inside to move. Arrows nudge. Enter resizes, Esc leaves.");
+        app().status(pfe::tr(L"Drag a side or a corner to crop or extend, drag inside to move. Arrows nudge. Enter resizes, Esc leaves."));
     invalidate();
 }
 
@@ -204,8 +205,8 @@ void MapView::drawResize(draw::Canvas& c) {
     }
     // The readout follows the frame: what each side gains or loses, and what that costs.
     std::wstring line = widen(Editor::ResizeReadout(f, mw, mh));
-    if (const int lost = ed()->UnitsLostByResize(f); lost > 0) line += format(L"; %ls go", plural(lost, L"unit", L"units").c_str());
-    line += L"   Enter resizes, Esc leaves";
+    if (const int lost = ed()->UnitsLostByResize(f); lost > 0) line += format(pfe::tr(L"; %ls go"), plural(lost, L"unit", L"units").c_str());
+    line += pfe::tr(L"   Enter resizes, Esc leaves");
     const int tw = c.measure(line) + kit::px(16), th = kit::px(24);
     int lx = std::clamp(r.left, 0, std::max(0, W - tw)), ly = r.top - th - kit::px(6);
     if (ly < 0) ly = std::clamp(r.top + kit::px(6), 0, std::max(0, H - th));
@@ -224,7 +225,7 @@ void MapView::applyResize() {
     const int dropped = e->ResizeMap(f);
     if (dropped < 0) {
         endResize();
-        app().status(L"Resize Map left: " + widen(e->last_refusal) + L".", 1);
+        app().status(pfe::tr(L"Resize Map left: ") + widen(e->last_refusal) + L".", 1);
         return;
     }
     resize_.zoom = 0;  // (set below, shifted with the content)
@@ -237,9 +238,9 @@ void MapView::applyResize() {
     pf_view_clamp(view_);
     storeCamera();
     chunks_.clear();
-    app().status(dropped > 0 ? format(L"Resized to %ls. %ls removed: they were outside the new map.", readout.c_str(),
+    app().status(dropped > 0 ? format(pfe::tr(L"Resized the map to %ls. Removed %ls: they were outside the new map."), readout.c_str(),
                                       plural(dropped, L"unit", L"units").c_str())
-                             : format(L"Resized to %ls.", readout.c_str()),
+                             : format(pfe::tr(L"Resized the map to %ls"), readout.c_str()),
                  dropped > 0 ? 1 : 0);
     app().mapEdited();
     app().editorChanged();

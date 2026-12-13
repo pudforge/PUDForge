@@ -14,6 +14,7 @@
 #include "text.h"
 #include "tips.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -414,7 +415,8 @@ void MapView::compose(int cx, int cy, Chunk& ch) {
     o.sprites = doc_->sprites;
     o.overlay = e->VisibleOverlay();
     o.unit_filter = e->unit_filter;
-    o.grid = e->show_grid;
+    o.grid = e->show_grid && e->grid_cell_w <= 1 && e->grid_cell_h <= 1;  // (bigger cells: drawExtras)
+    o.hide = e->hidden_layers;
     o.mark_special = e->mark_special_units;
     o.mark_activity = e->show_activity;
     o.vary_facing = app().number("View/VaryFacing", 1);
@@ -549,6 +551,7 @@ void MapView::drawBrush(draw::Canvas& c) {
         const int arm = std::max(3, pf_view_tile_px(view_) / 4);
         return c.frame({at.left - arm, at.top - arm, at.left + arm, at.top + arm}, kWhite, 2);
     }
+    if (!walkable && !e->BrushLinked() && shape != Editor::kShapeFill) return drawFootprint(c, e->BrushFootprint(hoverX_, hoverY_));
     if ((shape == PF_BRUSH_CIRCLE || shape == PF_BRUSH_SCATTER) && size > 1) {
         // A round brush gets a round outline: what is about to be painted should be what is drawn.
         std::vector<int> pts(size_t(size) * size_t(size) * 2);
@@ -639,7 +642,7 @@ void MapView::drawPathing(draw::Canvas& c) {
         c.polyline(pts.data(), int(pts.size()), hot ? kit::theme().accentBright : draw::rgb(255, 230, 120), w);
         // Its length at its middle, in tiles and the time a footman takes.
         const draw::Point at = mid(r.path[r.path.size() / 2]);
-        const std::wstring label = format(L"%d tiles, %.0f s", r.steps, pfe::walkSeconds(r.steps));
+        const std::wstring label = format(pfe::tr(L"%d tiles, %.0f s"), r.steps, pfe::walkSeconds(r.steps));
         const int tw = c.measure(label) + kit::px(10), th = kit::px(20);
         const Rect box{at.x - tw / 2, at.y - th / 2, at.x - tw / 2 + tw, at.y - th / 2 + th};
         c.roundBox(box, draw::rgb(20, 20, 22), hot ? kit::theme().accentBright : draw::rgb(255, 230, 120), float(kit::px(4)));
@@ -651,6 +654,8 @@ void MapView::drawOverlays(draw::Canvas& c) {
     Editor* e = ed();
     pf_map* m = map();
     drawPathing(c);
+    drawExtras(c);  // map_view_extras.cpp
+    drawTerrainExtras(c);  // terrain_overlays.cpp
     // The selected units.
     for (int index : e->selected()) {
         pf_unit u{};
@@ -733,6 +738,8 @@ void MapView::drawOverlays(draw::Canvas& c) {
     if (resize_.on) drawResize(c);
     // The axes and the copies: with symmetry on, an edit also lands where the pointer is not.
     drawSymmetry(c);
+    drawOverview(c);
+    drawModMark(c);
 }
 
 // ------------------------------------------------------------------ input
@@ -847,6 +854,11 @@ bool MapView::mouse(const draw::MouseEvent& e) {
             if (nx != shapeX_ || ny != shapeY_) shapeX_ = nx, shapeY_ = ny, invalidate();
             break;
         }
+        case Drag::MoveTiles:
+        case Drag::Measure:
+            if (on) measureMove(tx, ty);  // terrain_overlays.cpp
+            break;
+        case Drag::Contour:
         case Drag::Lasso: {
             // A point each few pixels: enough for the shape, few enough to test every tile against.
             double fx = 0, fy = 0;
@@ -922,7 +934,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         if (e.button == 1) {
             ed_->CancelPaste();
             rightConsumed_ = true;
-            app().status(L"Paste cancelled.");
+            app().status(pfe::tr(L"Cancelled the paste"));
         } else {
             const int carried = pf_clipboard_unit_count(ed_->clipboard());
             const int placed = ed_->PasteAt(tx, ty);
@@ -930,9 +942,9 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
             else {
                 // Units only land where they can stand; a silent paste of "3 units" that placed one is how a map
                 // loses a base without anyone noticing.
-                if (placed < carried) app().status(format(L"Pasted %d of %d units; %d could not stand there.", placed, carried, carried - placed), 1);
-                else if (carried > 0) app().status(format(L"Pasted %ls.", plural(placed, L"unit", L"units").c_str()));
-                else app().status(L"Pasted the terrain.");
+                if (placed < carried) app().status(format(pfe::tr(L"Pasted %d of %d units; %d could not stand there"), placed, carried, carried - placed), 1);
+                else if (carried > 0) app().status(format(pfe::tr(L"Pasted %ls"), plural(placed, L"unit", L"units").c_str()));
+                else app().status(pfe::tr(L"Pasted the terrain"));
                 app().mapEdited();
             }
         }
@@ -970,6 +982,8 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
     }
     anchorX_ = lastX_ = tx, anchorY_ = lastY_ = ty;
     setHover(tx, ty);
+    // terrain_overlays.cpp: the polygon's corners, a drag of the selected tiles, the measure.
+    if (polygonPress(e) || tileMovePress(e, tx, ty) || measurePress(e, tx, ty)) return;
     switch (ed_->tool()) {
     case Tool::kWalkable:
         drag_ = Drag::Paint;
@@ -981,7 +995,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         if (ed_->brush_shape == Editor::kShapeFill && (e.mods & draw::kShift) && !ed_->BrushIsCustom()) {
             host()->capture(*this, false);
             const int changed = ed_->FillTerrainEverywhere(tx, ty);
-            app().status(changed > 0 ? format(L"Filled %d tiles.", changed) : std::wstring(L"Nothing changed."), changed == 0);
+            app().status(changed > 0 ? format(pfe::tr(L"Filled %d tiles"), changed) : std::wstring(pfe::tr(L"Nothing changed")), changed == 0);
             if (changed > 0) app().mapEdited();
             return;
         }
@@ -1002,6 +1016,8 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
     case Tool::kWand:
         shapePress(e, tx, ty);
         return;
+    case Tool::kMeasure:
+        return;
     case Tool::kRect:
         drag_ = Drag::Rect;
         rectPick_ = (e.mods & draw::kShift) ? Editor::Pick::kAdd : (e.mods & draw::kAlt) ? Editor::Pick::kSubtract : Editor::Pick::kReplace;
@@ -1009,13 +1025,15 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         ed_->SelectTerrain(tx, ty, 1, 1, rectPick_);
         break;
     case Tool::kSelect: {
-        const int under = pf_map_unit_at(map(), tx, ty);
+        const int under = stackPress(e, tx, ty);  // map_view_extras.cpp: the stack's top, or its next unit
+        if (under == -2) return;
         const bool additive = (e.mods & draw::kShift) != 0;
         if (under >= 0) {
             pf_unit u{};
             if (pf_map_unit(map(), under, &u) == PF_OK) app().unitSound(u.type, PF_SOUND_SELECTED);
             // Dragging a selected unit moves the selection; the checkpoint waits for the first real move.
-            if (additive || !ed_->selected().count(under)) ed_->SelectAt(tx, ty, additive);
+            if (additive) ed_->SelectAt(tx, ty, true);
+            else if (!ed_->selected().count(under)) ed_->SelectOnly(under);
             drag_ = Drag::Move;
             moveTookCheckpoint_ = false;
             movePendingX_ = movePendingY_ = 0;
@@ -1092,17 +1110,17 @@ void MapView::endDrag() {
         // A click that was refused says why; a drag says how it went: forty reasons would be noise.
         if (placed == 0 && refused > 0)
             app().status(refused == 1 && !e->last_refusal.empty() ? widen(e->last_refusal)
-                                                                    : format(L"No units placed: %d could not stand there.", refused),
+                                                                    : format(pfe::tr(L"Placed no units: %d could not stand there"), refused),
                          1);
-        else if (placed > 0 && refused > 0) app().status(format(L"Placed %d units; %d could not stand there.", placed, refused), 1);
-        else if (placed > 1) app().status(format(L"Placed %d units.", placed));
+        else if (placed > 0 && refused > 0) app().status(format(pfe::tr(L"Placed %d units; %d could not stand there"), placed, refused), 1);
+        else if (placed > 1) app().status(format(pfe::tr(L"Placed %d units"), placed));
         app().mapEdited();
     } else if (d == Drag::Stamp) {
         stampEnd();
     } else if (d == Drag::Paint || d == Drag::Spray) {
         if (e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable) {
             const int stranded = e->EndStroke();
-            if (stranded > 0) app().status(format(L"%ls removed: the new terrain could not hold them.", plural(stranded, L"unit", L"units").c_str()), 1);
+            if (stranded > 0) app().status(format(pfe::tr(L"Removed %ls: the new terrain could not hold them"), plural(stranded, L"unit", L"units").c_str()), 1);
             app().mapEdited();
         }
     } else if (d == Drag::Band) {
@@ -1112,9 +1130,14 @@ void MapView::endDrag() {
             e->SelectInRect({bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1}, host() && (host()->modifiers() & draw::kShift));
         app().editorChanged();
     } else if (d == Drag::Rect || d == Drag::Move) {
+        if (d == Drag::Move) stackRelease(moveTookCheckpoint_);
         app().editorChanged();
-    } else if (d == Drag::Shape || d == Drag::Lasso) {
+    } else if (d == Drag::Shape || d == Drag::Lasso || d == Drag::Contour) {
         shapeRelease(d);
+    } else if (d == Drag::MoveTiles) {
+        tileMoveRelease();
+    } else if (d == Drag::Measure) {
+        measureRelease();
     }
     movePendingX_ = movePendingY_ = 0;
     invalidate();
@@ -1229,12 +1252,13 @@ void MapView::drawReach(draw::Canvas& c) {
 
 void MapView::wheel(const draw::MouseEvent& e) {
     Editor* ed_ = ed();
+    if (variationWheel(e)) return;  // terrain_overlays.cpp: Alt on a tile with no brush steps its drawing
     // Alt sizes the brush, wherever there is one.
     if ((e.mods & draw::kAlt) && (ed_->mode() == Mode::kTerrain || ed_->mode() == Mode::kMovement)) {
         const int size = ed_->StepBrushSize(e.wheel > 0 ? 1 : -1);
         if (size >= 0) {
             app().editorChanged();
-            app().status(size == PF_BRUSH_SIZE_CORNER ? std::wstring(L"Brush: one corner") : format(L"Brush: %d x %d", size, size));
+            app().status(size == PF_BRUSH_SIZE_CORNER ? std::wstring(pfe::tr(L"Brush: one corner")) : format(pfe::tr(L"Brush: %d x %d"), size, size));
         }
         return;
     }
@@ -1280,26 +1304,26 @@ bool MapView::leaveActiveTool() {
     if (!e) return false;
     if (resize_.on) {
         endResize();
-        app().status(L"Resize Map left. The map was not changed.");
+        app().status(pfe::tr(L"Resize Map left. The map was not changed."));
         return true;
     }
     if (cancelShape()) return true;
     if (e->picking_symmetry_centre) {
         e->picking_symmetry_centre = false;
-        app().status(L"The symmetry centre stays where it was.");
+        app().status(pfe::tr(L"The symmetry centre stays where it was"));
         invalidate();
         return true;
     }
     if (e->stamping()) {
         e->DisarmStamp();
         app().editorChanged();
-        app().status(L"Custom terrain put down.");
+        app().status(pfe::tr(L"Put the custom terrain down"));
         invalidate();
         return true;
     }
     if (e->LeavePlacement()) {
         app().editorChanged();
-        app().status(L"Stopped placing units.");
+        app().status(pfe::tr(L"Stopped placing units"));
         invalidate();
         return true;
     }
@@ -1307,7 +1331,7 @@ bool MapView::leaveActiveTool() {
     if (back == e->tool()) return false;
     e->SetTool(back);
     app().editorChanged();
-    app().status(L"Brush put down.");
+    app().status(pfe::tr(L"Put the brush down"));
     invalidate();
     return true;
 }
@@ -1315,6 +1339,7 @@ bool MapView::leaveActiveTool() {
 bool MapView::key(const draw::KeyEvent& k) {
     if (!doc_) return false;
     if (drag_ == Drag::Shape) invalidate();  // Shift's lock on a shape shows as the key goes down or up
+    if (overviewKey(k)) return true;         // map_view_extras.cpp: Ctrl+Space held
     if (k.key == draw::Key::Space) {
         if (k.down != spaceDown_) spaceDown_ = k.down;
         terrainRingSpace(k);  // radial.cpp: a tap opens the terrain ring, a hold is the hand
@@ -1326,6 +1351,7 @@ bool MapView::key(const draw::KeyEvent& k) {
     }
     if (k.mods & draw::kAlt) applyShade(true);
     if (resizeStillOn() && resizeKey(k)) return true;
+    if (polygonKey(k)) return true;  // terrain_overlays.cpp
     Editor* e = ed();
     if (e->pasting() && !(k.mods & (draw::kCtrl | draw::kAlt))) {
         bool turned = false;
@@ -1334,22 +1360,23 @@ bool MapView::key(const draw::KeyEvent& k) {
         else if (k.key == draw::Key('M')) turned = e->MirrorClipboard();
         else if (k.key == draw::Key::Escape) {
             e->CancelPaste();
-            app().status(L"Paste cancelled.");
+            app().status(pfe::tr(L"Cancelled the paste"));
             invalidate();
             return true;
         } else if (k.numberRow >= 1 && k.numberRow <= 8) {
             // The owner keys retarget what is about to be pasted, as they pick the player when placing.
-            if (e->RetargetClipboard(k.numberRow - 1) >= 0) app().status(format(L"Pasting for player %d.", k.numberRow));
+            if (e->RetargetClipboard(k.numberRow - 1) >= 0) app().status(format(pfe::tr(L"Pasting for player %d"), k.numberRow));
             invalidate();
             return true;
         }
         if (turned) {
             const pfwin::TileRect f = e->ClipboardBounds();
-            app().status(format(L"Fragment: %d x %d", f.w, f.h));
+            app().status(format(pfe::tr(L"Fragment: %d x %d"), f.w, f.h));
             invalidate();
             return true;
         }
     }
+    if (k.key == draw::Key::Escape && escapeStroke()) return true;
     if (k.key == draw::Key::Escape) return leaveActiveTool();
     // The right-click menu from the keyboard, at the hovered tile (else the middle of the view).
     if (k.key == draw::Key::Menu || (k.key == draw::Key::F10 && (k.mods & draw::kShift) && !(k.mods & (draw::kCtrl | draw::kAlt)))) {
@@ -1362,6 +1389,7 @@ bool MapView::key(const draw::KeyEvent& k) {
         return true;
     }
     if (k.mods & (draw::kCtrl | draw::kAlt)) return false;
+    if (unitArrowKey(k)) return true;
     double dx = 0, dy = 0;
     switch (k.key) {
     case draw::Key::Left: dx = -1; break;
@@ -1377,6 +1405,7 @@ bool MapView::key(const draw::KeyEvent& k) {
 
 draw::Cursor MapView::cursor(draw::Point pt) {
     if (drag_ == Drag::Pan || spaceDown_ || autoscroll_) return draw::Cursor::SizeAll;
+    if (draw::Cursor rc; resizeCursor(pt, rc)) return rc;
     Editor* e = ed();
     if (!e) return draw::Cursor::Arrow;
     // What a click does: Ctrl picks (an eyedropper), a tool aims at a tile (a cross), a selected unit moves.
@@ -1398,6 +1427,7 @@ draw::Cursor MapView::cursor(draw::Point pt) {
     case Tool::kLasso:
     case Tool::kWand:
     case Tool::kPlace:
+    case Tool::kMeasure:
     case Tool::kErase: return draw::Cursor::Cross;
     }
     return draw::Cursor::Arrow;
@@ -1406,6 +1436,7 @@ draw::Cursor MapView::cursor(draw::Point pt) {
 void MapView::showContextMenu(draw::Point at) {
     Editor* e = ed();
     if (!e) return;
+    if (!tileAt(at, menuX_, menuY_)) menuX_ = menuY_ = -1;
     std::vector<kit::MenuItem> items;
     auto add = [&](const char* id) { items.push_back(app().item(id)); };
     auto sep = [&] {
@@ -1417,7 +1448,7 @@ void MapView::showContextMenu(draw::Point at) {
         add("unit.properties");
         // Assign to Player as its submenu (the commands are edit.assign.<slot>, for the slots the game supports).
         kit::MenuItem assign;
-        assign.label = L"Assign to Player";
+        assign.label = pfe::tr(L"Assign to Player");
         for (int p = 0; p < PF_PLAYER_COUNT; ++p)
             if (app().commands.find("edit.assign." + std::to_string(p))) assign.sub.push_back(app().item("edit.assign." + std::to_string(p)));
         if (!assign.sub.empty()) items.push_back(std::move(assign));
@@ -1428,7 +1459,7 @@ void MapView::showContextMenu(draw::Point at) {
         if (pf_map_unit(map(), *e->selected().begin(), &u) == PF_OK)
             if (const char* n = pf_unit_name(u.type)) {
                 kit::MenuItem same = app().item("edit.sameType");
-                same.label = L"Select Every " + widen(n);
+                same.label = pfe::tr(L"Select Every ") + widen(n);
                 items.push_back(std::move(same));
             }
         sep();
@@ -1436,6 +1467,8 @@ void MapView::showContextMenu(draw::Point at) {
     if (!e->terrain_selection().empty()) {
         add("edit.fill");
         add("customTerrain.save");
+        add("terrain.protect");
+        add("terrain.unprotect");
         add("customTerrain.copyText");
         sep();
     }
@@ -1444,6 +1477,7 @@ void MapView::showContextMenu(draw::Point at) {
     add("edit.paste");
     add("edit.duplicate");
     add("edit.delete");
+    add("map.copyPosition");
     sep();
     add("edit.selectAll");
     add("edit.selectNone");
@@ -1452,7 +1486,7 @@ void MapView::showContextMenu(draw::Point at) {
     add("view.display");
     add("view.fit");
     add("map.statistics");
-    contextMenu(*this, at, std::move(items), e->HasSelection() ? L"the selected units" : !e->terrain_selection().empty() ? L"the selected terrain" : L"the map");
+    contextMenu(*this, at, std::move(items), e->HasSelection() ? pfe::tr(L"the selected units") : !e->terrain_selection().empty() ? pfe::tr(L"the selected terrain") : pfe::tr(L"the map"));
 }
 
 }  // namespace pfapp

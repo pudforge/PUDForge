@@ -11,7 +11,8 @@ DockLayout DockLayout::defaults() {
     d.left.width = 300;
     d.left.groups = {{{"terrain", "units", "movement", "customTerrain"}, 0, 0}};
     d.right.width = 280;
-    d.right.groups = {{{"minimap"}, 0, 240}, {{"inspector", "history", "log"}, 0, 0}};
+    // The minimap's height 0: its shape decides (the window lays it out, SHL-7) until a splitter is dragged.
+    d.right.groups = {{{"minimap"}, 0, 0}, {{"inspector", "unitsList", "history", "log"}, 0, 0}};
     return d;
 }
 

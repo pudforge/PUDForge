@@ -45,10 +45,18 @@ void MapView::shapePress(const draw::MouseEvent& m, int tx, int ty) {
     Editor* e = ed();
     switch (e->tool()) {
     case Tool::kShape: {
-        drag_ = Drag::Shape;
-        shapeX_ = tx, shapeY_ = ty;
         // The terrain's own picture under the footprint, so the ghost says what as well as where.
         shapePicture_ = e->BrushIsCustom() ? nullptr : terrainPicture(app().art(), e->TerrainOfBrush(), pf_map_tileset(map()));
+        if (e->shape_kind == ShapeKind::kContour || e->shape_kind == ShapeKind::kContourFilled) {
+            // The drag's own path (TER-33), as the lasso's.
+            drag_ = Drag::Contour;
+            double fx = 0, fy = 0;
+            mapPoint(m.pt, fx, fy);
+            lasso_ = {fx, fy};
+            break;
+        }
+        drag_ = Drag::Shape;
+        shapeX_ = tx, shapeY_ = ty;
         break;
     }
     case Tool::kLasso: {
@@ -85,7 +93,13 @@ void MapView::shapeRelease(Drag d) {
         int x = 0, y = 0;
         shapeEnd(x, y);
         const Editor::ShapeResult r = e->PaintShape(e->shape_kind, anchorX_, anchorY_, x, y);
-        if (r.stranded > 0) app().status(format(L"%ls removed: the new terrain could not hold them.", plural(r.stranded, L"unit", L"units").c_str()), 1);
+        if (r.stranded > 0) app().status(format(L"Removed %ls: the new terrain could not hold them", plural(r.stranded, L"unit", L"units").c_str()), 1);
+        if (r.painted > 0) app().mapEdited();
+    } else if (d == Drag::Contour) {
+        shapePicture_.reset();
+        const Editor::ShapeResult r = e->PaintShape(e->shape_kind, lasso_);
+        lasso_.clear();
+        if (r.stranded > 0) app().status(format(L"Removed %ls: the new terrain could not hold them", plural(r.stranded, L"unit", L"units").c_str()), 1);
         if (r.painted > 0) app().mapEdited();
     } else if (d == Drag::Lasso) {
         // A click with no line is a point: it selects nothing, and replaces the selection with nothing as a click
@@ -98,7 +112,15 @@ void MapView::shapeRelease(Drag d) {
 }
 
 bool MapView::cancelShape() {
-    if (drag_ != Drag::Shape && drag_ != Drag::Lasso) return false;
+    // A polygon's corners and the measure's marks go first: Esc stops what was begun (TER-33, TER-121).
+    if (!poly_.empty()) {
+        poly_.clear();
+        app().status(pfe::tr(L"Stopped. The map was not changed."));
+        invalidate();
+        return true;
+    }
+    if (drag_ == Drag::None && measureCancel()) return true;
+    if (drag_ != Drag::Shape && drag_ != Drag::Lasso && drag_ != Drag::Contour && drag_ != Drag::MoveTiles) return false;
     drag_ = Drag::None;
     lasso_.clear();
     shapePicture_.reset();
@@ -110,6 +132,39 @@ bool MapView::cancelShape() {
 
 void MapView::drawShapeGhost(draw::Canvas& c) {
     Editor* e = ed();
+    drawMeasure(c);
+    drawTileMove(c);
+    // A path in the making: the contour's drag, or the polygon's corners and the pointer.
+    std::vector<double> path;
+    if (drag_ == Drag::Contour) path = lasso_;
+    else if (!poly_.empty()) {
+        path = poly_;
+        double fx = 0, fy = 0;
+        mapPoint(pointer_, fx, fy);
+        if (e->tool() == Tool::kMeasure) fx = std::round(fx), fy = std::round(fy);
+        path.push_back(fx), path.push_back(fy);
+    }
+    if (!path.empty()) {
+        const double px = std::max(1, pf_view_tile_px(view_));
+        const draw::Point o = centring();
+        std::vector<draw::Point> pts;
+        for (size_t i = 0; i + 1 < path.size(); i += 2)
+            pts.push_back({int(std::lround(o.x + (path[i] - pf_view_scroll_x(view_)) * px)), int(std::lround(o.y + (path[i + 1] - pf_view_scroll_y(view_)) * px))});
+        if (e->tool() == Tool::kShape) drawFootprint(c, e->ShapeFootprint(e->shape_kind, path, true));
+        if (pts.size() >= 2) {
+            pts.push_back(pts.front());
+            c.polyline(pts.data(), int(pts.size()), draw::rgb(0, 0, 0), 3);
+            c.polyline(pts.data(), int(pts.size()), kWhite, 1, draw::LineStyle::Dash);
+        }
+        // The corners, the first bigger: a click on it closes the polygon.
+        if (!poly_.empty())
+            for (size_t i = 0; i + 1 < pts.size(); ++i) {
+                const int r = i == 0 ? kit::px(5) : kit::px(3);
+                c.fill({pts[i].x - r, pts[i].y - r, pts[i].x + r, pts[i].y + r}, kWhite);
+                c.frame({pts[i].x - r, pts[i].y - r, pts[i].x + r, pts[i].y + r}, draw::rgb(0, 0, 0), 1);
+            }
+        return;
+    }
     if (drag_ == Drag::Lasso && lasso_.size() >= 4) {
         const double px = std::max(1, pf_view_tile_px(view_));
         const draw::Point o = centring();
@@ -124,7 +179,10 @@ void MapView::drawShapeGhost(draw::Canvas& c) {
     if (drag_ != Drag::Shape) return;
     int x = 0, y = 0;
     shapeEnd(x, y);
-    const std::vector<std::pair<int, int>> tiles = e->ShapeFootprint(e->shape_kind, anchorX_, anchorY_, x, y, true);
+    drawFootprint(c, e->ShapeFootprint(e->shape_kind, anchorX_, anchorY_, x, y, true));
+}
+
+void MapView::drawFootprint(draw::Canvas& c, const std::vector<std::pair<int, int>>& tiles) {
     if (tiles.empty()) return;
     const int w = pf_map_width(map()), h = pf_map_height(map());
     std::vector<uint8_t> in(size_t(w) * size_t(h), 0);
@@ -154,6 +212,7 @@ void pickShape(ShapeKind k) {
     Editor* e = app().ed();
     e->shape_kind = k;
     e->SetTool(Tool::kShape);
+    if (app().main) app().main->mapView().stopPolygon();
     app().editorChanged();
 }
 
@@ -164,7 +223,7 @@ bool shapeOn(ShapeKind k) {
 
 void growSelection(int by) {
     Editor* e = app().ed();
-    if (!e || !e->GrowTerrainSelection(by)) return app().status(pfe::tr(L"The tile selection did not change."), 1);
+    if (!e || !e->GrowTerrainSelection(by)) return app().status(pfe::tr(L"The tile selection did not change"), 1);
     app().status(selectedText(*e));
     app().editorChanged();
 }
@@ -182,7 +241,12 @@ void addCommands() {
                                     {"tool.rectangle", "Rectangle", ShapeKind::kRect, "N"},
                                     {"tool.rectangleFilled", "Filled Rectangle", ShapeKind::kRectFilled, "Shift+N"},
                                     {"tool.ellipse", "Ellipse", ShapeKind::kEllipse, "C"},
-                                    {"tool.ellipseFilled", "Filled Ellipse", ShapeKind::kEllipseFilled, "Shift+C"}};
+                                    {"tool.ellipseFilled", "Filled Ellipse", ShapeKind::kEllipseFilled, "Shift+C"},
+                                    // StarDraft's O; its P places units here, so the polygon is Y.
+                                    {"tool.contour", "Contour", ShapeKind::kContour, "O"},
+                                    {"tool.contourFilled", "Filled Contour", ShapeKind::kContourFilled, "Shift+O"},
+                                    {"tool.polygon", "Polygon", ShapeKind::kPolygon, "Y"},
+                                    {"tool.polygonFilled", "Filled Polygon", ShapeKind::kPolygonFilled, "Shift+Y"}};
     for (const Shape& s : kShapes) {
         const ShapeKind k = s.kind;
         defineCommand(s.id, s.label, "", {s.key}, [k] { pickShape(k); }, haveDocument, [k] { return shapeOn(k); }, true, pfe::KeyScope::Map);
@@ -195,8 +259,8 @@ void addCommands() {
     // StarDraft matches the same tile or the same terrain; here the choice is the user's, and kept.
     defineCommand("select.wandTile", "Magic Wand Matches the Exact &Tile", "Select", {}, [] {
             app().setNumber("Terrain/WandMatchesTile", app().number("Terrain/WandMatchesTile", 0) ? 0 : 1);
-            app().status(app().number("Terrain/WandMatchesTile", 0) ? pfe::tr(L"The magic wand takes tiles with the same terrain in each quarter.")
-                                                                   : pfe::tr(L"The magic wand takes the same terrain, its edges included."));
+            app().status(app().number("Terrain/WandMatchesTile", 0) ? pfe::tr(L"The magic wand takes tiles with the same terrain in each quarter")
+                                                                   : pfe::tr(L"The magic wand takes the same terrain, its edges included"));
             app().editorChanged();
         },
         [] { return true; }, [] { return app().number("Terrain/WandMatchesTile", 0) != 0; });

@@ -189,9 +189,10 @@ Write-Host @"
      2. git add -A && git commit
      3. git push origin master
 
-   The push is the publish. CI builds, runs the suite, and only then creates
-   the tag v$version and the GitHub release with PUDForge.exe attached - and
-   only because $version has no tag yet. Watch it with:
+   The push is the publish. CI builds Windows, Linux and macOS, runs the suite
+   on each, and only then creates the tag v$version and the GitHub release with
+   the Windows zip, PUDForge.exe, the macOS zip, the AppImage and the Linux tar -
+   and only because $version has no tag yet. Watch it with:
 
      gh run watch --repo pudforge/PUDForge
      gh release view v$version --repo pudforge/PUDForge

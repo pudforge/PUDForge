@@ -19,6 +19,7 @@
 #include "dialogs.h"
 #include "main_window.h"
 #include "text.h"
+#include "ui_text.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -80,18 +81,18 @@ bool pudFilesOpenHere() {
 // True: a double-click opens PUDForge now. False with `why`: it could not, or Windows keeps the user's own choice.
 bool registerPudFiles(std::wstring& why) {
     const std::wstring exe = exePath(), id = widen(kProgId);
-    bool ok = putClasses(id, L"Warcraft II map");
+    bool ok = putClasses(id, pfe::tr(L"Warcraft II map"));
     ok &= putClasses(id + L"\\DefaultIcon", L"\"" + exe + L"\",1");  // (the exe's second icon: the document icon)
     ok &= putClasses(id + L"\\shell\\open\\command", L"\"" + exe + L"\" \"%1\"");
     ok &= putClasses(L".pud\\OpenWithProgids", L"", id.c_str(), REG_NONE);
     ok &= putClasses(L".pud", id);
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     if (!ok) {
-        why = L"Windows did not let PUDForge write its file type.";
+        why = pfe::tr(L"Windows did not let PUDForge write its file type.");
         return false;
     }
     if (userChoiceElsewhere()) {
-        why = L"Windows keeps the program you chose for .pud files yourself. In Settings > Default apps, search for .pud and choose PUDForge.";
+        why = pfe::tr(L"Windows keeps the program you chose for .pud files yourself. In Settings > Default apps, search for .pud and choose PUDForge.");
         return false;
     }
     return true;
@@ -102,6 +103,8 @@ bool canRegister() { return true; }
 #elif !defined(__APPLE__)
 
 std::string exePath() {
+    // An AppImage runs from a mount that goes when it ends: the file to start is the AppImage itself.
+    if (const char* image = std::getenv("APPIMAGE"); image && *image) return image;
     std::error_code ec;
     return fs::read_symlink("/proc/self/exe", ec).string();
 }
@@ -137,7 +140,7 @@ bool registerPudFiles(std::wstring& why) {
     const fs::path home = dataHome();
     const std::string exe = exePath();
     if (home.empty() || exe.empty()) {
-        why = L"There is no folder for programs' settings here (no HOME).";
+        why = pfe::tr(L"There is no folder for programs' settings here (no HOME).");
         return false;
     }
     std::error_code ec;
@@ -145,7 +148,7 @@ bool registerPudFiles(std::wstring& why) {
     fs::create_directories(home / "mime" / "packages", ec);
     // (the same two files as packaging/linux, with this program's path)
     std::ofstream(home / "applications" / kDesktopId) << "[Desktop Entry]\nType=Application\nName=PUDForge\nComment=Warcraft II map editor\n"
-                                                         "Exec=" << quoted(exe) << " %f\nIcon=io.github.pudforge.PUDForge\nTerminal=false\n"
+                                                         "Exec=" << quoted(exe) << " %f\nIcon=io.github.pudforge.PUDForge\nStartupWMClass=io.github.pudforge.PUDForge\nTerminal=false\n"
                                                          "Categories=Game;Development;\nMimeType=" << kMime << ";\n";
     std::ofstream(home / "mime" / "packages" / "io.github.pudforge.PUDForge.xml")
         << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"
@@ -153,7 +156,9 @@ bool registerPudFiles(std::wstring& why) {
            "    <icon name=\"io.github.pudforge.PUDForge-map\"/>\n    <glob pattern=\"*.pud\" case-sensitive=\"false\"/>\n"
            "  </mime-type>\n</mime-info>\n";
     // The icons, when they came with the program (icons/hicolor beside it).
-    const fs::path icons = fs::path(exe).parent_path() / "icons" / "hicolor";
+    // (from the program's own folder, not exePath's: an AppImage has them inside)
+    const char* base = SDL_GetBasePath();
+    const fs::path icons = fs::path(base ? base : fs::path(exe).parent_path().string() + "/") / "icons" / "hicolor";
     if (fs::is_directory(icons, ec))
         fs::copy(icons, home / "icons" / "hicolor", fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
     const std::string mimeDir = (home / "mime").string(), appDir = (home / "applications").string();
@@ -161,7 +166,7 @@ bool registerPudFiles(std::wstring& why) {
     std::system(("update-desktop-database " + quoted(appDir) + " >/dev/null 2>&1").c_str());
     std::system((std::string("xdg-mime default ") + kDesktopId + " " + kMime + " >/dev/null 2>&1").c_str());
     if (!pudFilesOpenHere()) {
-        why = L"The file type could not be written to ~/.local/share/applications.";
+        why = pfe::tr(L"The file type could not be written to ~/.local/share/applications.");
         return false;
     }
     return true;
@@ -178,15 +183,15 @@ bool canRegister() { return false; }  // (Info.plist)
 #endif
 
 void askAndRegister() {
-    if (!confirm(L"Open .pud Files with PUDForge",
-                 L"Open Warcraft II maps (.pud) with PUDForge when you double-click them?\n\nThis changes the file type for your user only. "
-                 L"Tools > Open .pud Files with PUDForge asks again later.",
-                 L"Open with PUDForge"))
+    if (!confirm(pfe::tr(L"Open .pud Files with PUDForge"),
+                 pfe::tr(L"Open Warcraft II maps (.pud) with PUDForge when you double-click them?\n\nThis changes the file type for your user only. "
+                 L"Tools > Open .pud Files with PUDForge asks again later."),
+                 pfe::tr(L"Open with PUDForge")))
         return;
     std::wstring why;
-    if (registerPudFiles(why)) app().status(L".pud files open with PUDForge.");
+    if (registerPudFiles(why)) app().status(pfe::tr(L"Made .pud files open with PUDForge"));
     else {
-        message(L"Open .pud Files with PUDForge", why, true);
+        message(pfe::tr(L"Open .pud Files with PUDForge"), why, true);
 #ifdef _WIN32
         if (userChoiceElsewhere()) SDL_OpenURL("ms-settings:defaultapps");
 #endif

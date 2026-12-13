@@ -22,7 +22,7 @@ function. New-app command ids are the `defineCommand` ids.
 
 | Feature | Win32 source | Status | What to do |
 |---|---|---|---|
-| New Map (Ctrl+N): tileset, size | `IDM_FILE_NEW`, `IDD_NEW_MAP` | HAVE | `file.new`, `new_map_dialog.cpp` |
+| New Map (Ctrl+N): tileset, size | `IDM_FILE_NEW`, `IDD_NEW_MAP` | HAVE | `file.new`, `generate_dialog.cpp` (one New Map window: Blank or Generate) |
 | Generate a Map (Ctrl+G) | `IDM_FILE_GENERATE`, `IDD_GENERATE` | HAVE | `file.generate`; see Dialogs |
 | Open (Ctrl+O), remembers the folder | `IDM_FILE_OPEN` | HAVE | `file.open`, `File/Folder` setting |
 | Open from an Archive | `IDM_FILE_ARCHIVE`, `IDD_ARCHIVE` | HAVE | `file.archive`, `archive_dialog.cpp` (find box, list, Browse) |

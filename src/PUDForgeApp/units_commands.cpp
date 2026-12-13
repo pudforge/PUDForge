@@ -33,7 +33,7 @@ Editor& E() { return *app().ed(); }
 
 std::wstring whoIs(int owner) {
     const char* name = pf_player_name(owner);
-    return name ? widen(name) : std::wstring(L"that player");
+    return name ? widen(name) : std::wstring(pfe::tr(L"that player"));
 }
 
 // The old client's number keys, in the order it read them. A paste still in hand answers first: its units are already
@@ -45,7 +45,7 @@ void ownerKey(int owner) {
     if (e.pasting()) {
         const int n = e.RetargetClipboard(owner);
         if (n > 0) {
-            app().status(format(n == 1 ? L"%d pasted unit is for %ls" : L"%d pasted units are for %ls", n, who.c_str()));
+            app().status(format(n == 1 ? pfe::tr(L"%d pasted unit is for %ls") : pfe::tr(L"%d pasted units are for %ls"), n, who.c_str()));
             app().editorChanged();
             return;
         }
@@ -55,7 +55,7 @@ void ownerKey(int owner) {
         e.placing_owner = owner;
         // With the race filter on, the armed unit becomes the new player's own.
         e.RetargetPlacingType();
-        app().status(format(L"Placing for %ls", who.c_str()));
+        app().status(format(pfe::tr(L"Placing for %ls"), who.c_str()));
         app().editorChanged();
         return;
     }
@@ -64,7 +64,7 @@ void ownerKey(int owner) {
         if (!e.last_refusal.empty()) app().status(widen(e.last_refusal), 1);
         return;
     }
-    app().status(format(n == 1 ? L"%d unit given to %ls" : L"%d units given to %ls", n, who.c_str()));
+    app().status(format(n == 1 ? pfe::tr(L"Gave %d unit to %ls") : pfe::tr(L"Gave %d units to %ls"), n, who.c_str()));
     app().mapEdited();
     app().editorChanged();
 }
@@ -163,10 +163,10 @@ const std::vector<int>& playerSlots() {
 
 std::wstring playerLabel(int slot, const pf_map* map) {
     const char* name = pf_player_name(slot);
-    std::wstring label = name ? widen(name) : format(L"Player %d", slot + 1);
+    std::wstring label = name ? widen(name) : format(pfe::tr(L"Player %d"), slot + 1);
     if (!map) return label;
     const int race = pf_map_race(map, slot);
-    const wchar_t* raceName = race == PF_RACE_HUMAN ? L"Human" : race == PF_RACE_ORC ? L"Orc" : L"Neutral";
+    const wchar_t* raceName = race == PF_RACE_HUMAN ? pfe::tr(L"Human") : race == PF_RACE_ORC ? pfe::tr(L"Orc") : pfe::tr(L"Neutral");
     // The core names a slot "Player 1 (Red)"; the race belongs inside those brackets, because both answer the same
     // question about the slot.
     if (!label.empty() && label.back() == L')') label.insert(label.size() - 1, std::wstring(L", ") + raceName);
@@ -195,11 +195,11 @@ std::wstring unitGroupHeading(int type) {
     const char race = pf_unit_race(type);
     const int kind = pf_unit_category(type);
     // The start locations carry a race but are markers, so they are their own group rather than the tail of their side's.
-    if (kind == PF_CATEGORY_SPECIAL && race != 'n') return L"MARKERS";
-    if (race == 'n') return L"NEUTRAL";
+    if (kind == PF_CATEGORY_SPECIAL && race != 'n') return pfe::tr(L"MARKERS");
+    if (race == 'n') return pfe::tr(L"NEUTRAL");
     for (const Kind& k : kKinds)
-        if (k.category == kind) return std::wstring(race == 'o' ? L"ORC " : L"HUMAN ") + k.heading;
-    return L"NEUTRAL";
+        if (k.category == kind) return std::wstring(race == 'o' ? pfe::tr(L"ORC ") : pfe::tr(L"HUMAN ")) + k.heading;
+    return pfe::tr(L"NEUTRAL");
 }
 
 int paletteOwner(int type, int placingOwner) {

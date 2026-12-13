@@ -269,4 +269,83 @@ std::vector<const Command*> Commands::inMenu(const std::string& menu) const {
     return out;
 }
 
+void addChordDefaults(std::vector<KeyCommand>& keys, const Commands& commands, const std::vector<ChordFirst>& firsts,
+                      const std::vector<FixedKey>& fixed) {
+    // Every key in use, by its first chord: a first key that is a single key somewhere cannot start a two-key one.
+    std::vector<KeySeq> used;
+    for (const KeyCommand& k : keys) used.insert(used.end(), k.defaults.begin(), k.defaults.end());
+    for (const FixedKey& f : fixed) used.push_back(f.keys);
+    auto clashes = [&](const KeySeq& k) {
+        return std::any_of(used.begin(), used.end(), [&](const KeySeq& u) { return keysClash(u, k); });
+    };
+    // The first keys in the order given, once each, each with the menus that start with it.
+    std::vector<KeyChord> order;
+    for (const ChordFirst& f : firsts)
+        if (auto c = parseShortcut(f.first); c && std::find(order.begin(), order.end(), *c) == order.end()) order.push_back(*c);
+    auto firstOf = [&](const std::string& menu) -> std::optional<KeyChord> {
+        const std::string top = menu.substr(0, menu.find('/'));
+        for (const ChordFirst& f : firsts)
+            if (f.menu == top) return parseShortcut(f.first);
+        return std::nullopt;
+    };
+    for (KeyCommand& k : keys) {
+        if (!k.defaults.empty()) continue;
+        const Command* c = commands.find(k.id);
+        if (!c || c->menu.empty() || !c->run) continue;
+        const auto first = firstOf(c->menu);
+        if (!first) continue;
+        // The second keys to try, best first: the access key, the words' first letters, the label's letters, then
+        // every letter and digit.
+        std::string want;
+        auto push = [&](char ch) {
+            ch = char(std::toupper(static_cast<unsigned char>(ch)));
+            if (std::isalnum(static_cast<unsigned char>(ch)) && want.find(ch) == std::string::npos) want += ch;
+        };
+        const std::string& l = c->label;
+        if (const size_t amp = l.find('&'); amp != std::string::npos && amp + 1 < l.size()) push(l[amp + 1]);
+        for (size_t i = 0; i < l.size(); ++i)
+            if (std::isalnum(static_cast<unsigned char>(l[i])) && (i == 0 || !std::isalnum(static_cast<unsigned char>(l[i - 1])) || l[i - 1] == '&'))
+                push(l[i]);
+        for (char ch : l) push(ch);
+        for (char ch = 'A'; ch <= 'Z'; ++ch) push(ch);
+        for (char ch = '0'; ch <= '9'; ++ch) push(ch);
+        // Its menu's first key, then the others in order.
+        std::vector<KeyChord> tries{*first};
+        for (const KeyChord& o : order)
+            if (!(o == *first)) tries.push_back(o);
+        bool done = false;
+        for (const KeyChord& f : tries) {
+            if (std::any_of(used.begin(), used.end(), [&](const KeySeq& u) { return !u.second && u.first == f; })) continue;  // a single key somewhere
+            for (char ch : want) {
+                KeyChord second;
+                second.key = std::string(1, ch);
+                const KeySeq s{f, second};
+                if (clashes(s)) continue;
+                k.defaults.push_back(s);
+                used.push_back(s);
+                done = true;
+                break;
+            }
+            if (done) break;
+        }
+    }
+}
+
+bool matchesWords(const std::wstring& text, const std::wstring& query) {
+    const auto low = [](std::wstring s) {
+        for (wchar_t& c : s)
+            if (c >= L'A' && c <= L'Z') c = wchar_t(c - L'A' + L'a');
+        return s;
+    };
+    const std::wstring t = low(text), q = low(query);
+    for (size_t i = 0; i < q.size();) {
+        while (i < q.size() && q[i] == L' ') ++i;
+        size_t j = i;
+        while (j < q.size() && q[j] != L' ') ++j;
+        if (j > i && t.find(q.substr(i, j - i)) == std::wstring::npos) return false;
+        i = j;
+    }
+    return true;
+}
+
 }  // namespace pfe

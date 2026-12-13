@@ -3,6 +3,8 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <ctime>
+#include <cwchar>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -10,11 +12,15 @@
 #include "dialogs.h"
 #include "file_write.h"
 #include "main_window.h"
+#include "panel.h"
+#include "native_shell.h"
 #include "options.h"
 #include "recent_files.h"
 #include "sdl_host.h"
 #include "sound.h"
+#include "terrain_panel.h"
 #include "text.h"
+#include "ui_text.h"
 
 namespace pfapp {
 
@@ -108,6 +114,8 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
     for (const Editor::Option& o : Editor::SavedOptions()) o.set(*d->ed, number(std::string("Editor/") + o.name, o.fallback));
     // Symmetry is kept per map name in the user's settings (symmetry_window.cpp), never in the PUD.
     d->ed->LoadSymmetrySettings(text("Symmetry/" + d->name));
+    // And its protected tiles, the same way (terrain_extras.cpp).
+    prepareTerrainExtras(*d);
     d->sprites = pf_sprite_set_create();
     if (d->sprites) data.addMissingSprites(map, d->sprites);
     d->ed->MarkClean();
@@ -128,7 +136,7 @@ bool App::openPath(const std::string& path) {
     for (size_t i = 0; i < docs.size(); ++i)
         if (!docs[i]->path.empty() && pathOf(docs[i]->path) == pathOf(path)) {
             activate(int(i));
-            status(format(L"%ls is open already.", widen(docs[i]->name).c_str()));
+            status(format(pfe::tr(L"Showed %ls, which is open already"), widen(docs[i]->name).c_str()));
             return true;
         }
     pf_status st = PF_OK;
@@ -136,26 +144,38 @@ bool App::openPath(const std::string& path) {
     if (!m) {
         const std::wstring why = widen(pf_status_message(st));
         log(format(L"Could not open %ls: %ls", widen(path).c_str(), why.c_str()), 2);
-        if (main) message(L"Open", format(L"Could not open %ls.\n\n%ls", widen(nameOf(path)).c_str(), why.c_str()), true);
+        if (main) message(pfe::tr(L"Open"), format(pfe::tr(L"Could not open %ls.\n\n%ls"), widen(nameOf(path)).c_str(), why.c_str()), true);
         return false;
     }
     adoptMap(m, path, {});
     addRecent(path);
-    status(format(L"Opened %ls.", widen(nameOf(path)).c_str()));
+    status(format(pfe::tr(L"Opened %ls"), widen(nameOf(path)).c_str()));
     log(format(L"Opened %ls", widen(path).c_str()));
     return true;
+}
+
+bool App::openDropped(const std::string& path) {
+    // Only a map opens; any other file says why rather than a parse error about bytes it never was (SHL-51).
+    std::string ext = path.size() > 4 ? path.substr(path.size() - 4) : std::string();
+    for (char& ch : ext) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    std::error_code ec;
+    if (ext != ".pud" || std::filesystem::is_directory(pathOf(path), ec)) {
+        status(format(pfe::tr(L"Did not open %ls: the file is not a Warcraft II map (.pud)"), widen(nameOf(path)).c_str()), 1);
+        return false;
+    }
+    return openPath(path);
 }
 
 bool App::openBytes(const std::vector<uint8_t>& bytes, const std::string& name) {
     pf_status st = PF_OK;
     pf_map* m = pf_map_open(bytes.data(), bytes.size(), &st);
     if (!m) {
-        status(format(L"Could not open %ls: %ls", widen(name).c_str(), widen(pf_status_message(st)).c_str()), 2);
+        status(format(pfe::tr(L"Could not open %ls: %ls"), widen(name).c_str(), widen(pf_status_message(st)).c_str()), 2);
         return false;
     }
     // Never saved over: a map out of an archive has no file of its own.
     adoptMap(m, {}, name);
-    status(format(L"Opened %ls.", widen(name).c_str()));
+    status(format(pfe::tr(L"Opened %ls"), widen(name).c_str()));
     return true;
 }
 
@@ -164,7 +184,7 @@ void App::newMap(int width, int height, int tileset) {
     if (pf_map* m = pf_map_create(width, height, tileset, &st)) {
         adoptMap(m, {}, {});
         if (Document* d = doc()) d->blank = true;
-        status(L"New map.");
+        status(pfe::tr(L"Made a new map"));
     }
 }
 
@@ -177,21 +197,21 @@ bool App::save(Document& d, const std::string& path) {
     pf_map_rebuild_regions(d.map);
     uint8_t* bytes = pf_map_save(d.map, &len, &st);
     if (!bytes) {
-        message(L"Save", format(L"Could not save the map: %ls", widen(pf_status_message(st)).c_str()), true);
+        message(pfe::tr(L"Save"), format(pfe::tr(L"Could not save the map: %ls"), widen(pf_status_message(st)).c_str()), true);
         return false;
     }
     std::string error;
     const bool ok = pfe::writeFile(pathOf(path), std::string_view(reinterpret_cast<const char*>(bytes), len), error);
     pf_buffer_free(bytes);
     if (!ok) {
-        message(L"Save", format(L"Could not write %ls.\n\n%ls", widen(path).c_str(), widen(error).c_str()), true);
+        message(pfe::tr(L"Save"), format(pfe::tr(L"Could not write %ls.\n\n%ls"), widen(path).c_str(), widen(error).c_str()), true);
         return false;
     }
     d.path = path;
     d.name = nameOf(path);
     d.ed->MarkClean();
     addRecent(path);
-    status(format(L"Saved %ls.", widen(d.name).c_str()));
+    status(format(pfe::tr(L"Saved %ls"), widen(d.name).c_str()));
     log(format(L"Saved %ls", widen(path).c_str()));
     updateTitle();
     if (main) main->documentsChanged();
@@ -200,8 +220,8 @@ bool App::save(Document& d, const std::string& path) {
 
 bool App::confirmDiscard(Document& d) {
     if (!d.ed->Dirty()) return true;
-    const int r = ask(L"Unsaved changes", format(L"Save the changes to %ls?", widen(d.name).c_str()),
-                      {{L"&Save", 1, true}, {L"Do&n't save", 2}, {L"Cancel", 0, false, true}});
+    const int r = ask(pfe::tr(L"Unsaved changes"), format(pfe::tr(L"Save the changes to %ls?"), widen(d.name).c_str()),
+                      {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do&n't save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
     if (r == 2) return true;
     std::string path = d.path;
@@ -314,24 +334,77 @@ bool App::openRecent(const std::string& path) {
 void App::status(const std::wstring& t, int level) {
     status_ = t;
     statusLevel_ = level;
-    if (level > 0) log(t, level);
+    if (!t.empty()) log(t, level);  // (every message: SHL-118)
     if (main) main->statusChanged();
 }
 
 void App::log(const std::wstring& t, int level) {
-    log_.push_back({t, level});
-    if (log_.size() > 2000) log_.erase(log_.begin(), log_.begin() + 500);
+    const int64_t now = int64_t(std::time(nullptr));
+    if (!log_.empty() && level < 2 && log_.back().text == t && log_.back().level == level) {
+        ++log_.back().count;
+        log_.back().time = now;
+    } else {
+        log_.push_back({t, level, now, 1});
+        if (level >= 2) ++logErrors_;
+    }
+    if (log_.size() > 2000) {
+        for (auto it = log_.begin(); it != log_.begin() + 500; ++it) logErrors_ -= it->level >= 2;
+        log_.erase(log_.begin(), log_.begin() + 500);
+    }
+    if (level >= 2 && main && !settingsOff) later([] {
+        if (app().main) app().main->showPanel("log");
+    });
+    if (main)
+        if (Panel* p = main->panel("log")) p->refresh();
+}
+
+std::wstring App::logText(const LogLine& l) {
+    wchar_t when[16] = L"";
+    const std::time_t t = std::time_t(l.time);
+    if (const std::tm* tm = std::localtime(&t)) std::wcsftime(when, 16, L"%H:%M:%S", tm);
+    std::wstring s = std::wstring(when) + (l.level >= 2 ? L"  ! " : l.level == 1 ? L"  ? " : L"    ") + l.text;
+    if (l.count > 1) s += L" (x" + std::to_wstring(l.count) + L")";
+    return s;
 }
 
 void App::updateTitle() {
     if (!host || !main) return;
     std::wstring title = L"PUDForge";
-    if (Document* d = doc()) title = widen(d->name) + (d->ed->Dirty() ? L" *" : L"") + L" - PUDForge";
-    if (SDL_Window* w = host->sdlWindow(*main)) SDL_SetWindowTitle(w, narrow(title).c_str());
+    Document* d = doc();
+    // (macOS: the title bar's edited dot says it, not a star; native_shell.h)
+    if (d) title = widen(d->name) + (d->ed->Dirty() && !nativeMenuBar() ? L" *" : L"") + L" - PUDForge";
+    if (SDL_Window* w = host->sdlWindow(*main)) {
+        SDL_SetWindowTitle(w, narrow(title).c_str());
+        nativeDocumentChanged(w, d ? d->path : std::string(), d && d->ed->Dirty());
+    }
 }
 
 void App::run(const std::string& id) {
     if (!commands.run(id)) return;
+}
+
+std::wstring App::whyNot(const std::string& id) {
+    const pfe::Command* c = commands.find(id);
+    if (!c || c->canRun()) return {};
+    // (the reasons are English UTF-8 beside their commands, as the labels are: translated here, where they are shown)
+    if (std::string r = c->reason(); !r.empty()) {
+        const std::wstring en = widen(r);
+        return pfe::tr(en.c_str());
+    }
+    if (!doc()) return pfe::tr(L"Open a map first, or make one with File > New Map");
+    return {};
+}
+
+void App::refused(const std::string& id) {
+    const pfe::Command* c = commands.find(id);
+    if (!c) return;
+    std::wstring label = widen(c->label);
+    label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
+    while (label.size() > 3 && label.compare(label.size() - 3, 3, L"...") == 0) label.resize(label.size() - 3);
+    const std::wstring why = whyNot(id);
+    status(why.empty() ? format(pfe::tr(L"Did not run %ls: it cannot run now"), label.c_str())
+                       : format(pfe::tr(L"Did not run %ls: %ls"), label.c_str(), why.c_str()),
+           1);
 }
 
 ui::kit::MenuItem App::item(const std::string& id) {
@@ -347,6 +420,7 @@ ui::kit::MenuItem App::item(const std::string& id) {
     const auto& keys = keymap.keys(id);
     m.shortcut = widen(!keys.empty() ? pfe::keysText(keys.front()) : c->shortcut);
     m.enabled = c->canRun();
+    if (!m.enabled) m.tip = whyNot(id);
     m.checked = c->isChecked();
     m.radio = c->radio;
     m.run = [id] { app().later([id] { app().run(id); }); };

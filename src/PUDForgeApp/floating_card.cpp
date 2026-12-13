@@ -7,6 +7,8 @@
 #include "main_window.h"
 #include "theme.h"
 #include "ui_icons.h"
+#include "work_pill.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -142,7 +144,7 @@ draw::Cursor FloatingCard::cursor(draw::Point pt) {
     return pt.y < headerH() ? draw::Cursor::SizeAll : draw::Cursor::Arrow;
 }
 
-std::wstring FloatingCard::tip(draw::Point pt) { return closeRect().contains(pt) ? L"Close (Esc)" : std::wstring(); }
+std::wstring FloatingCard::tip(draw::Point pt) { return closeRect().contains(pt) ? pfe::tr(L"Close (Esc)") : std::wstring(); }
 
 void FloatingCard::paint(draw::Canvas& c) {
     const kit::Theme& t = kit::theme();
@@ -176,6 +178,7 @@ draw::Rect FloatingCard::closeRect() const {
 
 void floatingCardsPlace() {
     for (FloatingCard* c : cards()) c->place();
+    workPillsPlace();
 }
 
 bool closeLastFloatingCard() {

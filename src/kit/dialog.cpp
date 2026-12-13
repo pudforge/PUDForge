@@ -96,6 +96,11 @@ void Dialog::setEnabledFor(int result, bool on) {
         if (specs_[k].result == result) buttons_[k]->setEnabled(on);
 }
 
+void Dialog::setTipFor(int result, std::wstring tip) {
+    for (size_t k = 0; k < specs_.size() && k < buttons_.size(); ++k)
+        if (specs_[k].result == result) buttons_[k]->setTip(tip);
+}
+
 void Dialog::setTextFor(int result, std::wstring text) {
     for (size_t k = 0; k < specs_.size() && k < buttons_.size(); ++k)
         if (specs_[k].result == result) specs_[k].text = text, buttons_[k]->setText(std::move(text));
@@ -131,6 +136,10 @@ bool typingIn(draw::View& v) {
 
 bool Dialog::key(const draw::KeyEvent& e) {
     if (!e.down || done_) return false;
+    if (e.key == draw::Key::F1 && onHelp && !(e.mods & (draw::kCtrl | draw::kAlt | draw::kShift))) {
+        onHelp();
+        return true;
+    }
     if (e.key == draw::Key::Enter) {
         if (const DialogButton* p = find(false)) return press(p->result), true;
     } else if (e.key == draw::Key::Escape) {

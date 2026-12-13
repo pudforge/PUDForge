@@ -102,6 +102,7 @@ add_executable(pf_tests
   Tests/test_pathing.cpp
   Tests/test_shell.cpp
   Tests/test_cli.cpp
+  Tests/test_unit_tools.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
@@ -112,6 +113,7 @@ add_executable(pf_tests
   PUDForgeEditor/custom_terrain.cpp
   PUDForgeEditor/edit_watch.cpp
   PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
@@ -198,28 +200,8 @@ if (WIN32 AND PF_BUILD_CLASSIC)
       list(APPEND pf_art_outputs "${pf_win_dir}/${pf_art_out}")
     endforeach()
 
-    # The user guide is the same arrangement with a source that lives somewhere
-    # else: it is written as Markdown in docs/ because that is where a person
-    # edits and reviews it, and the exe embeds the HTML built from it. Its own
-    # command rather than another row in the loop above, which assumes the
-    # source sits beside the .rc.
-    #
-    # Every path is absolute, the icon included. The script runs with the build
-    # directory as its working directory, so a relative default resolves to
-    # somewhere that does not exist and the page loses its icon without failing.
-    add_custom_command(
-      OUTPUT "${pf_win_dir}/user-guide.html"
-      COMMAND "${PF_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
-              -File "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-help.ps1"
-              -Sheet "${CMAKE_CURRENT_SOURCE_DIR}/../docs/user_guide.md"
-              -Icon "${pf_win_dir}/app-icon-src.png"
-              -Out "${pf_win_dir}/user-guide.html"
-      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../docs/user_guide.md"
-              "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-help.ps1"
-              "${pf_win_dir}/app-icon-src.png"
-      COMMENT "Converting user_guide.md -> user-guide.html"
-      VERBATIM)
-    list(APPEND pf_art_outputs "${pf_win_dir}/user-guide.html")
+    # The user guide is made by PUDForgeGuide (beside PUDForgeApp, below) into PUDForgeApp/res/, and the .rc embeds it
+    # from there, so the guide outlives this client.
     # A target rather than listing the outputs as sources of the client: what
     # consumes them is the resource compiler, and CMake cannot see inside a
     # .rc to know that. An ordering dependency is the honest way to say it.
@@ -372,6 +354,7 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/custom_terrain.cpp
   PUDForgeEditor/edit_watch.cpp
   PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
@@ -380,6 +363,16 @@ add_library(pudforge_editor STATIC
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
+
+# The editor's C++20 parts (the command table and the keymap) have their own test program: pf_tests stays C++17.
+# (the harness itself is C++17: its paths are u8 strings, which C++20 makes char8_t)
+add_library(pf_editor_harness OBJECT Tests/harness.cpp)
+target_link_libraries(pf_editor_harness PRIVATE pudforge)
+target_include_directories(pf_editor_harness PRIVATE PUDForgeCore)
+add_executable(pf_editor_tests Tests/test_commands.cpp $<TARGET_OBJECTS:pf_editor_harness>)
+target_link_libraries(pf_editor_tests PRIVATE pudforge_editor)
+target_include_directories(pf_editor_tests PRIVATE PUDForgeCore)
+add_test(NAME commands COMMAND pf_editor_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group commands)
 
 file(GLOB pf_kit_sources CONFIGURE_DEPENDS kit/*.cpp)
 add_library(pf_kit STATIC ${pf_kit_sources})
@@ -402,6 +395,13 @@ add_executable(kit_test ${pf_kit_tests})
 target_include_directories(kit_test PRIVATE kit/tests)
 target_link_libraries(kit_test PRIVATE pf_kit)
 add_test(NAME kit COMMAND kit_test)
+# The UI text's rules and the translation tables (StarDraft's SHL-107): the lint of src/PUDForgeApp's strings, and the
+# generated res/lang/languages.cpp against its .tsv files. Python only; a machine without it skips them.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if (Python3_Interpreter_FOUND)
+  add_test(NAME ui_text_lint COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/ui_text_lint.py")
+  add_test(NAME ui_lang_gen COMMAND Python3::Interpreter -I "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/ui_lang_gen.py" --check)
+endif()
 
 if (PF_BUILD_APP)
   include(FetchContent)
@@ -453,7 +453,29 @@ if (PF_BUILD_APP)
   endif()
 
   file(GLOB pf_app_sources CONFIGURE_DEPENDS PUDForgeApp/*.cpp)
-  add_executable(PUDForgeApp WIN32 MACOSX_BUNDLE ${pf_app_sources})
+  # res/lang/languages.cpp: the translation tables, made by scripts/ui_lang_gen.py from res/lang/*.tsv (checked in;
+  # the test ui_lang_gen says when it is stale).
+  add_executable(PUDForgeApp WIN32 MACOSX_BUNDLE ${pf_app_sources} PUDForgeApp/res/lang/languages.cpp)
+  # The user guide (docs/user_guide.md -> PUDForgeApp/res/user-guide.html, scripts/make-help.ps1): build output that is
+  # checked in, because the conversion needs PowerShell. Made again when the Markdown changes and PowerShell is there;
+  # elsewhere the checked-in page is used as it is.
+  find_program(PF_GUIDE_POWERSHELL NAMES pwsh powershell)
+  if (PF_GUIDE_POWERSHELL)
+    set(pf_guide "${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/user-guide.html")
+    set(pf_guide_icon "${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/app-icon-src.png")  # (missing: a header without the icon)
+    add_custom_command(
+      OUTPUT "${pf_guide}"
+      COMMAND "${PF_GUIDE_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
+              -File "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-help.ps1"
+              -Sheet "${CMAKE_CURRENT_SOURCE_DIR}/../docs/user_guide.md"
+              -Icon "${pf_guide_icon}"
+              -Out "${pf_guide}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../docs/user_guide.md" "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/make-help.ps1"
+      COMMENT "Converting user_guide.md -> user-guide.html"
+      VERBATIM)
+    add_custom_target(PUDForgeGuide DEPENDS "${pf_guide}")
+    add_dependencies(PUDForgeApp PUDForgeGuide)
+  endif()
   target_include_directories(PUDForgeApp PRIVATE PUDForgeApp PUDForgeApp/res PUDForgeCore)
   target_include_directories(PUDForgeApp SYSTEM PRIVATE ${stb_SOURCE_DIR})
   target_link_libraries(PUDForgeApp PRIVATE pudforge_editor pf_kit_sdl)
@@ -463,6 +485,12 @@ if (PF_BUILD_APP)
   set(PF_PREVIEW_RUN "" CACHE STRING "The preview's run number (empty: a stable build)")
   if (PF_PREVIEW_RUN)
     target_compile_definitions(PUDForgeApp PRIVATE PF_PREVIEW_RUN=${PF_PREVIEW_RUN})
+  endif()
+  # A public build (a release) leaves out the tools that wait for a review (StarDraft's SHL-78; app_commands.h:
+  # kPublicBuild).
+  option(PF_PUBLIC_BUILD "A public build: the tools that wait for a review are left out" OFF)
+  if (PF_PUBLIC_BUILD)
+    target_compile_definitions(PUDForgeApp PRIVATE PF_PUBLIC_BUILD=1)
   endif()
   if (MSVC)
     # The program writes what it does to stdout in its test modes, and a
@@ -478,6 +506,12 @@ if (PF_BUILD_APP)
     target_sources(PUDForgeApp PRIVATE PUDForgeApp/res/pudforge.rc)
   elseif (APPLE)
     target_sources(PUDForgeApp PRIVATE PUDForgeApp/res/pudforge.icns)
+    target_link_libraries(PUDForgeApp PRIVATE "-framework CoreFoundation")  # (system_look.cpp: the accent color)
+    # The macOS shell (native_shell.h): the system's menu bar, context menus and the title bar's document, in
+    # Objective-C++ (mac_shell.mm, without ARC).
+    enable_language(OBJCXX)
+    target_sources(PUDForgeApp PRIVATE PUDForgeApp/mac_shell.mm)
+    target_link_libraries(PUDForgeApp PRIVATE "-framework Cocoa")
     set_source_files_properties(PUDForgeApp/res/pudforge.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(PUDForgeApp PROPERTIES MACOSX_BUNDLE_ICON_FILE pudforge.icns)
   endif()
@@ -500,7 +534,7 @@ if (PF_BUILD_APP)
     COMMAND ${CMAKE_COMMAND} -E make_directory ${pf_resource_dir}/res
     COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} ${pf_resource_dir}/res
     # Help > User Guide opens it from beside the program, so F1 works offline.
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/user-guide.html ${pf_resource_dir}/)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/user-guide.html ${pf_resource_dir}/)
   # PUDForge Testing.exe, at the top of the checkout: builds the newest commit of next and runs it (src/tools).
   if(MSVC)
     add_executable(PUDForgeTesting tools/testing_launcher.cpp)

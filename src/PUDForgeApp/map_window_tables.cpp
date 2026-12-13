@@ -19,6 +19,7 @@
 #include "tips.h"
 #include "theme.h"
 #include "ui_icons.h"
+#include "ui_text.h"
 
 namespace pfapp::mapwin {
 
@@ -54,6 +55,8 @@ public:
     // After an import: the edits described the table that was replaced.
     virtual void dropEdits() = 0;
     virtual int apply(pf_map* map, Editor& ed, std::wstring& note) = 0;
+    // Edits that apply would write.
+    virtual bool pending() const = 0;
     int changedCount() const {
         int n = 0;
         for (int i = 0; i < count(); ++i) n += changed(i) ? 1 : 0;
@@ -93,10 +96,10 @@ public:
         }
         // Field 0 is not per-unit: it is the map saying "ignore all of this and use the game's own table".
         defaults = defaultsBefore = pf_map_has_unit_data(map) && pf_map_unit_field(map, 0, 0, 0) != 0;
-        title = L"Units", plural = L"units", defaultsLabel = L"Use the game default unit table";
-        hint = L"Changed units are marked with a dot. Right-click a unit or a field to reset it.";
+        title = pfe::tr(L"Units"), plural = L"units", defaultsLabel = pfe::tr(L"Use the game default unit table");
+        hint = pfe::tr(L"Changed units are marked with a dot. Right-click a unit or a field to reset it.");
         resetAllQuestion = [](int n) {
-            return format(L"Put all %d units back to the values Warcraft II uses?\n\nEvery change this map makes to the unit table is discarded.", n);
+            return format(pfe::tr(L"Put all %d units back to the values Warcraft II uses?\n\nEvery change this map makes to the unit table is discarded."), n);
         };
         component = PF_COMPONENT_UDTA;
     }
@@ -105,7 +108,7 @@ public:
     std::wstring name(int i) const override {
         const char* n = pf_unit_name(i);
         std::wstring s = n ? widen(n) : L"?";
-        if (pf_unit_is_unused(i)) s += L"  (unused)";
+        if (pf_unit_is_unused(i)) s += pfe::tr(L"  (unused)");
         return s;
     }
     int icon(int i) const override { return pf_unit_icon(i); }
@@ -118,7 +121,7 @@ public:
             Field r;
             r.id = int(k);
             r.label = fieldLabel(pf_udta_field_name(at.field));
-            if (pf_udta_field_components(at.field) > 1) r.label += at.component == 0 ? L" (width)" : L" (height)";
+            if (pf_udta_field_components(at.field) > 1) r.label += at.component == 0 ? pfe::tr(L" (width)") : pfe::tr(L" (height)");
             switch (pf_udta_field_kind(at.field)) {
             case PF_UDTA_BOOL: r.kind = Field::Bool; break;
             case PF_UDTA_ENUM: {
@@ -243,6 +246,7 @@ public:
     }
     void dropEdits() override { edits_.clear(); }
 
+    bool pending() const override { return !edits_.empty() || defaults != defaultsBefore; }
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
         ed.Checkpoint("Unit Data");
@@ -257,7 +261,7 @@ public:
             pf_map_set_unit_field(map, 0, 0, 0, defaults ? 1 : 0);
         }
         const int n = int(edits_.size());
-        note = format(n == 1 ? L"%d unit property changed" : L"%d unit properties changed", n);
+        note = format(n == 1 ? pfe::tr(L"%d unit property changed") : pfe::tr(L"%d unit properties changed"), n);
         return 1;
     }
 
@@ -309,10 +313,10 @@ public:
             if (n && std::string(n) == "icon") iconField_ = f;
         }
         defaults = defaultsBefore = pf_map_has_upgrade_data(map) && pf_map_upgrade_field(map, 0, 0) != 0;
-        title = L"Upgrades", plural = L"upgrades", defaultsLabel = L"Use the game default upgrade table";
-        hint = L"Changed upgrades are marked with a dot. Right-click an upgrade or a field to reset it.";
+        title = pfe::tr(L"Upgrades"), plural = L"upgrades", defaultsLabel = pfe::tr(L"Use the game default upgrade table");
+        hint = pfe::tr(L"Changed upgrades are marked with a dot. Right-click an upgrade or a field to reset it.");
         resetAllQuestion = [](int n) {
-            return format(L"Put all %d upgrades back to the values Warcraft II uses?\n\nEvery change this map makes to the upgrade table is discarded.", n);
+            return format(pfe::tr(L"Put all %d upgrades back to the values Warcraft II uses?\n\nEvery change this map makes to the upgrade table is discarded."), n);
         };
         component = PF_COMPONENT_UGRD;
     }
@@ -365,6 +369,7 @@ public:
     }
     void dropEdits() override { edits_.clear(); }
 
+    bool pending() const override { return !edits_.empty() || defaults != defaultsBefore; }
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
         ed.Checkpoint("Upgrade Data");
@@ -376,7 +381,7 @@ public:
             pf_map_set_upgrade_field(map, 0, 0, defaults ? 1 : 0);
         }
         const int n = int(edits_.size());
-        note = format(n == 1 ? L"%d upgrade property changed" : L"%d upgrade properties changed", n);
+        note = format(n == 1 ? pfe::tr(L"%d upgrade property changed") : pfe::tr(L"%d upgrade properties changed"), n);
         return 1;
     }
 
@@ -404,7 +409,7 @@ private:
 
 void popupMenu(draw::View& from, draw::Point at, std::vector<kit::MenuItem> items) {
     if (items.empty()) return;
-    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, L"the Map window"));
+    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, pfe::tr(L"the Map window")));
 }
 
 // The fields of one subject: a form of numbers, choices and ticks, then the flag ticks under a heading each, in
@@ -514,7 +519,7 @@ public:
             if (!m_.fieldChanged(subject_, r.field)) return true;
             const Field field = r.field;
             kit::MenuItem reset;
-            reset.label = format(L"Reset %ls to default", field.label.c_str());
+            reset.label = format(pfe::tr(L"Reset %ls to default"), field.label.c_str());
             reset.run = [this, field] {
                 m_.fieldReset(subject_, field);
                 show(subject_);
@@ -583,7 +588,7 @@ public:
         };
         export_.setText(L"Export...");
         export_.onClick = [this] { exportSection(map_, m_->component); };
-        resetAll_.setTip(L"Put every " + m_->plural.substr(0, m_->plural.size() - 1) + L" back to the values Warcraft II uses");
+        resetAll_.setTip(pfe::tr(L"Put every ") + m_->plural.substr(0, m_->plural.size() - 1) + pfe::tr(L" back to the values Warcraft II uses"));
         add(resetAll_, {});
         add(import_, {});
         add(export_, {});
@@ -601,7 +606,7 @@ public:
             if (i != at_) select(i);
             if (!m_->changed(i)) return;
             kit::MenuItem reset;
-            reset.label = format(L"Reset %ls to default", m_->name(i).c_str());
+            reset.label = format(pfe::tr(L"Reset %ls to default"), m_->name(i).c_str());
             reset.run = [this, i] {
                 if (m_->reset(i)) edited(), detail_.show(at_);
             };
@@ -649,6 +654,7 @@ public:
     }
 
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome&) override { return m_->apply(map, ed, note); }
+    bool edited() const override { return m_->pending(); }
 
 private:
     void select(int i) {
@@ -672,9 +678,9 @@ private:
 
     void resetAll() {
         const int n = m_->changedCount();
-        if (n <= 0) return message(m_->title, L"Nothing to reset. This map already uses the values Warcraft II uses.");
+        if (n <= 0) return message(m_->title, pfe::tr(L"Nothing to reset. This map already uses the values Warcraft II uses."));
         // Cancel is the default: this throws away every change the map makes to the table.
-        if (ask(m_->title, m_->resetAllQuestion(n), {{L"&Reset All", 1}, {L"Cancel", 0, true, true}}) != 1) return;
+        if (ask(m_->title, m_->resetAllQuestion(n), {{pfe::tr(L"&Reset All"), 1}, {pfe::tr(L"Cancel"), 0, true, true}}) != 1) return;
         m_->resetAll();
         list_.invalidate();
         detail_.show(at_);
@@ -846,7 +852,7 @@ public:
         int bit = -1, col = -1;
         hit(p, bit, col);
         if (col >= 0 && bit < 0) return playerName(playerSlots()[size_t(col)]) + L"\nClick to tick every row, or none";
-        if (bit >= 0 && col < 0) return L"Click to tick this row for every player, or for none";
+        if (bit >= 0 && col < 0) return pfe::tr(L"Click to tick this row for every player, or for none");
         return {};
     }
     draw::Cursor cursor(draw::Point p) override {
@@ -899,7 +905,7 @@ public:
         reread();
         // A map with no section is using the game's defaults, which is exactly what the tick says.
         defaults_ = !present_;
-        defaultsBox_.setLabel(L"Use the game default restrictions");
+        defaultsBox_.setLabel(pfe::tr(L"Use the game default restrictions"));
         defaultsBox_.setOn(defaults_);
         defaultsBox_.onChange = [this](bool on) {
             defaults_ = on;
@@ -951,7 +957,7 @@ public:
         grid_.bitName = [this](int bit) {
             const char* n = pf_alow_bit_name(block_, bit);
             // Blizzard left gaps: a row for a bit with no known meaning is honest, and leaving it out would hide it.
-            return n ? widen(n) : format(L"bit %d", bit);
+            return n ? widen(n) : format(pfe::tr(L"bit %d"), bit);
         };
         grid_.onEdited = [this] { syncDefaults(); };
         scroll_.setHorizontal(true);
@@ -975,6 +981,13 @@ public:
         grid_.setSize(gw, grid_.fitHeight());
     }
 
+    bool edited() const override {
+        if ((pf_map_has_restrictions(map_) != 0) != !defaults_) return true;
+        for (int b = 0; b < 6; ++b)
+            for (int p = 0; p < 16; ++p)
+                if (bits_[b][p] != before_[b][p]) return true;
+        return false;
+    }
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome&) override {
         // Nothing moved: no checkpoint and no section. A map with no ALOW must not be given one by looking at the
         // page, which is the promise that lets the page be editable at all.
@@ -988,7 +1001,7 @@ public:
             ed.Checkpoint("Restrictions");
             // The game's defaults are the absence of the section, not a section holding the open table.
             pf_map_clear_restrictions(map);
-            note = L"Restrictions removed; the map uses the game defaults";
+            note = pfe::tr(L"Restrictions removed; the map uses the game defaults");
             return 1;
         }
         int touched = 0;
@@ -1004,8 +1017,8 @@ public:
         for (int b = 0; b < 6; ++b)
             for (int p = 0; p < 16; ++p)
                 if (pf_map_allow(map, b, p) != bits_[b][p]) pf_map_set_allow(map, b, p, bits_[b][p]);
-        note = touched ? format(touched == 1 ? L"%d restriction set changed" : L"%d restriction sets changed", touched)
-                       : std::wstring(L"Restrictions added, none set yet");
+        note = touched ? format(touched == 1 ? pfe::tr(L"%d restriction set changed") : pfe::tr(L"%d restriction sets changed"), touched)
+                       : std::wstring(pfe::tr(L"Restrictions added, none set yet"));
         return 1;
     }
 

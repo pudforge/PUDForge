@@ -13,6 +13,7 @@
 #include "list_view.h"
 #include "main_window.h"
 #include "text.h"
+#include "ui_text.h"
 #include "text_field.h"
 #include "theme.h"
 
@@ -27,7 +28,7 @@ std::wstring plainLabel(const pfe::Command& c) {
     std::wstring s = widen(c.label);
     s.erase(std::remove(s.begin(), s.end(), L'&'), s.end());
     if (s.size() > 3 && s.compare(s.size() - 3, 3, L"...") == 0) s.resize(s.size() - 3);
-    return s;
+    return pfe::tr(s);  // (the label in the language in use: docs/REWRITE.md, "Strings")
 }
 
 std::wstring keysOf(const std::string& id) {
@@ -76,9 +77,9 @@ public:
 class ShortcutsView : public draw::View {
 public:
     ShortcutsView() {
-        filter_.setPlaceholder(L"Filter by name or key");
+        filter_.setPlaceholder(pfe::tr(L"Filter by name or key"));
         filter_.onChange = [this] { rebuild(); };
-        list_.setColumns({{L"Command", 0}, {L"Menu", 160}, {L"Keys", 200}});
+        list_.setColumns({{pfe::tr(L"Command"), 0}, {pfe::tr(L"Menu"), 160}, {pfe::tr(L"Keys"), 200}});
         list_.cell = [this](int row, size_t col) -> std::wstring {
             const pfe::Command* c = app().commands.find(rows_[size_t(row)]);
             if (!c) return {};
@@ -101,7 +102,7 @@ public:
             if (const std::string id = current(); !id.empty()) app().keymap.reset(id), changed();
         };
         resetAll_.onClick = [this] {
-            if (confirm(L"Keyboard Shortcuts", L"Give every command its own keys again?", L"Reset All")) app().keymap.resetAll(), changed();
+            if (confirm(pfe::tr(L"Keyboard Shortcuts"), pfe::tr(L"Give every command its own keys again?"), pfe::tr(L"Reset All"))) app().keymap.resetAll(), changed();
         };
         recorder_.got = [this](pfe::KeyChord k) { take(k); };
         recorder_.cancelled = [this] { stopRecording(); };
@@ -193,7 +194,7 @@ private:
         const auto clashes = app().keymap.clashes(seq, kc ? kc->scope : pfe::KeyScope::Everywhere, id);
         for (const auto& c : clashes)
             if (c.command.empty()) {
-                note(widen(pfe::keysText(seq)) + L" cannot change: " + widen(c.fixed ? c.fixed->what : std::string()) + L".");
+                note(widen(pfe::keysText(seq)) + pfe::tr(L" cannot change: ") + widen(c.fixed ? c.fixed->what : std::string()) + L".");
                 return;
             }
         // A key another command had moves here: one key, one meaning. The note names what lost it.
@@ -208,7 +209,7 @@ private:
         if (std::find(keys.begin(), keys.end(), seq) == keys.end()) keys.push_back(seq);
         app().keymap.setKeys(id, keys);
         changed();
-        if (!lost.empty()) note(widen(pfe::keysText(seq)) + L" was the key of " + lost + L"; it is not any more.");
+        if (!lost.empty()) note(widen(pfe::keysText(seq)) + pfe::tr(L" was the key of ") + lost + pfe::tr(L"; it is not any more."));
     }
 
     void note(std::wstring t) {
@@ -233,7 +234,7 @@ void showShortcuts() {
     kit::Dialog d;
     d.setContent(v);
     d.setResizable(true);
-    d.setButtons({{L"Close", 0, true, true}});
+    d.setButtons({{pfe::tr(L"Close"), 0, true, true}});
     d.run(*app().main, L"Keyboard Shortcuts", {kit::px(720), kit::px(560)});
 }
 

@@ -41,6 +41,12 @@ void showReleaseNotes();
 
 // At the start: the files an earlier update renamed aside go.
 void removeOldUpdateFiles();
+// Starts the program again with the maps that are open (a language chosen in Options); false: it did not.
+bool restartProgram();
+// At the start, once the main window shows (Windows): the retired Win32 client's updater replaces its one file,
+// PUDForge.exe, with the release's PUDForge.exe and leaves the rest of the release behind (res\, the user guide). With
+// no icon atlas beside the program, this offers to install the rest: this version's Windows zip, by the install above.
+void completeInstall();
 // `--install-update <folder>` (Windows): the elevated half of an install, run from the unpacked release: its files
 // over `folder`. The exit code is the Win32 error.
 bool wantsInstallUpdate(int argc, char** argv);

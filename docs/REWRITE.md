@@ -60,14 +60,29 @@ of English and translated pairs (StarDraft generates them from one `.tsv` a
 language); a missing pair shows English, so a half-done translation still works,
 and code reads as it shows with no id to look up.
 
-There are no languages yet, so `tr()` returns its argument. Decision: new
-user-visible text goes through `tr()` (a format string before it is filled:
-`format(tr(L"%d units owned by %ls"), n, who)`, so a translator sees the whole
-sentence); the text already in the `.cpp` files is not converted in bulk. When a
-translation is planned, the remaining literals are wrapped then, a table is
-added a language, and the language is chosen at the start (`setUiLanguage`).
-Command labels (`defineCommand`) are UTF-8 English and stay so: the place to
-translate them is where the menus are built from the table, not each definition.
+The user-visible text of `src/PUDForgeApp` goes through `tr()` (a format string
+before it is filled: `format(tr(L"%d units owned by %ls"), n, who)`, so a
+translator sees the whole sentence). A literal in a table made before the
+language is chosen (a static, a member's default) stays bare: the canvas
+translates a drawn text that is a key (`kit_sdl::setTextTranslator`, as
+StarDraft's `sdlTranslate`). Command labels (`defineCommand`) are UTF-8 English
+and stay so: `buildMenus` translates them where the menus are built, and the
+command finder and the shortcuts list translate them where they show them.
+
+A language is `src/PUDForgeApp/res/lang/<code>.tsv` (English, a tab, the
+translation; a `# name:` line gives the language's own name).
+`scripts/ui_lang_gen.py` makes `res/lang/languages.cpp` from them; it is checked
+in, and the `ui_lang_gen` test fails while it is stale. There is only English
+now. Options > General > Language picks one (Automatic: the system's first
+language that has a table; `--lang <code>` or `PUDFORGE_LANG` for one run); a
+change asks to restart and reopens the open maps (`restartProgram`, the update's
+restart).
+
+The style of the text is StarDraft's: a status message is one sentence without
+a full stop, starting with a past-tense verb ("Saved the map"), and an empty
+list says "None". `scripts/ui_text_lint.py` checks it as the `ui_text_lint`
+test (exceptions, each with its reason, in `scripts/ui_text_lint_baseline.txt`;
+`--warnings` lists the statuses that do not start with a past-tense verb).
 
 ## Parity checklist
 
@@ -113,7 +128,7 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Place start locations, randomize light and dark, Check map
 - [x] Convert units, AI scripts, Export PNG, Options, Select Warcraft II data
 - [x] About, User guide, Check for updates, Report an issue
-- [x] Update install on Windows from the `-windows.zip` asset (`updates.cpp`); the stable release still ships only the Win32 exe, so it offers the page until it has the zip
+- [x] Update install on Windows from the `-windows.zip` asset (`updates.cpp`); a release from master carries the zip (`ci.yml`)
 - [x] Networking on macOS and Linux (libcurl, loaded at run time; without it the two items open the web page)
 
 ### Platform
@@ -123,7 +138,8 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Update install (Windows; macOS and Linux open the release page)
 - [x] Strings: StarDraft's `tr()` for new text; no bulk conversion until a translation is planned (see Strings)
 - [x] CI for Windows, macOS and Linux; preview packages (Windows zip, Linux tar.gz, macOS .app zipped, signed ad hoc)
-- [ ] Release packaging for macOS and Linux on master (signing, notarization, an icon for the .app)
+- [x] Release packaging on master (`ci.yml`, docs/releasing.md): the Windows zip and `PUDForge.exe` (the Win32 client's updater takes it; the new program then fetches the rest, `completeInstall`), the macOS .app universal, signed and notarized when the Apple secrets are set (`packaging/macos/mac_dist.sh`), the Linux AppImage and tar (`packaging/linux/appimage.sh`)
+- [x] macOS shell: the system's menu bar, context menus as NSMenu, the title bar's document and edited dot, Mac key symbols (`native_shell.*`, `mac_shell.mm`); built by CI, not yet tried on a Mac
 - [ ] Delete `src/PUDForgeWin`, update CLAUDE.md and the docs
 
 ### StarDraft extras
@@ -131,7 +147,7 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Immersive mode (hidden: the About logo's 20th click unlocks it): edits give sounds, tile shards, dust and a shake; `PUDForgeEditor/edit_watch.*` finds the edits, `PUDForgeApp/immersive.*` plays them
 - [x] Start page (`PUDForgeApp/start_page.*`): game data, the four ways to a map, recent maps, help links
 - [x] Pathing overlay and rush distance (`PUDForgeEditor/pathing.*`), floating cards over the map (Display, Symmetry Options, Rush Distance), smooth zoom and pan
-- [ ] Resize and crop tool, shape tools, stamps. Shape tools done: Line, Rectangle and Ellipse (outlined or filled) with a ghost, Shift's lock, one undo step, the symmetry copies; Lasso and Magic Wand select, Select > Grow / Shrink (`Editor::PaintShape`, `SelectPolygon`, `SelectConnected`; `PUDForgeApp/shape_tools.cpp`). Polygon and Contour are open
+- [x] Resize and crop tool (Map > Resize Map), shape tools, stamps (Custom Terrain). Shape tools done: Line, Rectangle and Ellipse (outlined or filled) with a ghost, Shift's lock, one undo step, the symmetry copies; Lasso and Magic Wand select, Select > Grow / Shrink (`Editor::PaintShape`, `SelectPolygon`, `SelectConnected`; `PUDForgeApp/shape_tools.cpp`). Polygon and Contour done too (`terrain_overlays.cpp`, `Editor::PathCells`)
 
 ### Remastered artwork
 - [x] View > Remastered Artwork (Ctrl+Shift+H) and Options > Artwork, greyed with the reason where there is none; import on a thread with progress in the status bar, cache in the settings folder; terrain and sprites drawn at 64 px a tile when zoomed in past 100% (`PUDForgeApp/hd_art.*`, `MapView::composeTilePx`)

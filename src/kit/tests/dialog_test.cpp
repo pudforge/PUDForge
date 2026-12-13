@@ -222,3 +222,19 @@ KIT_TEST(dialog_wide_buttons_are_measured_when_painted) {
     CHECK(buttonNamed(dlg, L"Don't save")->frame().left == 190 && buttonNamed(dlg, L"Don't save")->frame().right == 288);
     CHECK(buttonNamed(dlg, L"Save")->frame().left == 94 && buttonNamed(dlg, L"Save")->frame().right == 182);
 }
+
+// F1 in a dialog is its help (SHL-111) when it has one; without onHelp the key is not taken.
+KIT_TEST(dialog_f1_help) {
+    kit::Dialog dlg;
+    Body body;
+    dlg.setContent(body);
+    dlg.setButtons({{L"OK", 1, true, false}});
+    draw::KeyEvent f1;
+    f1.key = draw::Key::F1;
+    CHECK(!dlg.key(f1));
+    int helps = 0;
+    dlg.onHelp = [&] { ++helps; };
+    CHECK(dlg.key(f1));
+    CHECK(helps == 1);
+    CHECK(!dlg.closed());
+}

@@ -20,6 +20,8 @@
 // --crash-test never do.
 //   --theme dark|light|system, --accent <0-7>: the look for this run (a snapshot is dark with the blue accent unless
 //   asked); not saved.
+//   --lang <code>: the language for this run (en, or a res/lang/<code>.tsv's); not saved. A snapshot is in English
+//   unless asked.
 
 #include <SDL3/SDL.h>
 
@@ -32,11 +34,13 @@
 #include "app_commands.h"
 #include "canvas_imgui.h"
 #include "crash.h"
+#include "language.h"
 #include "cli_render.h"
 #include "dialogs.h"
 #include "immersive.h"
 #include "hd_art.h"
 #include "main_window.h"
+#include "native_shell.h"
 #include "sdl_host.h"
 #include "single_instance.h"
 #include "sound.h"
@@ -113,6 +117,7 @@ int main(int argc, char** argv) {
     std::string crashFolder;
     std::string themeArg;  // --theme dark, light or system; --accent 0 to 7 (a snapshot's look, not saved)
     int accentArg = -1;
+    std::string langArg;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -148,10 +153,12 @@ int main(int argc, char** argv) {
         }
         else if (a == "--theme") themeArg = next();
         else if (a == "--accent") accentArg = std::atoi(next().c_str());
+        else if (a == "--lang") langArg = next();
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
     if (!snapshot.empty() && !std::getenv("SDL_VIDEODRIVER")) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
-    SDL_SetAppMetadata("PUDForge", PF_APP_VERSION_STR, "io.github.pudforge");
+    // The one app id (packaging/linux: the .desktop file's name; Wayland's app id and X11's class; Info.plist).
+    SDL_SetAppMetadata("PUDForge", PF_APP_VERSION_STR, "io.github.pudforge.PUDForge");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()), 1;
     // A picture or a test is a program of its own; a start with maps while PUDForge is open gives them to it and ends.
     if (snapshot.empty() && !crashTestRun) {
@@ -193,6 +200,7 @@ int main(int argc, char** argv) {
         // A snapshot is a picture: it plays nothing.
         setSoundsSilent(!snapshot.empty());
         if (immersive && !snapshot.empty()) forceImmersive();
+        chooseUiLanguage(langArg.empty() && !snapshot.empty() ? std::string("en") : langArg);
         loadAppearance(themeArg, accentArg, !snapshot.empty());
         watchSystemTheme();
         if (!dataFolder.empty()) a.data.adoptTree(dataFolder);
@@ -201,13 +209,14 @@ int main(int argc, char** argv) {
         MainWindow win;
         a.main = &win;
         host.setQuitRequest([] { app().later([] { app().requestQuit(); }); });
-        host.setDropHook([](const std::string& path) { app().later([path] { app().openPath(path); }); });
+        host.setDropHook([](const std::string& path) { app().later([path] { app().openDropped(path); }); });
         host.setHoverHook(tipHover);
         host.setRightClickHook(windowRightClick);
         host.setModifierHook([] { if (app().main) app().main->modifiersChanged(); });
+        if (snapshot.empty()) useNativeShell();  // (macOS: the system's menu bar; a snapshot has no Cocoa window)
         win.menusChanged();
         for (const std::string& f : files) a.openPath(f);
-        if (files.empty() && snapshot.empty()) reopenSession();  // (Options > General: the last session's maps)
+        if (files.empty() && snapshot.empty() && !reopenSession()) openLastMap();  // (Options > General: SHL-125's order)
         win.documentsChanged();
         if (!snapshot.empty()) {
             SDL_GPUTextureCreateInfo ti{};
@@ -316,6 +325,7 @@ int main(int argc, char** argv) {
                 askAboutCrashes();
                 removeOldUpdateFiles();
                 startQuietUpdateCheck();
+                completeInstall();  // (Windows: after the Win32 client's updater, which brings only the exe)
                 if (a.docs.empty()) a.status(a.data.ready() ? L"Warcraft II data: " + widen(a.data.folder()) : L"");
                 host.run();
                 saveWindowPlace(host.mainWindow());

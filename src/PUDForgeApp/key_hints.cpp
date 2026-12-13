@@ -4,8 +4,10 @@
 
 #include "app.h"
 #include "app_commands.h"
+#include "native_shell.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -23,14 +25,14 @@ std::vector<KeyHint> mapKeyHints() {
     Editor* e = app().ed();
     if (!e) return out;
     auto add = [&](const std::wstring& keys, const std::wstring& what, unsigned mod = 0) {
-        if (out.size() < 5 && !keys.empty()) out.push_back({keys, what, mod});
+        if (out.size() < 5 && !keys.empty()) out.push_back({keysText(keys), what, mod});
     };
     if (e->pasting()) {
-        add(L"R", L"Turn");
-        add(L"F", L"Flip");
-        add(L"M", L"Mirror");
-        add(L"1 to 8", L"Player");
-        add(L"Esc", L"Cancel");
+        add(L"R", pfe::tr(L"Turn"));
+        add(L"F", pfe::tr(L"Flip"));
+        add(L"M", pfe::tr(L"Mirror"));
+        add(pfe::tr(L"1 to 8"), pfe::tr(L"Player"));
+        add(pfe::tr(L"Esc"), pfe::tr(L"Cancel"));
         return out;
     }
     switch (e->mode()) {
@@ -38,52 +40,78 @@ std::vector<KeyHint> mapKeyHints() {
         if (Editor::IsTerrainSelectTool(e->tool())) {
             // The wand is a click; the rectangle and the lasso are drags.
             const bool click = e->tool() == Tool::kWand;
-            add(click ? L"Shift+click" : L"Shift+drag", L"Add to selection", draw::kShift);
-            add(click ? L"Alt+click" : L"Alt+drag", L"Take from selection", draw::kAlt);
-            if (!e->terrain_selection().empty()) add(keyOf("view.zoomSel"), L"Zoom to selection");
-            else add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
+            if (!e->terrain_selection().empty()) add(pfe::tr(L"Drag inside"), pfe::tr(L"Move tiles"));
+            add(click ? L"Shift+click" : L"Shift+drag", pfe::tr(L"Add to selection"), draw::kShift);
+            add(click ? L"Alt+click" : L"Alt+drag", pfe::tr(L"Take from selection"), draw::kAlt);
+            if (!e->terrain_selection().empty()) add(keyOf("view.zoomSel"), pfe::tr(L"Zoom to selection"));
+            else add(L"Ctrl+click", pfe::tr(L"Use this terrain"), draw::kCtrl);
+            add(L"Alt+wheel", pfe::tr(L"Tile variation"), draw::kAlt);
+            break;
+        }
+        if (e->tool() == Tool::kMeasure) {
+            if (e->measure_kind == pfwin::MeasureKind::kPolygon) {
+                add(pfe::tr(L"Enter"), pfe::tr(L"Close"));
+                add(pfe::tr(L"Backspace"), pfe::tr(L"Drop corner"));
+            }
+            add(pfe::tr(L"Esc"), pfe::tr(L"Clear"));
+            add(L"Alt+wheel", pfe::tr(L"Tile variation"), draw::kAlt);
+            break;
+        }
+        if (e->tool() == Tool::kShape && (e->shape_kind == pfwin::ShapeKind::kPolygon || e->shape_kind == pfwin::ShapeKind::kPolygonFilled)) {
+            add(pfe::tr(L"Click"), pfe::tr(L"Corner"));
+            add(pfe::tr(L"Enter"), pfe::tr(L"Close"));
+            add(pfe::tr(L"Backspace"), pfe::tr(L"Drop corner"));
+            add(pfe::tr(L"Esc"), pfe::tr(L"Stop"));
+            break;
+        }
+        if (e->tool() == Tool::kShape && (e->shape_kind == pfwin::ShapeKind::kContour || e->shape_kind == pfwin::ShapeKind::kContourFilled)) {
+            add(pfe::tr(L"Drag"), pfe::tr(L"Draw outline"));
+            add(pfe::tr(L"Esc"), pfe::tr(L"Stop"));
+            add(L"Ctrl+click", pfe::tr(L"Use this terrain"), draw::kCtrl);
+            add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
             break;
         }
         if (e->tool() == Tool::kShape) {
             // StarDraft's TER-34: Shift locks a line's angle, makes a box square and an ellipse round.
             const pfwin::ShapeKind k = e->shape_kind;
-            add(L"Shift", k == pfwin::ShapeKind::kLine ? L"Lock angle"
-                          : k == pfwin::ShapeKind::kRect || k == pfwin::ShapeKind::kRectFilled ? L"Square"
-                                                                                              : L"Circle",
+            add(pfe::tr(L"Shift"), k == pfwin::ShapeKind::kLine ? pfe::tr(L"Lock angle")
+                          : k == pfwin::ShapeKind::kRect || k == pfwin::ShapeKind::kRectFilled ? pfe::tr(L"Square")
+                                                                                              : pfe::tr(L"Circle"),
                 draw::kShift);
-            add(L"Esc", L"Stop");
-            add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
-            add(L"Alt+wheel", L"Brush size", draw::kAlt);
+            add(pfe::tr(L"Esc"), pfe::tr(L"Stop"));
+            add(L"Ctrl+click", pfe::tr(L"Use this terrain"), draw::kCtrl);
+            add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
             break;
         }
         if (e->stamping()) {
-            add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
-            add(L"Right-click", L"Stop");
+            add(L"Ctrl+click", pfe::tr(L"Use this terrain"), draw::kCtrl);
+            add(pfe::tr(L"Right-click"), pfe::tr(L"Stop"));
             break;
         }
-        if (e->brush_shape == Editor::kShapeFill && !e->BrushIsCustom()) add(L"Shift+click", L"Fill all of this terrain", draw::kShift);
-        else if (e->brush_shape == PF_BRUSH_SQUARE || e->brush_shape == PF_BRUSH_CIRCLE) add(L"Shift+drag", L"Straight line", draw::kShift);
-        add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
-        add(L"Alt", L"Other shade", draw::kAlt);
-        add(L"Alt+wheel", L"Brush size", draw::kAlt);
-        add(L"Space", L"Terrain ring");
+        if (e->brush_shape == Editor::kShapeFill && !e->BrushIsCustom()) add(L"Shift+click", pfe::tr(L"Fill all of this terrain"), draw::kShift);
+        else if (e->brush_shape == PF_BRUSH_SQUARE || e->brush_shape == PF_BRUSH_CIRCLE) add(L"Shift+drag", pfe::tr(L"Straight line"), draw::kShift);
+        add(L"Ctrl+click", pfe::tr(L"Use this terrain"), draw::kCtrl);
+        add(pfe::tr(L"Alt"), pfe::tr(L"Other shade"), draw::kAlt);
+        add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
+        add(pfe::tr(L"Space"), pfe::tr(L"Terrain ring"));
         break;
     case Mode::kUnit:
-        if (e->tool() == Tool::kSelect) add(L"Shift+click", L"Add to selection", draw::kShift);
-        if (e->HasSelection()) add(keyOf("view.zoomSel"), L"Zoom to selection");
-        add(L"Ctrl+click", L"Use this unit", draw::kCtrl);
-        add(L"1 to 8", L"Player");
-        add(keyOf("view.quickPick"), L"Find a unit");
+        if (e->tool() == Tool::kSelect) add(L"Shift+click", pfe::tr(L"Add to selection"), draw::kShift);
+        if (e->HasSelection()) add(pfe::tr(L"Arrows"), pfe::tr(L"Move units"));
+        if (e->HasSelection()) add(keyOf("view.zoomSel"), pfe::tr(L"Zoom to selection"));
+        add(L"Ctrl+click", pfe::tr(L"Use this unit"), draw::kCtrl);
+        add(pfe::tr(L"1 to 8"), pfe::tr(L"Player"));
+        add(keyOf("view.quickPick"), pfe::tr(L"Quick picker"));
         break;
     case Mode::kMovement:
-        add(L"Ctrl+click", L"Use this movement", draw::kCtrl);
-        add(L"Alt+wheel", L"Brush size", draw::kAlt);
+        add(L"Ctrl+click", pfe::tr(L"Use this movement"), draw::kCtrl);
+        add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
         break;
     }
-    add(L"Ctrl+wheel", L"Zoom", draw::kCtrl);
+    add(L"Ctrl+wheel", pfe::tr(L"Zoom"), draw::kCtrl);
     const bool stops = e->tool() == Tool::kPlace || e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable || e->tool() == Tool::kShape;
-    add(L"Right-click", stops ? L"Stop" : L"Menu");
-    add(L"Shift+F10", L"Menu");  // (the Menu key too)
+    add(pfe::tr(L"Right-click"), stops ? pfe::tr(L"Stop") : pfe::tr(L"Menu"));
+    add(L"Shift+F10", pfe::tr(L"Menu"));  // (the Menu key too)
     return out;
 }
 
@@ -125,18 +153,20 @@ void paintKeyHints(draw::Canvas& c, draw::Rect room, unsigned mods) {
 std::wstring modeToolText() {
     Editor* e = app().ed();
     if (!e) return {};
-    if (e->pasting()) return L"Paste";
+    if (e->pasting()) return pfe::tr(L"Paste");
     switch (e->mode()) {
     case Mode::kTerrain:
-        if (e->tool() == Tool::kRect) return L"Terrain: Select Tiles";
-        if (e->tool() == Tool::kLasso) return L"Terrain: Lasso";
-        if (e->tool() == Tool::kWand) return L"Terrain: Magic Wand";
-        if (e->tool() == Tool::kShape) return L"Terrain: " + widen(Editor::ShapeName(e->shape_kind));
-        if (e->stamping()) return L"Terrain: Custom Terrain";
-        return e->brush_shape == Editor::kShapeFill ? L"Terrain: Fill" : e->brush_shape == PF_BRUSH_SCATTER ? L"Terrain: Spray" : L"Terrain: Paint";
+        if (e->tool() == Tool::kRect) return pfe::tr(L"Terrain: Select Tiles");
+        if (e->tool() == Tool::kLasso) return pfe::tr(L"Terrain: Lasso");
+        if (e->tool() == Tool::kWand) return pfe::tr(L"Terrain: Magic Wand");
+        if (e->tool() == Tool::kShape) return pfe::tr(L"Terrain: ") + widen(Editor::ShapeName(e->shape_kind));
+        if (e->tool() == Tool::kMeasure) return pfe::tr(L"Terrain: Measure");
+        if (e->brush_shape == Editor::kShapeJumble) return pfe::tr(L"Terrain: Jumble");
+        if (e->stamping()) return pfe::tr(L"Terrain: Custom Terrain");
+        return e->brush_shape == Editor::kShapeFill ? pfe::tr(L"Terrain: Fill") : e->brush_shape == PF_BRUSH_SCATTER ? pfe::tr(L"Terrain: Spray") : pfe::tr(L"Terrain: Paint");
     case Mode::kUnit:
-        return e->tool() == Tool::kSelect ? L"Units: Select" : e->tool() == Tool::kErase ? L"Units: Erase" : L"Units: Place";
-    case Mode::kMovement: return L"Movement: Paint";
+        return e->tool() == Tool::kSelect ? pfe::tr(L"Units: Select") : e->tool() == Tool::kErase ? pfe::tr(L"Units: Erase") : pfe::tr(L"Units: Place");
+    case Mode::kMovement: return pfe::tr(L"Movement: Paint");
     }
     return {};
 }
@@ -147,7 +177,7 @@ std::wstring selectionText() {
     if (e->HasSelection()) return plural(int(e->selected().size()), L"unit", L"units") + L" selected";
     const pfwin::TileRect& r = e->terrain_selection();
     // A lasso or a wand makes a region that is not its box: then the count, which is what Fill will paint.
-    if (!r.empty() && e->TerrainSelectionIsRect()) return format(L"%d x %d tiles selected", r.w, r.h);
+    if (!r.empty() && e->TerrainSelectionIsRect()) return format(pfe::tr(L"%d x %d tiles selected"), r.w, r.h);
     if (!r.empty()) return plural(e->terrain_selected_count(), L"tile", L"tiles") + L" selected";
     return {};
 }

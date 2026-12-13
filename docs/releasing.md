@@ -1,11 +1,63 @@
 # Releasing
 
 **The push is the publish.** There is no separate release step to run and no
-tag to create by hand: CI reads `src/PUDForgeEditor/version.h` on every push to
-`master`, and the first time it sees a version it has no tag for it builds,
-runs the whole suite, then creates `v<version>` and a GitHub release with
-`PUDForge.exe` attached. A commit that bumps the version ships; a commit that
-does not just builds.
+tag to create by hand: CI (`.github/workflows/ci.yml`) reads
+`src/PUDForgeEditor/version.h` on every push to `master`, and the first time it
+sees a version it has no tag for it builds the editor (`src/PUDForgeApp`) for
+Windows, Linux and macOS, runs the whole suite on each, then creates
+`v<version>` and a GitHub release with every system's download attached. A
+commit that bumps the version ships; a commit that does not just builds.
+
+## What a release carries
+
+| File | What it is |
+|---|---|
+| `PUDForge-v<version>-windows.zip` | `PUDForge.exe`, `res\` (the icon atlases) and `user-guide.html`. The download for Windows, and what Check for Updates installs (`updates.cpp` looks for the asset whose name ends in `-windows.zip` and checks it against the SHA-256 GitHub measured for it, the asset's `digest`) |
+| `PUDForge.exe` | the same program alone, for the update from the retired Win32 client (below) |
+| `PUDForge-v<version>-macos.zip` | `PUDForge.app`, one program for Apple silicon and Intel, macOS 11 or later; signed and notarized when the Apple secrets are set |
+| `PUDForge-v<version>-x86_64.AppImage` | Linux, x86_64: one file, built on Ubuntu 22.04 with the C++ library linked in, so it runs on glibc 2.35 or newer |
+| `PUDForge-v<version>-linux-x86_64.tar.gz` | the same program as a folder: `PUDForge`, `res/`, the user guide, `icons/` |
+
+Each is built by its own job (`windows`, `linux`, `macos`), and the `release`
+job runs only when all three passed, so a release is never missing a system.
+The release is built with `-DPF_PUBLIC_BUILD=ON`: the tools that wait for a
+review are left out. The packaging is in scripts a person can run too:
+`packaging/linux/appimage.sh` and `packaging/macos/mac_dist.sh`. The preview
+workflow (`preview.yml`, every push to `next`) runs the same two scripts, so a
+script that broke shows up on `next` before a release depends on it.
+
+## The update from the Win32 client
+
+Released Win32 clients (0.1.80 and older) check `releases/latest` and accept
+exactly one asset: the one named `PUDForge.exe`. They download it, check it
+against the **first** SHA-256 in the release notes, put it in place of their
+own exe and restart. They know nothing of a zip. So every release also carries
+`PUDForge.exe` on its own, and the notes list its hash first:
+
+1. The Win32 client offers the update as it always has, and puts the new
+   `PUDForge.exe` in its place. That much is the whole of what it can do: the
+   icon atlases (`res\`) and the user guide are not there.
+2. The new program starts, finds no atlas in `res\` beside it, and asks
+   (`completeInstall`, `updates.cpp`): Finish the Update. It reads this
+   version's release from the API, downloads the Windows zip, checks it
+   against GitHub's SHA-256, puts the files in place (with the permission
+   prompt when the folder needs it, as every update) and restarts. Its
+   settings came over by themselves (`importWin32Settings`).
+3. From then on it is the new program, and Check for Updates installs the zip.
+
+Asked rather than done silently because it is a download nobody clicked for;
+"Not Now" leaves a program that runs without its icons and asks again at the
+next start. This keeps one program and one update path rather than a last
+Win32 build whose only job is to install another one: a bridge exe would be a
+second program to build, sign and keep working on a branch where the Win32
+client no longer builds by default.
+
+Keep `PUDForge.exe` in the releases while anyone may still be on 0.1.80 or
+older: the download counts on the releases page say when that has stopped.
+Two things would break the path and are checked in CI: a release without
+`PUDForge.exe` (the release job refuses to publish one), and a changelog
+section that says "SHA-256" (a warning: the old client would read that hash
+first and refuse the download as damaged).
 
 That is why everything worth checking has to be checked before the push, and
 why `scripts/prep-release.ps1` stops without touching GitHub.
@@ -34,9 +86,10 @@ gh run watch --repo pudforge/PUDForge
    that origin already has a tag for.
 3. Opens a `## <version>` section in `CHANGELOG.md` if there is not one,
    seeded as HTML comments with every commit subject since the last tag.
-4. Configures, builds, checks the exe is not older than `pudforge.lib` — a
-   stale unrelinked exe is a release without the change in it — and runs
-   `ctest`.
+4. Configures, builds the editor, checks that the exe's `VERSIONINFO` carries
+   the new version — a stale unrelinked exe is a release without the change in
+   it — and runs `ctest`. It builds Windows only; Linux and macOS are proved by
+   CI (the `test` jobs on every pull request).
 5. Prints what is left. It never pushes, tags, or calls `gh`.
 
 `-NoBump` checks the version that is already in `version.h` instead of moving
@@ -78,11 +131,18 @@ gh run list    --repo pudforge/PUDForge --limit 3
 gh release view v0.1.28 --repo pudforge/PUDForge
 ```
 
-The uploaded `PUDForge.exe` is the whole product: statically linked, with the
-icons, strings and user guide inside it. `PUDForgeTest.exe` is a byte copy
-under a second name so the editor can be run while the real one is being
-relinked, and is deliberately not uploaded — shipping it would suggest there
-are two programs.
+The Windows program is statically linked (`/MT`): there is no Visual C++
+redistributable to install. It needs the `res\` folder beside it, which is why
+the zip and not the exe is the download. The checks a release deserves:
+
+```powershell
+gh release download v<version> --repo pudforge/PUDForge --dir check
+Get-FileHash check/* -Algorithm SHA256   # against the notes
+```
+
+On a Mac, `spctl --assess --type execute --verbose PUDForge.app` says
+`accepted` and `source=Notarized Developer ID` for a notarized app; on Linux,
+`chmod +x` the AppImage and run it with `--version`.
 
 ## Signing
 
@@ -147,8 +207,10 @@ CI never hands the binary to SignPath. It uploads `PUDForge.exe` as a workflow
 artifact, and SignPath reads it back out of the run through GitHub's own API,
 so what gets signed is provably what that run built rather than whatever the
 holder of the API token felt like uploading. The signed file comes back to
-`signed/`, and that is what is hashed and released — the hash in the release
-notes is taken after signing, because signing rewrites the file.
+`signed/`, and that is what goes into the Windows zip and beside it as
+`PUDForge.exe` — the hashes in the release notes are taken after signing,
+because signing rewrites the file. The artifact SignPath reads is unchanged by
+the move to the SDL3 editor: still one `PUDForge.exe` in the artifact's zip.
 
 **Signing is skipped, not failed, when it is not configured.** The API token is
 the one part that cannot live in the repository, so its absence is exactly what
@@ -211,10 +273,55 @@ made it. Microsoft's form is <https://www.microsoft.com/en-us/wdsi/filesubmissio
 and usually answers within a few days. It clears one hash, so it is worth doing
 for a release people are actually downloading and not for every patch bump.
 
+## Signing for macOS
+
+`packaging/macos/mac_dist.sh` signs the app with a Developer ID, the hardened
+runtime and a timestamp, sends the zip to Apple's notary service, staples the
+ticket to the app and zips it again. Without the secrets it signs ad hoc and
+says `Signing skipped` and `Notarization skipped` in the log; the release notes
+then tell Mac users to open the app the first time with right-click, Open. As
+with SignPath, the absence of a secret is what "not set up yet" looks like, and
+it does not hold a release back.
+
+It needs an Apple Developer Program membership (paid, per year). Then, as
+repository secrets (all five; the script checks for the first two and then the
+last three):
+
+| Secret | What it is |
+|---|---|
+| `APPLE_CERT_P12` | the "Developer ID Application" certificate with its private key, exported from Keychain Access as a .p12 and base64-encoded (`base64 -i cert.p12 \| pbcopy`) |
+| `APPLE_CERT_PASSWORD` | the password the .p12 was exported with |
+| `APPLE_ID` | the Apple ID of the developer account |
+| `APPLE_TEAM_ID` | the team id (ten characters, Membership details) |
+| `APPLE_APP_PASSWORD` | an app-specific password for that Apple ID (appleid.apple.com, Sign-In and Security) |
+
+```powershell
+gh secret set APPLE_CERT_P12 --repo pudforge/PUDForge < cert.p12.base64
+gh secret set APPLE_CERT_PASSWORD --repo pudforge/PUDForge
+gh secret set APPLE_ID --repo pudforge/PUDForge
+gh secret set APPLE_TEAM_ID --repo pudforge/PUDForge
+gh secret set APPLE_APP_PASSWORD --repo pudforge/PUDForge
+```
+
+The run log of the `macos` job says `Signing with: Developer ID Application:
+...` and `Notarized:` when it worked. A local build can be signed with a
+certificate of the user's own keychain: `MAC_SIGN_IDENTITY="<name>" bash
+packaging/macos/mac_dist.sh build/PUDForge.app out.zip`.
+
+## Linux
+
+The AppImage needs no secret. `appimagetool` is downloaded by the script from
+its `continuous` release on each run, so a broken upstream build shows up as a
+failed `linux` job; pass the tool's path as the third argument to pin one.
+The app id is `io.github.pudforge.PUDForge` everywhere: the `.desktop` file's
+name, the icons, the MIME package, Wayland's app id and X11's window class (SDL
+takes it from `SDL_SetAppMetadata`) and the macOS bundle id.
+
 ## If something goes wrong
 
-- **CI went red after the push.** Nothing was released: the release step runs
-  after the tests. Fix, bump the patch again, push again.
+- **CI went red after the push.** Nothing was released: the release job runs
+  only after every system's build and tests passed. Fix, bump the patch again,
+  push again.
 - **Released with wrong notes.** `gh release edit v<version> --notes-file -`
   fixes the release; fix `CHANGELOG.md` in the next commit too, since that is
   the source.

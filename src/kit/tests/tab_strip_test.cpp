@@ -294,3 +294,45 @@ KIT_TEST(tab_strip_squeezed_when_too_many) {
     host.click(120, 15);
     CHECK(ts.selected() == 2 && selected == std::vector<int>({2}));
 }
+
+// SHL-44: document tabs that do not fit keep their widths and scroll; the chosen tab scrolls into view, the wheel moves
+// the row, and the + stays at the right edge.
+KIT_TEST(tab_strip_scrolls_when_the_tabs_do_not_fit) {
+    draw::View root;
+    FakeHost host(root);
+    std::vector<int> selected;
+    int added = 0;
+    kit::TabStrip ts;
+    ts.scrolls = true;
+    ts.onSelect = [&](int i) { selected.push_back(i); };
+    ts.onAdd = [&] { ++added; };
+    root.add(ts, {0, 0, 400, 30});
+    std::vector<kit::Tab> tabs;
+    for (int i = 0; i < 10; ++i) tabs.push_back({L"Document " + std::to_wstring(i), -1, true});
+    ts.setTabs(tabs);
+    host.paint();
+    CHECK(ts.scrollX() == 0);
+    host.click(20, 15);
+    CHECK(ts.selected() == 0);  // (already chosen: no event)
+    ts.select(9);
+    host.paint();
+    const int far = ts.scrollX();
+    CHECK(far > 0);
+    // The last tab ends at the + (30 px at the right): a click just before it chooses tab 9, which is there now.
+    host.click(400 - 30 - 25, 15);
+    CHECK(ts.selected() == 9 && selected.empty());
+    host.click(400 - 15, 15);  // the + at the right edge
+    CHECK(added == 1);
+    host.wheel(100, 15, 1.0f);  // away from the user: back toward the first tab
+    CHECK(ts.scrollX() < far);
+    for (int i = 0; i < 40; ++i) host.wheel(100, 15, 1.0f);
+    CHECK(ts.scrollX() == 0);
+    host.click(20, 15);
+    CHECK(ts.selected() == 0 && selected == std::vector<int>({0}));
+    host.wheel(100, 15, -50.0f);  // toward the user, far: the end, never past it
+    CHECK(ts.scrollX() == far);
+    // A tab chosen by a key comes into view.
+    CHECK(host.press(draw::Key::Home) && ts.selected() == 0);
+    host.paint();
+    CHECK(ts.scrollX() == 0);
+}

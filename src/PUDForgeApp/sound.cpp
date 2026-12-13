@@ -124,7 +124,7 @@ void mixPlay(Mixer& m, const float* data, size_t count, float gain, float pitch)
     }
     if (!best) return;
     SDL_ClearAudioStream(best);
-    SDL_SetAudioStreamGain(best, gain);
+    SDL_SetAudioStreamGain(best, gain * soundVolume());
     SDL_SetAudioStreamFrequencyRatio(best, pitch);
     SDL_PutAudioStreamData(best, data, int(count * sizeof(float)));
 }
@@ -132,6 +132,10 @@ void mixPlay(Mixer& m, const float* data, size_t count, float gain, float pitch)
 }  // namespace
 
 void setSoundsSilent(bool silent) { gSilent = silent; }
+
+// One volume for every sound (StarDraft's SHL-88), read at each sound so a change in Options applies to the next one.
+float soundVolume() { return float(std::clamp(app().number("Sound/Volume", 100), 0, 100)) / 100.0f; }
+void setSoundVolume(int percent) { app().setNumber("Sound/Volume", std::clamp(percent, 0, 100)); }
 bool soundsSilent() { return gSilent; }
 
 std::string unitSoundPath(int type, int kind) {
@@ -186,6 +190,7 @@ void playUnitSound(int type, int kind) {
     }
     SDL_ClearAudioStream(p.stream);
     SDL_SetAudioStreamFormat(p.stream, &c.spec, nullptr);
+    SDL_SetAudioStreamGain(p.stream, soundVolume());
     SDL_PutAudioStreamData(p.stream, c.pcm.data(), int(c.pcm.size()));
 }
 

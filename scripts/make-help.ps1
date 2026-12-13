@@ -1,7 +1,7 @@
 # Convert the user guide from Markdown into the single HTML file the exe embeds.
 #
 #   powershell -File scripts/make-help.ps1 [-Sheet docs/user_guide.md]
-#                                          [-Out src/PUDForgeWin/user-guide.html]
+#                                          [-Out src/PUDForgeApp/res/user-guide.html]
 #
 # The Markdown is the source and this is build output, the same arrangement the
 # two PNGs have: edit docs/user_guide.md, press build, and the exe carries the
@@ -21,7 +21,7 @@
 # CMake drives all three the same way.
 param(
   [string]$Sheet = "docs/user_guide.md",
-  [string]$Out   = "src/PUDForgeWin/user-guide.html",
+  [string]$Out   = "src/PUDForgeApp/res/user-guide.html",
   [string]$Icon  = "src/PUDForgeWin/app-icon-src.png"
 )
 

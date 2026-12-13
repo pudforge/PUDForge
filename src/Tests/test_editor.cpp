@@ -2281,7 +2281,7 @@ TEST(saved_options_round_trip) {
       "Grid", "BrushSize", "BrushShape", "MixShades", "PaintDark", "Variation",
       "FitEdges", "FitPasted", "KeepStranded",
       "AllowIllegal", "AllowStacked", "MarkSpecial", "ShowActivity",
-      "ShowAllRaces", "OfferUnusedUnits",
+      "ShowAllRaces", "OfferUnusedUnits", "BrushHeight",
   };
   const std::vector<Editor::Option>& options = Editor::SavedOptions();
   CHECK_EQ(int(options.size()), int(sizeof(expected) / sizeof(expected[0])));
@@ -3214,5 +3214,305 @@ TEST(the_selection_tools_keep_the_selection_and_the_shapes_drop_it) {
   CHECK(ed.terrain_selection().empty());
   // Esc puts a shape down as it puts the brush down.
   CHECK(ed.ToolAfterCancel() == Tool::kRect);
+  pf_map_free(map);
+}
+
+// ------------------------------------------- StarDraft's terrain extras
+
+namespace {
+/// Paint a solid square of a terrain as one stroke.
+void paint_block(Editor& ed, int terrain, int x, int y, int size) {
+  ed.brush_index = brush_for(terrain);
+  ed.brush_shape = PF_BRUSH_SQUARE;
+  ed.brush_size = size;
+  ed.BeginStroke();
+  ed.PaintAt(x, y);
+  ed.EndStroke();
+}
+}  // namespace
+
+TEST(an_unlinked_brush_is_as_high_as_it_is_set) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_size = 3;
+  CHECK(ed.BrushLinked());
+  CHECK_EQ(ed.BrushHeight(), 3);
+  CHECK_EQ(int(ed.BrushFootprint(20, 20).size()), 9);
+  ed.brush_height = 7;
+  CHECK_EQ(int(ed.BrushFootprint(20, 20).size()), 21);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(20, 20));
+  ed.EndStroke();
+  CHECK_EQ(terrain_at(map, 20, 17), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 20, 23), int(PF_TERRAIN_FOREST));
+  CHECK(terrain_at(map, 23, 20) != int(PF_TERRAIN_FOREST));
+  CHECK_EQ(ed.HistoryCount(), 1);
+  // A round one is an ellipse in the box, and a line lays the same box.
+  ed.brush_shape = PF_BRUSH_CIRCLE;
+  const int round = int(ed.BrushFootprint(20, 20).size());
+  CHECK(round < 21 && round >= 7);
+  ed.brush_shape = PF_BRUSH_SQUARE;
+  CHECK_EQ(int(ed.ShapeFootprint(pfwin::ShapeKind::kLine, 10, 40, 12, 40, false).size()), 5 * 7);
+  pf_map_free(map);
+}
+
+TEST(jumble_mixes_the_terrains_already_under_the_brush) {
+  pf_map* map = blank();
+  Editor ed(map);
+  // Only ground under it: nothing to jumble.
+  ed.brush_shape = Editor::kShapeJumble;
+  ed.brush_size = 5;
+  ed.BeginStroke();
+  CHECK(!ed.JumbleAt(10, 10));
+  ed.EndStroke();
+  // Forest beside the ground: the corners there take one or the other.
+  paint_block(ed, PF_TERRAIN_FOREST, 30, 30, 9);
+  ed.brush_shape = Editor::kShapeJumble;
+  ed.brush_size = 9;
+  const int before = ed.HistoryCount();
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(34, 30));
+  ed.EndStroke();
+  CHECK_EQ(ed.HistoryCount(), before + 1);
+  int forest = 0, ground = 0;
+  for (int y = 26; y <= 34; y++)
+    for (int x = 30; x <= 38; x++) (terrain_at(map, x, y) == PF_TERRAIN_FOREST ? forest : ground)++;
+  CHECK(forest > 0);
+  CHECK(ground > 0);
+  pf_map_free(map);
+}
+
+TEST(fill_with_patches_lays_each_terrain_in_blobs) {
+  const std::vector<int> two{PF_TERRAIN_FOREST, PF_TERRAIN_WATER_LIGHT};
+  // Deterministic, and every terrain gets some of a big area.
+  int seen[2] = {};
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 64; x++) {
+      const int t = Editor::PatchTerrainAt(two, 5, x, y, 7);
+      CHECK_EQ(t, Editor::PatchTerrainAt(two, 5, x, y, 7));
+      seen[t == PF_TERRAIN_FOREST ? 0 : 1]++;
+    }
+  CHECK(seen[0] > 300);
+  CHECK(seen[1] > 300);
+  // Mix 1 cuts larger patches than mix 10: fewer changes along a row.
+  auto changes = [&](int mix) {
+    int n = 0;
+    for (int x = 1; x < 64; x++)
+      n += Editor::PatchTerrainAt(two, mix, x, 5, 7) != Editor::PatchTerrainAt(two, mix, x - 1, 5, 7);
+    return n;
+  };
+  CHECK(changes(1) < changes(10));
+
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_GROUND_DARK);
+  ed.brush_shape = Editor::kShapeFill;
+  CHECK(ed.TogglePatchTerrain(PF_TERRAIN_FOREST));
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(5, 5));
+  ed.EndStroke();
+  CHECK_EQ(ed.HistoryCount(), 1);
+  int forest = 0, dark = 0;
+  for (int y = 0; y < 64; y++)
+    for (int x = 0; x < 64; x++) {
+      forest += terrain_at(map, x, y) == PF_TERRAIN_FOREST;
+      dark += terrain_at(map, x, y) == PF_TERRAIN_GROUND_DARK;
+    }
+  CHECK(forest > 200);
+  CHECK(dark > 200);
+  CHECK(!ed.TogglePatchTerrain(PF_TERRAIN_FOREST));
+  CHECK(ed.patch_terrains.empty());
+  pf_map_free(map);
+}
+
+TEST(the_terrain_mask_paints_only_over_the_masked_terrains) {
+  pf_map* map = blank();
+  Editor ed(map);
+  paint_block(ed, PF_TERRAIN_WATER_LIGHT, 20, 20, 9);  // a lake from 16 to 24
+  const int lake = pf_map_tile_at(map, 20, 20);
+  CHECK(ed.TogglePaintOnlyOver(PF_TERRAIN_FOREST));
+  CHECK(ed.MaskAllows(PF_TERRAIN_FOREST));
+  CHECK(!ed.MaskAllows(PF_TERRAIN_GROUND_LIGHT));
+  // A dark shade is its terrain.
+  CHECK(ed.TogglePaintOnlyOver(PF_TERRAIN_GROUND_DARK));
+  CHECK(ed.MaskAllows(PF_TERRAIN_GROUND_LIGHT));
+  CHECK(!ed.TogglePaintOnlyOver(PF_TERRAIN_FOREST));
+  // Forest across the lake: the ground takes it, the water keeps its tiles.
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.brush_size = 1;
+  ed.BeginStroke();
+  for (int x = 6; x <= 34; x++) ed.PaintAt(x, 20);
+  ed.EndStroke();
+  CHECK_EQ(terrain_at(map, 8, 20), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 32, 20), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(pf_map_tile_at(map, 20, 20), lake);
+  CHECK_EQ(terrain_at(map, 18, 20), int(PF_TERRAIN_WATER_LIGHT));
+  pf_map_free(map);
+}
+
+TEST(protected_tiles_keep_their_tiles_through_every_edit) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.SelectTerrain(10, 10, 4, 4);
+  CHECK_EQ(ed.ProtectTerrainSelection(true), 16);
+  CHECK_EQ(ed.ProtectTerrainSelection(true), 0);
+  CHECK(ed.Protected(10, 10));
+  CHECK(!ed.Protected(14, 10));
+  ed.ClearTerrainSelection();
+  const int kept = pf_map_tile_at(map, 11, 11);
+  // A brush.
+  paint_block(ed, PF_TERRAIN_WATER_LIGHT, 12, 12, 9);
+  for (int y = 10; y < 14; y++)
+    for (int x = 10; x < 14; x++) CHECK_EQ(terrain_at(map, x, y), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK_EQ(pf_map_tile_at(map, 11, 11), kept);
+  CHECK_EQ(terrain_at(map, 15, 15), int(PF_TERRAIN_WATER_LIGHT));
+  // A bulk edit.
+  ed.ReplaceTerrain(PF_TERRAIN_GROUND_LIGHT, PF_TERRAIN_FOREST);
+  CHECK_EQ(terrain_at(map, 11, 11), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK_EQ(terrain_at(map, 40, 40), int(PF_TERRAIN_FOREST));
+  // A shape.
+  ed.brush_index = brush_for(PF_TERRAIN_MOUNTAIN);
+  ed.PaintShape(pfwin::ShapeKind::kRectFilled, 0, 0, 20, 20);
+  CHECK_EQ(pf_map_tile_at(map, 11, 11), kept);
+  // The settings keep it, not the map; a mask of another size is not used.
+  const std::string text = ed.ProtectionSettings();
+  CHECK(!text.empty());
+  Editor other(map);
+  other.LoadProtectionSettings(text);
+  CHECK_EQ(other.protected_count(), 16);
+  CHECK(other.Protected(13, 13));
+  other.LoadProtectionSettings("32x32:0,5");
+  CHECK_EQ(other.protected_count(), 0);
+  // Unprotecting.
+  ed.SelectTerrain(10, 10, 2, 4);
+  CHECK_EQ(ed.ProtectTerrainSelection(false), 8);
+  CHECK_EQ(ed.protected_count(), 8);
+  pf_map_free(map);
+}
+
+TEST(polygon_and_contour_paint_closed_paths) {
+  using pfwin::ShapeKind;
+  const std::vector<double> square{10.5, 10.5, 14.5, 10.5, 14.5, 14.5, 10.5, 14.5};
+  CHECK_EQ(int(Editor::PathCells(ShapeKind::kPolygon, square).size()), 16);  // the 5 x 5 ring
+  CHECK_EQ(int(Editor::PathCells(ShapeKind::kPolygonFilled, square).size()), 25);
+  CHECK(Editor::IsPathShape(ShapeKind::kContour));
+  CHECK(!Editor::IsPathShape(ShapeKind::kRect));
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.brush_size = 1;
+  const Editor::ShapeResult r = ed.PaintShape(ShapeKind::kPolygonFilled, square);
+  CHECK_EQ(r.painted, 25);
+  CHECK_EQ(terrain_at(map, 12, 12), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(ed.HistoryCount(), 1);
+  CHECK(ed.HistoryName(0) == "Filled Polygon");
+  // The symmetry's copies.
+  ed.mirrors = PF_MIRROR_LEFT_RIGHT;
+  const std::vector<double> tri{2.5, 30.5, 6.5, 30.5, 2.5, 34.5};
+  CHECK(ed.PaintShape(ShapeKind::kContour, tri).painted > 0);
+  CHECK_EQ(terrain_at(map, 2, 30), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 61, 30), int(PF_TERRAIN_FOREST));
+  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Contour");
+  pf_map_free(map);
+}
+
+TEST(moving_the_selected_tiles_is_one_step_and_fits_their_edges) {
+  pf_map* map = blank();
+  Editor ed(map);
+  paint_block(ed, PF_TERRAIN_FOREST, 20, 20, 5);  // 18 to 22
+  ed.SetTool(Tool::kRect);
+  ed.SelectTerrain(18, 18, 5, 5);
+  const int steps = ed.HistoryCount();
+  CHECK_EQ(ed.MoveBackfillTerrain(), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK_EQ(ed.MoveTerrainSelection(10, 0), 25);
+  CHECK_EQ(ed.HistoryCount(), steps + 1);
+  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Move Tiles");
+  CHECK_EQ(terrain_at(map, 30, 20), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 20, 20), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK(ed.TerrainSelected(28, 18));
+  CHECK(!ed.TerrainSelected(18, 18));
+  // Off the map: refused, nothing changed.
+  CHECK_EQ(ed.MoveTerrainSelection(100, 0), -1);
+  CHECK(!ed.last_refusal.empty());
+  CHECK_EQ(ed.HistoryCount(), steps + 1);
+  CHECK(ed.Undo());
+  CHECK_EQ(terrain_at(map, 20, 20), int(PF_TERRAIN_FOREST));
+  pf_map_free(map);
+}
+
+namespace {
+bool first_three(int tile) { return (tile & 15) < 3; }
+}  // namespace
+
+TEST(variations_step_and_follow_the_selection) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.tile_drawable = first_three;
+  const int tile = pf_map_tile_at(map, 5, 5);
+  CHECK_EQ(int(ed.TileVariations(tile).size()), 3);
+  CHECK(ed.StepVariation(5, 5, 1));
+  const int next = pf_map_tile_at(map, 5, 5);
+  CHECK(next != tile);
+  CHECK_EQ(next >> 4, tile >> 4);
+  CHECK_EQ(ed.HistoryCount(), 1);
+  CHECK(ed.HistoryName(0) == "Change Variation");
+  CHECK(ed.StepVariation(5, 5, -1));
+  CHECK_EQ(pf_map_tile_at(map, 5, 5), tile);
+  // Under a mirror the copy steps too.
+  ed.mirrors = PF_MIRROR_LEFT_RIGHT;
+  CHECK(ed.StepVariation(5, 5, 1));
+  CHECK_EQ(pf_map_tile_at(map, 58, 5), pf_map_tile_at(map, 5, 5));
+  ed.mirrors = PF_MIRROR_NONE;
+  // The selection's groups, and a variation given to them all.
+  ed.SelectTerrain(20, 20, 3, 3);
+  const std::vector<int> groups = ed.SelectionGroups();
+  CHECK_EQ(int(groups.size()), 1);
+  const int want = (groups[0] << 4) | 2;
+  int differ = 0;
+  for (int y = 20; y < 23; y++)
+    for (int x = 20; x < 23; x++) differ += pf_map_tile_at(map, x, y) != want;
+  CHECK_EQ(ed.SetSelectionVariation(want), differ);
+  CHECK_EQ(pf_map_tile_at(map, 21, 21), want);
+  CHECK_EQ(ed.SetSelectionVariation(want), 0);  // already so: no step
+  // Protected tiles keep theirs.
+  ed.SelectTerrain(40, 40, 1, 1);
+  ed.ProtectTerrainSelection(true);
+  CHECK(!ed.StepVariation(40, 40, 1));
+  pf_map_free(map);
+}
+
+TEST(terrain_flags_and_the_measure_read_the_map) {
+  using pfwin::TerrainFlag;
+  pf_map* map = blank();
+  Editor ed(map);
+  paint_block(ed, PF_TERRAIN_WATER_LIGHT, 10, 10, 5);
+  paint_block(ed, PF_TERRAIN_FOREST, 30, 30, 5);
+  paint_block(ed, PF_TERRAIN_MOUNTAIN, 50, 50, 5);
+  CHECK(ed.TerrainFlagAt(TerrainFlag::kWater, 10, 10));
+  CHECK(!ed.TerrainFlagAt(TerrainFlag::kWalkable, 10, 10));
+  CHECK(ed.TerrainFlagAt(TerrainFlag::kWalkable, 0, 0));
+  CHECK(ed.TerrainFlagAt(TerrainFlag::kBuildable, 0, 0));
+  CHECK(ed.TerrainFlagAt(TerrainFlag::kForest, 30, 30));
+  CHECK(!ed.TerrainFlagAt(TerrainFlag::kWalkable, 30, 30));
+  CHECK(ed.TerrainFlagAt(TerrainFlag::kRock, 50, 50));
+  CHECK(!ed.TerrainFlagAt(TerrainFlag::kRock, 0, 0));
+  CHECK(!ed.TerrainFlagAt(TerrainFlag::kWall, 0, 0));
+  // An area over open ground and the lake: all, and the walkable part.
+  std::vector<uint8_t> mask(64 * 64, 0);
+  for (int x = 0; x < 12; x++) mask[size_t(10) * 64 + size_t(x)] = 1;
+  const Editor::AreaCount a = ed.MeasureArea(mask);
+  CHECK_EQ(a.all, 12);
+  CHECK(a.walkable < 12 && a.walkable >= 6);
+  CHECK(a.buildable <= a.walkable);
+  CHECK_EQ(a.clear, a.buildable);
+  CHECK_EQ(Editor::MeasureLineTiles(0, 0, 9, 3), 10);
+  CHECK(std::abs(Editor::MeasureLength(0, 0, 3, 4) - 5.0) < 1e-9);
+  // Measuring keeps the selection and changes nothing.
+  ed.SelectTerrain(1, 1, 2, 2);
+  ed.SetTool(Tool::kMeasure);
+  CHECK(ed.mode() == Mode::kTerrain);
+  CHECK(!ed.terrain_selection().empty());
+  CHECK_EQ(ed.HistoryCount(), 3);
   pf_map_free(map);
 }

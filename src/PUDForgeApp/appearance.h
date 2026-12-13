@@ -21,5 +21,11 @@ int accentIndex();
 // Changes, saves and applies (every window paints again).
 void setThemeMode(ThemeMode m);
 void setAccent(int i);
+// Automatic: the system's accent color (system_look.h), followed when it changes; setAccent turns it off.
+bool accentAutomatic();
+void setAccentAutomatic(bool on);
+// The system's accent: the index of the nearest of the eight (hue -1), or 0 with the system's own OKLCH hue in `hue`
+// (no accent color: 0 and -1, the default blue).
+int systemAccent(double& hue);
 
 }  // namespace pfapp

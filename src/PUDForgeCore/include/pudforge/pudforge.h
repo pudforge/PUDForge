@@ -925,6 +925,12 @@ PF_API pf_status pf_map_set_unit_value(pf_map *map, int index, int value);
 
 /** Reassign a placed unit to another player slot (0..15). */
 PF_API pf_status pf_map_set_unit_owner(pf_map *map, int index, int owner);
+/**
+ * Tiles a town hall keeps between its box and a gold mine's, both ways
+ * (PF_PLACE_TOO_NEAR_MINE). A client drawing where a hall may not go asks
+ * this rather than writing the number down a second time.
+ */
+PF_API int pf_mine_clearance_tiles(void);
 /** Index of the topmost unit whose footprint covers a tile, or -1. */
 PF_API int pf_map_unit_at(const pf_map *map, int x, int y);
 /** Tile footprint of a unit type on this map, from its `UDTA`. */
@@ -2390,6 +2396,20 @@ typedef enum pf_unit_filter {
   PF_UNITS_BUILDINGS = 4 /**< 2 */
 } pf_unit_filter;
 
+/**
+ * The map's content a picture can leave out (pf_render_options.hide). Start
+ * locations are their own layer and not buildings: hiding the buildings to
+ * see the ground keeps the bases' markers. Hidden terrain is a flat dark
+ * ground, so the units still read against it.
+ */
+typedef enum pf_hide_layer {
+  PF_HIDE_TERRAIN = 1,
+  PF_HIDE_GROUND_UNITS = 2,
+  PF_HIDE_AIR_UNITS = 4,
+  PF_HIDE_BUILDINGS = 8,
+  PF_HIDE_START_LOCATIONS = 16
+} pf_hide_layer;
+
 /** A data layer tinted over the terrain, under the units. */
 typedef enum pf_overlay {
   PF_OVERLAY_NONE = 0,
@@ -2441,6 +2461,11 @@ typedef struct pf_render_options {
    */
   int tile_px;
   int placeholders;              /**< outline units with no sprite loaded    */
+  /**
+   * What to leave out, as pf_hide_layer bits, after unit_filter. Zero draws
+   * everything, so options written before this field behave as they did.
+   */
+  int hide;
 } pf_render_options;
 
 /**

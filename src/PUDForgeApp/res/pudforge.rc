@@ -2,3 +2,30 @@
 // Both are made by tools/icongen/build.mjs and copied here by tools/import_icons.py.
 1 ICON "pudforge.ico"
 2 ICON "pudforge-document.ico"
+
+// The version Explorer shows (the file's Details) and scripts/prep-release.ps1 checks: version.h, as everywhere.
+#include <winver.h>
+#include "version.h"
+
+1 VERSIONINFO
+FILEVERSION    PF_APP_VERSION_MAJOR,PF_APP_VERSION_MINOR,PF_APP_VERSION_PATCH,0
+PRODUCTVERSION PF_APP_VERSION_MAJOR,PF_APP_VERSION_MINOR,PF_APP_VERSION_PATCH,0
+FILEOS         VOS_NT_WINDOWS32
+FILETYPE       VFT_APP
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "040904b0"
+    BEGIN
+      VALUE "FileDescription", "PUDForge - Warcraft II map editor"
+      VALUE "ProductName",     "PUDForge"
+      VALUE "FileVersion",     PF_APP_VERSION_STR
+      VALUE "ProductVersion",  PF_APP_VERSION_STR
+      VALUE "OriginalFilename", "PUDForge.exe"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x409, 1200
+  END
+END

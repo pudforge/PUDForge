@@ -13,6 +13,7 @@
 #include "map_window.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -27,7 +28,7 @@ void placeStarts() {
     // An operation that did nothing must not take an undo step.
     if (placed <= 0) pf_map_undo(d->map);
     else d->ed->MarkMapChanged();
-    app().status(format(placed == 1 ? L"%d start location placed" : L"%d start locations placed", std::max(0, placed)));
+    app().status(format(placed == 1 ? pfe::tr(L"Placed %d start location") : pfe::tr(L"Placed %d start locations"), std::max(0, placed)));
     app().mapEdited();
 }
 
@@ -49,16 +50,16 @@ void checkMap() {
     Document* d = app().doc();
     if (!d) return;
     const int total = pf_map_validate(d->map, nullptr, 0);
-    if (total <= 0) return message(L"Check Map", L"No problems found.");
+    if (total <= 0) return message(pfe::tr(L"Check Map"), pfe::tr(L"No problems found."));
     std::vector<pf_issue> issues(static_cast<size_t>(total));
     pf_map_validate(d->map, issues.data(), total);
 
     kit::ListView list;
-    list.setColumns({{L"", 90}, {L"Finding", 0}});
+    list.setColumns({{L"", 90}, {pfe::tr(L"Finding"), 0}});
     list.setCount(total);
     list.cell = [&](int i, size_t k) -> std::wstring {
         const pf_issue& is = issues[size_t(i)];
-        if (k == 0) return is.severity == PF_SEVERITY_ERROR ? L"Error" : is.severity == PF_SEVERITY_WARNING ? L"Warning" : L"Note";
+        if (k == 0) return is.severity == PF_SEVERITY_ERROR ? pfe::tr(L"Error") : is.severity == PF_SEVERITY_WARNING ? pfe::tr(L"Warning") : pfe::tr(L"Note");
         return widen(is.message);
     };
     list.paintRow = [&](draw::Canvas& c, int i, draw::Rect r, kit::RowState s) {
@@ -82,7 +83,7 @@ void checkMap() {
         dlg.close(1);
     };
     dlg.setContent(list);
-    dlg.setButtons({{L"Close", 0, true, true}});
+    dlg.setButtons({{pfe::tr(L"Close"), 0, true, true}});
     dlg.setResizable(true);
     const int rows = std::min(total, 14);
     dlg.run(*app().main, format(total == 1 ? L"Check Map: %d finding" : L"Check Map: %d findings", total),

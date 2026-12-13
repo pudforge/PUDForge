@@ -12,6 +12,7 @@
 
 #include "app.h"
 #include "pathing.h"
+#include "unit_tools.h"
 
 namespace pfapp {
 
@@ -69,6 +70,20 @@ public:
     // Leave the tool in hand (placement, a brush): Esc and a right click. true: something was left.
     bool leaveActiveTool();
 
+    // --- map_view_extras.cpp: the units' keys and stacks, the overview, the in-game view, the marks over the map
+    // A press is painting, placing or dragging: undo and redo wait for its end (VIEW-40).
+    bool stroking() const { return drag_ != Drag::None && drag_ != Drag::Pan; }
+    // A move by tiles (the minimap's arrows): it glides with Smooth pan on.
+    void panTiles(double dx, double dy) { panBy(dx, dy); }
+    // View > In-Game View (VIEW-30): the part of the map the game shows at once, about the middle; another zoom ends it.
+    void inGameView();
+    bool inGame() const { return inGame_; }
+    // The zone round each gold mine where a town hall may not stand (OBJ-81, the Display card).
+    bool showMineZones = false;
+    // The tile the map's menu was opened on (Copy Position).
+    int menuTileX() const { return menuX_; }
+    int menuTileY() const { return menuY_; }
+
     // Map > Resize Map: a frame over the map with eight handles (resize_tool.cpp). Enter applies, Esc leaves.
     void beginResize();
     bool resizing() const { return resize_.on; }
@@ -83,7 +98,7 @@ public:
     void captureLost() override;
 
 private:
-    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize, Shape, Lasso };
+    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize, Shape, Lasso, Contour, MoveTiles, Measure };
     struct Chunk {
         draw::Bitmap bmp;
         bool dirty = true;
@@ -179,6 +194,57 @@ private:
     void drawResize(draw::Canvas& c);
     void applyResize();
     int mapW_ = 0, mapH_ = 0;  // the size the view was set for: an undo can change it under the view
+
+    // map_view_extras.cpp
+    bool unitArrowKey(const draw::KeyEvent& k);       // the arrows nudge the selected units (OBJ-25)
+    // The unit a press in Select picks in the stack under it (-1: none; -2: Alt listed the stack, the press is done). A
+    // second click on the selected unit of a stack goes to the next one when the button comes up (OBJ-23).
+    int stackPress(const draw::MouseEvent& e, int tx, int ty);
+    void stackRelease(bool moved);
+    bool escapeStroke();                              // Esc ends a stroke first (VIEW-15)
+    bool overviewKey(const draw::KeyEvent& k);       // Ctrl+Space held: the whole map (VIEW-29)
+    void drawExtras(draw::Canvas& c);                 // the grid's cells, the mine zones, the in-game frame
+    void drawOverview(draw::Canvas& c);
+    void drawModMark(draw::Canvas& c);                // what a held key does at the pointer (map_mod_mark.inc)
+    bool resizeCursor(draw::Point p, draw::Cursor& out) const;
+    pfe::Nudger nudger_;
+    bool cyclePending_ = false;
+    int cycleX_ = -1, cycleY_ = -1;
+    bool inGame_ = false;
+    int inGameZoom_ = 0;
+    int menuX_ = -1, menuY_ = -1;
+    struct Overview {
+        bool on = false;
+        Cam before;
+        double tilesW = 0, tilesH = 0;  // the view's size at its zoom, in tiles
+        draw::Point pressAt{};
+    } overview_;
+
+    // terrain_overlays.cpp: StarDraft's terrain extras on the map (polygon, moving tiles, measure, flags, variations)
+public:
+    void stopPolygon() { poly_.clear(); }
+private:
+    bool polygonPress(const draw::MouseEvent& m);     // a click adds a corner, a double click or the first one ends
+    bool polygonKey(const draw::KeyEvent& k);         // Enter ends, Backspace drops the last corner
+    void finishPolygon();
+    bool tileMovePress(const draw::MouseEvent& m, int tx, int ty);  // a drag inside the selected tiles moves them
+    void tileMoveRelease();
+    void drawTileMove(draw::Canvas& c);
+    bool measurePress(const draw::MouseEvent& m, int tx, int ty);
+    void measureMove(int tx, int ty);
+    void measureRelease();
+    bool measureCancel();
+    void drawMeasure(draw::Canvas& c);
+    void drawTerrainExtras(draw::Canvas& c);          // protected tiles, the flag view, the variation preview
+    bool variationWheel(const draw::MouseEvent& m);   // Alt+wheel on a tile with no brush in hand (VIEW-19)
+    void drawFootprint(draw::Canvas& c, const std::vector<std::pair<int, int>>& tiles);
+    std::vector<double> poly_;                        // the polygon's corners so far, in tiles
+    int moveFromX_ = 0, moveFromY_ = 0, moveDX_ = 0, moveDY_ = 0;
+    struct Measure {
+        bool shown = false;
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;           // the ruler's ends or the rectangle's corners
+        std::vector<uint8_t> mask;                    // the area's tiles (brush, rectangle, polygon)
+    } measure_;
 
     // custom_terrain_tool.cpp: the stamp brush that places custom terrain
     void stampPress(int tx, int ty);

@@ -22,7 +22,7 @@ namespace {
 class MinimapPanel : public Panel {
 public:
     std::string id() const override { return "minimap"; }
-    std::wstring title() const override { return L"Minimap"; }
+    std::wstring title() const override { return pfe::tr(L"Minimap"); }
     int icon() const override { return int(UiIcon::Map); }
     int preferredHeight() const override { return 240; }
     void documentChanged() override { dirty_ = true, invalidate(); }
@@ -46,7 +46,7 @@ public:
         c.fill({0, 0, width(), height()}, t.panel);
         Document* d = app().doc();
         if (!d) {
-            c.text({0, 0, width(), height()}, L"No map", t.faint, draw::kCenter | draw::kMiddle);
+            c.text({0, 0, width(), height()}, L"None", t.faint, draw::kCenter | draw::kMiddle);
             return;
         }
         const int mw = pf_map_width(d->map), mh = pf_map_height(d->map);
@@ -68,12 +68,39 @@ public:
         auto sx = [&](double tx) { return r.left + int(tx * r.width() / mw); };
         auto sy = [&](double ty) { return r.top + int(ty * r.height() / mh); };
         Rect f{sx(std::max(0.0, v.x)), sy(std::max(0.0, v.y)), sx(std::min(double(mw), v.x + v.w)), sy(std::min(double(mh), v.y + v.h))};
+        // A tinted box (VIEW-33): it reads as the place the view is, where a bare frame read as a mark on the map.
+        c.fill(f, t.accent, 48);
         c.frame(f, draw::rgb(255, 255, 255), 1);
+        if (hasFocus() && kit::keyboardFocus()) kit::paintFocusRing(c, {0, 0, width(), height()});
+    }
+
+    // One Tab stop (VIEW-35): the arrows move the view a quarter of its size.
+    bool focusable() const override { return app().doc() != nullptr; }
+    void focusChanged(bool) override { invalidate(); }
+    bool key(const draw::KeyEvent& e) override {
+        if (!e.down || !app().doc() || (e.mods & (draw::kCtrl | draw::kAlt))) return false;
+        const MapView::Viewport v = app().main->mapView().viewport();
+        double dx = 0, dy = 0;
+        switch (e.key) {
+        case draw::Key::Left: dx = -v.w / 4; break;
+        case draw::Key::Right: dx = v.w / 4; break;
+        case draw::Key::Up: dy = -v.h / 4; break;
+        case draw::Key::Down: dy = v.h / 4; break;
+        default: return false;
+        }
+        app().main->mapView().panTiles(dx, dy);
+        app().viewChanged();
+        return true;
     }
 
     bool mouse(const draw::MouseEvent& e) override {
         Document* d = app().doc();
         if (!d) return false;
+        if (e.kind == draw::MouseKind::Down && e.button == 1) {
+            // The dock's menu (VIEW-34): the minimap has no menu of its own.
+            app().main->panelMenu(*this, e.pt, Panel::key());
+            return true;
+        }
         if (e.kind == draw::MouseKind::Down && e.button == 0) {
             dragging_ = true;
             host()->capture(*this, true);
@@ -106,13 +133,15 @@ private:
     bool dirty_ = true, dragging_ = false;
 };
 
-// What the program did, newest last: what a report would want to know.
+// What the program did, newest last, each line with its time: what a report would want to know (StarDraft's SHL-118:
+// a repeated message counts on its line, an error is always a line, and the tab counts the errors).
 class LogPanel : public Panel {
 public:
     LogPanel() {
         add(list_, {});
-        list_.label = [](int i) { return app().logLines()[size_t(i)].text; };
-        list_.setEmptyHint(L"Nothing has happened yet.");
+        list_.label = [](int i) { return App::logText(app().logLines()[size_t(i)]); };
+        list_.setEmptyHint(pfe::tr(L"None"));
+        list_.setTip(pfe::tr(L"The messages of this session. Right-click to copy them all or to clear them."));
         // The Win32 client's Log window had both as buttons. Copy All is the whole log, not the selection: somebody
         // copying it is pasting it into a bug report, and a partial log is worse than none.
         list_.onContext = [this](int, draw::Point at) {
@@ -121,7 +150,7 @@ public:
             items[0].enabled = !app().logLines().empty();
             items[0].run = [] {
                 std::wstring text;
-                for (const LogLine& l : app().logLines()) text += (l.level > 0 ? L"! " : L"  ") + l.text + L"\n";
+                for (const LogLine& l : app().logLines()) text += App::logText(l) + L"\n";
                 if (app().host) app().host->setClipboardText(narrow(text));
             };
             items[1].label = pfe::tr(L"C&lear");
@@ -134,7 +163,10 @@ public:
         };
     }
     std::string id() const override { return "log"; }
-    std::wstring title() const override { return L"Log"; }
+    std::wstring title() const override {
+        const int n = app().logErrors();
+        return n ? format(pfe::tr(n == 1 ? L"Log (%d error)" : L"Log (%d errors)"), n) : std::wstring(pfe::tr(L"Log"));
+    }
     int icon() const override { return int(UiIcon::Log); }
     void resized() override { list_.setFrame({0, 0, width(), height()}); }
     void refresh() override {
@@ -143,6 +175,9 @@ public:
             list_.setCount(n);
             if (n) list_.ensureVisible(n - 1);
         }
+        // The tab (the group's header) shows the error count.
+        if (errors_ != app().logErrors() && parent()) errors_ = app().logErrors(), parent()->invalidate();
+        list_.invalidate();
         invalidate();
     }
     void mapChanged(bool) override { refresh(); }
@@ -152,11 +187,21 @@ public:
 
 private:
     kit::ListView list_;
+    int errors_ = 0;
 };
 
 }  // namespace
 
 std::unique_ptr<Panel> makeMinimapPanel() { return std::make_unique<MinimapPanel>(); }
+
+int minimapHeightFor(int width) {
+    // As high as the map's shape asks at this width (SHL-7): a wide map leaves the column to the panels under it.
+    Document* d = app().doc();
+    const int pad = kit::px(8);
+    if (!d) return width;
+    const int mw = std::max(1, pf_map_width(d->map)), mh = std::max(1, pf_map_height(d->map));
+    return std::max(1, width - 2 * pad) * mh / mw + 2 * pad;
+}
 std::unique_ptr<Panel> makeLogPanel() { return std::make_unique<LogPanel>(); }
 
 }  // namespace pfapp

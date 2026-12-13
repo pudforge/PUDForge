@@ -25,6 +25,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "version.h"
+#include "ui_text.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -62,8 +63,8 @@ Found readFeed(bool wait) {
     Found out;
     const HttpReply r = httpRequest(kFeedUrl, kFeedHeaders, wait);
     if (!r.reached) out.why = r.why;
-    else if (r.status != 200) out.why = format(L"GitHub answered with status %d.", r.status);
-    else if (!pfwin::ParseNewestRelease(r.body, isPreviewBuild(), out.info)) out.why = L"The reply from GitHub could not be read.";
+    else if (r.status != 200) out.why = format(pfe::tr(L"GitHub answered with status %d."), r.status);
+    else if (!pfwin::ParseNewestRelease(r.body, isPreviewBuild(), out.info)) out.why = pfe::tr(L"The reply from GitHub could not be read.");
     else out.ok = true;
     return out;
 }
@@ -97,7 +98,7 @@ std::wstring errorText(DWORD code) {
     wchar_t* text = nullptr;
     const DWORD n = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS, nullptr, code, 0,
                                    reinterpret_cast<wchar_t*>(&text), 0, nullptr);
-    std::wstring out = n && text ? std::wstring(text, n) : format(L"Error %d", int(code));
+    std::wstring out = n && text ? std::wstring(text, n) : format(pfe::tr(L"Error %d"), int(code));
     if (text) LocalFree(text);
     while (!out.empty() && (out.back() == L'\n' || out.back() == L'\r' || out.back() == L' ')) out.pop_back();
     return out;
@@ -210,7 +211,7 @@ void restartInto(const fs::path& exe) {
     const std::wstring dir = exe.parent_path().wstring();
     if (reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", exe.c_str(), nullptr, dir.c_str(), SW_SHOWNORMAL)) <= 32) {
         a.setNumber("Start/ReopenOnce", 0);
-        message(L"Update PUDForge", L"The new version is installed, but it did not start. Start PUDForge again.", true);
+        message(pfe::tr(L"Update PUDForge"), pfe::tr(L"The new version is installed, but it did not start. Start PUDForge again."), true);
         return;
     }
     if (a.main) a.main->saveLayout();
@@ -223,18 +224,18 @@ void install(const pfwin::ReleaseInfo& r) {
     auto fail = [&](const std::wstring& why) {
         app().status({});
         app().log(format(L"Update to %ls not installed: %ls", version.c_str(), why.c_str()), 1);
-        if (ask(L"Update PUDForge", format(L"PUDForge %ls was not installed.\n\n%ls", version.c_str(), why.c_str()),
-                {{L"Release &Page", 1}, {L"Close", 0, true, true}}, MsgIcon::Error) == 1)
+        if (ask(pfe::tr(L"Update PUDForge"), format(pfe::tr(L"PUDForge %ls was not installed.\n\n%ls"), version.c_str(), why.c_str()),
+                {{pfe::tr(L"Release &Page"), 1}, {pfe::tr(L"Close"), 0, true, true}}, MsgIcon::Error) == 1)
             openUrl(r.page_url.empty() ? std::string(kReleasesUrl) : r.page_url);
     };
-    app().status(format(L"Downloading PUDForge %ls", version.c_str()));
+    app().status(format(pfe::tr(L"Downloading PUDForge %ls"), version.c_str()));
     const HttpReply got = httpRequest(widen(r.zip_url), nullptr, true);
     if (!got.reached) return fail(got.why);
-    if (got.status != 200) return fail(format(L"The download answered with status %d.", got.status));
+    if (got.status != 200) return fail(format(pfe::tr(L"The download answered with status %d."), got.status));
     // GitHub's own measure of the file. A release without one is not refused (the file came over TLS from the release
     // itself), but the log says it went unchecked.
     if (!r.zip_sha256.empty()) {
-        if (sha256Hex(got.body) != r.zip_sha256) return fail(L"The download is not the file the release holds (its SHA-256 differs).");
+        if (sha256Hex(got.body) != r.zip_sha256) return fail(pfe::tr(L"The download is not the file the release holds (its SHA-256 differs)."));
     } else {
         app().log(L"The update's download has no SHA-256 to check it against.", 1);
     }
@@ -249,21 +250,21 @@ void install(const pfwin::ReleaseInfo& r) {
         if (f != INVALID_HANDLE_VALUE) CloseHandle(f);
         if (!ok) return fail(errorText(GetLastError()));
     }
-    app().status(format(L"Installing PUDForge %ls", version.c_str()));
+    app().status(format(pfe::tr(L"Installing PUDForge %ls"), version.c_str()));
     if (const DWORD e = unpack(zip, files); e != ERROR_SUCCESS || !fs::exists(files / "PUDForge.exe", ec))
-        return fail(L"The download could not be unpacked.");
+        return fail(pfe::tr(L"The download could not be unpacked."));
     const fs::path self = thisExe(), target = self.parent_path();
     DWORD code = placeFiles(files, target);
     if (code == ERROR_ACCESS_DENIED) {
         // Not the user's folder (under Program Files): the new program does it with permission asked for, and this
         // says so first, since the prompt names a program in a temporary folder.
-        message(L"Update PUDForge", format(L"PUDForge is in a folder that needs permission to change:\n\n%ls\n\nWindows asks for it next.",
+        message(pfe::tr(L"Update PUDForge"), format(pfe::tr(L"PUDForge is in a folder that needs permission to change:\n\n%ls\n\nWindows asks for it next."),
                                            target.wstring().c_str()));
         code = placeElevated(files / "PUDForge.exe", target);
     }
     fs::remove_all(dir, ec);
     app().status({});
-    if (code == ERROR_CANCELLED) return fail(L"Permission to change the program's folder was not given.");
+    if (code == ERROR_CANCELLED) return fail(pfe::tr(L"Permission to change the program's folder was not given."));
     if (code != ERROR_SUCCESS) return fail(errorText(code));
     app().log(format(L"PUDForge %ls is installed.", version.c_str()));
     {
@@ -271,8 +272,8 @@ void install(const pfwin::ReleaseInfo& r) {
         gKnown = false;  // (installed: nothing newer to show until the restart)
     }
     if (app().main) app().main->editorChanged();
-    if (ask(L"Update PUDForge", format(L"PUDForge %ls is installed. Restart now to use it?\n\nThe maps you have open open again.", version.c_str()),
-            {{L"&Restart Now", 1, true}, {L"&Later", 0, false, true}}, MsgIcon::Info) == 1)
+    if (ask(pfe::tr(L"Update PUDForge"), format(pfe::tr(L"PUDForge %ls is installed. Restart now to use it?\n\nThe maps you have open open again."), version.c_str()),
+            {{pfe::tr(L"&Restart Now"), 1, true}, {pfe::tr(L"&Later"), 0, false, true}}, MsgIcon::Info) == 1)
         restartInto(self);
 }
 #endif
@@ -288,16 +289,16 @@ bool canInstall(const pfwin::ReleaseInfo& r) {
 
 // The window of a newer release: what is new, and what can be done with it.
 void offerRelease(const pfwin::ReleaseInfo& r) {
-    kit::Label head(format(L"PUDForge %ls is available. You have %ls.", widen(r.version).c_str(), widen(runningVersion()).c_str()));
-    kit::Label label(format(L"What is new in %ls:", widen(r.version).c_str()), kit::LabelTone::Dim);
+    kit::Label head(format(pfe::tr(L"PUDForge %ls is available. You have %ls."), widen(r.version).c_str(), widen(runningVersion()).c_str()));
+    kit::Label label(format(pfe::tr(L"What is new in %ls:"), widen(r.version).c_str()), kit::LabelTone::Dim);
     kit::TextField notes;
     notes.setMultiline(true);
     notes.setWrap(true);
     notes.setReadOnly(true);
     notes.setText(widen(pfwin::ReleaseNotesPlain(r.notes)));
     const bool installable = canInstall(r);
-    kit::Label how(installable ? L"Install downloads it, checks it and puts it in place of this version; then PUDForge restarts."
-                               : L"Download it from the release page.",
+    kit::Label how(installable ? pfe::tr(L"Install downloads it, checks it and puts it in place of this version; then PUDForge restarts.")
+                               : pfe::tr(L"Download it from the release page."),
                    kit::LabelTone::Dim);
     Pane pane;
     pane.add(head, {});
@@ -314,8 +315,8 @@ void offerRelease(const pfwin::ReleaseInfo& r) {
     kit::Dialog d;
     d.setContent(pane);
     enum { kLater = 0, kPage = 1, kInstall = 2 };
-    if (installable) d.setButtons({{L"Release &Page", kPage, false, false, true}, {L"&Install", kInstall, true}, {L"Later", kLater, false, true}});
-    else d.setButtons({{L"Release &Page", kPage, true}, {L"Later", kLater, false, true}});
+    if (installable) d.setButtons({{pfe::tr(L"Release &Page"), kPage, false, false, true}, {pfe::tr(L"&Install"), kInstall, true}, {pfe::tr(L"Later"), kLater, false, true}});
+    else d.setButtons({{pfe::tr(L"Release &Page"), kPage, true}, {pfe::tr(L"Later"), kLater, false, true}});
     const int choice = runDialog(d, L"What Is New", kit::px(560), kit::px(360));
     if (choice == kPage) openUrl(r.page_url.empty() ? std::string(kReleasesUrl) : r.page_url);
 #ifdef _WIN32
@@ -408,25 +409,25 @@ void showReleaseNotes() {
 
 void checkForUpdatesNow() {
     if (!networkAvailable()) {
-        if (confirm(L"Check for Updates", L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?",
-                    L"&Open"))
+        if (confirm(pfe::tr(L"Check for Updates"), pfe::tr(L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?"),
+                    pfe::tr(L"&Open")))
             openUrl(kReleasesUrl);
         return;
     }
     if (gChecking.exchange(true)) return;
-    app().status(L"Checking for updates");
+    app().status(pfe::tr(L"Checking for updates"));
     const Found found = readFeed(true);
     gChecking = false;
     app().status({});
     if (!found.ok) {
         app().log(format(L"Update check failed: %ls", found.why.c_str()), 1);
-        message(L"Check for Updates", format(L"Could not check for updates.\n\n%ls", found.why.c_str()), true);
+        message(pfe::tr(L"Check for Updates"), format(pfe::tr(L"Could not check for updates.\n\n%ls"), found.why.c_str()), true);
         return;
     }
     app().setNumber("Update/LastCheckDay", today());
     app().log(format(L"Update check: the newest release is %ls", widen(found.info.version).c_str()));
     if (!newer(found.info)) {
-        message(L"Check for Updates", format(L"You have the newest version, PUDForge %ls.", widen(runningVersion()).c_str()));
+        message(pfe::tr(L"Check for Updates"), format(pfe::tr(L"You have the newest version, PUDForge %ls."), widen(runningVersion()).c_str()));
         return;
     }
     know(found.info);
@@ -445,6 +446,36 @@ void removeOldUpdateFiles() {
 #endif
 }
 
+void completeInstall() {
+#ifdef _WIN32
+    if (app().settingsOff || isPreviewBuild()) return;  // (a preview comes as the zip: it has its files)
+    std::error_code ec;
+    const fs::path res = thisExe().parent_path() / "res";
+    for (auto it = fs::directory_iterator(res, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
+        if (it->path().filename().wstring().rfind(L"atlas-", 0) == 0) return;
+    if (ask(pfe::tr(L"Finish the Update"),
+            pfe::tr(L"This version of PUDForge was installed by the older PUDForge, which installs only the program file. The icons and the "
+            L"user guide are not there yet.\n\nDownload them from the release now? PUDForge checks the download, puts the files beside "
+            L"the program, and then restarts."),
+            {{pfe::tr(L"&Download"), 1, true}, {pfe::tr(L"Not Now"), 0, false, true}}, MsgIcon::Info) != 1)
+        return;
+    const std::wstring tag = L"v" + widen(runningVersion());
+    const HttpReply got = httpRequest(L"https://api.github.com/repos/pudforge/PUDForge/releases/tags/" + tag, kFeedHeaders, true);
+    pfwin::ReleaseInfo r;
+    if (!got.reached || got.status != 200 || !pfwin::ParseLatestRelease(got.body, r) || r.zip_url.empty()) {
+        const std::wstring why = !got.reached ? got.why : got.status != 200 ? format(pfe::tr(L"GitHub answered with status %d."), got.status)
+                                                                             : pfe::tr(L"The release has no Windows package.");
+        app().log(L"The rest of the install was not downloaded: " + why, 1);
+        if (ask(pfe::tr(L"Finish the Update"), pfe::tr(L"The files could not be downloaded.\n\n") + why + pfe::tr(L"\n\nDownload the Windows zip from the release page "
+                L"and unpack it over this folder."),
+                {{pfe::tr(L"Release &Page"), 1, true}, {pfe::tr(L"Close"), 0, false, true}}, MsgIcon::Error) == 1)
+            openUrl(std::string(kReleasesUrl) + "/tag/" + narrow(tag));
+        return;
+    }
+    install(r);
+#endif
+}
+
 bool wantsInstallUpdate(int argc, char** argv) { return argc >= 3 && std::string(argv[1]) == "--install-update"; }
 
 int runInstallUpdate(int argc, char** argv) {
@@ -460,6 +491,52 @@ int runInstallUpdate(int argc, char** argv) {
     (void)argc, (void)argv;
     return 1;
 #endif
+}
+
+}  // namespace pfapp
+
+namespace pfapp {
+
+// The program again, with the maps that are open (as after an update's restart: options.h's session); false: it did
+// not start (this one goes on), or a map's unsaved changes were kept.
+bool restartProgram() {
+    App& a = app();
+    for (int i = int(a.docs.size()) - 1; i >= 0; --i) {
+        a.activate(i);
+        if (!a.confirmDiscard(*a.docs[size_t(i)])) return false;
+    }
+    saveSession();
+    a.setNumber("Start/ReopenOnce", 1);
+    bool started = false;
+#ifdef _WIN32
+    wchar_t self[MAX_PATH * 4] = {};
+    const DWORD n = GetModuleFileNameW(nullptr, self, DWORD(std::size(self)));
+    if (n > 0 && n < std::size(self)) {
+        const std::wstring dir = fs::path(self).parent_path().wstring();
+        started = reinterpret_cast<INT_PTR>(ShellExecuteW(nullptr, L"open", self, nullptr, dir.c_str(), SW_SHOWNORMAL)) > 32;
+    }
+#else
+    std::error_code ec;
+#if defined(__APPLE__)
+    // The bundle's program: SDL_GetBasePath() is Contents/Resources in a bundle.
+    const char* base = SDL_GetBasePath();
+    std::string self = base ? std::string(base) + "../MacOS/PUDForge" : std::string();
+    if (!fs::exists(self, ec) && base) self = std::string(base) + "PUDForge";
+#else
+    const std::string self = fs::read_symlink("/proc/self/exe", ec).string();
+#endif
+    if (!self.empty()) {
+        const char* args[] = {self.c_str(), nullptr};
+        if (SDL_Process* p = SDL_CreateProcess(args, false)) started = true, SDL_DestroyProcess(p);
+    }
+#endif
+    if (!started) {
+        a.setNumber("Start/ReopenOnce", 0);
+        return false;
+    }
+    if (a.main) a.main->saveLayout();
+    if (a.host) a.host->quit();
+    return true;
 }
 
 }  // namespace pfapp

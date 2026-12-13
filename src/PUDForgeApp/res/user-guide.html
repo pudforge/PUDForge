@@ -83,6 +83,8 @@
 <li class="sub"><a href="#where-pudforge-looks">Where PUDForge looks</a></li>
 <li><a href="#the-window">The window</a></li>
 <li class="sub"><a href="#the-status-bar">The status bar</a></li>
+<li class="sub"><a href="#the-panels">The panels</a></li>
+<li class="sub"><a href="#the-log">The log</a></li>
 <li><a href="#modes">Modes</a></li>
 <li><a href="#terrain-mode">Terrain mode</a></li>
 <li><a href="#unit-mode">Unit mode</a></li>
@@ -196,6 +198,40 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 </tbody></table>
 <p>The message cell holds one line and is overwritten by the next message. Messages worth keeping, such as the result of a bulk edit or the number of units a paste could not place, are also written to the log (<strong>Tools ▸ Log…</strong>, or Ctrl+L).</p>
+<h3 id="the-panels">The panels</h3>
+<p>The panels are docked at the left and the right of the map, or float in windows of their own. Drag a panel's tab to move it; right-click the tab to duplicate, float, dock or close it. The <strong>View</strong> menu shows a closed panel again.</p>
+<table><thead><tr>
+<th>Panel</th>
+<th>Contents</th>
+</tr></thead><tbody>
+<tr>
+<td>Minimap</td>
+<td>The whole map; click or drag to move the view</td>
+</tr>
+<tr>
+<td>Terrain, Units, Movement</td>
+<td>The palettes of the three modes</td>
+</tr>
+<tr>
+<td>Inspector</td>
+<td>The selected units' properties</td>
+</tr>
+<tr>
+<td>History</td>
+<td>Every edit; click a step to go back to it</td>
+</tr>
+<tr>
+<td>Custom Terrain</td>
+<td>Saved pieces of terrain to place again</td>
+</tr>
+<tr>
+<td>Log</td>
+<td>The messages of this session</td>
+</tr>
+</tbody></table>
+<p>Press <strong>F1</strong> to open the part of this guide about the panel or dialog that has the focus.</p>
+<h3 id="the-log">The log</h3>
+<p>The log keeps every message of the session with its time, newest last. A message that is the same as the one before it is counted (×2, ×3) instead of added again; an error is always added. The log opens by itself when an error comes, and its tab shows how many errors there are. Right-click the log to copy all of it or to clear it.</p>
 <h2 id="modes">Modes</h2>
 <p>The editor has two modes: terrain and units. <strong>T</strong> selects terrain mode and <strong>U</strong> selects unit mode. The panels follow the mode.</p>
 <p>A mode always has an active tool. Selecting a terrain arms the paint tool with it; selecting a unit arms the placement tool with it.</p>
@@ -277,7 +313,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Q</td>
-<td>Find a unit by typing part of its name</td>
+<td>Find a unit (in Terrain mode: a terrain or custom terrain) by typing part of its name</td>
 </tr>
 <tr>
 <td>Double-click</td>
@@ -549,7 +585,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Q</td>
-<td>Find a unit by typing</td>
+<td>Find a unit, or in Terrain mode a terrain, by typing</td>
 </tr>
 <tr>
 <td>T, U</td>

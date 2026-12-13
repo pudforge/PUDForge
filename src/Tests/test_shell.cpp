@@ -31,6 +31,18 @@ TEST(a_recent_map_goes_first_once_and_the_list_is_cut) {
   CHECK_SAME(std::count(l.begin(), l.end(), std::string("C:/maps/m5.pud")), 1);
 }
 
+TEST(a_palette_keeps_its_last_eight_picks_newest_first_once) {
+  std::vector<int> l;
+  for (int i = 0; i < 10; ++i) l = pfe::recentPicked(l, i);
+  CHECK_SAME(l.size(), pfe::kRecentPicksMax);
+  CHECK_SAME(l.front(), 9);
+  CHECK_SAME(l.back(), 2);
+  l = pfe::recentPicked(l, 5);
+  CHECK_SAME(l.front(), 5);
+  CHECK_SAME(l.size(), pfe::kRecentPicksMax);
+  CHECK_SAME(std::count(l.begin(), l.end(), 5), 1);
+}
+
 TEST(the_same_file_with_the_other_separator_is_one_entry) {
   std::vector<std::string> l = pfe::recentAdded({}, "C:/maps/a.pud");
   l = pfe::recentAdded(l, "C:\\maps\\a.pud");

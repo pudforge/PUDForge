@@ -6,6 +6,7 @@
 #include "panel.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 #include "ui_icons.h"
 
 namespace pfapp {
@@ -29,10 +30,11 @@ public:
             if (e && e->GoToHistory(sel.front())) app().mapEdited();
             else refresh();
         };
-        list_.setEmptyHint(L"No map");
+        list_.setEmptyHint(pfe::tr(L"None"));
+        list_.setTip(pfe::tr(L"Click a step to undo or redo the map to it"));
     }
     std::string id() const override { return "history"; }
-    std::wstring title() const override { return L"History"; }
+    std::wstring title() const override { return pfe::tr(L"History"); }
     int icon() const override { return int(UiIcon::Recent); }
     void resized() override { list_.setFrame({0, 0, width(), height()}); }
     void refresh() override {
@@ -51,7 +53,7 @@ private:
     std::wstring label(int i) const {
         Document* d = app().doc();
         if (!d) return {};
-        if (i == 0) return L"Opened " + widen(d->name);
+        if (i == 0) return pfe::tr(L"Opened ") + widen(d->name);
         return widen(d->ed->HistoryName(i - 1));
     }
 

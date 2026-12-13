@@ -732,3 +732,18 @@ KIT_TEST(list_set_count_drops_hover_past_the_end) {
     host.paint();
     CHECK(hot == ints({2}));
 }
+
+// UX-71: the list's tooltip over its rows, a row's own first; an empty list has none (its empty state is enough).
+KIT_TEST(list_tooltips) {
+    draw::View root;
+    FakeHost host(root);
+    kit::ListView list;
+    root.add(list, {0, 0, 200, 260});
+    list.setTip(L"Rows");
+    CHECK(list.tip({10, 5}).empty());
+    list.setCount(3);
+    CHECK(list.tip({10, 5}) == L"Rows");
+    list.rowTip = [](int i) { return i == 1 ? std::wstring(L"The second") : std::wstring(); };
+    CHECK(list.tip({10, kRow + 5}) == L"The second");
+    CHECK(list.tip({10, 5}) == L"Rows");
+}

@@ -4,6 +4,7 @@
 #include "app_commands.h"
 
 #include <algorithm>
+#include <map>
 
 #include "custom_terrain_ui.h"
 #include "dialog_kit.h"
@@ -57,6 +58,22 @@ std::vector<std::string>& gaps() {
 
 void menuGapBefore(const std::string& idOrMenu) { gaps().push_back(idOrMenu); }
 
+namespace {
+std::map<std::string, std::function<std::string()>>& whys() {
+    static std::map<std::string, std::function<std::string()>> w;
+    return w;
+}
+}  // namespace
+
+void commandWhyNot(const std::string& id, std::function<std::string()> why) {
+    whys()[id] = std::move(why);
+    if (const pfe::Command* c = app().commands.find(id)) {
+        pfe::Command copy = *c;
+        copy.whyNot = whys()[id];
+        app().commands.add(std::move(copy));
+    }
+}
+
 std::wstring commandTip(const std::string& id) {
     const pfe::Command* c = app().commands.find(id);
     if (!c) return {};
@@ -65,6 +82,7 @@ std::wstring commandTip(const std::string& id) {
     while (label.size() > 3 && label.compare(label.size() - 3, 3, L"...") == 0) label.resize(label.size() - 3);
     const auto& keys = app().keymap.keys(c->id);
     if (!keys.empty()) label += L" (" + widen(pfe::keysText(keys.front())) + L")";
+    if (const std::wstring why = app().whyNot(id); !why.empty()) label += L"\n" + why;
     return label;
 }
 
@@ -113,12 +131,12 @@ void copyOrCut(bool cut, Editor::Grab what) {
     if (captured < 0) return app().status(widen(e.last_refusal), 1);
     const pfwin::TileRect f = e.ClipboardBounds();
     if (cut) {
-        app().status(format(L"Cut %ls.", plural(captured, L"unit", L"units").c_str()));
+        app().status(format(pfe::tr(L"Cut %ls"), plural(captured, L"unit", L"units").c_str()));
         edited();
     } else if (e.ClipboardHasTerrain()) {
-        app().status(format(L"Copied %d x %d tiles. Paste with Ctrl+V.", f.w, f.h));
+        app().status(format(pfe::tr(L"Copied %d x %d tiles. Paste with Ctrl+V."), f.w, f.h));
     } else {
-        app().status(format(L"Copied %ls. Paste with Ctrl+V.", plural(captured, L"unit", L"units").c_str()));
+        app().status(format(pfe::tr(L"Copied %ls. Paste with Ctrl+V."), plural(captured, L"unit", L"units").c_str()));
     }
     changed();
 }
@@ -134,8 +152,7 @@ void openMap() {
 
 void saveAs() {
     Document* d = app().doc();
-    if (!d) return;
-    offerStartLocations(*d);
+    if (!d || !offerStartLocations(*d)) return;
     const std::string path = saveFileDialog(d->name.find('.') == std::string::npos ? d->name + ".pud" : d->name);
     if (!path.empty()) app().save(*d, path);
 }
@@ -144,14 +161,16 @@ void save() {
     Document* d = app().doc();
     if (!d) return;
     if (d->path.empty()) return saveAs();
-    offerStartLocations(*d);
+    if (!offerStartLocations(*d)) return;
     app().save(*d, d->path);
 }
 
 void undo(bool redo) {
     Editor& e = E();
+    // A stroke is one step when the button comes up: taking back half of it would leave the other half to land after.
+    if (view().stroking()) return app().status(pfe::tr(L"Release the mouse button first: undo and redo wait for the end of the stroke"), 1);
     if (redo ? e.Redo() : e.Undo()) {
-        app().status(redo ? L"Redone." : L"Undone.");
+        app().status(redo ? pfe::tr(L"Redone") : pfe::tr(L"Undone"));
         edited();
         changed();
     }
@@ -184,10 +203,10 @@ void registerCommands() {
     def("edit.paste", "&Paste", "Edit", {"Ctrl+V"}, [] {
             // Custom terrain's text (Copy as Text, or from someone else) is held as the stamp brush.
             if (pasteCustomTerrainText()) return;
-            if (!E().HasClipboard()) return app().status(L"The clipboard holds no map fragment and no custom terrain.", 1);
+            if (!E().HasClipboard()) return app().status(pfe::tr(L"The clipboard holds no map fragment and no custom terrain"), 1);
             // Armed, not pasted: only the pointer knows where it lands, so the map shows it under the cursor.
             E().BeginPaste();
-            app().status(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 pick the player, Esc cancels.");
+            app().status(pfe::tr(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 pick the player, Esc cancels."));
             changed();
         },
         [] { return haveDoc() && (E().HasClipboard() || SDL_HasClipboardText()); });
@@ -201,7 +220,7 @@ void registerCommands() {
         haveDoc, [] { return haveDoc() && E().fit_pasted_edges; });
     def("edit.fill", "F&ill the Terrain Selection", "Edit", {}, [] {
             const int n = E().FillTerrainSelection();
-            app().status(n > 0 ? format(L"Filled %d tiles.", n) : std::wstring(L"Nothing changed."), n == 0);
+            app().status(n > 0 ? format(pfe::tr(L"Filled %d tiles"), n) : std::wstring(pfe::tr(L"Nothing changed")), n == 0);
             if (n > 0) edited();
         },
         [] { return haveDoc() && !E().terrain_selection().empty(); });
@@ -217,8 +236,8 @@ void registerCommands() {
             if (pf_map_unit(E().map(), index, &u) == PF_OK && pf_unit_resource(u.type) == 0 && (u.value != 0) != active) ++moved;
         }
         if (!E().SetSelectedActivity(active ? 1 : 0)) return;
-        app().status(format(pfe::tr(active ? (moved == 1 ? L"%d unit is now active" : L"%d units are now active")
-                                           : (moved == 1 ? L"%d unit is now passive" : L"%d units are now passive")),
+        app().status(format(pfe::tr(active ? (moved == 1 ? L"Made %d unit active" : L"Made %d units active")
+                                           : (moved == 1 ? L"Made %d unit passive" : L"Made %d units passive")),
                             moved));
         edited();
     };
@@ -302,7 +321,8 @@ void registerCommands() {
     def("view.zoomOut", "Zoom &Out", "View/&Zoom", {"-", "Ctrl+-"}, [] { view().zoomStep(-1), app().viewChanged(); }, haveDoc, {}, false,
         pfe::KeyScope::Map);
     for (int z : {50, 100, 200, 400})
-        def("view.zoom" + std::to_string(z), std::to_string(z) + "%", "View/&Zoom", {}, [z] { zoomTo(z); }, haveDoc,
+        def("view.zoom" + std::to_string(z), std::to_string(z) + "%", "View/&Zoom", z == 100 ? std::vector<std::string>{"Ctrl+0"} : std::vector<std::string>{},
+            [z] { zoomTo(z); }, haveDoc,
             [z] { return haveDoc() && view().zoomPercent() == z; }, true);
     def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
         [] { return app().main->barsShown(); });
@@ -378,6 +398,23 @@ void registerCommands() {
     // Last, so it is at the bottom of Help, under what the other files add.
     def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
 
+    // The reasons a gray command gives (UX-41): the common ones here, the rest beside their commands.
+    const auto selectUnits = [] { return std::string("Select units first: Ctrl+U, then click or drag over them"); };
+    const auto clip = [] { return std::string("Copy part of the map first (Ctrl+C)"); };
+    for (const char* id : {"edit.cut", "edit.duplicate", "edit.delete", "edit.activate", "edit.deactivate", "edit.sameType", "edit.sameOwner"})
+        whys().emplace(id, [selectUnits] { return haveDoc() ? selectUnits() : std::string(); });
+    for (const char* id : {"edit.flipClip", "edit.mirrorClip", "edit.rotateClip"})
+        whys().emplace(id, [clip] { return haveDoc() ? clip() : std::string(); });
+    whys().emplace("edit.undo", [] { return haveDoc() ? std::string("Nothing to undo on this map") : std::string(); });
+    whys().emplace("edit.redo", [] { return haveDoc() ? std::string("Nothing to redo: Undo something first") : std::string(); });
+    whys().emplace("edit.paste", [] {
+        return haveDoc() ? std::string("The clipboard holds no map fragment and no custom terrain: copy something first (Ctrl+C)") : std::string();
+    });
+    whys().emplace("edit.fill", [] { return haveDoc() ? std::string("Select tiles first: Ctrl+T, then drag over the map") : std::string(); });
+    whys().emplace("view.zoomSel", [] { return haveDoc() ? std::string("Select tiles or units first") : std::string(); });
+    whys().emplace("file.archive", [] { return std::string("Select the Warcraft II data first (Tools > Select Warcraft II Data)"); });
+    for (Def& d : defs())
+        if (auto w = whys().find(d.cmd.id); w != whys().end() && !d.cmd.whyNot) d.cmd.whyNot = w->second;
     for (const Def& d : defs()) app().commands.add(d.cmd);
     std::vector<pfe::KeyCommand> keys;
     for (const Def& d : defs()) {
@@ -388,6 +425,12 @@ void registerCommands() {
             if (auto s = pfe::parseKeys(t)) k.defaults.push_back(*s);
         keys.push_back(k);
     }
+    // A two-key shortcut for every menu command with no key (StarDraft's SHL-32): Ctrl+K the View menu's, Ctrl+Shift+K
+    // File, Tools and Help, Ctrl+Shift+L Edit and Select, Ctrl+Shift+J Map and Units.
+    pfe::addChordDefaults(keys, app().commands,
+                          {{"View", "Ctrl+K"}, {"File", "Ctrl+Shift+K"}, {"Tools", "Ctrl+Shift+K"}, {"Help", "Ctrl+Shift+K"},
+                           {"Edit", "Ctrl+Shift+L"}, {"Select", "Ctrl+Shift+L"}, {"Map", "Ctrl+Shift+J"}, {"Units", "Ctrl+Shift+J"}},
+                          app().keymap.fixed());
     app().keymap.setCommands(keys);
     // The user's own keys (Tools > Keyboard Shortcuts).
     std::map<std::string, std::vector<std::string>> changes;
@@ -437,7 +480,7 @@ std::vector<kit::MenuGroup> buildMenus() {
         if (std::string(name) == "File") {
             // The recent files before Exit.
             kit::MenuItem recent;
-            recent.label = L"Recent Files";
+            recent.label = pfe::tr(L"Recent Files");
             // Numbered, newest first (a number key picks one); "None" when empty (SHL-37).
             const std::vector<std::string> list = app().recent();
             for (size_t i = 0; i < list.size(); ++i) {
@@ -451,7 +494,7 @@ std::vector<kit::MenuGroup> buildMenus() {
             }
             if (recent.sub.empty()) {
                 kit::MenuItem none;
-                none.label = L"None";
+                none.label = pfe::tr(L"None");
                 none.enabled = false;
                 recent.sub.push_back(none);
             }
@@ -489,6 +532,18 @@ std::vector<kit::MenuGroup> buildMenus() {
                 }
         }
         if (!g.items.empty()) out.push_back(std::move(g));
+    }
+    // The labels in the language in use (docs/REWRITE.md, "Strings": the commands' labels are English where they are
+    // defined and translated here, where the menus are built); after the code above, which finds items by their English.
+    std::function<void(std::vector<kit::MenuItem>&)> translate = [&](std::vector<kit::MenuItem>& items) {
+        for (kit::MenuItem& m : items) {
+            if (!m.label.empty()) m.label = pfe::tr(m.label);
+            translate(m.sub);
+        }
+    };
+    for (kit::MenuGroup& g : out) {
+        g.label = pfe::tr(g.label);
+        translate(g.items);
     }
     return out;
 }

@@ -1596,6 +1596,8 @@ pf_status pf_map_move_unit(pf_map* map, int index, int x, int y) {
   return PF_OK;
 }
 
+int pf_mine_clearance_tiles(void) { return pf::mine_clearance_tiles(); }
+
 int pf_map_unit_at(const pf_map* map, int x, int y) {
   return map ? map->map->unit_at(x, y) : -1;
 }
@@ -4710,7 +4712,9 @@ int pf_map_compose_region(const pf_map* map, const pf_render_options* o,
       const uint16_t map_tile =
           in_map(tx, ty) ? tiles[size_t(ty) * size_t(mw) + size_t(tx)] : 0;
       const int mt = o->art ? pf_tileset_art_megatile_for(o->art, map_tile) : -1;
-      if (mt >= 0) {
+      if (o->hide & PF_HIDE_TERRAIN) {
+        fill_tile_px(out, width, col * tile, row * tile, tile, pack_rgb(0x202024u));
+      } else if (mt >= 0) {
         // Through the sized draw, which uses artwork already at this size
         // where there is some and scales the tileset's own otherwise.
         o->art->art->draw_megatile_at(mt, tile, out, width, col * tile, row * tile);
@@ -4790,6 +4794,15 @@ int pf_map_compose_region(const pf_map* map, const pf_render_options* o,
     for (const pf::Unit* u : units) {
       if (o->unit_filter != PF_UNITS_ALL &&
           pf_unit_draw_class(u->type) != o->unit_filter - PF_UNITS_GROUND) continue;
+      if (o->hide) {
+        const bool start = pf_unit_in_group(u->type, PF_GROUP_START_LOCATIONS) != 0;
+        const int cls = pf_unit_draw_class(u->type);
+        const int bit = start      ? PF_HIDE_START_LOCATIONS
+                      : cls == 2   ? PF_HIDE_BUILDINGS
+                      : cls == 1   ? PF_HIDE_AIR_UNITS
+                                   : PF_HIDE_GROUND_UNITS;
+        if (o->hide & bit) continue;
+      }
 
       int fw = 1, fh = 1;
       m.unit_footprint(u->type, fw, fh);

@@ -13,6 +13,7 @@
 #include "terrain_panel.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -48,7 +49,7 @@ std::wstring terrainName(int terrain, int tileset) {
     return n ? widen(n) : std::wstring();
 }
 
-std::wstring scopeWord(const Editor& e) { return e.terrain_selection().empty() ? L"the whole map" : L"the selected tiles"; }
+std::wstring scopeWord(const Editor& e) { return e.terrain_selection().empty() ? pfe::tr(L"the whole map") : pfe::tr(L"the selected tiles"); }
 
 // A form with a note under it that changes as the choices do.
 class SheetView : public draw::View {
@@ -93,11 +94,11 @@ void replaceTerrain() {
     TerrainList list(tileset);
     SheetView view;
     kit::Dropdown from(list.items, list.rowOf(e.TerrainOfBrush())), to(list.items, list.rowOf(e.TerrainOfBrush()));
-    view.form.addRow(L"Replace every", from);
+    view.form.addRow(pfe::tr(L"Replace every"), from);
     view.form.addRow(L"with", to);
     kit::Dialog dlg;
     dlg.setContent(view);
-    dlg.setButtons({{L"Replace", 1, true}, {L"Cancel", 0, false, true}});
+    dlg.setButtons({{pfe::tr(L"Replace"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     bool can = false;
     // Says what it would touch before it touches anything: a whole-map repaint is not a small change, and the count
     // is the only warning worth giving.
@@ -123,8 +124,8 @@ void replaceTerrain() {
     const int n = e.ReplaceTerrain(a, b);
     if (n > 0) app().mapEdited();
     // Nothing replaced is a refusal rather than a result, hence the warning colour.
-    app().status(n ? format(L"Replaced %d tiles of %ls with %ls", n, terrainName(a, tileset).c_str(), terrainName(b, tileset).c_str())
-                   : std::wstring(L"Nothing replaced"),
+    app().status(n ? format(pfe::tr(L"Replaced %d tiles of %ls with %ls"), n, terrainName(a, tileset).c_str(), terrainName(b, tileset).c_str())
+                   : std::wstring(pfe::tr(L"Nothing replaced")),
                  n ? 0 : 1);
 }
 
@@ -145,11 +146,11 @@ void decorateTerrain() {
     };
     density.slider.onChange = [&](int) { update(); };
     update();
-    view.form.addRow(L"Scatter", terrain);
-    view.form.addRow(L"Density", density);
+    view.form.addRow(pfe::tr(L"Scatter"), terrain);
+    view.form.addRow(pfe::tr(L"Density"), density);
     kit::Dialog dlg;
     dlg.setContent(view);
-    dlg.setButtons({{L"Decorate", 1, true}, {L"Cancel", 0, false, true}});
+    dlg.setButtons({{pfe::tr(L"Decorate"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (dlg.run(*app().main, L"Decorate with a Terrain", {kit::px(440), kit::px(220)}) != 1) return;
     app().setNumber("Decorate/Density", density.slider.value());
     const int t = list.terrains[size_t(std::max(0, terrain.value()))];
@@ -158,14 +159,14 @@ void decorateTerrain() {
     const Editor::BulkResult r = e.DecorateTerrain(t, density.slider.value() / 100.0, seed);
     if (r.changed) app().mapEdited();
     const std::wstring what = terrainName(t, tileset);
-    if (!r.changed) app().status(L"Nothing scattered", 1);
+    if (!r.changed) app().status(pfe::tr(L"Nothing scattered"), 1);
     // Said now, while the undo step is the one at the top: scattering trees over a base deletes it.
     else if (r.removed)
-        app().status(format(r.removed == 1 ? L"Scattered %d tiles of %ls, removing %d unit that could no longer stand"
-                                           : L"Scattered %d tiles of %ls, removing %d units that could no longer stand",
+        app().status(format(r.removed == 1 ? pfe::tr(L"Scattered %d tiles of %ls, removing %d unit that could no longer stand")
+                                           : pfe::tr(L"Scattered %d tiles of %ls, removing %d units that could no longer stand"),
                             r.changed, what.c_str(), r.removed),
                      1);
-    else app().status(format(L"Scattered %d tiles of %ls", r.changed, what.c_str()));
+    else app().status(format(pfe::tr(L"Scattered %d tiles of %ls"), r.changed, what.c_str()));
 }
 
 void addCommands() {

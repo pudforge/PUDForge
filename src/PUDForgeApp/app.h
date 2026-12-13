@@ -5,6 +5,7 @@
 
 #include <SDL3/SDL_gpu.h>
 
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -47,13 +48,17 @@ struct Document {
     bool placed = false;  // the camera was set (a new map fits itself first)
     // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
     bool blank = false;
+    // The units last picked for this map, newest first (the Units palette's Recent row; pfe::recentPicked).
+    std::vector<int> recentUnits;
     ~Document();
 };
 
-// A line of the log: what the program did, for Help > Log and reports.
+// A line of the log: what the program did, for the Log panel and reports (StarDraft's SHL-118).
 struct LogLine {
     std::wstring text;
-    int level = 0;  // 0 info, 1 warning, 2 error
+    int level = 0;   // 0 info, 1 warning, 2 error
+    int64_t time = 0;  // seconds since 1970 (the last time it came)
+    int count = 1;   // the same message again and again is one line with a count
 };
 
 class App {
@@ -85,6 +90,8 @@ public:
     // Adopts a map (takes it), shows it, and makes it the active document.
     void adoptMap(pf_map* map, const std::string& path, const std::string& name);
     bool openPath(const std::string& utf8Path);
+    // A file dropped on the window: a map opens, anything else says why in the status bar.
+    bool openDropped(const std::string& utf8Path);
     bool openBytes(const std::vector<uint8_t>& bytes, const std::string& name);
     void newMap(int width, int height, int tileset);
     bool save(Document& d, const std::string& path);
@@ -122,6 +129,11 @@ public:
     pfe::Commands commands;
     pfe::Keymap keymap;
     void run(const std::string& id);
+    // Why a command cannot run now, as what to do (StarDraft's UX-41): its own reason, else "open a map" while none is
+    // open. Empty while it can run, or when there is no more to say than the gray item.
+    std::wstring whyNot(const std::string& id);
+    // A shortcut found its command gray: its reason in the status bar (SHL-22).
+    void refused(const std::string& id);
     // A menu item for a command: its label, shortcut, check and whether it can run now.
     ui::kit::MenuItem item(const std::string& id);
 
@@ -129,9 +141,15 @@ public:
     void status(const std::wstring& text, int level = 0);
     const std::wstring& statusText() const { return status_; }
     int statusLevel() const { return statusLevel_; }
+    // Adds a line (a message equal to the line before is counted on it, but an error is always a line of its own); an
+    // error opens the Log panel.
     void log(const std::wstring& text, int level = 0);
     const std::vector<LogLine>& logLines() const { return log_; }
-    void clearLog() { log_.clear(); }
+    void clearLog() { log_.clear(), logErrors_ = 0; }
+    // The errors in the log (its tab shows them).
+    int logErrors() const { return logErrors_; }
+    // A line as a report and Copy All show it: "12:03:04  ! text (x3)".
+    static std::wstring logText(const LogLine& l);
 
     // --- the shell
     ui::kit_sdl::SdlHost* host = nullptr;
@@ -147,6 +165,7 @@ private:
     std::wstring status_;
     int statusLevel_ = 0;
     std::vector<LogLine> log_;
+    int logErrors_ = 0;
     std::vector<std::function<void()>> later_;
 };
 

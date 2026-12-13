@@ -21,6 +21,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -108,7 +109,7 @@ void copyAsText() {
     gOurText = pfe::customTerrainText(t);
     gOurClipRevision = E()->clipboard_revision();
     app().host->setClipboardText(gOurText);
-    app().status(format(L"Copied %d x %d tiles as text. Ctrl+V places them; the text can be pasted anywhere.", t.width, t.height));
+    app().status(format(pfe::tr(L"Copied %d x %d tiles as text. Ctrl+V places them; the text can be pasted anywhere."), t.width, t.height));
 }
 
 }  // namespace
@@ -134,7 +135,7 @@ bool armCustomTerrain(const pfe::CustomTerrain& t) {
     Document* d = app().doc();
     if (!d) return false;
     if (t.tileset != pf_map_tileset(d->map)) {
-        app().status(format(L"\"%ls\" is %ls terrain, and this map is %ls.", widen(t.name).c_str(), tilesetName(t.tileset),
+        app().status(format(pfe::tr(L"\"%ls\" is %ls terrain, and this map is %ls"), widen(t.name).c_str(), tilesetName(t.tileset),
                             tilesetName(pf_map_tileset(d->map))),
                      1);
         return false;
@@ -142,7 +143,7 @@ bool armCustomTerrain(const pfe::CustomTerrain& t) {
     Editor::StampBrush s;
     s.w = t.width, s.h = t.height, s.tiles = t.tiles, s.mask = t.mask, s.name = t.name;
     d->ed->ArmStamp(std::move(s));
-    app().status(format(L"%ls: click to place it, drag to repeat it. Esc or a right click puts it down.", widen(t.name).c_str()));
+    app().status(format(pfe::tr(L"%ls: click to place it, drag to repeat it. Esc or a right click puts it down."), widen(t.name).c_str()));
     app().editorChanged();
     return true;
 }
@@ -161,65 +162,45 @@ bool pasteCustomTerrainText() {
 }
 
 std::string askCustomTerrainName(const std::wstring& title, const std::string& start, const std::wstring& ok) {
-    kit::TextField field;
-    field.setText(widen(start));
-    field.setPlaceholder(L"Coast_Bay_Left");
-    kit::Label why;
-    why.setTone(kit::LabelTone::Dim);
-    why.setText(L"Letters, digits, spaces, \"_\" and \"-\". \"_\" groups names in the list.");
-    kit::Form form;
-    form.setLabelWidth(70);
-    form.addRow(L"Name", field);
-    form.addRow(L"", why);
-    const int w = kit::px(420);
-    form.setFrame({0, 0, w, 0});
-    kit::Dialog d;
-    d.setContent(form);
-    d.setButtons({{ok, 1, true}, {L"Cancel", 0, false, true}});
-    auto check = [&] {
+    TextPromptOptions o;
+    o.ok = ok;
+    o.placeholder = L"Coast_Bay_Left";
+    o.hint = pfe::tr(L"Letters, digits, spaces, \"_\" and \"-\". \"_\" groups names in the list.");
+    o.check = [](const std::wstring& t) {
         std::string reason;
-        const bool good = pfe::customTerrainNameOk(narrow(field.text()), reason);
-        d.setEnabledFor(1, good);
-        if (!good && !field.text().empty()) why.setText(widen(reason)), why.setTone(kit::LabelTone::Warn);
-        else why.setText(L"Letters, digits, spaces, \"_\" and \"-\". \"_\" groups names in the list."), why.setTone(kit::LabelTone::Dim);
+        return pfe::customTerrainNameOk(narrow(t), reason) ? std::wstring() : widen(reason);
     };
-    field.onChange = check;
-    field.onEnter = [&] {
-        std::string reason;
-        if (pfe::customTerrainNameOk(narrow(field.text()), reason)) d.close(1);
-    };
-    check();
-    field.focus();
-    if (runDialog(d, title, w, form.contentHeight()) != 1) return {};
-    return narrow(field.text());
+    std::wstring name = widen(start);
+    if (!promptText(title, pfe::tr(L"Name"), name, o)) return {};
+    return narrow(name);
 }
 
 void showSaveCustomTerrain() {
     if (!haveTerrainSelection()) return;
     const std::filesystem::path root = customTerrainRoot();
-    if (root.empty()) return app().status(L"There is no folder to keep custom terrain in.", 1);
+    if (root.empty()) return app().status(pfe::tr(L"There is no folder to keep custom terrain in"), 1);
     const int tileset = pf_map_tileset(app().doc()->map);
-    std::string name = askCustomTerrainName(L"Save as Custom Terrain", {}, L"Save");
+    std::string name = askCustomTerrainName(pfe::tr(L"Save as Custom Terrain"), {}, pfe::tr(L"Save"));
     if (name.empty()) return;
     pfe::CustomTerrain t = fromSelection(name);
     if (t.width <= 0) return;
     // A name is there once per tileset, whatever its folder or case.
     pfe::CustomTerrain old;
     if (pfe::findCustomTerrain(root, tileset, name, old)) {
-        if (!confirm(L"Save as Custom Terrain", format(L"There is custom terrain named \"%ls\" already. Replace it?", widen(old.name).c_str()),
-                     L"Replace"))
+        if (!confirm(pfe::tr(L"Save as Custom Terrain"), format(pfe::tr(L"There is custom terrain named \"%ls\" already. Replace it?"), widen(old.name).c_str()),
+                     pfe::tr(L"Replace")))
             return;
         t.folder = old.folder;
     }
     std::string error;
-    if (!pfe::writeCustomTerrain(root, t, error)) return message(L"Save as Custom Terrain", widen(error), true);
+    if (!pfe::writeCustomTerrain(root, t, error)) return message(pfe::tr(L"Save as Custom Terrain"), widen(error), true);
     if (!old.file.empty() && old.file != t.file) {
         std::error_code ec;
         std::filesystem::remove(old.file, ec);
     }
     customTerrainChanged();
     app().main->showPanel("customTerrain");
-    app().status(format(L"Saved \"%ls\", %d x %d tiles.", widen(t.name).c_str(), t.width, t.height));
+    app().status(format(pfe::tr(L"Saved \"%ls\", %d x %d tiles"), widen(t.name).c_str(), t.width, t.height));
 }
 
 // ------------------------------------------------------------------ the brush on the map
@@ -252,9 +233,9 @@ void MapView::stampEnd() {
     const int placed = e->stamp_run_placed();
     const int removed = e->EndStampRun();
     if (removed > 0)
-        app().status(format(L"%ls removed: the new terrain could not hold them.", plural(removed, L"unit", L"units").c_str()), 1);
+        app().status(format(pfe::tr(L"Removed %ls: the new terrain could not hold them"), plural(removed, L"unit", L"units").c_str()), 1);
     else if (placed > 1)
-        app().status(format(L"Placed %ls %d times.", widen(e->stamp().name).c_str(), placed));
+        app().status(format(pfe::tr(L"Placed %ls %d times"), widen(e->stamp().name).c_str(), placed));
     app().mapEdited();
 }
 

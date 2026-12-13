@@ -37,7 +37,7 @@ const std::vector<int>& playerSlots() {
 
 std::wstring playerName(int player) {
     const char* n = pf_player_name(player);
-    return n ? widen(n) : format(L"Player %d", player + 1);
+    return n ? widen(n) : format(pfe::tr(L"Player %d"), player + 1);
 }
 
 draw::Color playerColor(int player) {
@@ -157,15 +157,15 @@ bool importSection(pf_map* map, int expect) {
         std::ifstream f(pathOf(path), std::ios::binary);
         if (f) bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
     }
-    const std::wstring refused = format(L"%ls is %d bytes, which is no component file", nameOfPath(path).c_str(), int(bytes.size()));
+    const std::wstring refused = format(pfe::tr(L"%ls is %d bytes, which is no component file"), nameOfPath(path).c_str(), int(bytes.size()));
     if (bytes.empty() || pf_component_kind(bytes.size()) != expect) {
-        message(L"Import", refused, true);
+        message(pfe::tr(L"Import"), refused, true);
         return false;
     }
     if (Editor* e = app().ed()) e->Checkpoint("Import Component");
     const bool ok = pf_map_import_component(map, bytes.data(), bytes.size()) == PF_OK;
     if (!ok) pf_map_undo(map);
-    message(L"Import", ok ? format(L"Imported %ls", nameOfPath(path).c_str()) : refused, !ok);
+    message(pfe::tr(L"Import"), ok ? format(pfe::tr(L"Imported %ls"), nameOfPath(path).c_str()) : refused, !ok);
     if (ok) {
         if (Editor* e = app().ed()) e->MarkMapChanged();
         app().mapEdited();
@@ -178,7 +178,7 @@ void exportSection(pf_map* map, int component) {
     size_t length = 0;
     uint8_t* bytes = pf_map_export_component(map, component, &length);
     if (!bytes) {
-        message(L"Export", L"This map has no such section to export");
+        message(pfe::tr(L"Export"), pfe::tr(L"This map has no such section to export"));
         return;
     }
     const std::string ext = extensionOf(component);
@@ -186,7 +186,7 @@ void exportSection(pf_map* map, int component) {
     if (!path.empty()) {
         std::ofstream f(pathOf(path), std::ios::binary | std::ios::trunc);
         const bool ok = f && f.write(reinterpret_cast<const char*>(bytes), std::streamsize(length));
-        message(L"Export", ok ? format(L"Wrote %ls", nameOfPath(path).c_str()) : format(L"Could not write %ls.", widen(path).c_str()), !ok);
+        message(pfe::tr(L"Export"), ok ? format(pfe::tr(L"Wrote %ls"), nameOfPath(path).c_str()) : format(pfe::tr(L"Could not write %ls."), widen(path).c_str()), !ok);
     }
     pf_buffer_free(bytes);
 }
@@ -257,7 +257,7 @@ public:
         static const wchar_t* const kNames[] = {L"top left", L"top", L"top right", L"left", L"middle", L"right", L"bottom left", L"bottom", L"bottom right"};
         const int step = kit::px(22) + kit::px(4);
         const int x = std::clamp(p.x / step, 0, 2), y = std::clamp(p.y / step, 0, 2);
-        return std::wstring(L"Keep the map at the ") + kNames[y * 3 + x];
+        return std::wstring(pfe::tr(L"Keep the map at the ")) + kNames[y * 3 + x];
     }
     draw::Cursor cursor(draw::Point) override { return enabled ? draw::Cursor::Hand : draw::Cursor::Arrow; }
     bool focusable() const override { return enabled; }
@@ -316,14 +316,14 @@ public:
         now_.setText(format(L"The map is %d x %d tiles.", pf_map_width(map), pf_map_height(map)));
         room_.setTone(kit::LabelTone::Dim);
 
-        form_.addSection(L"Map");
-        form_.addRow(L"Map description", descBox_);
+        form_.addSection(pfe::tr(L"Map"));
+        form_.addRow(pfe::tr(L"Map description"), descBox_);
         form_.addRow(L"", room_);
-        form_.addRow(L"Tileset", tilesetWrap_);
+        form_.addRow(pfe::tr(L"Tileset"), tilesetWrap_);
         form_.addSpace(8);
-        form_.addSection(L"Size");
-        form_.addRow(L"Size", now_);
-        form_.addRow(L"New size", sizeWrap_);
+        form_.addSection(pfe::tr(L"Size"));
+        form_.addRow(pfe::tr(L"Size"), now_);
+        form_.addRow(pfe::tr(L"New size"), sizeWrap_);
         add(form_, {});
         add(anchor_, {});
         add(note_, {});
@@ -351,6 +351,10 @@ public:
         c.text({0, anchorY_, kit::px(form_.labelWidth()) - kit::px(8), anchorY_ + kit::px(22)}, L"Keep the map", kit::theme().dim, draw::kMiddle);
     }
 
+    bool edited() const override {
+        const char* was = pf_map_description(map_);
+        return desc_.text() != (was ? widen(was) : L"") || tileset_ != pf_map_tileset(map_) || size_ != pf_map_width(map_);
+    }
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) override {
         int steps = 0;
         const std::wstring typed = desc_.text();
@@ -363,11 +367,11 @@ public:
             if (tileset_ != pf_map_tileset(map)) {
                 pf_map_set_tileset(map, tileset_);
                 out.tilesetChanged = true;
-                note = L"Tileset changed. Every tile was repainted with the nearest terrain the new tileset draws";
+                note = pfe::tr(L"Tileset changed. Every tile was repainted with the nearest terrain the new tileset draws");
             } else {
-                note = L"Map properties updated";
+                note = pfe::tr(L"Map properties updated");
             }
-            if (!named) note = L"The description was left as it was because the game cannot show every character in it.";
+            if (!named) note = pfe::tr(L"The description was left as it was because the game cannot show every character in it.");
             ++steps;
         }
         // The resize is its own undo step: undoing a resize and undoing a renaming are not one thought.
@@ -383,8 +387,8 @@ public:
             } else {
                 out.resized = true;
                 out.droppedUnits = dropped;
-                note = dropped == 0 ? format(L"Resized to %d x %d", size_, size_)
-                                    : format(dropped == 1 ? L"Resized to %d x %d, dropping %d unit" : L"Resized to %d x %d, dropping %d units", size_, size_,
+                note = dropped == 0 ? format(pfe::tr(L"Resized to %d x %d"), size_, size_)
+                                    : format(dropped == 1 ? pfe::tr(L"Resized to %d x %d, dropping %d unit") : pfe::tr(L"Resized to %d x %d, dropping %d units"), size_, size_,
                                              dropped);
                 ++steps;
             }
@@ -434,12 +438,12 @@ private:
     void refreshResize() {
         const int from = pf_map_width(map_);
         std::wstring line;
-        if (size_ == from) line = L"Already that size.";
-        else if (size_ > from) line = format(L"Pads %d tiles of ground on each side of the map.", size_ - from);
+        if (size_ == from) line = pfe::tr(L"Already that size.");
+        else if (size_ > from) line = format(pfe::tr(L"Pads %d tiles of ground on each side of the map."), size_ - from);
         else {
             const int lost = unitsLost();
-            line = lost == 0 ? format(L"Crops %d tiles. No unit is lost.", from - size_)
-                             : format(lost == 1 ? L"Crops %d tiles, and %d unit no longer fits." : L"Crops %d tiles, and %d units no longer fit.",
+            line = lost == 0 ? format(pfe::tr(L"Crops %d tiles. No unit is lost."), from - size_)
+                             : format(lost == 1 ? pfe::tr(L"Crops %d tiles, and %d unit no longer fits.") : pfe::tr(L"Crops %d tiles, and %d units no longer fit."),
                                       from - size_, lost);
         }
         note_.setText(line);
@@ -556,17 +560,17 @@ public:
             c.text({x, 0, x + w, headerH()}, s, t.dim, draw::kMiddle | align);
             x += w + gap;
         };
-        head(L"Player", kit::px(kName) - kit::px(8));
-        head(L"Controlled by", kit::px(kOwner));
-        head(L"Race", kit::px(kRace));
-        head(L"Gold", kit::px(kRes) - kit::px(6), draw::kRight);
+        head(pfe::tr(L"Player"), kit::px(kName) - kit::px(8));
+        head(pfe::tr(L"Controlled by"), kit::px(kOwner));
+        head(pfe::tr(L"Race"), kit::px(kRace));
+        head(pfe::tr(L"Gold"), kit::px(kRes) - kit::px(6), draw::kRight);
         x += kit::px(6);
-        head(L"Lumber", kit::px(kRes) - kit::px(6), draw::kRight);
+        head(pfe::tr(L"Lumber"), kit::px(kRes) - kit::px(6), draw::kRight);
         x += kit::px(6);
-        head(L"Oil", kit::px(kRes) - kit::px(6), draw::kRight);
+        head(pfe::tr(L"Oil"), kit::px(kRes) - kit::px(6), draw::kRight);
         x += kit::px(6);
-        head(L"AI script", aiW);
-        head(L"Units", kit::px(kUnits) - kit::px(8), draw::kRight);
+        head(pfe::tr(L"AI script"), aiW);
+        head(pfe::tr(L"Units"), kit::px(kUnits) - kit::px(8), draw::kRight);
         c.setFont(of);
         c.fill({0, headerH() - 1, W, headerH()}, t.border);
         int y = headerH();
@@ -606,7 +610,7 @@ public:
     std::wstring tip(draw::Point p) override {
         const int i = rowAt(p);
         if (i < 0 || p.x < width() - kit::px(kUnits)) return {};
-        return format(rows[size_t(i)]->units == 1 ? L"%d unit on the map" : L"%d units on the map", rows[size_t(i)]->units);
+        return format(rows[size_t(i)]->units == 1 ? pfe::tr(L"%d unit on the map") : pfe::tr(L"%d units on the map"), rows[size_t(i)]->units);
     }
     void setCurrent(int i) {
         if (i == current) return;
@@ -624,7 +628,7 @@ public:
     PlayersPage(pf_map* map, int startSlot) : map_(map) {
         std::vector<kit::DropdownItem> owners, races, ais;
         for (const auto& o : kOwners) owners.push_back({o.label});
-        for (const wchar_t* r : {L"Human", L"Orc", L"Neutral"}) races.push_back({r});
+        for (const wchar_t* r : {pfe::tr(L"Human"), pfe::tr(L"Orc"), pfe::tr(L"Neutral")}) races.push_back({r});
         for (int i = 0; i < pf_ai_name_count(); ++i) {
             const char* n = pf_ai_name(i);
             kit::DropdownItem it{n ? widen(n) : L""};
@@ -687,6 +691,20 @@ public:
         add(aiText_, {});
         if (app().data.ready()) scripts_ = app().data.openAiScripts();
         refreshAi();
+        // What the game needs before a match can start on this map (StarDraft's VIEW-60): Check Map's errors.
+        needsTitle_.setFont(draw::FontDesc{draw::Face::Ui, 0, true});
+        needsTitle_.setText(pfe::tr(L"To start a game"));
+        add(needsTitle_, {});
+        std::wstring needs;
+        if (const int total = pf_map_validate(map, nullptr, 0); total > 0) {
+            std::vector<pf_issue> issues(static_cast<size_t>(total));
+            pf_map_validate(map, issues.data(), total);
+            for (const pf_issue& is : issues)
+                if (is.severity == PF_SEVERITY_ERROR) needs += (needs.empty() ? L"" : L"\n") + std::wstring(L"\u2022 ") + widen(is.message);
+        }
+        needs_.setText(needs.empty() ? std::wstring(pfe::tr(L"Nothing is missing: the game can start a match on this map.")) : needs);
+        needs_.setTone(needs.empty() ? kit::LabelTone::Dim : kit::LabelTone::Warn);
+        add(needs_, {});
     }
     ~PlayersPage() override {
         if (scripts_) pf_ai_scripts_free(scripts_);
@@ -698,6 +716,11 @@ public:
         table_.setSize(W, table_.height());
         scroll_.setFrame({0, 0, W, tableH});
         int y = tableH + kit::px(12);
+        needsTitle_.setFrame({0, y, W, y + kit::px(22)});
+        y += kit::px(24);
+        const int nh = needs_.heightFor(W);
+        needs_.setFrame({0, y, W, y + nh});
+        y += nh + kit::px(12);
         const int bw = kit::px(150), bh = kit::px(kit::kFieldH);
         aiTitle_.setFrame({0, y, W - bw - kit::px(8), y + kit::px(22)});
         aiOpen_.setFrame({W - bw, y + (kit::px(22) - bh) / 2, W, y + (kit::px(22) - bh) / 2 + bh});
@@ -705,6 +728,11 @@ public:
         aiText_.setFrame({0, y, W, std::max(y, H)});
     }
 
+    bool edited() const override {
+        for (const auto& r : table_.rows)
+            if (differs(*r)) return true;
+        return false;
+    }
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) override {
         // Asked before the checkpoint: an undo step that undoes nothing would only be pressed through.
         int touched = 0;
@@ -725,7 +753,7 @@ public:
                 pf_map_set_start_resources(map, s, p.gold, p.lumber, p.oil);
             if (pf_map_ai(map, s) != p.ai) pf_map_set_ai(map, s, p.ai);
         }
-        note = format(touched == 1 ? L"Updated %d player" : L"Updated %d players", touched);
+        note = format(touched == 1 ? pfe::tr(L"Updated %d player") : pfe::tr(L"Updated %d players"), touched);
         return 1;
     }
 
@@ -761,7 +789,7 @@ private:
         const char* n = pf_ai_name(ai);
         aiTitle_.setText(format(L"%ls: AI script %d, %ls", playerName(c.slot).c_str(), ai, n ? widen(n).c_str() : L""));
         std::wstring text;
-        if (!scripts_) text = L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first.";
+        if (!scripts_) text = pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first.");
         else {
             const int need = pf_ai_script_summary(scripts_, ai, nullptr, 0);
             if (need > 0) {
@@ -778,6 +806,8 @@ private:
     kit::ScrollView scroll_;
     PlayerTable table_;
     kit::Label aiTitle_;
+    kit::Label needsTitle_;
+    Note needs_;  // (the map as it is, not the page's edits: Check Map's rules read a map)
     kit::Button aiOpen_;
     kit::TextField aiText_;
     pf_ai_scripts* scripts_ = nullptr;
@@ -791,9 +821,9 @@ class StatisticsPage : public Page {
 public:
     explicit StatisticsPage(pf_map* map) {
         const int w = pf_map_width(map), h = pf_map_height(map), tileset = pf_map_tileset(map);
-        heading(L"The map");
-        row(L"Size", format(L"%d x %d tiles", w, h));
-        row(L"Tileset", tilesetName(tileset));
+        heading(pfe::tr(L"The map"));
+        row(pfe::tr(L"Size"), format(pfe::tr(L"%d x %d tiles"), w, h));
+        row(pfe::tr(L"Tileset"), tilesetName(tileset));
         // Corners, not tiles: a tile is four of them and can hold two terrains, so counting tiles would round every
         // coastline to whichever side won.
         std::map<int, int> corners;
@@ -804,7 +834,7 @@ public:
                 for (uint8_t c : q) ++corners[int(c)];
             }
         const double total = double(w) * double(h) * 4.0;
-        heading(L"Terrain");
+        heading(pfe::tr(L"Terrain"));
         for (int t = 0; t <= PF_TERRAIN_UNKNOWN; ++t) {
             const auto f = corners.find(t);
             if (f == corners.end() || f->second == 0) continue;
@@ -822,13 +852,13 @@ public:
             if (res == PF_RESOURCE_GOLD) gold += pf_resource_amount(u.value);
             else if (res == PF_RESOURCE_OIL) oil += pf_resource_amount(u.value);
         }
-        heading(L"Units");
-        row(L"All units", std::to_wstring(units));
+        heading(pfe::tr(L"Units"));
+        row(pfe::tr(L"All units"), std::to_wstring(units));
         for (const auto& [owner, n] : byOwner) row(playerName(owner), std::to_wstring(n), owner);
         if (gold || oil) {
-            heading(L"Resources");
-            if (gold) row(L"Gold", std::to_wstring(gold));
-            if (oil) row(L"Oil", std::to_wstring(oil));
+            heading(pfe::tr(L"Resources"));
+            if (gold) row(pfe::tr(L"Gold"), std::to_wstring(gold));
+            if (oil) row(pfe::tr(L"Oil"), std::to_wstring(oil));
         }
 
         list_.setCount(int(rows_.size()));
@@ -883,7 +913,7 @@ public:
         pages_.push_back(makeRestrictionsPage(map));
         pages_.push_back(makeStatisticsPage(map));
         tabs_.movable = false;
-        tabs_.setTabs({{L"Map"}, {L"Players"}, {L"Units"}, {L"Upgrades"}, {L"Restrictions"}, {L"Statistics"}});
+        tabs_.setTabs({{pfe::tr(L"Map")}, {pfe::tr(L"Players")}, {pfe::tr(L"Units")}, {pfe::tr(L"Upgrades")}, {pfe::tr(L"Restrictions")}, {pfe::tr(L"Statistics")}});
         tabs_.onSelect = [this](int i) { show(i); };
         add(tabs_, {});
         for (auto& p : pages_) add(*p, {}), p->setVisible(false);
@@ -898,7 +928,12 @@ public:
         for (auto& p : pages_) p->setFrame({0, th + kit::px(14), W, H});
         if (!shownOnce_ && W > 0) shownOnce_ = true, pages_[size_t(current_)]->shown();
     }
-    void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, kit::theme().bg); }
+    void paint(draw::Canvas& c) override {
+        // Each page's tab has the changed dot while the page holds what OK would write (VIEW-67); asked at each paint,
+        // which every edit brings (setChanged repaints only on a change).
+        for (size_t i = 0; i < pages_.size(); ++i) tabs_.setChanged(int(i), pages_[i]->edited());
+        c.fill({0, 0, width(), height()}, kit::theme().bg);
+    }
 
     const std::vector<std::unique_ptr<Page>>& pages() const { return pages_; }
     int current() const { return current_; }
@@ -937,7 +972,7 @@ void showMapWindow(int page, int row) {
     mapwin::MapWindow win(map, page, row);
     ui::kit::Dialog dlg;
     dlg.setContent(win);
-    dlg.setButtons({{L"OK", 1, true}, {L"Cancel", 0, false, true}});
+    dlg.setButtons({{pfe::tr(L"OK"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     dlg.setResizable(true);
     // The size the user gave it last, at 100 %.
     const int w100 = std::max(720, app().number("MapWindow/Width", 1000)), h100 = std::max(480, app().number("MapWindow/Height", 680));
@@ -967,8 +1002,8 @@ void showMapWindow(int page, int row) {
         if (race != PF_RACE_HUMAN && race != PF_RACE_ORC) continue;
         const Editor::BulkResult r = e.SwitchPlayerRace(player, race);
         if (r.changed == 0 && r.kept == 0) continue;
-        note = format(L"%ls is now %ls, so %d units swapped; %d had no counterpart and were left alone", mapwin::playerName(player).c_str(),
-                      race == PF_RACE_ORC ? L"Orc" : L"Human", r.changed, r.kept);
+        note = format(pfe::tr(L"%ls is now %ls, so %d units swapped; %d had no counterpart and were left alone"), mapwin::playerName(player).c_str(),
+                      race == PF_RACE_ORC ? pfe::tr(L"Orc") : pfe::tr(L"Human"), r.changed, r.kept);
         app().log(note);
     }
     if (changed > 0 || out.resizeFailed) {
@@ -989,10 +1024,10 @@ void showMapWindow(int page, int row) {
         app().mapEdited();
         if (out.resized) app().editorChanged();
     }
-    if (changed == 0) note = L"Nothing changed";
-    if (changed > 1) note = format(L"%d sections of the map changed", changed);
+    if (changed == 0) note = pfe::tr(L"Nothing changed");
+    if (changed > 1) note = format(pfe::tr(L"%d sections of the map changed"), changed);
     // Louder than the rest: a refused resize is the one thing asked for that did not happen.
-    if (out.resizeFailed) note = L"The map could not be resized";
+    if (out.resizeFailed) note = pfe::tr(L"The map could not be resized");
     app().status(note, out.droppedUnits > 0 || out.resizeFailed ? 1 : 0);
 }
 

@@ -34,10 +34,22 @@ enum class Tool {
   kShape,    ///< terrain mode: drag a line, a rectangle or an ellipse (shape_kind)
   kLasso,    ///< terrain mode: draw round the tiles to select
   kWand,     ///< terrain mode: click to select the connected tiles of a terrain
+  kMeasure,  ///< terrain mode: a ruler or an area (measure_kind); reads the map, never edits it
 };
 
 /// What the shape tool paints (StarDraft's TER-32 to TER-35, on square tiles).
-enum class ShapeKind { kLine, kRect, kRectFilled, kEllipse, kEllipseFilled };
+/// Contour is a drag's own path, Polygon the corners clicked one by one; both
+/// close back to where they began.
+enum class ShapeKind { kLine, kRect, kRectFilled, kEllipse, kEllipseFilled,
+                       kContour, kContourFilled, kPolygon, kPolygonFilled };
+
+/// What the measure tool measures (StarDraft's TER-121): a line in tiles, or
+/// an area marked with the brush, a box or a polygon.
+enum class MeasureKind { kLine, kBrush, kRect, kPolygon };
+
+/// The one-at-a-time terrain flag views (StarDraft's TER-83, for Warcraft II's
+/// tiles): what a tile allows or is made of.
+enum class TerrainFlag { kWalkable, kBuildable, kWater, kForest, kRock, kWall };
 
 /// What the magic wand counts as the same: the terrain (a lake and its shore
 /// tiles that are mostly water), or the tile (the same terrain in all four of
@@ -110,6 +122,60 @@ class Editor {
   /// Fill is a shape in the sense that matters to the UI — "what does a click
   /// cover" — but it is not a pf_brush_shape, so it gets the next number.
   static constexpr int kShapeFill = PF_BRUSH_SCATTER + 1;
+  /// Jumble (StarDraft's TER-25): each corner under the brush takes one of the
+  /// terrains already under it, at random. Not a pf_brush_shape either.
+  static constexpr int kShapeJumble = kShapeFill + 1;
+
+  /// The brush's height in tiles when it is not linked to its width (TER-20),
+  /// or 0 when it is: then the brush is as high as it is wide, as it always was.
+  int brush_height = 0;
+  bool BrushLinked() const { return brush_height <= 0; }
+  /// The brush's reach across and down in tiles; the corner rung is one tile.
+  int BrushWidth() const { return brush_size < 1 ? 1 : brush_size; }
+  int BrushHeight() const { return BrushLinked() ? BrushWidth() : brush_height; }
+  /// The tiles one dab covers at (x, y), unclipped and unscattered (a spray's
+  /// disc whole), as x, y pairs: what the outline is drawn round.
+  std::vector<std::pair<int, int>> BrushFootprint(int x, int y) const;
+
+  /// One dab of Jumble at a tile, mirrored under the symmetry; between
+  /// BeginStroke and EndStroke. Fewer than two terrains under the brush: nothing.
+  bool JumbleAt(int x, int y);
+
+  // ------------------------------------------- fill in patches (TER-26)
+  /// More terrains for Fill: with any here, Fill lays the brush's terrain and
+  /// these in patches over the region it floods. Not saved: a choice for now.
+  std::vector<int> patch_terrains;
+  /// Add a terrain to the patches, or take it out. @return whether it is in now
+  bool TogglePatchTerrain(int terrain);
+  /// How finely the patches are cut, 1 (the largest) to 10 (single tiles).
+  int patch_mix = 5;
+  /// Which of `terrains` a tile gets: the terrain of the nearest of a jittered
+  /// grid of points, so patches are blobs about (11 - mix) tiles across.
+  /// Deterministic from the position and the seed.
+  static int PatchTerrainAt(const std::vector<int>& terrains, int mix, int x, int y, uint32_t seed);
+
+  // ------------------------------------------- terrain mask (TER-29)
+  /// Paint only over these terrains (Alt+click in the palette); empty: over
+  /// everything. A dark shade counts as its light one. Not in the map.
+  std::set<int> paint_only_over;
+  /// Add or take out a terrain. @return whether it is in the mask now
+  bool TogglePaintOnlyOver(int terrain);
+  /// Whether the mask lets painting change a tile showing this terrain.
+  bool MaskAllows(int terrain) const;
+
+  // ------------------------------------------ protected terrain (TER-42/43)
+  /// Protected tiles keep their tiles through every terrain edit. The mask is
+  /// the user's, kept in the settings under the map's name, never in the PUD;
+  /// so it is not in the map's undo either.
+  bool Protected(int x, int y) const;
+  /// Protect (or unprotect) the selected tiles. @return tiles that changed
+  int ProtectTerrainSelection(bool on);
+  int protected_count() const { return protected_count_; }
+  void ClearProtection() { protected_.clear(), protected_count_ = 0; }
+  /// The mask as text ("WxH:" then run lengths, starting with an unprotected
+  /// run), and back. A mask of another size is not used.
+  std::string ProtectionSettings() const;
+  void LoadProtectionSettings(const std::string& text);
 
   /// Mix is the third shade, beside Light and Dark.
   ///
@@ -193,6 +259,11 @@ class Editor {
     return mode_ == Mode::kMovement ? PF_OVERLAY_MOVEMENT : overlay;
   }
   bool show_grid = false;
+  /// The grid's cell in tiles and where it starts (View > Grid Size). A cell of
+  /// one tile is the core's own grid; a bigger one is drawn over the map.
+  int grid_cell_w = 1, grid_cell_h = 1, grid_offset_x = 0, grid_offset_y = 0;
+  /// What the map leaves out (View > Map Content): pf_hide_layer bits.
+  int hidden_layers = 0;
 
   // --------------------------------------------------------------- options
   /// Defaults match PUDDraft's: fitting on, illegal placement off.
@@ -418,6 +489,21 @@ class Editor {
   /// it. A shape wholly off the map paints nothing and costs no step.
   ShapeResult PaintShape(ShapeKind kind, int x0, int y0, int x1, int y1);
 
+  /// Contour and Polygon: a closed path through points in tile units (x, y
+  /// pairs, with the fraction). The outline is the tiles along its sides; the
+  /// filled form adds the tiles whose middle is inside.
+  static bool IsPathShape(ShapeKind kind) {
+    return kind == ShapeKind::kContour || kind == ShapeKind::kContourFilled ||
+           kind == ShapeKind::kPolygon || kind == ShapeKind::kPolygonFilled;
+  }
+  static std::vector<std::pair<int, int>> PathCells(ShapeKind kind, const std::vector<double>& xy);
+  std::vector<std::pair<int, int>> ShapeFootprint(ShapeKind kind, const std::vector<double>& xy,
+                                                  bool copies = true) const;
+  ShapeResult PaintShape(ShapeKind kind, const std::vector<double>& xy);
+  /// The tiles whose middle is inside a polygon (even-odd), map-sized, as the
+  /// lasso takes them.
+  std::vector<uint8_t> PolygonMask(const std::vector<double>& xy) const;
+
   /// Repaint every tile of the clicked terrain, not just the region touching
   /// it — the bucket held down, which is what Shift means here.
   ///
@@ -469,6 +555,13 @@ class Editor {
   int SelectSameType();
   int SelectSameOwner();
   void ClearSelection() { selected_.clear(); }
+  /// Exactly these units (a pick in the units list, the next unit of a stack).
+  void SelectOnly(int index) { SelectIndices({index}); }
+  void SelectIndices(const std::vector<int>& indices) {
+    selected_.clear();
+    for (int i : indices)
+      if (map_ && i >= 0 && i < pf_map_unit_count(map_)) selected_.insert(i);
+  }
 
   // ---------------------------------------------------------------- units
   /// Why a unit of `type` cannot stand at (x, y), or empty when it can. Asked
@@ -671,6 +764,52 @@ class Editor {
   /// eight neighbours each step. The map's edge does not shrink a selection
   /// that reaches it. @return whether the selection changed
   bool GrowTerrainSelection(int by);
+
+  /// Move the selected tiles by (dx, dy), as one undo step ("Move Tiles"): the
+  /// tiles go as a paste goes, with the edges round them fitted; where they
+  /// were takes the terrain round the selection. The selection goes with them.
+  /// Refused, with last_refusal, when a tile would leave the map.
+  /// @return tiles moved, or -1
+  int MoveTerrainSelection(int dx, int dy);
+  /// The terrain a move leaves behind: the one most of the tiles round the
+  /// selection show.
+  int MoveBackfillTerrain() const;
+
+  // ------------------------------------------------ variations (TER-47)
+  //
+  // A tile value is a group (the high twelve bits) and a variation (the low
+  // four): the same picture's other drawings.
+
+  /// Whether the artwork has a picture for a tile value. Set by the host, which
+  /// has the artwork; unset, every variation 0 to 15 counts.
+  bool (*tile_drawable)(int tile) = nullptr;
+  /// The drawable tiles of a tile's group, in order.
+  std::vector<int> TileVariations(int tile) const;
+  /// The next or previous variation of the tile under (x, y) and of its
+  /// copies under the symmetry, as one undo step. Protected tiles stay.
+  bool StepVariation(int x, int y, int dir);
+  /// The groups in the tile selection, most tiles first, at most `max`.
+  std::vector<int> SelectionGroups(int max = 6) const;
+  /// Give every selected tile of `tile`'s group that drawing, and their
+  /// copies the same variation, as one undo step. @return tiles changed
+  int SetSelectionVariation(int tile);
+
+  // --------------------------------------------- terrain flags (TER-83)
+  bool TerrainFlagAt(TerrainFlag flag, int x, int y) const;
+
+  // ----------------------------------------------------- measure (TER-121)
+  MeasureKind measure_kind = MeasureKind::kLine;
+  /// What an area holds, in tiles: all, those a footman can walk, those a
+  /// building can stand on, and of those the ones no unit stands on.
+  struct AreaCount {
+    int all = 0, walkable = 0, buildable = 0, clear = 0;
+  };
+  /// Count the marked tiles of a map-sized mask.
+  AreaCount MeasureArea(const std::vector<uint8_t>& mask) const;
+  /// A ruler from tile middle to tile middle: its length in tiles, and how
+  /// many tiles a line between them crosses (one a step of the longer axis).
+  static double MeasureLength(double x0, double y0, double x1, double y1);
+  static int MeasureLineTiles(int x0, int y0, int x1, int y1);
 
   // ------------------------------------------------------ acting in bulk
   //
@@ -994,6 +1133,33 @@ class Editor {
   /// Paint one brush application (all shapes), mirrored. Walls included.
   bool PaintBrushAt(int x, int y, double density);
   bool PaintOne(int x, int y, int size);
+  /// PaintOne with a terrain of its own rather than the brush's.
+  bool PaintOneTerrain(int x, int y, int size, int terrain);
+  /// The brush's tiles round (0, 0) when it is not the core's square: a
+  /// box or a disc of BrushWidth x BrushHeight. Empty for the core's square.
+  std::vector<std::pair<int, int>> BrushOffsets(int shape) const;
+  /// One corner and its copies under the symmetry, in corner space.
+  bool PaintCornerTerrain(int cx, int cy, int terrain);
+  /// Fill with the patch terrains: the region under (x, y), and its copies.
+  int FillPatchesAt(int x, int y);
+  /// Lay a set of tiles with the brush as one named undo step.
+  ShapeResult PaintCells(const char* name, const std::vector<std::pair<int, int>>& tiles);
+
+  /// Tiles an edit must give back: protected ones, and with the mask, the ones
+  /// it does not cover. Taken before the edit, put back after it.
+  struct Guard {
+    std::vector<int> at;          ///< y * width + x
+    std::vector<uint16_t> tiles;  ///< what each held
+    std::vector<uint16_t> moves;  ///< and its movement
+    bool empty() const { return at.empty(); }
+  };
+  Guard TakeGuard(bool with_mask) const;
+  /// Puts the guarded tiles back and fits the corners round them to theirs.
+  /// @return tiles put back
+  int KeepGuarded(const Guard& g);
+  Guard stroke_guard_;
+  std::vector<uint8_t> protected_;
+  int protected_count_ = 0;
   /// Record a brush footprint as part of the current stroke.
   void MarkPainted(int x, int y, int size);
   /// Which drawing of a terrain to lay at a tile: the one asked for, or the

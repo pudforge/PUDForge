@@ -21,8 +21,12 @@
 #include "crash.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
+#include "file_write.h"
+#include "panel.h"
+#include "ui_text.h"
 #include "immersive.h"
 #include "label.h"
+#include "list_view.h"
 #include "link.h"
 #include "sdl_host.h"
 #include "text.h"
@@ -67,7 +71,7 @@ std::wstring errorText(DWORD code) {
     wchar_t* text = nullptr;
     const DWORD flags = FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_FROM_HMODULE | FORMAT_MESSAGE_IGNORE_INSERTS;
     const DWORD n = FormatMessageW(flags, GetModuleHandleW(L"winhttp.dll"), code, 0, reinterpret_cast<wchar_t*>(&text), 0, nullptr);
-    std::wstring out = n && text ? std::wstring(text, n) : format(L"Error %d", int(code));
+    std::wstring out = n && text ? std::wstring(text, n) : format(pfe::tr(L"Error %d"), int(code));
     if (text) LocalFree(text);
     while (!out.empty() && (out.back() == L'\n' || out.back() == L'\r' || out.back() == L' ')) out.pop_back();
     return out;
@@ -173,9 +177,9 @@ size_t appendBody(char* data, size_t size, size_t count, void* out) {
 Reply request(const wchar_t* method, const std::wstring& url, const wchar_t* headers, const std::string& body) {
     Reply r;
     const Curl* c = curl();
-    if (!c) return r.why = L"libcurl was not found on this system.", r;
+    if (!c) return r.why = pfe::tr(L"libcurl was not found on this system."), r;
     CURL* h = c->easy_init();
-    if (!h) return r.why = L"libcurl could not start a request.", r;
+    if (!h) return r.why = pfe::tr(L"libcurl could not start a request."), r;
     const std::string u = narrow(url), m = narrow(method), agent = std::string("PUDForge/") + PF_APP_VERSION_STR;
     curl_slist* list = nullptr;
     // The headers come as WinHTTP takes them, each ended by CR LF.
@@ -221,7 +225,7 @@ bool haveNetwork() { return curl() != nullptr; }
 #else
 Reply request(const wchar_t*, const std::wstring&, const wchar_t*, const std::string&) {
     Reply r;
-    r.why = L"This version of PUDForge cannot reach the network on this system yet.";
+    r.why = pfe::tr(L"This version of PUDForge cannot reach the network on this system yet.");
     return r;
 }
 bool haveNetwork() { return false; }
@@ -244,9 +248,11 @@ T offThread(std::function<T()> job) {
 
 // ------------------------------------------------------------------ user guide
 
-// The guide beside the program when it ships one (user-guide.html, made from docs/user_guide.md), else online: a
-// browser already has find, zoom, print and a back button.
-void openGuide() {
+// The guide beside the program when it ships one (user-guide.html, made from docs/user_guide.md by
+// scripts/make-help.ps1), else online: a browser already has find, zoom, print and a back button. `anchor`: a
+// heading's id (docs/user_guide.md's heading, as make-help.ps1 and GitHub make it), empty: the top. A file URL's
+// #anchor is dropped by Windows' shell, so a page of its own (in the data folder) goes there for it.
+void openGuideAt(const std::string& anchor) {
     const char* base = SDL_GetBasePath();
     const std::string local = std::string(base ? base : "") + "user-guide.html";
     std::error_code ec;
@@ -254,9 +260,48 @@ void openGuide() {
         std::string url = (local.rfind('/', 0) == 0 ? "file://" : "file:///") + local;  // (a macOS or Linux path has its own /)
         for (char& c : url)
             if (c == '\\') c = '/';
-        if (openUrl(url)) return;
+        if (anchor.empty() && openUrl(url)) return;
+        if (!anchor.empty()) {
+            const std::string page = dataDir() + "help-page.html";
+            std::string err;
+            const std::string html = "<!DOCTYPE html><meta charset=\"utf-8\"><meta http-equiv=\"refresh\" content=\"0; url=" + url + "#" +
+                                     anchor + "\"><a href=\"" + url + "#" + anchor + "\">PUDForge</a>";
+            if (!dataDir().empty() && pfe::writeFile(pathOf(page), html, err)) {
+                std::string pageUrl = (page.rfind('/', 0) == 0 ? "file://" : "file:///") + page;
+                for (char& c : pageUrl)
+                    if (c == '\\') c = '/';
+                if (openUrl(pageUrl)) return;
+            }
+            if (openUrl(url)) return;
+        }
     }
-    if (!openUrl(kGuideUrl)) app().status(L"Could not open the user guide.", 2);
+    if (!openUrl(std::string(kGuideUrl) + (anchor.empty() ? "" : "#" + anchor))) app().status(pfe::tr(L"Could not open the user guide"), 2);
+}
+
+// The guide's part about a panel (by its id) or a mode: F1 opens what has the focus.
+std::string panelAnchor(const std::string& id) {
+    const std::string kind = id.substr(0, id.find('#'));
+    static const std::pair<const char*, const char*> kPanels[] = {
+        {"minimap", "navigation"},      {"terrain", "terrain-mode"},    {"units", "unit-mode"},        {"movement", "movement-mode"},
+        {"inspector", "the-panels"},    {"history", "the-panels"},      {"log", "the-log"},            {"customTerrain", "the-panels"},
+    };
+    for (const auto& [p, anchor] : kPanels)
+        if (kind.rfind(p, 0) == 0) return anchor;
+    return "the-panels";
+}
+
+void openGuide() {
+    std::string anchor;
+    if (app().main && app().host) {
+        draw::View* v = app().host->focusedView(*app().main);
+        for (; v && anchor.empty(); v = v->parent())
+            if (auto* p = dynamic_cast<Panel*>(v)) anchor = panelAnchor(p->id());
+        if (anchor.empty() && app().doc()) {
+            const Editor* e = app().ed();
+            anchor = e->mode() == Mode::kUnit ? "unit-mode" : e->mode() == Mode::kMovement ? "movement-mode" : "terrain-mode";
+        }
+    }
+    openGuideAt(anchor);
 }
 
 // ------------------------------------------------------------------ check for updates
@@ -330,75 +375,109 @@ std::wstring withoutHome(std::wstring text) {
     return text;
 }
 
-void reportSent(const std::wstring& url) {
-    kit::Label main(L"Thank you. Your report was received.");
-    kit::Label follow(L"You can follow its progress here:", kit::LabelTone::Dim);
-    kit::Link link(url, [url] { openUrl(narrow(url)); });
-    Pane pane;
-    pane.add(main, {});
-    pane.add(follow, {});
-    pane.add(link, {});
-    pane.place = [&](Pane& p) {
-        const int lh = kit::px(22);
-        main.setFrame({0, 0, p.width(), lh});
-        follow.setFrame({0, lh + kit::px(8), p.width(), 2 * lh + kit::px(8)});
-        link.setFrame({0, 2 * lh + kit::px(8), p.width(), 3 * lh + kit::px(8)});
-    };
-    kit::Dialog d;
-    d.setContent(pane);
-    d.setButtons({{L"OK", 1, true, true}});
-    runDialog(d, L"Report an Issue", kit::px(460), kit::px(80));
+// The reports sent from this computer, newest first (StarDraft's SVC-45: sent.tsv; here the setting Feedback/Sent, a
+// line "number<TAB>page<TAB>summary" each).
+struct SentReport {
+    std::wstring number, url, summary;
+};
+std::vector<SentReport> sentReports() {
+    std::vector<SentReport> out;
+    if (const auto lines = app().settings().list("Feedback/Sent"))
+        for (const std::string& line : *lines) {
+            const size_t t1 = line.find('\t'), t2 = t1 == std::string::npos ? t1 : line.find('\t', t1 + 1);
+            if (t2 == std::string::npos) continue;
+            out.push_back({widen(line.substr(0, t1)), widen(line.substr(t1 + 1, t2 - t1 - 1)), widen(line.substr(t2 + 1))});
+        }
+    return out;
+}
+void rememberSent(const std::wstring& number, const std::wstring& url, const std::wstring& summary) {
+    std::vector<std::string> lines;
+    std::wstring one = summary.substr(0, 120);
+    for (wchar_t& c : one)
+        if (c == L'\t' || c == L'\n' || c == L'\r') c = L' ';
+    lines.push_back(narrow(number + L"\t" + url + L"\t" + one));
+    if (const auto old = app().settings().list("Feedback/Sent"))
+        for (size_t i = 0; i < old->size() && lines.size() < 50; ++i) lines.push_back((*old)[i]);
+    app().settings().set("Feedback/Sent", lines);
+}
+// The issue's number: the last part of its page ("https://github.com/.../issues/123").
+std::wstring issueNumber(const std::wstring& url) {
+    const size_t slash = url.find_last_of(L'/');
+    const std::wstring tail = slash == std::wstring::npos ? url : url.substr(slash + 1);
+    return !tail.empty() && tail.find_first_not_of(L"0123456789") == std::wstring::npos ? tail : std::wstring();
 }
 
 // `on`: the thing a right click's Report Feedback names (empty: Help > Report an Issue). Its name starts the text, so
-// the issue's title says what it is about; the user can still change it.
+// the issue's title says what it is about; the user can still change it. StarDraft's SVC-42 to SVC-46: Send is off
+// while the text is empty, Ctrl+Enter sends, the reports sent before are listed, and the status bar says the number.
 void reportIssue(const std::wstring& on) {
     // What the Worker keeps of a summary before it cuts it; the issue title is the first 120 of these.
     constexpr size_t kSummaryLimit = 300;
-    kit::Label prompt(L"Please describe the issue. If you know the steps that cause it, include them.");
+    kit::Label prompt(pfe::tr(L"Describe the issue. If you know the steps that cause it, include them."));
     prompt.setWrap(true);
     kit::TextField text;
     text.setMultiline(true);
     text.setWrap(true);
-    const std::wstring lead = on.empty() ? std::wstring() : L"About " + on + L": ";
+    text.setMaxLength(20000);
+    const std::wstring lead = on.empty() ? std::wstring() : format(pfe::tr(L"About %ls: "), on.c_str());
     if (!lead.empty()) text.setText(lead);
-    kit::CheckBox withLog(L"Include the message log", true);
-    kit::Label version(format(L"PUDForge %ls", PF_APP_VERSION_WSTR), kit::LabelTone::Dim);
-    const std::wstring hint = haveNetwork() ? L"Your report is published to the PUDForge issue list, where you can follow its progress. Please "
-                                             L"do not include personal information."
-                                           : L"This version of PUDForge cannot send reports on this system yet. Send opens the issue list "
-                                             L"in your browser instead.";
+    kit::CheckBox withLog(pfe::tr(L"Include the message log"), true);
+    withLog.setTip(pfe::tr(L"The messages of this session go with the report, with your home folder taken out"));
+    kit::Label version(format(pfe::tr(L"PUDForge %ls"), PF_APP_VERSION_WSTR), kit::LabelTone::Dim);
+    const std::wstring hint = haveNetwork() ? pfe::tr(L"Your report goes to the PUDForge issue list, where you can follow its progress. Do not "
+                                                     L"include personal information. Ctrl+Enter sends.")
+                                           : pfe::tr(L"This version of PUDForge cannot send reports on this system yet. Send opens the issue "
+                                                     L"list in your browser instead.");
     kit::Label note(hint, kit::LabelTone::Dim);
     note.setWrap(true);
+    const std::vector<SentReport> sent = sentReports();
+    kit::Label sentTitle(pfe::tr(L"Sent from this computer"), kit::LabelTone::Dim);
+    kit::ListView sentList;
+    sentList.setCount(int(sent.size()));
+    sentList.label = [&sent](int i) {
+        const SentReport& r = sent[size_t(i)];
+        return (r.number.empty() ? std::wstring() : L"#" + r.number + L"  ") + r.summary;
+    };
+    sentList.setTip(pfe::tr(L"Double-click a report to open its page"));
+    sentList.onActivate = [&sent](int i) {
+        if (i >= 0 && i < int(sent.size())) openUrl(narrow(sent[size_t(i)].url));
+    };
     Pane pane;
     for (draw::View* v : std::initializer_list<draw::View*>{&prompt, &text, &withLog, &version, &note}) pane.add(*v, {});
+    if (!sent.empty()) pane.add(sentTitle, {}), pane.add(sentList, {});
     pane.place = [&](Pane& p) {
         const int ph = kit::px(40), g = kit::px(8), row = kit::px(24), nh = kit::px(40);
-        const int bottom = p.height() - nh - row - row - 2 * g;
+        const int listH = sent.empty() ? 0 : row + kit::px(22) * std::min<int>(3, int(sent.size())) + kit::px(4) + g;
+        const int bottom = p.height() - nh - row - row - 2 * g - listH;
         prompt.setFrame({0, 0, p.width(), ph});
         text.setFrame({0, ph, p.width(), bottom});
         withLog.setFrame({0, bottom + g, p.width(), bottom + g + row});
         version.setFrame({0, bottom + g + row, p.width(), bottom + g + 2 * row});
-        note.setFrame({0, p.height() - nh, p.width(), p.height()});
+        note.setFrame({0, bottom + g + 2 * row, p.width(), bottom + g + 2 * row + nh});
+        if (listH) {
+            const int top = p.height() - listH + g;
+            sentTitle.setFrame({0, top, p.width(), top + row});
+            sentList.setFrame({0, top + row, p.width(), p.height()});
+        }
     };
     kit::Dialog d;
     d.setContent(pane);
     enum { kCancel = 0, kSend = 1 };
     bool sending = false;
-    std::wstring sentTo;
-    d.setButtons({{L"Send Report", kSend, true, false, false, 0, true}, {L"Cancel", kCancel, false, true}});
+    auto said = [&] {
+        std::wstring t = text.text();
+        while (!t.empty() && std::iswspace(t.back())) t.pop_back();
+        return t.empty() || (!lead.empty() && t + L" " == lead) ? std::wstring() : t;
+    };
+    d.setButtons({{pfe::tr(L"Send Report"), kSend, true, false, false, 0, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
+    d.setEnabledFor(kSend, false);
+    text.onChange = [&] { d.setEnabledFor(kSend, !sending && !said().empty()); };
     // The window stays open while sending and after a failure, with the text still in it: losing what somebody wrote
     // because the network was down is the one outcome worth avoiding.
     d.setAllow([&](int) { return !sending; });
     d.stepped = [&](int) {
-        std::wstring said = text.text();
-        while (!said.empty() && std::iswspace(said.back())) said.pop_back();
-        if (said.empty() || (!lead.empty() && said + L" " == lead)) {
-            note.setText(L"Please describe the issue before you send the report.");
-            note.setTone(kit::LabelTone::Warn);
-            text.focus();
-            return;
-        }
+        const std::wstring words = said();
+        if (words.empty()) return text.focus();
         if (!haveNetwork()) {
             openUrl(kIssuesUrl);
             return d.close(kCancel);
@@ -406,17 +485,17 @@ void reportIssue(const std::wstring& on) {
         // A report longer than the summary travels whole in the log rather than losing its end, which is where the
         // steps usually are.
         std::wstring log;
-        if (said.size() > kSummaryLimit) log = said + L"\n\n";
+        if (words.size() > kSummaryLimit) log = words + L"\n\n";
         if (withLog.on())
-            for (const LogLine& l : app().logLines()) log += (l.level > 0 ? L"! " : L"  ") + l.text + L"\n";
-        std::string body = "{\"summary\":" + jsonString(narrow(said));
+            for (const LogLine& l : app().logLines()) log += App::logText(l) + L"\n";
+        std::string body = "{\"summary\":" + jsonString(narrow(words));
         body += ",\"version\":" + jsonString(PF_APP_VERSION_STR);
         if (!log.empty()) body += ",\"log\":" + jsonString(narrow(withoutHome(log)));
         body += "}";
         sending = true;
         d.setEnabledFor(kSend, false);
         d.setEnabledFor(kCancel, false);
-        note.setText(L"Sending the report...");
+        note.setText(pfe::tr(L"Sending the report"));
         note.setTone(kit::LabelTone::Dim);
         const Reply r = offThread<Reply>([body] {
             return request(L"POST", L"https://pudforge-feedback.pudforge.workers.dev/report", L"Content-Type: application/json\r\n", body);
@@ -427,23 +506,26 @@ void reportIssue(const std::wstring& on) {
         note.setText(hint);
         const std::string url = jsonMember(r.body, "url");
         if (r.reached && r.status >= 200 && r.status < 300 && !url.empty()) {
-            app().log(L"Report sent: " + widen(url));
-            sentTo = widen(url);
+            const std::wstring page = widen(url), number = issueNumber(page);
+            rememberSent(number, page, words);
+            app().log(format(pfe::tr(L"Report page: %ls"), page.c_str()));
+            app().status(number.empty() ? std::wstring(pfe::tr(L"Sent the report")) : format(pfe::tr(L"Sent the report as #%ls"), number.c_str()));
             return d.close(kSend);
         }
         std::wstring why = r.why;
         if (r.reached) {
             const std::string e = jsonMember(r.body, "error");
             why = widen(e.empty() ? r.body : e);
-            if (why.empty()) why = format(L"The server said %d.", r.status);
+            if (why.empty()) why = format(pfe::tr(L"The server answered %d."), r.status);
         }
-        message(L"Report an Issue",
-                format(L"The report was not sent and has not been saved.\n\n%ls\n\nPlease copy your text from the window before you close it. "
-                       L"You can also report the issue at github.com/pudforge/PUDForge/issues",
+        message(pfe::tr(L"Report an Issue"),
+                format(pfe::tr(L"The report was not sent and was not saved.\n\n%ls\n\nCopy your text from the window before you close it. "
+                               L"You can also report the issue at github.com/pudforge/PUDForge/issues"),
                        why.c_str()),
                 true);
     };
-    if (runDialog(d, on.empty() ? L"Report an Issue" : L"Report Feedback", kit::px(480), kit::px(300)) == kSend && !sentTo.empty()) reportSent(sentTo);
+    const int extra = sent.empty() ? 0 : kit::px(24 + 8 + 4) + kit::px(22) * std::min<int>(3, int(sent.size()));
+    runDialog(d, on.empty() ? L"Report an Issue" : L"Report Feedback", kit::px(480), kit::px(300) + extra);
 }
 
 void addHelpCommands() {
@@ -458,10 +540,32 @@ MoreCommands registerHelp(addHelpCommands);
 
 void reportFeedback(const std::wstring& on) { reportIssue(on); }
 
+void openHelpForDialog(const std::wstring& title) {
+    static const std::pair<const wchar_t*, const char*> kDialogs[] = {
+        {L"AI Scripts", "tools"},
+        {L"Convert Units", "tools"},
+        {L"Export the Map to a PNG", "tools"},
+        {L"Generate a Map", "generating-a-map"},
+        {L"New Map", "the-window"},
+        {L"Open from an Archive", "the-window"},
+        {L"Options", "options"},
+        {L"Report an Issue", "reporting-an-issue"},
+        {L"Report Feedback", "reporting-an-issue"},
+        {L"What Is New", "updates"},
+        {L"Welcome to PUDForge", "choosing-the-installation"},
+        {L"Select Warcraft II Data", "choosing-the-installation"},
+        {L"Map Properties", "map-properties"},
+        {L"Keyboard Shortcuts", "keyboard-reference"},
+    };
+    for (const auto& [t, anchor] : kDialogs)
+        if (title == t) return openGuideAt(anchor);
+    openGuideAt({});
+}
+
 // A crash report (crash.cpp): the same Worker as Report an Issue, without its window.
 bool sendReport(const std::string& summary, const std::string& log, std::wstring& url, std::wstring& why) {
     if (!haveNetwork()) {
-        why = L"This version of PUDForge cannot send reports on this system.";
+        why = pfe::tr(L"This version of PUDForge cannot send reports on this system.");
         return false;
     }
     std::string body = "{\"summary\":" + jsonString(summary);
@@ -479,7 +583,7 @@ bool sendReport(const std::string& summary, const std::string& log, std::wstring
     if (r.reached) {
         const std::string e = jsonMember(r.body, "error");
         why = widen(e.empty() ? r.body : e);
-        if (why.empty()) why = format(L"The server said %d.", r.status);
+        if (why.empty()) why = format(pfe::tr(L"The server said %d."), r.status);
     }
     return false;
 }
@@ -501,16 +605,16 @@ void showAbout() {
     AboutLogo title;
     // Only the client's version leads: a window quoting two numbers asks every bug report to explain which was which.
     // The core's is beside it, smaller, for the reports that need it.
-    kit::Label version(format(L"Version %ls (core %ls)", PF_APP_VERSION_WSTR, widen(pf_version()).c_str()), kit::LabelTone::Dim);
+    kit::Label version(format(pfe::tr(L"Version %ls (core %ls)"), PF_APP_VERSION_WSTR, widen(pf_version()).c_str()), kit::LabelTone::Dim);
     kit::Label body(
-        L"PUDForge is a Warcraft II map editor.\n\nAcknowledgements and thanks to:\n\nDaniel Lemberg, Simon Pelsser and Lasse Jensen: PUD.TXT "
+        pfe::tr(L"PUDForge is a Warcraft II map editor.\n\nAcknowledgements and thanks to:\n\nDaniel Lemberg, Simon Pelsser and Lasse Jensen: PUD.TXT "
         L"revision 3, the community format specification\nAlexander Cech: PUDDraft and WarDraft\nSimon Pelsser: War2Unit\nScott Sipe: "
         L"UDTAed\nMistral: War2mod and the War2 Trigger Editor\nLadislav Zezula: StormLib\nMark Adler: zlib's blast.c, which the PKWARE "
-        L"decoder derives from");
+        L"decoder derives from"));
     body.setWrap(true);
     kit::Label legal(
-        L"Warcraft II and all related intellectual property are owned by Blizzard Entertainment. This project is an unofficial fan-made "
-        L"tool and is not affiliated with, endorsed by, or sponsored by Blizzard Entertainment.",
+        pfe::tr(L"Warcraft II and all related intellectual property are owned by Blizzard Entertainment. This project is an unofficial fan-made "
+        L"tool and is not affiliated with, endorsed by, or sponsored by Blizzard Entertainment."),
         kit::LabelTone::Faint);
     legal.setWrap(true);
     kit::Link site(L"github.com/pudforge/PUDForge", [] { openUrl("https://github.com/pudforge/PUDForge"); });
@@ -526,7 +630,7 @@ void showAbout() {
     };
     kit::Dialog d;
     d.setContent(pane);
-    d.setButtons({{L"OK", 1, true, true}});
+    d.setButtons({{pfe::tr(L"OK"), 1, true, true}});
     runDialog(d, L"About PUDForge", kit::px(500), kit::px(422));
 }
 

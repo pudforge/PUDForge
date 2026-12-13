@@ -79,4 +79,11 @@ std::string recentDate(std::time_t t) {
     return b;
 }
 
+std::vector<int> recentPicked(std::vector<int> list, int item, size_t max) {
+    list.erase(std::remove(list.begin(), list.end(), item), list.end());
+    list.insert(list.begin(), item);
+    if (list.size() > max) list.resize(max);
+    return list;
+}
+
 }  // namespace pfe

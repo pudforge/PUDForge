@@ -10,5 +10,9 @@ void setSessionReopenOn(bool on);
 void saveSession();
 // At start, when no map was given: opens the last session's maps that are still there; true when one opened.
 bool reopenSession();
+// "Open the last map on start": the newest recent map, when it is still there (after the session's maps: SHL-125).
+bool lastMapOn();
+void setLastMapOn(bool on);
+bool openLastMap();
 
 }  // namespace pfapp

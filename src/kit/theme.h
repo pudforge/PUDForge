@@ -20,6 +20,9 @@ struct Theme {
     // The accent: links, the selected item's text, focus; selected rows and primary buttons: sel with accentLine.
     Color accent = draw::rgb(98, 176, 240), accentBright = draw::rgb(130, 200, 255), accentLine = draw::rgb(47, 109, 153),
           accentFill = draw::rgb(47, 109, 153), sel = draw::rgb(23, 48, 63), selHot = draw::rgb(30, 62, 82), onText = draw::rgb(230, 240, 250);
+    // The accent of a panel that does not have the focus (StarDraft's SHL-102, MutedAccent): only the panel with the
+    // focus shows the accent, so the eye finds where the keys go.
+    Color mutedAccent = draw::rgb(128, 128, 134);
     // Value chips, scroll bar thumbs, a table's row line, a grip's dots.
     Color chip = draw::rgb(34, 42, 52), chipLine = draw::rgb(52, 66, 80), badFill = draw::rgb(64, 32, 32), badFillHot = draw::rgb(84, 40, 38),
           chipDim = draw::rgb(38, 38, 41);
@@ -71,7 +74,12 @@ constexpr int kAccentCount = 8;
 // The accent in the dark theme: what a swatch shows in either theme.
 Color accentSwatch(int i);
 // Every token of theme() for the dark or the light theme and accent `accent` (an index of kAccents); dpi stays.
-void setThemeColors(bool light, int accent);
+// `hue` (0 to 360) gives the accent tokens that OKLCH hue instead (the system's own accent: Automatic, SHL-100).
+void setThemeColors(bool light, int accent, double hue = -1);
+// The accent whose hue is within `maxDegrees` of `c`'s, or -1; `hue` is `c`'s own OKLCH hue.
+int nearestAccent(Color c, double maxDegrees, double& hue);
+// A swatch of the hue `hue`, at the lightness and chroma of the accents.
+Color hueSwatch(double hue);
 // WCAG contrast of two colors (1 to 21).
 double contrast(Color a, Color b);
 
