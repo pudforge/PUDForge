@@ -43,6 +43,15 @@ std::vector<void (*)()>& registrars() {
 
 MoreCommands::MoreCommands(void (*add)()) { registrars().push_back(add); }
 
+namespace {
+std::vector<std::string>& gaps() {
+    static std::vector<std::string> g;
+    return g;
+}
+}  // namespace
+
+void menuGapBefore(const std::string& idOrMenu) { gaps().push_back(idOrMenu); }
+
 void registerMoreCommands() {
     for (auto add : registrars()) add();
 }
@@ -316,6 +325,10 @@ void registerCommands() {
             });
 
     registerMoreCommands();
+    for (const char* g : {"file.save", "file.close", "edit.cut", "edit.fill", "edit.activate", "edit.selectTiles", "view.fit", "view.bars",
+                          "map.placeStarts", "Units/Neutral", "edit.invert", "tools.replaceTerrain", "tools.ai", "tools.data", "help.update",
+                          "help.about"})
+        menuGapBefore(g);
 
     // Last, so it is at the bottom of Help, under what the other files add.
     def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
@@ -351,12 +364,16 @@ std::vector<kit::MenuGroup> buildMenus() {
         std::vector<kit::MenuItem> items;
         std::vector<std::string> subs;
         std::string lastGroup;
+        auto gap = [&](const std::string& key) {
+            if (!items.empty() && !items.back().separator && std::find(gaps().begin(), gaps().end(), key) != gaps().end()) items.push_back(sep());
+        };
         for (const pfe::Command& c : app().commands.all()) {
-            if (c.menu == menu) items.push_back(app().item(c.id));
+            if (c.menu == menu) gap(c.id), items.push_back(app().item(c.id));
             else if (c.menu.size() > menu.size() + 1 && c.menu.compare(0, menu.size() + 1, menu + "/") == 0) {
                 const std::string sub = c.menu.substr(0, c.menu.find('/', menu.size() + 1));
                 if (std::find(subs.begin(), subs.end(), sub) == subs.end()) {
                     subs.push_back(sub);
+                    gap(sub);
                     kit::MenuItem m;
                     m.label = widen(sub.substr(menu.size() + 1));
                     m.label.erase(std::remove(m.label.begin(), m.label.end(), L'&'), m.label.end());

@@ -23,6 +23,9 @@ struct MoreCommands {
     explicit MoreCommands(void (*add)());
 };
 void registerMoreCommands();
+
+// A line in the menu before this command, or before this submenu (its path: "Units/Neutral").
+void menuGapBefore(const std::string& idOrMenu);
 std::vector<ui::kit::MenuGroup> buildMenus();
 
 // The dialogs the core commands open.

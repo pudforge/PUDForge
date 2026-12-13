@@ -71,8 +71,8 @@ Done is checked. The reference is the Win32 client on `master`.
 ### Dialogs
 - [x] New map, Generate (sliders, seed, mirrors, preview)
 - [x] Open from an archive
-- [ ] Map window: Properties, Players, Units (UDTA), Upgrades (UGRD), Restrictions (ALOW), Statistics
-- [ ] Place start locations, randomize light and dark, Check map
+- [x] Map window: Properties, Players, Units (UDTA), Upgrades (UGRD), Restrictions (ALOW), Statistics
+- [x] Place start locations, randomize light and dark, Check map
 - [x] Convert units, AI scripts, Export PNG, Options, Select Warcraft II data
 - [x] About, User guide, Check for updates, Report an issue (networking is Windows only for now)
 - [ ] Update install (the release asset is still the Win32 exe; previews and the release need one asset per OS first)

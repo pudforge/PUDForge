@@ -5,6 +5,7 @@
 #include <cwctype>
 #include <set>
 
+#include "map_window.h"
 #include "button.h"
 #include "dropdown.h"
 #include "form.h"
@@ -36,7 +37,10 @@ public:
         amount_.onEnter = [this] { setAmount(); };
         amount_.onFocusLost = [this] { setAmount(); };
         // Leaves the inspector for the sheet about every unit of this type, so it is named after the type.
-        typeProps_.onClick = [] { app().run("map.units"); };
+        typeProps_.onClick = [this] {
+            const int type = first_.type;
+            app().later([type] { showMapWindow(kPageUnits, type); });
+        };
         add(form_, {});
         add(typeProps_, {});
     }

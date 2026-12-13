@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "map_window.h"
 #include "button.h"
 #include "check_box.h"
 #include "dropdown.h"
@@ -184,12 +185,15 @@ public:
             std::vector<kit::MenuItem> items(1);
             items[0].label = format(L"%ls Unit Properties", name ? widen(name).c_str() : L"");
             items[0].enabled = app().commands.find("map.units") != nullptr;
-            items[0].run = [] { app().run("map.units"); };
+            items[0].run = [type] { app().later([type] { showMapWindow(kPageUnits, type); }); };
             kit::Menu::popup(grid_, at, items, kit::Menu::measure(items));
         };
         players_.setTip(L"Player Properties");
         // On the sheet where the rest of the chosen player lives.
-        players_.onClick = [] { app().run("map.players"); };
+        players_.onClick = [this] {
+            const int slot = owner_.value() >= 0 && owner_.value() < int(playerSlots().size()) ? playerSlots()[size_t(owner_.value())] : -1;
+            app().later([slot] { showMapWindow(kPagePlayers, slot); });
+        };
         scroll_.setContent(&grid_);
         add(owner_, {});
         add(players_, {});
