@@ -316,7 +316,7 @@ generator against its Core and UI assemblies built from the 0.6.5 source: a `.w2
 field, a description with every escape), `Project050` and `Project060` after its upgrade, `Manifest062`
 after its read, a `.w2mod` from its packager (a deflated entry, a non-ASCII name, a map given its
 ALOW, a preview) and its `mod.json`, a `state.json`, a `settings.json` and both shapes of `frames.json`. `test-files/slayermod.w2mod` (62 MB) is too big for the
-repository and may hold game files; its `mod.json` alone is a fixture, if the owner agrees.
+repository and may hold game files; its `mod.json` alone is a fixture (`slayermod-mod.json`, the owner agreed).
 
 **The vault and `state.json` stay where they are.** PUDForge uses
 `C:\ProgramData\RuneFoundry\` (or `War2ModLoader\` when that is the one that exists, RF's
@@ -997,8 +997,8 @@ Nothing here changes the RuneFoundry repository from this side; these are for th
    from the last one.
 6. **Videos**: the feature walkthrough and the example campaign videos are linked from RF's README;
    decide whether to record PUDForge versions.
-7. **Fixtures**: done in phase 1 from the 0.6.5 source (3.4). Still to say: whether
-   `slayermod.w2mod`'s `mod.json` may be a fixture.
+7. **Fixtures**: done in phase 1 from the 0.6.5 source (3.4), and `slayermod.w2mod`'s `mod.json`
+   (`slayermod_manifest_from_runefoundry_reads_and_round_trips`).
 8. **Discord and Battle.net forum posts** about the move, when the release ships.
 9. **Check against a live game** before the release: phase 7's process code, the watcher and Save
    and Test have only run against scripted state (phase 7, "Unverified").

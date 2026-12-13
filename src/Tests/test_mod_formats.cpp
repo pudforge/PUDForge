@@ -892,3 +892,35 @@ TEST(json_reads_characters_past_the_basic_plane_from_dotnet_escapes) {
   CHECK(netJsonString(j.str("s")) == "\"\\uD83D\\uDE00 \\u00E9\\b\"");
   CHECK(!parseJson("{ \"a\": 1 } trailing", j, error));
 }
+
+// A real author's mod from RuneFoundry's own test files (war2modloader test-files/slayermod.w2mod, 62 MB, so only
+// its manifest is here): twelve missions with their own rules, a threshold and its TotalSize, as RuneFoundry wrote
+// them before the format stamps.
+TEST(slayermod_manifest_from_runefoundry_reads_and_round_trips) {
+  const std::string text = fixture("slayermod-mod.json");
+  CHECK(!text.empty());
+  ModManifest m;
+  std::string error;
+  CHECK(ModManifest::fromJson(text, m, error));
+  CHECK(error.empty());
+  CHECK(m.id == "slayermod" && m.name == "Slayer to the Shadowmoon");
+  CHECK(m.builtWith.empty() && m.isFromOlderRelease());
+  CHECK_EQ(m.files.size(), size_t(52));
+  CHECK_EQ(m.totalSize(), 92205880LL);
+  CHECK_EQ(m.scenarios.size(), size_t(12));
+  CHECK_EQ(m.thresholds.size(), size_t(1));
+  CHECK_EQ(m.scenarioVersion, 2);
+  CHECK(m.validate().empty());
+  CHECK(m.files[0].path == "Backgrounds/2xoact1.png" && m.files[0].size == 8948506 && !m.files[0].isNew);
+  CHECK(m.files[0].sha256 == "823b612d63994d3cacb37d0613ef6fcb5c175e169de0d058dcd8700fec122a29");
+  // Unstamped, so its baseSha256 values are 0.6.2's untrustworthy ones and are dropped (ModManifest::upgrade).
+  bool anyBase = false;
+  for (const ModFileEntry& f : m.files) anyBase = anyBase || f.baseSha256.has_value();
+  CHECK(!anyBase);
+  // What it writes reads back to the same text: nothing else is lost or changed on the way.
+  const std::string out = m.toJson();
+  ModManifest again;
+  CHECK(ModManifest::fromJson(out, again, error));
+  CHECK_TEXT(again.toJson(), out);
+  CHECK_EQ(again.scenarios.size(), size_t(12));
+}

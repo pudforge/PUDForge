@@ -1,0 +1,966 @@
+{
+  "schema": 1,
+  "id": "slayermod",
+  "name": "Slayer to the Shadowmoon",
+  "version": "0.1.0",
+  "author": "Mike Romeo",
+  "description": "A single-player mod that introduces an entirely new Orc campaign. To play, launch a new campaign from the main menu and select the Orc \u0022Beyond the Dark Portal.\u0022 \r\n\r\nALPHA build",
+  "website": "",
+  "createdUtc": "2026-09-23T18:00:38.6576445Z",
+  "builtAgainst": "C:\\Games\\Warcraft II Remastered",
+  "files": [
+    {
+      "path": "Backgrounds/2xoact1.png",
+      "sha256": "823b612d63994d3cacb37d0613ef6fcb5c175e169de0d058dcd8700fec122a29",
+      "size": 8948506,
+      "isNew": false,
+      "baseSha256": "823b612d63994d3cacb37d0613ef6fcb5c175e169de0d058dcd8700fec122a29"
+    },
+    {
+      "path": "Backgrounds/2xoact2.png",
+      "sha256": "086ff2e7b56892b6acc972535eb04c43c1a533f47ba1fa00e2f612a7489202e9",
+      "size": 8987607,
+      "isNew": false,
+      "baseSha256": "086ff2e7b56892b6acc972535eb04c43c1a533f47ba1fa00e2f612a7489202e9"
+    },
+    {
+      "path": "Backgrounds/2xoact3.png",
+      "sha256": "05a05e54ca7096558f601fc8eeaa683b96312ade755938115919301d6f54d36c",
+      "size": 8885838,
+      "isNew": false,
+      "baseSha256": "05a05e54ca7096558f601fc8eeaa683b96312ade755938115919301d6f54d36c"
+    },
+    {
+      "path": "Backgrounds/2xoact4.png",
+      "sha256": "50ab77dc18ea5734b7358a516ec42a0f91895056b8f41ee6dbc18b124181534d",
+      "size": 8982996,
+      "isNew": false,
+      "baseSha256": "50ab77dc18ea5734b7358a516ec42a0f91895056b8f41ee6dbc18b124181534d"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC01.PUD",
+      "sha256": "edff2448704d58f32e9b4cc91b5d1f200cc8b0d1f8807780bbe847979ea336ce",
+      "size": 73040,
+      "isNew": false,
+      "baseSha256": "edff2448704d58f32e9b4cc91b5d1f200cc8b0d1f8807780bbe847979ea336ce"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC02.PUD",
+      "sha256": "6af7a321f9a63abc44e56b875406956af46914f4b616404d074fdd870b3fd4ac",
+      "size": 72832,
+      "isNew": false,
+      "baseSha256": "6af7a321f9a63abc44e56b875406956af46914f4b616404d074fdd870b3fd4ac"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC03.PUD",
+      "sha256": "9836ef8d518fe0b4eb04aa3acaf9bd23dec896fea9b648b91833b5274eb61857",
+      "size": 73136,
+      "isNew": false,
+      "baseSha256": "9836ef8d518fe0b4eb04aa3acaf9bd23dec896fea9b648b91833b5274eb61857"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC04.PUD",
+      "sha256": "c6aa92c3a1f2a9955ee1ca5a947fee561ef7bc42f177c53f1e119c930e2a3c5d",
+      "size": 123648,
+      "isNew": false,
+      "baseSha256": "c6aa92c3a1f2a9955ee1ca5a947fee561ef7bc42f177c53f1e119c930e2a3c5d"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC05.PUD",
+      "sha256": "007d873d2cd4a6513f53355df4f0ab6989d96a1e857040e057b17738e9641b49",
+      "size": 73062,
+      "isNew": false,
+      "baseSha256": "007d873d2cd4a6513f53355df4f0ab6989d96a1e857040e057b17738e9641b49"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC06.PUD",
+      "sha256": "03d759df61b46fc6d710fca730c4f0de9ea161a81c2051f90cd0a0dec80ede37",
+      "size": 73240,
+      "isNew": false,
+      "baseSha256": "03d759df61b46fc6d710fca730c4f0de9ea161a81c2051f90cd0a0dec80ede37"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC07.PUD",
+      "sha256": "d0c9abdd619c8d8e07d1240e326975f3b57be8c635e9d4599bbdbe9b54d72d8e",
+      "size": 123784,
+      "isNew": false,
+      "baseSha256": "d0c9abdd619c8d8e07d1240e326975f3b57be8c635e9d4599bbdbe9b54d72d8e"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC08.PUD",
+      "sha256": "a3357cac5520f0a1b966aa5a3da5ad1ec884ef078e54c8cd6a1f76705d091780",
+      "size": 73408,
+      "isNew": false,
+      "baseSha256": "a3357cac5520f0a1b966aa5a3da5ad1ec884ef078e54c8cd6a1f76705d091780"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC09.PUD",
+      "sha256": "3aa97363ae6abb8868fe92274192ab2087b6056a19279d5f4f71f8e13127e41d",
+      "size": 124032,
+      "isNew": false,
+      "baseSha256": "3aa97363ae6abb8868fe92274192ab2087b6056a19279d5f4f71f8e13127e41d"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC10.PUD",
+      "sha256": "165ad6f6cb41636e5d2b02d1de6e1d9591b42868775e2d9939d3c70537e36f9c",
+      "size": 124008,
+      "isNew": false,
+      "baseSha256": "165ad6f6cb41636e5d2b02d1de6e1d9591b42868775e2d9939d3c70537e36f9c"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC11.PUD",
+      "sha256": "7cec1344148358b3010bf5387050c6910fe381c79213d647aadcc9f203aeb507",
+      "size": 123736,
+      "isNew": false,
+      "baseSha256": "7cec1344148358b3010bf5387050c6910fe381c79213d647aadcc9f203aeb507"
+    },
+    {
+      "path": "Campaign/XOrc/2XORC12.PUD",
+      "sha256": "3d6720bbdf4cf2a6a6645913cd7084288e21bb2fe7c9cb74b6fd477cd2ec5b45",
+      "size": 124528,
+      "isNew": false,
+      "baseSha256": "3d6720bbdf4cf2a6a6645913cd7084288e21bb2fe7c9cb74b6fd477cd2ec5b45"
+    },
+    {
+      "path": "Rez/ai.bin",
+      "sha256": "407811faadc7bc9093b74a37fa92dd574223e6ad68e0a6bf2823f307fccfe911",
+      "size": 22377,
+      "isNew": false,
+      "baseSha256": "407811faadc7bc9093b74a37fa92dd574223e6ad68e0a6bf2823f307fccfe911"
+    },
+    {
+      "path": "Rez/unitdata.dat",
+      "sha256": "949551ff89902509316a8efc39a2cc1ed4acb7ab7f650a8ff7d49022af1b484d",
+      "size": 5948,
+      "isNew": false,
+      "baseSha256": "949551ff89902509316a8efc39a2cc1ed4acb7ab7f650a8ff7d49022af1b484d"
+    },
+    {
+      "path": "Rez/unitdato.dat",
+      "sha256": "68c81a02a6a4021a55276f9fb76b7d388c98cc4809558b5dc1a7e6d8bb78d29c",
+      "size": 5694,
+      "isNew": false,
+      "baseSha256": "68c81a02a6a4021a55276f9fb76b7d388c98cc4809558b5dc1a7e6d8bb78d29c"
+    },
+    {
+      "path": "skins/Maps.json",
+      "sha256": "da3043f90c3b35b9f250393766a36ea3642e73c1aba8b849c739c24f118cb455",
+      "size": 3608,
+      "isNew": false,
+      "baseSha256": "da3043f90c3b35b9f250393766a36ea3642e73c1aba8b849c739c24f118cb455"
+    },
+    {
+      "path": "skins/Maps.png",
+      "sha256": "3e823beb4e70d31ade1a7146a32c9494318ca474ae9518c5a1d127f172faeaf3",
+      "size": 28362693,
+      "isNew": false,
+      "baseSha256": "3e823beb4e70d31ade1a7146a32c9494318ca474ae9518c5a1d127f172faeaf3"
+    },
+    {
+      "path": "Speech/War2x/Orc10_1.wav",
+      "sha256": "ce1e761b4f046af824b69c8db6999857eec3cd4cf89acecf0e26c39f205a01cb",
+      "size": 558794,
+      "isNew": false,
+      "baseSha256": "ce1e761b4f046af824b69c8db6999857eec3cd4cf89acecf0e26c39f205a01cb"
+    },
+    {
+      "path": "Speech/War2x/Orc10_2.wav",
+      "sha256": "d91226c6b26ae46d893e7279941abb46f61db0c131935dd8f9ff3324758be65c",
+      "size": 1344180,
+      "isNew": false,
+      "baseSha256": "d91226c6b26ae46d893e7279941abb46f61db0c131935dd8f9ff3324758be65c"
+    },
+    {
+      "path": "Speech/War2x/Orc10_3.wav",
+      "sha256": "6c7648c8efa78caf370786325ba79cdeaf2c39fff6c4b7338de35844ee23704c",
+      "size": 616002,
+      "isNew": false,
+      "baseSha256": "6c7648c8efa78caf370786325ba79cdeaf2c39fff6c4b7338de35844ee23704c"
+    },
+    {
+      "path": "Speech/War2x/Orc11_1.wav",
+      "sha256": "1ba97d38dd16d8fde44308ed47518eab3213395c8a78edb6a713a9e57cc502b0",
+      "size": 1033000,
+      "isNew": false,
+      "baseSha256": "1ba97d38dd16d8fde44308ed47518eab3213395c8a78edb6a713a9e57cc502b0"
+    },
+    {
+      "path": "Speech/War2x/Orc11_2.wav",
+      "sha256": "15aac34898a1861be871da24ae5de183f3939bef8d77e5fc4e923d3e495542c6",
+      "size": 875976,
+      "isNew": false,
+      "baseSha256": "15aac34898a1861be871da24ae5de183f3939bef8d77e5fc4e923d3e495542c6"
+    },
+    {
+      "path": "Speech/War2x/Orc12_1.wav",
+      "sha256": "071a69621a8b57aaf2183ba53e5c038d9d18554d45ddcb8cb3f0ae31e9776b92",
+      "size": 746076,
+      "isNew": false,
+      "baseSha256": "071a69621a8b57aaf2183ba53e5c038d9d18554d45ddcb8cb3f0ae31e9776b92"
+    },
+    {
+      "path": "Speech/War2x/Orc12_2.wav",
+      "sha256": "32647a4dfc47779a2164195209d4ea97b6ba6af1c16d4900e86465cc12922a5e",
+      "size": 972128,
+      "isNew": false,
+      "baseSha256": "32647a4dfc47779a2164195209d4ea97b6ba6af1c16d4900e86465cc12922a5e"
+    },
+    {
+      "path": "Speech/War2x/Orc12_3.wav",
+      "sha256": "2c34350fa29c9a7393adeafcbe0c32c4776fd6b1e6d0a54be61cf1e975929613",
+      "size": 328038,
+      "isNew": false,
+      "baseSha256": "2c34350fa29c9a7393adeafcbe0c32c4776fd6b1e6d0a54be61cf1e975929613"
+    },
+    {
+      "path": "Speech/War2x/Orc1_1.wav",
+      "sha256": "e890412ded1e03950acd3a99179b56a9e29722200bb04469c371a76c550153e3",
+      "size": 1070654,
+      "isNew": false,
+      "baseSha256": "e890412ded1e03950acd3a99179b56a9e29722200bb04469c371a76c550153e3"
+    },
+    {
+      "path": "Speech/War2x/Orc1_2.wav",
+      "sha256": "a45e8ebc7e5cded01512d8e1f5bcd07c3db97a3cc9956ca38cff328082aa3338",
+      "size": 858118,
+      "isNew": false,
+      "baseSha256": "a45e8ebc7e5cded01512d8e1f5bcd07c3db97a3cc9956ca38cff328082aa3338"
+    },
+    {
+      "path": "Speech/War2x/Orc1_3.wav",
+      "sha256": "7a8f5f1ebadd6bf3a01f010b15f50564879bac2052a6b7b79c1e962e552d3dea",
+      "size": 622852,
+      "isNew": false,
+      "baseSha256": "7a8f5f1ebadd6bf3a01f010b15f50564879bac2052a6b7b79c1e962e552d3dea"
+    },
+    {
+      "path": "Speech/War2x/Orc2_1.wav",
+      "sha256": "f7ef20676f3f828f7530a05b6f8ef0cbbe438170059c397388ea48fb973e1361",
+      "size": 646150,
+      "isNew": false,
+      "baseSha256": "f7ef20676f3f828f7530a05b6f8ef0cbbe438170059c397388ea48fb973e1361"
+    },
+    {
+      "path": "Speech/War2x/Orc2_2.wav",
+      "sha256": "edb118394422ff0a0c15e56c927970398881deb3a3be4e62bb652f383acfbbb1",
+      "size": 1006512,
+      "isNew": false,
+      "baseSha256": "edb118394422ff0a0c15e56c927970398881deb3a3be4e62bb652f383acfbbb1"
+    },
+    {
+      "path": "Speech/War2x/Orc3_1.wav",
+      "sha256": "f9ad831e474f11058ade0a418643468dcc558ce55721df86b3741a32f2023fe9",
+      "size": 721830,
+      "isNew": false,
+      "baseSha256": "f9ad831e474f11058ade0a418643468dcc558ce55721df86b3741a32f2023fe9"
+    },
+    {
+      "path": "Speech/War2x/Orc3_2.wav",
+      "sha256": "45d3656e963c2ea492c84d75fd74a30211c145c34b02f54ebcfa1b89a06503f1",
+      "size": 647008,
+      "isNew": false,
+      "baseSha256": "45d3656e963c2ea492c84d75fd74a30211c145c34b02f54ebcfa1b89a06503f1"
+    },
+    {
+      "path": "Speech/War2x/Orc4_1.wav",
+      "sha256": "47dbfde63662e8e9b543a03309a3f60f5aea8550fbc50b3d64aafb949ff3c6c8",
+      "size": 986048,
+      "isNew": false,
+      "baseSha256": "47dbfde63662e8e9b543a03309a3f60f5aea8550fbc50b3d64aafb949ff3c6c8"
+    },
+    {
+      "path": "Speech/War2x/Orc4_2.wav",
+      "sha256": "07883981cf53e980e2c7aaaa166fff2ca7c900a01ed7ea956f555608f9ff8f06",
+      "size": 1127022,
+      "isNew": false,
+      "baseSha256": "07883981cf53e980e2c7aaaa166fff2ca7c900a01ed7ea956f555608f9ff8f06"
+    },
+    {
+      "path": "Speech/War2x/Orc5_1.wav",
+      "sha256": "36dacb189609865379255f72cb4b6580ebbff9cb5a1795adaa93bfc1e8a9614d",
+      "size": 833798,
+      "isNew": false,
+      "baseSha256": "36dacb189609865379255f72cb4b6580ebbff9cb5a1795adaa93bfc1e8a9614d"
+    },
+    {
+      "path": "Speech/War2x/Orc5_2.wav",
+      "sha256": "b9ef03fd6b5ffa8ae9b0bcaec505c7ef463a2e9d9c834fdf3735ff64b937a594",
+      "size": 1570694,
+      "isNew": false,
+      "baseSha256": "b9ef03fd6b5ffa8ae9b0bcaec505c7ef463a2e9d9c834fdf3735ff64b937a594"
+    },
+    {
+      "path": "Speech/War2x/Orc6_1.wav",
+      "sha256": "ba2056eecabbc52b292345bbb37c131240df0b43e6bfcf79347f93b61a7916bc",
+      "size": 793916,
+      "isNew": false,
+      "baseSha256": "ba2056eecabbc52b292345bbb37c131240df0b43e6bfcf79347f93b61a7916bc"
+    },
+    {
+      "path": "Speech/War2x/Orc6_2.wav",
+      "sha256": "01dfe6cf8226c69b5d7645956e5f0080e0bfecfc5396124882be704917d74c5b",
+      "size": 923078,
+      "isNew": false,
+      "baseSha256": "01dfe6cf8226c69b5d7645956e5f0080e0bfecfc5396124882be704917d74c5b"
+    },
+    {
+      "path": "Speech/War2x/Orc7_1.wav",
+      "sha256": "9873b5189e8c9993417b97a8e1b4f3b1fef9f5afa4f629ebcb50930cef75d9e5",
+      "size": 608384,
+      "isNew": false,
+      "baseSha256": "9873b5189e8c9993417b97a8e1b4f3b1fef9f5afa4f629ebcb50930cef75d9e5"
+    },
+    {
+      "path": "Speech/War2x/Orc7_2.wav",
+      "sha256": "49bd5cd8aa3c12c913ad620427d9af4632f7147bb0a72bf0df2c22008ad11abc",
+      "size": 852750,
+      "isNew": false,
+      "baseSha256": "49bd5cd8aa3c12c913ad620427d9af4632f7147bb0a72bf0df2c22008ad11abc"
+    },
+    {
+      "path": "Speech/War2x/Orc7_3.wav",
+      "sha256": "3a9f2a3a0132ffd6bd5c46b9668b3116823d141011d91179b48778399114daad",
+      "size": 925152,
+      "isNew": false,
+      "baseSha256": "3a9f2a3a0132ffd6bd5c46b9668b3116823d141011d91179b48778399114daad"
+    },
+    {
+      "path": "Speech/War2x/Orc8_1.wav",
+      "sha256": "7c6414b4765dc76cbd8f45744e27319bc1279043868974481f118369de9c3575",
+      "size": 1148158,
+      "isNew": false,
+      "baseSha256": "7c6414b4765dc76cbd8f45744e27319bc1279043868974481f118369de9c3575"
+    },
+    {
+      "path": "Speech/War2x/Orc9_1.wav",
+      "sha256": "7ea656246ce9961be1dbd5a9d34df0fb9509aa9f1e1ef1e73798d4ee0eaafd94",
+      "size": 1155360,
+      "isNew": false,
+      "baseSha256": "7ea656246ce9961be1dbd5a9d34df0fb9509aa9f1e1ef1e73798d4ee0eaafd94"
+    },
+    {
+      "path": "Speech/War2x/Orc9_2.wav",
+      "sha256": "6913e4456e9a4815608dde32a42885d0d06f3ea2f0e082086c3fb30f1e0ab320",
+      "size": 1213120,
+      "isNew": false,
+      "baseSha256": "6913e4456e9a4815608dde32a42885d0d06f3ea2f0e082086c3fb30f1e0ab320"
+    },
+    {
+      "path": "Speech/War2x/Orcvict1.wav",
+      "sha256": "08713f3f575fdaf6f05c5b573b104948803010415da85c77fd7fb6515119a71d",
+      "size": 948894,
+      "isNew": false,
+      "baseSha256": "08713f3f575fdaf6f05c5b573b104948803010415da85c77fd7fb6515119a71d"
+    },
+    {
+      "path": "Speech/War2x/Orcvict2.wav",
+      "sha256": "7d7d6b73353caf344f8dbab7d1527637cceb365e779338a5da5fe9c3487b51b3",
+      "size": 489986,
+      "isNew": false,
+      "baseSha256": "7d7d6b73353caf344f8dbab7d1527637cceb365e779338a5da5fe9c3487b51b3"
+    },
+    {
+      "path": "Speech/War2x/Orcvict3.wav",
+      "sha256": "af7346018ef010f1a92c3ae47a478d7478668db1841f25eab990429b6187266d",
+      "size": 1063846,
+      "isNew": false,
+      "baseSha256": "af7346018ef010f1a92c3ae47a478d7478668db1841f25eab990429b6187266d"
+    },
+    {
+      "path": "Strings/enUS.json",
+      "sha256": "d3bd097db17896e0ef3aacb75b40d6c02377da86dff508c71b35a69b2123fae3",
+      "size": 130635,
+      "isNew": false,
+      "baseSha256": "d3bd097db17896e0ef3aacb75b40d6c02377da86dff508c71b35a69b2123fae3"
+    }
+  ],
+  "objectives": {},
+  "thresholds": {
+    "33": 4097
+  },
+  "scenarios": {
+    "31": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "33": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 4,
+            "Counter": "units",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 1,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "37": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "townhall",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "keep",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "41": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Player": 0,
+            "Counter": "buildings",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Player": 6,
+            "Counter": "buildings",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "47": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Player": 2,
+            "Counter": "buildings",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "49": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "shipyard",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "oilplatform",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "refinery",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "35": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "73",
+            "Op": 0,
+            "Count": 3,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "shipyard",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "29": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "townhall",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "23",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "23",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "51": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "39": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "91",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Counter": "keep",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "23",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "23",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "45": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    },
+    "43": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "21",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 9,
+            "Counter": "21",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    }
+  },
+  "scenarioVersion": 2,
+  "TotalSize": 92205880
+}
