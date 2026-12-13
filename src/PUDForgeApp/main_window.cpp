@@ -836,6 +836,13 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e) {
     if (!e.down || e.rightAlt) return false;
     const auto chord = chordOf(e);
     if (!chord) return false;
+    // A key a text field types (a letter, a digit, Space, Delete) is its own while it has the focus: a panel's search
+    // box must not switch tools on every T it is given. Keys with Ctrl or Alt are the window's still.
+    if (!chord->ctrl && !chord->alt && app().host)
+        if (const draw::View* f = app().host->focusedView(*this); f && f->typesText() && !chord->key.empty() &&
+                                                                  (chord->key.size() == 1 || chord->key == "Space" || chord->key == "Del" ||
+                                                                   chord->key == "Backspace" || chord->key == "Home" || chord->key == "End"))
+            return false;
     if (pendingChord_) {
         const pfe::KeyChord first = *std::exchange(pendingChord_, std::nullopt);
         for (const pfe::KeyCommand* c : app().keymap.second(first, *chord)) {

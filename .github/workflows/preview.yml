@@ -1,0 +1,67 @@
+name: Preview
+
+# Every push to `next` (the SDL3 rewrite) that builds and passes is a pre-release, v<version>-preview.<run>, so the
+# testers can try a change the day it lands and say what they think before it reaches master. A pre-release is never
+# the "latest" release, so Check for Updates on the released client does not offer it.
+on:
+  push:
+    branches: [next]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --config Release -- -m
+
+      - name: Test
+        run: ctest --test-dir build -C Release -j4 --output-on-failure
+
+      - name: Package
+        id: pack
+        shell: pwsh
+        run: |
+          $m = Select-String -Path src/PUDForgeEditor/version.h -Pattern '#define PF_APP_VERSION_STR\s+"([^"]+)"'
+          $version = $m.Matches[0].Groups[1].Value
+          $tag = "v$version-preview.${{ github.run_number }}"
+          New-Item -ItemType Directory pack | Out-Null
+          Copy-Item build/Release/PUDForge.exe pack/
+          Copy-Item -Recurse build/Release/res pack/res
+          Compress-Archive -Path pack/* -DestinationPath "PUDForge-$tag-windows.zip"
+          "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Append
+          "zip=PUDForge-$tag-windows.zip" | Out-File $env:GITHUB_OUTPUT -Append
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $notes = "Preview of the SDL3 rewrite, from ``next`` at ${{ github.sha }}. Not signed; Windows may warn.`n`n" +
+                   "What is done and what is not: docs/REWRITE.md. Tell us what you think: open an issue or post on Discord.`n`n" +
+                   "Changes:`n" + (git log -10 --format='- %s' ${{ github.sha }} | Out-String)
+          gh release create "${{ steps.pack.outputs.tag }}" "${{ steps.pack.outputs.zip }}" `
+            --prerelease --target ${{ github.sha }} --title "${{ steps.pack.outputs.tag }}" --notes $notes
+
+      # The newest ten stay: enough to find which preview broke something, not so many that the releases page is
+      # nothing but previews.
+      - name: Prune old previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $old = gh release list --limit 200 --json tagName,createdAt | ConvertFrom-Json |
+                 Where-Object { $_.tagName -like '*-preview.*' } | Sort-Object createdAt -Descending | Select-Object -Skip 10
+          foreach ($r in $old) { gh release delete $r.tagName --yes --cleanup-tag }
