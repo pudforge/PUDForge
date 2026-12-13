@@ -68,12 +68,20 @@ section therefore covers all the commits after the previous tag.
 - Dark and light themes.
 - Keyboard Shortcuts lets you change each key.
 - The Remastered artwork in the palettes and on the map.
+- Hold Space on the map to open the palette at the mouse. Units mode has a
+  ring of unit groups.
+- A trackpad moves the map with two fingers and zooms with a pinch.
+- The title bar shows the version, the commit and the build date.
 
 **Changed**
 
 - The settings are in a JSON file. The settings of PUDForge 0.1.80 and earlier
   come over at the first start.
 - Help, Check for Updates installs the Windows zip.
+- The wheel zooms at the mouse. Only the middle button moves the map.
+- The mode tabs are on the panels. Each mode's tools are in its panel, not
+  in the tool bar.
+- Settings are in Tools, Options, not in the menus.
 - A release has a Windows zip, a macOS app and a Linux AppImage and tar.
 
 **Fixed**
