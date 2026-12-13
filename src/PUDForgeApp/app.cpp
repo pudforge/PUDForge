@@ -1,5 +1,8 @@
 #include "app.h"
 
+#include "build_info.h"
+#include "version.h"
+
 #include <SDL3/SDL.h>
 
 #include <algorithm>
@@ -385,11 +388,15 @@ std::wstring App::logText(const LogLine& l) {
 
 void App::updateTitle() {
     if (!host || !main) return;
-    std::wstring title = L"PUDForge";
+    // The version, the commit and the build's date, so a report or a screenshot says exactly which build it was.
+    std::wstring program = L"PUDForge " + widen(PF_APP_VERSION_STR);
+    const std::string commit = pfBuildCommit();
+    program += L" (" + (commit.empty() ? std::wstring() : widen(commit) + L", ") + widen(pfBuildDate()) + L")";
+    std::wstring title = program;
     Document* d = activeDoc();
     const bool dirty = d && (d->project ? projectDirty(*d) : d->ed && d->ed->Dirty());
     // (macOS: the title bar's edited dot says it, not a star; native_shell.h)
-    if (d) title = widen(d->name) + (dirty && !nativeMenuBar() ? L" *" : L"") + L" - PUDForge";
+    if (d) title = widen(d->name) + (dirty && !nativeMenuBar() ? L" *" : L"") + L" - " + program;
     if (SDL_Window* w = host->sdlWindow(*main)) {
         SDL_SetWindowTitle(w, narrow(title).c_str());
         nativeDocumentChanged(w, d ? d->path : std::string(), dirty);

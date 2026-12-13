@@ -312,8 +312,8 @@ void addCommands() {
     menuGapBefore("view.quickPick");
     defineCommand("view.quickPick", "&Quick Picker...", "View", {"Q"}, [] { app().later(showQuickPick); }, haveDocument, {}, false,
                   pfe::KeyScope::Map);
-    // Space is also the hand (Space+drag pans): the map opens the ring on a tap only (radial.cpp).
-    defineCommand("view.terrainRing", "Terrain &Ring", "View", {"Space"}, [] { app().later(openTerrainRing); }, haveDocument, {}, false,
+    // Space held: the mode's pie palette until Space goes up (radial.cpp); from the menu, the ring stays up.
+    defineCommand("view.terrainRing", "Terrain &Ring", "View", {"Space"}, terrainRingCommand, haveDocument, {}, false,
                   pfe::KeyScope::Map);
 }
 

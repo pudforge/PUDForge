@@ -261,7 +261,7 @@ void MapView::drawStamp(draw::Canvas& c) {
     int ox = 0, oy = 0;
     e->StampOrigin(hoverX_, hoverY_, ox, oy);
     const Rect r = tileRect(ox, oy, s.w, s.h);
-    if (pic) c.bitmap(*pic, {0, 0, pic->width(), pic->height()}, r, hd || pf_view_tile_px(view_) < pic->width() / std::max(1, s.w), 170);
+    if (pic) c.bitmap(*pic, {0, 0, pic->width(), pic->height()}, r, hd || cam_.tilePx() < pic->width() / std::max(1, s.w), 170);
     // Its shape: the edges between a tile in it and one that is not.
     const draw::Color line = draw::rgb(96, 220, 120);
     for (int y = 0; y < s.h; ++y)

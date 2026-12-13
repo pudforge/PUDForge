@@ -13,6 +13,11 @@
 //   --immersive: with --snapshot, Immersive mode unlocked and on for the run (the edits the commands make give feedback).
 //   --wait <ms>: with --snapshot, a frame is drawn after the commands, then the picture `ms` later (the effects moved on).
 //   --hover <x>,<y>: with --snapshot, the mouse rests at that point last, and its tooltip shows in the picture.
+//   --wheel <x>,<y>,<dx>,<dy>[:precise][:Ctrl+Shift+Alt][:Repeat<n>]: with --snapshot, the wheel at that point after
+//   the drags (dy: notches away from the user), or a trackpad's scroll (precise); the camera before and after is
+//   printed. --pinch <x>,<y>,<scale>[:Alt]: a trackpad's pinch there. --smartzoom <x>,<y>: macOS's smart zoom there.
+//   --middle <x1>,<y1>,<x2>,<y2>[,pan]: the middle button held from one point to the other (pan: Pan map, 0.5 s).
+//   --space <x>,<y>[,<x2>,<y2>]: Space held on the map with the mouse there (then moved): the held palette shows.
 //   --crash-test [<folder>]: crashes on purpose after the crash handler is in, with no window; the report goes to
 //   <folder>/<time>/report.txt (default: the settings folder's crashes/, which the next start asks about).
 //
@@ -40,6 +45,9 @@
 #include "immersive.h"
 #include "hd_art.h"
 #include "main_window.h"
+#ifdef __APPLE__
+#include "mac_input.h"
+#endif
 #include "mods/mods_app.h"
 #include "mods/project_tab.h"
 #include "native_shell.h"
@@ -92,6 +100,110 @@ bool writeSnapshot(SDL_GPUDevice* device, SDL_GPUTexture* tex, int w, int h, con
     return ok;
 }
 
+// The map's camera for a snapshot's gesture lines: the zoom, and the map point (tiles) under (x, y) of the window.
+std::string cameraLine(MainWindow& win, float x, float y) {
+    MapView& m = win.mapView();
+    int ox = 0, oy = 0;
+    for (const draw::View* v = &m; v && v != &win; v = v->parent()) ox += v->frame().left, oy += v->frame().top;
+    double fx = 0, fy = 0;
+    m.camera().mapPoint(x - ox, y - oy, fx, fy);
+    char line[160];
+    std::snprintf(line, sizeof line, "zoom %.4f (%d px a tile), map point under (%.0f, %.0f): %.3f, %.3f", m.camera().zoom(), m.camera().tilePx(), x, y,
+                  fx, fy);
+    return line;
+}
+
+// --wheel, --pinch, --smartzoom, --middle and --space in a snapshot (main.cpp's usage at the top).
+void snapshotGesture(ui::kit_sdl::SdlHost& host, MainWindow& win, char kind, const std::string& spec) {
+    std::string at = spec, word;
+    std::vector<std::string> words;
+    if (const size_t colon = spec.find(':'); colon != std::string::npos) {
+        at = spec.substr(0, colon);
+        for (size_t i = colon + 1; i <= spec.size();) {
+            const size_t next = std::min(spec.find(':', i), spec.size());
+            words.push_back(spec.substr(i, next - i));
+            i = next + 1;
+        }
+    }
+    SDL_Keymod held = SDL_KMOD_NONE;
+    bool precise = false;
+    int repeat = 1;
+    for (const std::string& w : words) {
+        if (w == "precise") precise = true;
+        else if (w.rfind("Repeat", 0) == 0) repeat = std::clamp(std::atoi(w.c_str() + 6), 1, 1000);
+        else
+            for (size_t i = 0; i <= w.size();) {
+                const size_t plus = std::min(w.find('+', i), w.size());
+                const std::string m = w.substr(i, plus - i);
+                if (m == "Ctrl") held = SDL_Keymod(held | SDL_KMOD_LCTRL);
+                else if (m == "Shift") held = SDL_Keymod(held | SDL_KMOD_LSHIFT);
+                else if (m == "Alt") held = SDL_Keymod(held | SDL_KMOD_LALT);
+                else std::fprintf(stderr, "snapshot gesture %s: %s is not precise, Repeat<n>, Ctrl, Shift or Alt\n", spec.c_str(), m.c_str());
+                i = plus + 1;
+            }
+    }
+    float v[5] = {};
+    const int got = std::sscanf(at.c_str(), "%f,%f,%f,%f,%f", &v[0], &v[1], &v[2], &v[3], &v[4]);
+    const bool panMode = at.find(",pan") != std::string::npos;
+    auto motion = [](float x, float y, Uint32 state = 0) {
+        SDL_Event e{};
+        e.type = SDL_EVENT_MOUSE_MOTION, e.motion.x = x, e.motion.y = y, e.motion.state = state;
+        return e;
+    };
+    const std::string before = cameraLine(win, v[0], v[1]);
+    const SDL_Keymod was = SDL_GetModState();
+    SDL_SetModState(held);
+    const char* name = "";
+    if (kind == 'h' && got == 4) {
+        name = "wheel";
+        SDL_Event w{};
+        w.type = SDL_EVENT_MOUSE_WHEEL, w.wheel.x = v[2], w.wheel.y = v[3], w.wheel.mouse_x = v[0], w.wheel.mouse_y = v[1];
+        w.wheel.direction = SDL_MOUSEWHEEL_NORMAL;
+        host.setPreciseScrollHook([precise] { return precise; });
+        for (int k = 0; k < repeat; ++k) host.snapshotMouse(win, {motion(v[0], v[1]), w});
+        host.setPreciseScrollHook(nullptr);
+    } else if (kind == 'p' && got == 3) {
+        name = "pinch";
+        SDL_Event p{};
+        p.type = SDL_EVENT_PINCH_BEGIN;
+        SDL_Event u = p;
+        u.type = SDL_EVENT_PINCH_UPDATE, u.pinch.scale = v[2];
+        SDL_Event e = p;
+        e.type = SDL_EVENT_PINCH_END;
+        host.snapshotMouse(win, {motion(v[0], v[1]), p, u, e});
+    } else if (kind == 'z' && got == 2) {
+        name = "smartzoom";
+        host.snapshotMouse(win, {motion(v[0], v[1]), ui::kit_sdl::SdlHost::gestureEvent(draw::MouseKind::SmartZoom, 0)});
+    } else if (kind == 'm' && got >= 4) {
+        name = "middle";
+        MapView::middleDragTest = panMode ? 0 : 1;
+        SDL_Event b{};
+        b.type = SDL_EVENT_MOUSE_BUTTON_DOWN, b.button.button = SDL_BUTTON_MIDDLE, b.button.down = true, b.button.clicks = 1;
+        b.button.x = v[0], b.button.y = v[1];
+        std::vector<SDL_Event> ev{motion(v[0], v[1]), b};
+        for (int k = 1; k <= 8; ++k)
+            ev.push_back(motion(v[0] + (v[2] - v[0]) * float(k) / 8, v[1] + (v[3] - v[1]) * float(k) / 8, SDL_BUTTON_MMASK));
+        host.snapshotMouse(win, ev);
+        if (panMode) host.snapshotTimers(500);
+        b.type = SDL_EVENT_MOUSE_BUTTON_UP, b.button.down = false, b.button.x = v[2], b.button.y = v[3];
+        host.snapshotMouse(win, {b});
+        MapView::middleDragTest = -1;
+    } else if (kind == 's' && got >= 2) {
+        name = "space";
+        host.snapshotMouse(win, {motion(v[0], v[1])});
+        win.mapView().focus();  // (as a click on the map gives it the keyboard)
+        draw::KeyEvent k;
+        k.key = draw::Key::Space, k.down = true;
+        host.snapshotKey(win, win.width(), win.height(), k);
+        if (got >= 4) host.snapshotMouse(win, {motion(v[2], v[3])});
+    } else {
+        std::fprintf(stderr, "snapshot gesture %s: not understood (see main.cpp's usage)\n", spec.c_str());
+    }
+    SDL_SetModState(was);
+    app().runLater();
+    std::printf("%s %s: %s -> %s\n", name, spec.c_str(), before.c_str(), cameraLine(win, v[0], v[1]).c_str());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -112,6 +224,7 @@ int main(int argc, char** argv) {
         bool hold;
     };
     std::vector<Drag> drags;
+    std::vector<std::pair<char, std::string>> gestures;  // --wheel (h), --pinch (p), --smartzoom (z), --middle (m), --space (s)
     int width = 1400, height = 900;
     float scaleArg = 0;
     int waitMs = -1;
@@ -149,6 +262,11 @@ int main(int argc, char** argv) {
             float x = 0, y = 0;
             if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) hovers.push_back({x, y});
         }
+        else if (a == "--wheel") gestures.emplace_back('h', next());
+        else if (a == "--pinch") gestures.emplace_back('p', next());
+        else if (a == "--smartzoom") gestures.emplace_back('z', next());
+        else if (a == "--middle") gestures.emplace_back('m', next());
+        else if (a == "--space") gestures.emplace_back('s', next());
         else if (a == "--immersive") immersive = true;
         else if (a == "--crash-test") {
             crashTestRun = true;
@@ -218,6 +336,16 @@ int main(int argc, char** argv) {
         host.setRightClickHook(windowRightClick);
         host.setModifierHook([] { if (app().main) app().main->modifiersChanged(); });
         if (snapshot.empty()) useNativeShell();  // (macOS: the system's menu bar; a snapshot has no Cocoa window)
+#ifdef __APPLE__
+        if (snapshot.empty()) {  // a trackpad's scroll moves the map, a wheel zooms it: macOS tells them apart (mac_input.mm)
+            macWatchScrolls();
+            host.setPreciseScrollHook(macLastScrollPrecise);
+            // A scroll's fingers and its momentum stay on the view it began on; the smart zoom goes to the view under the mouse.
+            host.setScrollContinuesHook(macScrollContinues);
+            macWatchGestures([] { ui::kit_sdl::SdlHost::pushGesture(draw::MouseKind::SmartZoom, 0); },
+                             [](int dir) { ui::kit_sdl::SdlHost::pushGesture(draw::MouseKind::Swipe, dir); });
+        }
+#endif
         win.menusChanged();
         for (const std::string& f : files) a.openPath(f);
         if (files.empty() && snapshot.empty() && !reopenSession()) openLastMap();  // (Options > General: SHL-125's order)
@@ -249,7 +377,7 @@ int main(int argc, char** argv) {
                 return false;
             });
             // A window of the snapshot's own, so a dialog opened from it is one too (runModal then asks the hook).
-            if (!runs.empty() || !clicks.empty() || !drags.empty() || !hovers.empty()) {
+            if (!runs.empty() || !clicks.empty() || !drags.empty() || !hovers.empty() || !gestures.empty()) {
                 host.snapshotInput(win, width, height, {});
                 win.reopenFloats();  // (the floating panels' windows as the input window's: the mouse reaches them)
             }
@@ -286,6 +414,7 @@ int main(int argc, char** argv) {
                 host.snapshotMouse(win, ev);
                 a.runLater();
             }
+            for (const auto& [kind, spec] : gestures) snapshotGesture(host, win, kind, spec);
             for (const auto& [x, y] : hovers) {
                 SDL_Event m{};
                 m.type = SDL_EVENT_MOUSE_MOTION, m.motion.x = x, m.motion.y = y;

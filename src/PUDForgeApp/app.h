@@ -47,7 +47,7 @@ struct Document {
     int hdModGeneration = -1;  // the project's own art they were cut from (View > Mod Graphics); 0: the game's
     // The view's place, kept per map.
     double camX = 0, camY = 0;
-    int zoom = 100;  // percent, on the core's ladder
+    double zoom = 1;  // 1: the game's 32 pixels a tile (pfe::MapCamera)
     bool placed = false;  // the camera was set (a new map fits itself first)
     // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
     bool blank = false;

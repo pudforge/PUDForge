@@ -2,12 +2,15 @@
 // round the pointer, picked by direction. There are few of them and they never change, so they can all be on screen at
 // once and found by where the hand goes rather than by reading. The palette stays beside it for browsing.
 //
-// Space held is the hand here (Space+drag pans), so it cannot also be the ring's spring-loaded hold the old client
-// had: a Space that ends without a button going down is a tap and opens the ring, which then stays up to be clicked,
-// arrowed or Entered. A view over the map rather than a window, so it cannot fall off the screen's edge or sit over
-// another program.
+// Space held on the map is StarDraft's pie palette (VIEW-10): the ring comes up at the mouse, the mouse aims, and
+// letting go of Space picks the wedge aimed at (in the middle: nothing). In Units mode the pie has the palette's
+// groups, and the group aimed at opens its units outside it. View > Terrain Ring opens the ring to stay up instead,
+// to be clicked, arrowed or Entered. A view over the map rather than a window, so it cannot fall off the screen's edge
+// or sit over another program.
 
 #include "radial.h"
+
+#include <SDL3/SDL_keyboard.h>
 
 #include <algorithm>
 #include <cmath>
@@ -17,6 +20,9 @@
 #include <vector>
 
 #include "main_window.h"
+#include "recent_files.h"
+#include "ui_text.h"
+#include "unit_icons.h"
 #include "map_view.h"
 #include "terrain_panel.h"
 #include "text.h"
@@ -35,9 +41,10 @@ constexpr int kInner = 76, kOuter = 190, kDeadZone = 14, kLabel = 22, kTilePx = 
 class RingView : public draw::View {
 public:
     // Puts the ring up over the map at `at` (the map view's coordinates), kept whole inside it.
-    void open(MapView& map, draw::Point at) {
+    void open(MapView& map, draw::Point at, bool held = false) {
         Editor* e = app().ed();
         if (!e || parent()) return;
+        held_ = held, aimed_ = false;
         brushes_.clear();
         // One wedge per terrain: the light member of each pair and everything with one shade. Ten wedges for seven
         // terrains was three pairs of near-identical textures side by side; the Shade switch reaches the dark ones.
@@ -158,6 +165,12 @@ public:
 
     bool key(const draw::KeyEvent& k) override {
         const int n = int(brushes_.size());
+        // Held: letting go of Space picks the wedge aimed at; in the middle, nothing.
+        if (held_ && k.key == draw::Key::Space && !k.down) {
+            if (aimed_) choose();
+            else close();
+            return true;
+        }
         if (!k.down) return true;
         switch (k.key) {
         case draw::Key::Escape: close(); break;
@@ -168,7 +181,7 @@ public:
         case draw::Key::Up: index_ = (index_ + n - 1) % n, invalidate(); break;
         // A fresh press shuts it, as it opened; the repeat of the press that opened it must not.
         case draw::Key::Space:
-            if (!k.repeat) close();
+            if (!k.repeat && !held_) close();
             break;
         default: break;
         }
@@ -204,7 +217,9 @@ private:
     void track(draw::Point p) {
         const double dx = p.x - width() / 2.0, dy = p.y - height() / 2.0;
         const int n = int(brushes_.size());
-        if (!n || std::hypot(dx, dy) < kit::px(kDeadZone)) return;
+        const double d = std::hypot(dx, dy);
+        aimed_ = d >= kit::px(kInner) / 2 && d <= kit::px(kOuter) * 1.5;
+        if (!n || d < kit::px(kDeadZone)) return;
         double a = std::atan2(dx, -dy);  // 0 at twelve o'clock, clockwise, where a dial starts
         if (a < 0) a += kTurn;
         const int hit = int(a / (kTurn / n) + 0.5) % n;
@@ -238,6 +253,8 @@ private:
     std::vector<std::shared_ptr<draw::Bitmap>> pictures_;
     int index_ = 0, tiles_ = 1, tileset_ = 0;
     bool pressed_ = false, closing_ = false;
+    bool held_ = false;   // opened by Space held: its release picks
+    bool aimed_ = false;  // the mouse is on a wedge, not in the middle
     MapView* map_ = nullptr;
 };
 
@@ -256,28 +273,297 @@ void openTerrainRing() {
     ring().open(map, at);
 }
 
+// ------------------------------------------------------------------ the Units pie (StarDraft's views_pick_pie.inc)
+
 namespace {
 
-// The ring's key, as the keymap has it now: the map's tap only stands for the command while Space is still its key.
+constexpr int kPieHole = 44, kPieGroups = 150, kPieCell = 44, kPieGap = 6;
+
+struct PieGroup {
+    std::wstring label;
+    std::vector<int> types;
+};
+
+// The palette's groups as the Units panel shows them: Recent (there also with no picks, so each group keeps its
+// direction), then each heading's units.
+std::vector<PieGroup> unitGroups(const Editor& e) {
+    std::vector<PieGroup> groups;
+    groups.push_back({pfe::tr(L"Recent"), {}});
+    if (const Document* d = app().doc())
+        for (int id : d->recentUnits)
+            if (e.OffersUnit(id)) groups[0].types.push_back(id);
+    char lead = 0;
+    if (!e.show_all_races && e.map()) lead = pf_map_race(e.map(), e.placing_owner) == PF_RACE_ORC ? 'o' : 'h';
+    for (int id : unitsInPaletteOrder(lead, e.offer_unused_units)) {
+        if (!e.OffersUnit(id)) continue;
+        const std::wstring heading = unitGroupHeading(id);
+        if (groups.back().label != heading || groups.size() == 1) groups.push_back({heading, {}});
+        groups.back().types.push_back(id);
+    }
+    return groups;
+}
+
+class UnitPie : public draw::View {
+public:
+    // Over the whole map view, the rings round `at` (kept so the groups' ring is whole).
+    void open(MapView& map, draw::Point at) {
+        Editor* e = app().ed();
+        if (!e || parent()) return;
+        groups_ = unitGroups(*e);
+        hotGroup_ = hotItem_ = -1;
+        closing_ = pressed_ = false;
+        const int R = kit::px(kPieGroups);
+        if (at.x < 0 || at.y < 0 || at.x >= map.width() || at.y >= map.height()) at = {map.width() / 2, map.height() / 2};
+        centre_ = {std::clamp(at.x, std::min(R, map.width() / 2), std::max(map.width() - R, map.width() / 2)),
+                   std::clamp(at.y, std::min(R, map.height() / 2), std::max(map.height() - R, map.height() / 2))};
+        map.add(*this, {0, 0, map.width(), map.height()});
+        map_ = &map;
+        if (draw::Host* h = host()) {
+            h->capture(*this, true);
+            h->focus(*this);
+        }
+        track(at);
+        invalidate();
+    }
+
+    bool focusable() const override { return true; }
+    bool typesText() const override { return true; }
+
+    void paint(draw::Canvas& c) override {
+        using PointF = draw::Canvas::PointF;
+        const auto& t = kit::theme();
+        const int n = int(groups_.size());
+        if (!n) return;
+        const float r0 = float(kit::px(kPieHole)), R = float(kit::px(kPieGroups)), cx = float(centre_.x), cy = float(centre_.y);
+        const double step = kTurn / n;
+        auto at = [&](double a, float rad) { return PointF{cx + float(std::sin(a)) * rad, cy - float(std::cos(a)) * rad}; };
+        c.smoothEllipse({cx - R, cy - R}, 2 * R, 2 * R, t.panel);
+        // The hot group's wedge, filled in thin convex pieces.
+        if (hotGroup_ >= 0) {
+            const double a0 = hotGroup_ * step - step / 2;
+            for (int j = 0; j < 16; ++j) {
+                const double a = a0 + step * j / 16, b = a0 + step * (j + 1) / 16 + (j < 15 ? 0.004 : 0);
+                const PointF q[4] = {at(a, r0), at(a, R), at(b, R), at(b, r0)};
+                c.smoothPolygon(q, 4, t.accent);
+            }
+        }
+        for (int k = 0; k < n; ++k) c.smoothLine(at(k * step - step / 2, r0), at(k * step - step / 2, R), t.borderStrong, 1.5f);
+        c.smoothArc({cx - R, cy - R}, 2 * R, 2 * R, 0, 360, draw::rgb(0, 0, 0), float(kit::px(2)));
+        c.smoothEllipse({cx - r0 + 1, cy - r0 + 1}, 2 * r0 - 2, 2 * r0 - 2, t.bg);
+        c.smoothArc({cx - r0, cy - r0}, 2 * r0, 2 * r0, 0, 360, t.borderStrong, 1.5f);
+        // The groups' names across their wedges, shrunk to fit the wedge's width there.
+        const float mid = (r0 + R) / 2;
+        const int room = std::max(kit::px(30), int(std::min<double>(R - r0, 2 * mid * std::sin(std::min(step, kTurn / 4) / 2))) - kit::px(6));
+        // One size for every name (the largest that fits them all), so no group looks more important.
+        draw::Font was{};
+        for (int h = kit::px(13); h >= kit::px(9); --h) {
+            const draw::Font f = c.setFont(c.font({draw::Face::Ui, h, false, false, false, 600}));
+            if (h == kit::px(13)) was = f;
+            bool fits = true;  // (each word on a line of its own at most: the names wrap)
+            for (const PieGroup& g : groups_) {
+                const std::wstring label = shortLabel(g.label);
+                for (size_t i = 0; i < label.size();) {
+                    const size_t sp = std::min(label.find(L' ', i), label.size());
+                    fits = fits && c.measure(std::wstring_view(label).substr(i, sp - i)) <= room;
+                    i = sp + 1;
+                }
+            }
+            if (fits) break;
+        }
+        for (int k = 0; k < n; ++k) {
+            const PointF p = at(k * step, mid);
+            const draw::Color ink = k == hotGroup_ ? draw::rgb(255, 255, 255) : t.text;
+            const std::wstring label = shortLabel(groups_[size_t(k)].label);
+            const draw::Point size = c.measureBox(label, room, draw::kCenter | draw::kWrap);
+            c.text({int(p.x) - room / 2, int(p.y) - size.y / 2, int(p.x) + room / 2, int(p.y) + size.y / 2 + 1}, label, ink,
+                   draw::kCenter | draw::kWrap);
+        }
+        c.setFont(was);
+        // The hot group's units outside it.
+        const int cell = kit::px(kPieCell);
+        Editor* e = app().ed();
+        for (size_t i = 0; i < cells_.size(); ++i) {
+            const draw::Point q = cells_[i];
+            const Rect box{q.x - cell / 2, q.y - cell / 2, q.x + cell / 2, q.y + cell / 2};
+            c.roundBox({box.left - 2, box.top - 2, box.right + 2, box.bottom + 2}, t.panel, int(i) == hotItem_ ? t.accent : t.borderStrong,
+                       float(kit::px(4)), int(i) == hotItem_ ? 3 : 1);
+            const int type = groups_[size_t(hotGroup_)].types[i];
+            drawUnitIcon(c, box, type, e ? paletteOwner(type, e->placing_owner) : 0);
+        }
+        // The name of what the release picks, in the hole.
+        std::wstring name;
+        if (hotItem_ >= 0) {
+            if (const char* u = pf_unit_name(groups_[size_t(hotGroup_)].types[size_t(hotItem_)])) name = widen(u);
+        }
+        if (!name.empty()) {
+            const int w = c.measure(name) + kit::px(16), h = kit::px(24);
+            const Rect pill{centre_.x - w / 2, centre_.y + int(R) + kit::px(8), centre_.x + w / 2, centre_.y + int(R) + kit::px(8) + h};
+            c.roundBox(pill, t.panel, t.borderStrong, float(h) / 2, 1);
+            c.text(pill, name, t.text, draw::kCenter | draw::kMiddle);
+        }
+    }
+
+    bool mouse(const draw::MouseEvent& e) override {
+        using draw::MouseKind;
+        switch (e.kind) {
+        case MouseKind::Move:
+            track(e.pt);
+            return true;
+        case MouseKind::Down:
+        case MouseKind::DoubleClick:
+            pressed_ = true;
+            return true;
+        case MouseKind::Up:
+            if (!pressed_) return true;
+            track(e.pt);
+            if (e.button == 0 && hotItem_ >= 0) choose();
+            else if (e.button != 0 || std::hypot(e.pt.x - centre_.x, e.pt.y - centre_.y) > kit::px(kPieGroups)) close();
+            pressed_ = false;
+            return true;
+        default:
+            return true;  // (the wheel: the rings do not move with the map)
+        }
+    }
+
+    bool key(const draw::KeyEvent& k) override {
+        if (k.key == draw::Key::Space && !k.down) {  // letting go: the unit aimed at; on a group or in the middle, nothing
+            if (hotItem_ >= 0) choose();
+            else close();
+        } else if (k.key == draw::Key::Escape && k.down) {
+            close();
+        }
+        return true;  // every key is the pie's while it is up
+    }
+    bool text(const draw::TextEvent&) override { return true; }
+    void captureLost() override {
+        if (!closing_) close();
+    }
+
+private:
+    // "HUMAN LAND UNITS" in a wedge: "Human land units".
+    static std::wstring shortLabel(const std::wstring& heading) {
+        std::wstring s = heading;
+        for (size_t i = 1; i < s.size(); ++i)
+            if (s[i] >= L'A' && s[i] <= L'Z') s[i] = wchar_t(s[i] - L'A' + L'a');
+        return s;
+    }
+
+    // The hot group follows the mouse in the groups' ring; outside it the group stays and the mouse aims at its units.
+    void track(draw::Point p) {
+        const double dx = p.x - centre_.x, dy = p.y - centre_.y, d = std::hypot(dx, dy);
+        const int n = int(groups_.size());
+        const int item = itemAt(p);
+        int group = hotGroup_;
+        // Outside the groups' ring the mouse on one of the open group's units keeps that group; elsewhere its
+        // direction opens the group there, as going round the ring does.
+        if (n && d < kit::px(kPieHole)) group = -1;
+        else if (n && (d <= kit::px(kPieGroups) || item < 0)) {
+            double a = std::atan2(dx, -dy);
+            if (a < 0) a += kTurn;
+            group = int(a / (kTurn / n) + 0.5) % n;
+        }
+        if (group != hotGroup_) hotGroup_ = group, layout();
+        hotItem_ = itemAt(p);
+        invalidate();
+    }
+
+    int itemAt(draw::Point p) const {
+        const int reach = kit::px(kPieCell) / 2 + kit::px(kPieGap) / 2;
+        for (size_t i = 0; i < cells_.size(); ++i)
+            if (std::abs(p.x - cells_[i].x) <= reach && std::abs(p.y - cells_[i].y) <= reach) return int(i);
+        return -1;
+    }
+
+    // The hot group's cells: rows outside the groups' ring, round the group's direction, each row at most a third of a
+    // turn.
+    void layout() {
+        cells_.clear();
+        hotItem_ = -1;
+        if (hotGroup_ < 0) return;
+        const std::vector<int>& types = groups_[size_t(hotGroup_)].types;
+        const double dir = hotGroup_ * kTurn / int(groups_.size());
+        const double pitch = kit::px(kPieCell) + kit::px(kPieGap);
+        size_t done = 0;
+        for (int row = 0; done < types.size(); ++row) {
+            const double r = kit::px(kPieGroups) + kit::px(kPieGap) + pitch / 2 + row * pitch;
+            const size_t fits = std::max<size_t>(1, size_t(kTurn / 3 * r / pitch));
+            const size_t here = std::min(fits, types.size() - done);
+            for (size_t i = 0; i < here; ++i) {
+                const double a = dir + (double(i) - (double(here) - 1) / 2) * pitch / r;
+                cells_.push_back({centre_.x + int(std::lround(std::sin(a) * r)), centre_.y - int(std::lround(std::cos(a) * r))});
+            }
+            done += here;
+        }
+    }
+
+    void choose() {
+        const int type = hotGroup_ >= 0 && hotItem_ >= 0 ? groups_[size_t(hotGroup_)].types[size_t(hotItem_)] : -1;
+        close();
+        Editor* e = app().ed();
+        if (!e || type < 0) return;
+        // As a click in the Units palette: the unit to place next.
+        if (Document* d = app().doc()) d->recentUnits = pfe::recentPicked(d->recentUnits, type);
+        e->placing_type = type;
+        e->SetTool(Tool::kPlace);
+        if (const char* n = pf_unit_name(type)) app().status(widen(n));
+        app().editorChanged();
+    }
+
+    void close() {
+        if (closing_ || !parent()) return;
+        closing_ = true;
+        if (draw::Host* h = host()) h->capture(*this, false);
+        MapView* map = map_;
+        parent()->remove(*this);
+        if (map) map->focus();
+    }
+
+    std::vector<PieGroup> groups_;
+    std::vector<draw::Point> cells_;
+    draw::Point centre_{};
+    int hotGroup_ = -1, hotItem_ = -1;
+    bool closing_ = false, pressed_ = false;
+    MapView* map_ = nullptr;
+};
+
+UnitPie& unitPie() {
+    static UnitPie p;
+    return p;
+}
+
+// The ring's key, as the keymap has it now: Space held is the palette only while Space is still the ring's key.
 bool spaceIsRingKey() {
     for (const pfe::KeySeq& k : app().keymap.keys("view.terrainRing"))
         if (pfe::keysText(k) == "Space") return true;
     return false;
 }
 
-bool spaceTap = false;
-
 }  // namespace
 
-void terrainRingSpace(const draw::KeyEvent& k) {
-    if (k.down) {
-        // Only a fresh, plain press starts a tap: Ctrl and Alt with Space are other keys.
-        if (!k.repeat) spaceTap = !(k.mods & (draw::kCtrl | draw::kAlt));
-        return;
+void terrainRingCommand() {
+    if (app().main && SDL_GetKeyboardState(nullptr)[SDL_SCANCODE_SPACE]) {
+        MapView& map = app().main->mapView();
+        if (map.shown() && map.width() > 0) {
+            map.focus();  // (the release goes to the pie, which takes the keyboard from the map)
+            if (openHeldPalette(map)) return;
+        }
     }
-    if (std::exchange(spaceTap, false) && spaceIsRingKey()) app().later(openTerrainRing);
+    app().later(openTerrainRing);
 }
 
-void terrainRingSpaceUsed() { spaceTap = false; }
+bool openHeldPalette(MapView& map) {
+    Editor* e = app().ed();
+    if (!e || !map.shown() || map.width() <= 0 || !spaceIsRingKey()) return false;
+    const draw::Point at = map.host() ? map.host()->mouse(map) : draw::Point{-1, -1};
+    if (e->mode() == Mode::kTerrain) {
+        ring().open(map, at, true);
+        return true;
+    }
+    if (e->mode() == Mode::kUnit) {
+        unitPie().open(map, at);
+        return true;
+    }
+    return false;
+}
 
 }  // namespace pfapp

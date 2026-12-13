@@ -315,11 +315,10 @@ constexpr draw::Color kCopyRefused = draw::rgb(240, 80, 70);
 bool MapView::pickSymmetryCentre(draw::Point p) {
     Editor* e = ed();
     if (!e || !e->picking_symmetry_centre) return false;
-    const double px = std::max(1, pf_view_tile_px(view_));
-    const draw::Point o = centring();
+    const double px = std::max(1, cam_.tilePx());
     // To the nearest half tile: a tile's middle or the edge between two.
-    const int x2 = int(std::lround(2 * (pf_view_scroll_x(view_) + (p.x - o.x) / px)));
-    const int y2 = int(std::lround(2 * (pf_view_scroll_y(view_) + (p.y - o.y) / px)));
+    const int x2 = int(std::lround(2 * (cam_.x() + p.x / px)));
+    const int y2 = int(std::lround(2 * (cam_.y() + p.y / px)));
     e->picking_symmetry_centre = false;
     e->SetSymmetryCentre(std::max(0, x2), std::max(0, y2));
     int cx2 = 0, cy2 = 0;
@@ -338,7 +337,7 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     if (group.size() <= 1 && !e->picking_symmetry_centre) return;
     const int w = pf_map_width(m), h = pf_map_height(m);
     const draw::Rect origin = tileRect(0, 0, 0, 0);
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     // Half tiles to pixels.
     auto at = [&](int x2, int y2) { return draw::Point{origin.left + x2 * px / 2, origin.top + y2 * px / 2}; };
     int cx2 = 0, cy2 = 0;
@@ -383,9 +382,8 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     // Where a click would set the centre.
     if (e->picking_symmetry_centre) {
         const double tpx = std::max(1, px);
-        const draw::Point o = centring();
-        const int x2 = int(std::lround(2 * (pf_view_scroll_x(view_) + (pointer_.x - o.x) / tpx)));
-        const int y2 = int(std::lround(2 * (pf_view_scroll_y(view_) + (pointer_.y - o.y) / tpx)));
+        const int x2 = int(std::lround(2 * (cam_.x() + pointer_.x / tpx)));
+        const int y2 = int(std::lround(2 * (cam_.y() + pointer_.y / tpx)));
         const draw::Point p = at(x2, y2);
         c.line(p.x - 2 * rad, p.y, p.x + 2 * rad, p.y, kWhite_, 2);
         c.line(p.x, p.y - 2 * rad, p.x, p.y + 2 * rad, kWhite_, 2);

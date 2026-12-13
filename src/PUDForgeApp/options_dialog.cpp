@@ -1,7 +1,7 @@
 // Tools > Options: the program's options as StarDraft's Program options (core/views_options.inc, SHL-83 and SHL-84):
 // a list of tabs at the left, the tab's options at the right, and a change applies at once (no OK and no Cancel; Close
 // closes). Ctrl+Tab and Ctrl+Shift+Tab go to the next tab and the one before. An option that a command also changes
-// (a View menu tick) runs that command, so the menu, the keys and this window cannot disagree. A value that differs
+// (one with no menu item: Find Command and the keys run it too) runs that command, so the menu, the keys and this window cannot disagree. A value that differs
 // from a new install has a green label. Also here: the start option that opens the last session's maps again.
 
 #include <algorithm>
@@ -297,6 +297,12 @@ void showOptionsAt(int tab) {
     // (the save's question about missing start locations has "Do not ask again": this asks again)
     general.addRow(L"", tick(pfe::tr(L"Ask to place missing start locations before a save"), app().number("Save/AskStartLocations", 1) != 0, 1,
                              [](bool v) { app().setNumber("Save/AskStartLocations", v ? 1 : 0); }));
+    // The system's program for maps (StarDraft's SHL-85, General > Maps; was Tools > Open ... Files with PUDForge).
+    general.addSection(pfe::tr(L"Files"));
+    ButtonCell fileTypes(pfe::tr(L"Open Map Files with PUDForge..."), kit::Tone::Normal, [] { app().later([] { app().run("tools.fileTypes"); }); });
+    fileTypes.button.setTip(commandTip("tools.fileTypes"));
+    fileTypes.button.setEnabled(app().canRun("tools.fileTypes"));
+    general.addRow(L"", fileTypes);
     // The language (SHL-87, SHL-104): Automatic and the languages that have a table; applied at the next start.
     general.addSection(pfe::tr(L"Language"));
     std::vector<std::string> langCodes{"auto"};
@@ -398,6 +404,9 @@ void showOptionsAt(int tab) {
     map.addRow(L"", editorTick("FitEdges", pfe::tr(L"Adjust surrounding terrain when editing")));
     map.addRow(L"", editorTick("FitPasted", pfe::tr(L"Adjust edges when pasting")));
     map.addRow(L"", editorTick("KeepStranded", pfe::tr(L"Keep units the terrain no longer supports")));
+    // (was Select > Magic Wand Matches the Exact Tile: a setting is set once and left, so it is here only)
+    if (kit::CheckBox* wand = commandTick("select.wandTile", 0, pfe::tr(L"Magic wand matches the exact tile, not only the terrain")))
+        map.addRow(L"", *wand);
     map.addSection(pfe::tr(L"Unit placement"));
     map.addRow(L"", editorTick("AllowIllegal", pfe::tr(L"Allow placing units at illegal positions")));
     map.addRow(L"", editorTick("AllowStacked", pfe::tr(L"Allow units on top of each other")));
@@ -409,7 +418,6 @@ void showOptionsAt(int tab) {
     map.addRow(L"", editorTick("OfferUnusedUnits", pfe::tr(L"Offer unused and special units (may crash the game)")));
     {
         kit::CheckBox* motion[] = {commandTick("view.smoothZoom", 1, pfe::tr(L"Smooth zoom")), commandTick("view.smoothPan", 1, pfe::tr(L"Smooth pan")),
-                                   commandTick("view.wheelZooms", 0, pfe::tr(L"The wheel zooms (Shift+wheel scrolls)")),
                                    commandTick("view.middleScrolls", 0, pfe::tr(L"The middle button scrolls toward the pointer"))};
         bool any = false;
         for (kit::CheckBox* b : motion)

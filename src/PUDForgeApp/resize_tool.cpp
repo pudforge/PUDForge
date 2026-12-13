@@ -34,16 +34,16 @@ void MapView::beginResize() {
     resize_.doc = doc_;
     resize_.tool = e->tool();
     resize_.mode = e->mode();
-    resize_.camX = pf_view_scroll_x(view_), resize_.camY = pf_view_scroll_y(view_), resize_.zoom = pf_view_zoom(view_);
+    resize_.camX = cam_.x(), resize_.camY = cam_.y(), resize_.zoom = cam_.zoom();
     // Out far enough to see the largest frame on any side: a 128-tile frame off a smaller map's edge is the point.
     const int mw = pf_map_width(map()), mh = pf_map_height(map()), most = Editor::MapSizes().back();
     const int need = std::max(mw, mh) + 2 * std::max(0, most - std::min(mw, mh)) + 4;
-    if (pf_view_tile_px(view_) * need > std::min(width(), height())) {
-        // The ladder stops at 25 %, a fit does not: fit a square of that side, then give the view its map back.
-        pf_view_set_map(view_, need, need);
-        pf_view_fit(view_, 0);
-        pf_view_set_map(view_, mw, mh);
-        pf_view_clamp(view_);
+    // The frame may go past the map's edge, and the view may go there with it (VIEW-20).
+    const int ext = (need - std::max(mw, mh)) / 2;
+    cam_.setExtraBox(-ext, -ext, mw + ext, mh + ext);
+    if (cam_.tilePx() * need > std::min(width(), height())) {
+        double z = 0, cx = 0, cy = 0;
+        if (cam_.fitRectView(-ext, -ext, mw + 2 * ext, mh + 2 * ext, z, cx, cy)) cam_.setView(z, cx, cy);
     }
     storeCamera();
     app().viewChanged();
@@ -59,11 +59,12 @@ void MapView::beginResize() {
 void MapView::endResize() {
     if (!resize_.on) return;
     resize_.on = false;
+    cam_.clearExtraBox();
     // Left without a change: the camera goes back to where the tool found it.
     if (resize_.zoom > 0 && doc_ == resize_.doc) {
-        pf_view_set_zoom(view_, resize_.zoom);
-        pf_view_set_scroll(view_, resize_.camX, resize_.camY);
-        pf_view_clamp(view_);
+        cam_.setZoom(resize_.zoom);
+        cam_.setScroll(resize_.camX, resize_.camY);
+        cam_.clamp();
         storeCamera();
         app().viewChanged();
     }
@@ -116,7 +117,7 @@ bool MapView::resizeMouse(const draw::MouseEvent& e) {
     case MouseKind::Down:
     case MouseKind::DoubleClick: {
         // The hand still pans, so a frame bigger than the window can be reached.
-        if (e.button == 2 || (e.button == 0 && spaceDown_)) return false;
+        if (e.button == 2) return false;
         if (e.button != 0) return true;
         const Handle h = resizeHandleAt(e.pt);
         if (h == Handle::kNone) return true;
@@ -130,7 +131,7 @@ bool MapView::resizeMouse(const draw::MouseEvent& e) {
     case MouseKind::Move: {
         if (drag_ != Drag::Resize) return false;
         pointer_ = e.pt;
-        const double px = std::max(1, pf_view_tile_px(view_));
+        const double px = std::max(1, cam_.tilePx());
         const int dx = int(std::lround((e.pt.x - resize_.pressAt.x) / px)), dy = int(std::lround((e.pt.y - resize_.pressAt.y) / px));
         const Editor::ResizeFrame f =
             Editor::DragResizeFrame(resize_.start, resize_.handle, dx, dy, pf_map_width(map()), pf_map_height(map()));
@@ -220,7 +221,7 @@ void MapView::applyResize() {
     const Editor::ResizeFrame f = resize_.frame;
     // The camera from before the tool zoomed out, so the view keeps its place on the map.
     const double sx = resize_.camX, sy = resize_.camY;
-    const int zoom = resize_.zoom;
+    const double zoom = resize_.zoom;
     const std::wstring readout = widen(Editor::ResizeReadout(f, pf_map_width(map()), pf_map_height(map())));
     const int dropped = e->ResizeMap(f);
     if (dropped < 0) {
@@ -232,10 +233,10 @@ void MapView::applyResize() {
     endResize();
     // The view keeps its place: the tile that was under the middle is still there.
     mapW_ = pf_map_width(map()), mapH_ = pf_map_height(map());
-    pf_view_set_map(view_, mapW_, mapH_);
-    if (zoom > 0) pf_view_set_zoom(view_, zoom);
-    pf_view_set_scroll(view_, sx - f.x, sy - f.y);
-    pf_view_clamp(view_);
+    cam_.setMap(mapW_, mapH_);
+    if (zoom > 0) cam_.setZoom(zoom);
+    cam_.setScroll(sx - f.x, sy - f.y);
+    cam_.clamp();
     storeCamera();
     chunks_.clear();
     app().status(dropped > 0 ? format(pfe::tr(L"Resized the map to %ls. Removed %ls: they were outside the new map."), readout.c_str(),

@@ -52,11 +52,11 @@ void apply() {
 
 void addThemeCommands() {
     auto always = [] { return true; };
-    defineCommand("view.themeDark", "&Dark", "View/Theme", {}, [] { setThemeMode(ThemeMode::Dark); }, always,
+    defineCommand("view.themeDark", "&Dark", "Options", {}, [] { setThemeMode(ThemeMode::Dark); }, always,
                   [] { return gMode == ThemeMode::Dark; }, true);
-    defineCommand("view.themeLight", "&Light", "View/Theme", {}, [] { setThemeMode(ThemeMode::Light); }, always,
+    defineCommand("view.themeLight", "&Light", "Options", {}, [] { setThemeMode(ThemeMode::Light); }, always,
                   [] { return gMode == ThemeMode::Light; }, true);
-    defineCommand("view.themeSystem", "&Automatic (as the system)", "View/Theme", {}, [] { setThemeMode(ThemeMode::System); }, always,
+    defineCommand("view.themeSystem", "&Automatic (as the system)", "Options", {}, [] { setThemeMode(ThemeMode::System); }, always,
                   [] { return gMode == ThemeMode::System; }, true);
 }
 MoreCommands registerTheme(addThemeCommands);

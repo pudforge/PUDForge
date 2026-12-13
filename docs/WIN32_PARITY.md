@@ -170,7 +170,7 @@ function. New-app command ids are the `defineCommand` ids.
 | Alt+wheel: brush size | `OnWheel` | HAVE | |
 | Ctrl+wheel zoom, wheel scroll, Shift+wheel sideways | `OnWheel` | HAVE | smooth zoom IN PROGRESS |
 | Arrow keys pan by a tile | `OnKey` | HAVE | Shift pans by 8 |
-| Middle button: velocity pan (hold away from the press point, unbounded) | `kPanTimer` | HAVE | grab-and-drag stays the default; View > Map Motion > The Middle Button Scrolls Toward the Pointer gives the velocity pan |
+| Middle button: velocity pan (hold away from the press point, unbounded) | `kPanTimer` | HAVE | grab-and-drag stays the default; Options > Map > The middle button scrolls toward the pointer gives the velocity pan |
 | Ctrl+click eyedropper (terrain, movement value, unit type) | `OnMouseDown` | HAVE | |
 | Tile rectangle: Shift adds, Alt subtracts | `rect_pick_` | HAVE | |
 | Unit select, Shift adds, band select, drag moves with refusal | `Tool::kSelect` | HAVE | |

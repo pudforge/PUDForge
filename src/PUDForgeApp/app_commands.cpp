@@ -234,7 +234,7 @@ void registerCommands() {
         [] { return haveDoc() && E().HasClipboard(); });
     def("edit.rotateClip", "&Rotate a Quarter Turn", "Edit/Turn the Paste", {"Ctrl+R"}, [] { E().RotateClipboard(1), changed(); },
         [] { return haveDoc() && E().HasClipboard(); });
-    def("edit.fitPaste", "Blend a Paste into Its S&urroundings", "Edit", {}, [] { E().fit_pasted_edges = !E().fit_pasted_edges, changed(); },
+    def("edit.fitPaste", "Blend a Paste into Its S&urroundings", "Options", {}, [] { E().fit_pasted_edges = !E().fit_pasted_edges, changed(); },
         haveDoc, [] { return haveDoc() && E().fit_pasted_edges; });
     def("edit.fill", "F&ill the Terrain Selection", "Edit", {}, [] {
             const int n = E().FillTerrainSelection();
@@ -344,7 +344,7 @@ void registerCommands() {
             [z] { return haveDoc() && view().zoomPercent() == z; }, true);
     def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
         [] { return app().main->barsShown(); });
-    def("view.keyHints", "&Key Hints in the Status Bar", "View", {}, [] { app().main->setKeyHintsShown(!app().main->keyHintsShown()); },
+    def("view.keyHints", "&Key Hints in the Status Bar", "Options", {}, [] { app().main->setKeyHintsShown(!app().main->keyHintsShown()); },
         always, [] { return app().main->keyHintsShown(); });
     def("view.mapOnly", "&Map Only", "View", {"F11"}, [] { app().main->setMapOnly(!app().main->mapOnly()); }, always,
         [] { return app().main->mapOnly(); });

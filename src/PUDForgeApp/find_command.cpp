@@ -43,7 +43,7 @@ struct Row {
     int order = 0;
 };
 
-// Every command a user can give: those in a menu, and the tools of the tool bar.
+// Every command a user can give: those in a menu, and the tools of the modes' panels.
 std::vector<Row> allRows() {
     std::vector<Row> rows;
     std::map<std::wstring, int> names;
@@ -53,7 +53,9 @@ std::vector<Row> allRows() {
         Row r;
         r.id = c.id;
         r.name = accessFree(pfe::tr(accessFree(widen(c.label))));
-        std::wstring path = accessFree(widen(c.menu.empty() ? std::string("Tool bar") : c.menu));
+        // A tool with no menu is in its mode's panel (the tool rows of the Terrain and Units panels).
+        const bool unitTool = c.id == "tool.select" || c.id == "tool.place" || c.id == "tool.erase";
+        std::wstring path = accessFree(widen(c.menu.empty() ? std::string(unitTool ? "Units panel" : "Terrain panel") : c.menu));
         for (size_t at; (at = path.find(L'/')) != std::wstring::npos;) path.replace(at, 1, L" > ");
         r.path = path;
         r.option = bool(c.checked);

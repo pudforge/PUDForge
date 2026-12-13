@@ -35,10 +35,9 @@ std::wstring selectedText(const Editor& e) {
 }  // namespace
 
 void MapView::mapPoint(draw::Point p, double& fx, double& fy) const {
-    const double px = std::max(1, pf_view_tile_px(view_));
-    const draw::Point o = centring();
-    fx = pf_view_scroll_x(view_) + (p.x - o.x) / px;
-    fy = pf_view_scroll_y(view_) + (p.y - o.y) / px;
+    const double px = std::max(1, cam_.tilePx());
+    fx = cam_.x() + p.x / px;
+    fy = cam_.y() + p.y / px;
 }
 
 void MapView::shapePress(const draw::MouseEvent& m, int tx, int ty) {
@@ -145,11 +144,10 @@ void MapView::drawShapeGhost(draw::Canvas& c) {
         path.push_back(fx), path.push_back(fy);
     }
     if (!path.empty()) {
-        const double px = std::max(1, pf_view_tile_px(view_));
-        const draw::Point o = centring();
+        const double px = std::max(1, cam_.tilePx());
         std::vector<draw::Point> pts;
         for (size_t i = 0; i + 1 < path.size(); i += 2)
-            pts.push_back({int(std::lround(o.x + (path[i] - pf_view_scroll_x(view_)) * px)), int(std::lround(o.y + (path[i + 1] - pf_view_scroll_y(view_)) * px))});
+            pts.push_back({int(std::lround((path[i] - cam_.x()) * px)), int(std::lround((path[i + 1] - cam_.y()) * px))});
         if (e->tool() == Tool::kShape) drawFootprint(c, e->ShapeFootprint(e->shape_kind, path, true));
         if (pts.size() >= 2) {
             pts.push_back(pts.front());
@@ -166,11 +164,10 @@ void MapView::drawShapeGhost(draw::Canvas& c) {
         return;
     }
     if (drag_ == Drag::Lasso && lasso_.size() >= 4) {
-        const double px = std::max(1, pf_view_tile_px(view_));
-        const draw::Point o = centring();
+        const double px = std::max(1, cam_.tilePx());
         std::vector<draw::Point> pts;
         for (size_t i = 0; i + 1 < lasso_.size(); i += 2)
-            pts.push_back({int(std::lround(o.x + (lasso_[i] - pf_view_scroll_x(view_)) * px)), int(std::lround(o.y + (lasso_[i + 1] - pf_view_scroll_y(view_)) * px))});
+            pts.push_back({int(std::lround((lasso_[i] - cam_.x()) * px)), int(std::lround((lasso_[i + 1] - cam_.y()) * px))});
         pts.push_back(pts.front());  // closed, as the release closes it
         c.polyline(pts.data(), int(pts.size()), draw::rgb(0, 0, 0), 3);
         c.polyline(pts.data(), int(pts.size()), kWhite, 1, draw::LineStyle::Dash);
@@ -188,7 +185,7 @@ void MapView::drawFootprint(draw::Canvas& c, const std::vector<std::pair<int, in
     std::vector<uint8_t> in(size_t(w) * size_t(h), 0);
     for (const auto& [tx, ty] : tiles) in[size_t(ty) * size_t(w) + size_t(tx)] = 1;
     auto at = [&](int tx, int ty) { return tx >= 0 && ty >= 0 && tx < w && ty < h && in[size_t(ty) * size_t(w) + size_t(tx)]; };
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     for (const auto& [tx, ty] : tiles) {
         const Rect r = tileRect(tx, ty, 1, 1);
         if (shapePicture_ && shapePicture_->width() > 0)
@@ -257,7 +254,7 @@ void addCommands() {
     defineCommand("tool.wand", "Magic &Wand", "Select", {"W"}, [] { app().ed()->SetTool(Tool::kWand), app().editorChanged(); }, haveDocument,
                   toolOn(Tool::kWand), true, pfe::KeyScope::Map);
     // StarDraft matches the same tile or the same terrain; here the choice is the user's, and kept.
-    defineCommand("select.wandTile", "Magic Wand Matches the Exact &Tile", "Select", {}, [] {
+    defineCommand("select.wandTile", "Magic Wand Matches the Exact &Tile", "Options", {}, [] {
             app().setNumber("Terrain/WandMatchesTile", app().number("Terrain/WandMatchesTile", 0) ? 0 : 1);
             app().status(app().number("Terrain/WandMatchesTile", 0) ? pfe::tr(L"The magic wand takes tiles with the same terrain in each quarter")
                                                                    : pfe::tr(L"The magic wand takes the same terrain, its edges included"));

@@ -1,5 +1,5 @@
 // .pud files open with PUDForge (StarDraft's apps/common/file_types.h; RND-64, RND-66), only when the user says so:
-// Tools > Open .pud, .w2proj and .w2mod Files with PUDForge, and one question after the first run's setup. Nothing is
+// Options > General > Files (the command tools.fileTypes, in no menu), and one question after the first run's setup. Nothing is
 // registered silently. A .w2proj opens its mod project; a .w2mod goes to the Mods window (docs/MOD_PROJECTS.md 3.9).
 //
 // Windows: HKCU\Software\Classes (this Windows user, no administrator), with the exe's second icon
@@ -227,7 +227,7 @@ void askAndRegister() {
 }
 
 void addFileTypeCommands() {
-    defineCommand("tools.fileTypes", "Open .pud, .w2proj and .w2mod &Files with PUDForge...", "Tools", {}, askAndRegister, [] { return canRegister(); },
+    defineCommand("tools.fileTypes", "Open .pud, .w2proj and .w2mod &Files with PUDForge...", "Options", {}, askAndRegister, [] { return canRegister(); },
                   [] { return canRegister() && !app().settingsOff && pudFilesOpenHere(); });  // (a snapshot reads no registry)
 }
 MoreCommands registerFileTypes(addFileTypeCommands);

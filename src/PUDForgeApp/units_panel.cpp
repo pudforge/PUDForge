@@ -8,6 +8,7 @@
 #include <cwctype>
 
 #include "map_window.h"
+#include "app_commands.h"
 #include "button.h"
 #include "check_box.h"
 #include "dropdown.h"
@@ -235,6 +236,14 @@ public:
             if (Editor* e = app().ed()) rebuild(*e);
         };
         scroll_.setContent(&grid_);
+        // The mode's tools, as StarDraft's tool row over its palette (VIEW-3): they were the top bar's.
+        for (int i = 0; i < kToolCount; ++i) {
+            const std::string id = kTools[i].command;
+            tools_[i].setGlyph(kit::IconGlyph::ofIcon(int(kTools[i].icon)));
+            tools_[i].setStyle(kit::IconStyle::Boxed);
+            tools_[i].onClick = [id] { app().run(id); };
+            add(tools_[i], {});
+        }
         add(owner_, {});
         add(players_, {});
         add(allRaces_, {});
@@ -257,6 +266,9 @@ public:
     void layout() {
         const int pad = kit::px(8), row = kit::px(kit::kFieldH), w = std::max(0, width() - 2 * pad);
         int y = pad;
+        const int ts = kit::px(30);
+        for (int i = 0; i < kToolCount; ++i) tools_[i].setFrame({pad + i * (ts + kit::px(2)), y, pad + i * (ts + kit::px(2)) + ts, y + ts});
+        y += ts + kit::px(6);
         // Square, so the ellipsis reads as "there is more of this here" rather than as a control with a name.
         const bool props = app().commands.find("map.players") != nullptr;
         players_.setVisible(props && app().doc());
@@ -305,6 +317,12 @@ public:
         const bool on = e != nullptr;
         owner_.setVisible(on), players_.setVisible(on), allRaces_.setVisible(on), unused_.setVisible(on), scroll_.setVisible(on);
         search_.setVisible(on);
+        for (int i = 0; i < kToolCount; ++i) {
+            tools_[i].setVisible(on);
+            const pfe::Command* c = app().commands.find(kTools[i].command);
+            tools_[i].setOn(c && c->isChecked());
+            tools_[i].setTip(commandTip(kTools[i].command));
+        }
         if (!e) return invalidate();
         const pf_map* map = e->map();
         // A player's race can change on the player sheet while the list shows the old one, so the labels are made
@@ -426,6 +444,13 @@ private:
         return true;
     }
 
+    struct ToolSpec {
+        const char* command;
+        UiIcon icon;
+    };
+    static constexpr int kToolCount = 3;
+    static constexpr ToolSpec kTools[kToolCount] = {{"tool.select", UiIcon::Select}, {"tool.place", UiIcon::PlaceUnit}, {"tool.erase", UiIcon::Erase}};
+    kit::IconButton tools_[kToolCount];
     kit::Dropdown owner_;
     kit::IconButton players_{kit::IconGlyph::ofIcon(int(UiIcon::Players)), kit::IconStyle::Face, L"", nullptr};
     kit::CheckBox allRaces_, unused_;

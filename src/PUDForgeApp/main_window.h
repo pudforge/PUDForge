@@ -102,6 +102,8 @@ public:
     bool isActivePalette(const std::string& id) const;
     // The palette panel in use: the one touched last, else the original of the editor's mode.
     std::string activePalette() const;
+    // A palette panel was pressed (or its tab clicked): it becomes the one in use, and the editor takes its mode.
+    void panelTouched(Panel& p);
     // Refreshes every panel of a kind, each with its own state.
     void refreshPanels(const std::string& base);
     // A key from a floating panel's window that no view there took.
@@ -122,7 +124,6 @@ private:
     Panel* makeCopy(const std::string& id);
     void dropCopies();  // the copies the layout no longer holds
     void closeFloat(FloatFrame& f);
-    void panelTouched(Panel& p);
     void invalidateTree();
     // Runs `f` with the panel's own state in the editor (a palette that is not the active one).
     template <class F>

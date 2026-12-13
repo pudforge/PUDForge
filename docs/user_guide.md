@@ -122,10 +122,15 @@ copy all of it or to clear it.
 ## Modes
 
 The editor has two modes: terrain and units. **T** selects terrain mode and
-**U** selects unit mode. The panels follow the mode.
+**U** selects unit mode. The panels follow the mode, and a click on a mode's
+panel tab (Terrain, Units, Movement) selects that mode. The tab of the mode in
+use is highlighted.
 
 A mode always has an active tool. Selecting a terrain arms the paint tool with
-it; selecting a unit arms the placement tool with it.
+it; selecting a unit arms the placement tool with it. Each mode's tools are in
+its panel: the Terrain panel has the Draw row (the brush and the shapes) and the
+Select row (Select Tiles, Lasso, Magic Wand); the Units panel has Select, Place
+and Erase at its top. The toolbar has only the commands for the whole program.
 
 ## Terrain mode
 
@@ -302,7 +307,7 @@ it to be rotated without the artwork facing the wrong way. A selection with
 holes keeps its holes, and the map shows through where the paste will not
 write.
 
-**Edit ▸ Blend a Paste into Its Surroundings** controls whether the seam is
+**Tools ▸ Options ▸ Map ▸ Adjust edges when pasting** controls whether the seam is
 refitted into the terrain it lands on. Disable it to move a fragment unchanged;
 enable it to graft a fragment into a coastline.
 
@@ -362,12 +367,14 @@ they carry.
 
 | Input | Result |
 |---|---|
-| Wheel | Zoom about the pointer |
-| Shift+wheel | Scroll horizontally |
-| Middle button | Hold and push to scroll continuously in that direction |
-| 0 | Fit the map to the window |
-| + and - | Step the zoom ladder |
-| Arrow keys | Scroll one tile |
+| Wheel, Ctrl+wheel | Zoom about the pointer, 1.2 times a notch (1/16 to 16 times) |
+| Trackpad (macOS) | Two fingers move the map; a pinch zooms; a double tap zooms in two times and back |
+| Middle button | Hold and drag the map (Options: or hold and push to scroll toward the pointer) |
+| 0 | Fit the map to the window (at most 4 times) |
+| + and - | Zoom in 1.25 times or out 0.8 times about the middle |
+| Ctrl+0 | Actual size (100%) |
+| Arrow keys | Scroll 64 pixels |
+| Ctrl+Space (held) | The whole map; release to go to the outline |
 | G | Toggle the tile grid |
 
 The grid draws a heavier line every eight tiles for use as a ruler.
@@ -499,7 +506,7 @@ Data and Properties: first on changes in the page that are not applied, then on
 the project's history. In Map, Data and Properties they work on the map.
 
 The commands that edit or show the map (the Map, Units and Select menus, the
-map's View items and the modes on the tool bar) are available only in Map, Data
+map's View items and the tools in the mode panels) are available only in Map, Data
 and Properties. In the other workspaces they are unavailable, and their tooltip
 says to show the map first. **File ▸ Save** saves the map from any workspace.
 
@@ -818,7 +825,7 @@ Every key the editor accepts. **F1** opens this guide.
 
 | Key | Function |
 |---|---|
-| Space | Terrain ring: hold and release, or tap then click |
+| Space (held) | Terrain mode: the terrain ring. Units mode: the units by group. Release to pick |
 | Q | Find a unit, or in Terrain mode a terrain, by typing |
 | T, U | Terrain mode, unit mode |
 | Ctrl+T | Drag a rectangle of terrain |
@@ -839,9 +846,9 @@ Every key the editor accepts. **F1** opens this guide.
 |---|---|
 | 0, +, - | Fit the map, zoom in, zoom out |
 | G | The tile grid |
-| Arrow keys | Scroll a tile at a time |
+| Arrow keys | Scroll 64 pixels |
 | Wheel | Zoom about the pointer |
-| Middle button | Hold and push to scroll |
+| Middle button | Hold and drag the map |
 | Ctrl+L | Log |
 
 ### The mouse
@@ -853,10 +860,12 @@ Every key the editor accepts. **F1** opens this guide.
 | Double-click | Open the unit under the pointer |
 | Right-click | Context menu |
 
-The terrain ring is the one gesture with no menu equivalent. Pressing Space
-displays ten brushes around the pointer, selected by direction. Held, it is
-spring loaded: move the pointer and release. Tapped, it stays open until
-clicked.
+The pie palette is held: hold Space on the map, move the pointer, and release.
+In Terrain mode it shows the brushes around the pointer, selected by direction.
+In Units mode it shows the palette's groups; the group under the pointer shows
+its units outside the ring. Release in the middle to change nothing. In
+Movement mode Space shows the whole map, as Ctrl+Space does in every mode.
+View > Terrain Ring opens the terrain ring until it is clicked.
 
 ## Command line
 

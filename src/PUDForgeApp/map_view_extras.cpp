@@ -125,32 +125,27 @@ bool MapView::overviewKey(const draw::KeyEvent& k) {
     if (k.key != draw::Key::Space || !doc_) return false;
     if (k.down) {
         if (overview_.on) return true;  // (the key repeats)
-        if (k.repeat || !(k.mods & draw::kCtrl) || (k.mods & draw::kAlt) || drag_ != Drag::None) return false;
+        if (k.repeat || (k.mods & draw::kAlt) || drag_ != Drag::None) return false;
         overview_.on = true;
         overview_.before = camNow();
-        const double px = std::max(1, pf_view_tile_px(view_));
+        const double px = std::max(1, cam_.tilePx());
         overview_.tilesW = width() / px, overview_.tilesH = height() / px;
         overview_.pressAt = pointer_;
-        stopGlide();
-        pf_view_fit(view_, 0);
-        app().viewChanged();
+        // The whole map, never nearer than the view was (VIEW-29).
+        glideTo({std::min(cam_.zoom(), cam_.fitZoom()), mapW_ / 2.0, mapH_ / 2.0});
         app().status(pfe::tr(L"The whole map. Release Space to go to the outline; keep the mouse still to go back."));
-        invalidate();
         return true;
     }
     if (!overview_.on) return false;
     overview_.on = false;
     // Where the outline is, at the zoom there was; a mouse that did not move: the view that was.
-    double cx = overview_.before.cx, cy = overview_.before.cy;
-    if (std::abs(pointer_.x - overview_.pressAt.x) > 3 || std::abs(pointer_.y - overview_.pressAt.y) > 3) mapPoint(pointer_, cx, cy);
-    pf_view_set_zoom(view_, int(std::lround(overview_.before.zoom)));
-    const double px = std::max(1, pf_view_tile_px(view_));
-    pf_view_set_scroll(view_, cx - width() / 2.0 / px, cy - height() / 2.0 / px);
-    pf_view_clamp(view_);
-    storeCamera();
-    app().viewChanged();
+    Cam to = overview_.before;
+    if (std::abs(pointer_.x - overview_.pressAt.x) > 3 || std::abs(pointer_.y - overview_.pressAt.y) > 3) {
+        mapPoint(pointer_, to.cx, to.cy);
+        to.cx = std::clamp(to.cx, 0.0, double(mapW_)), to.cy = std::clamp(to.cy, 0.0, double(mapH_));
+    }
+    glideTo(to);
     app().status(L"");
-    invalidate();
     return true;
 }
 
@@ -158,7 +153,7 @@ void MapView::drawOverview(draw::Canvas& c) {
     if (!overview_.on) return;
     double fx = 0, fy = 0;
     mapPoint(pointer_, fx, fy);
-    const double px = std::max(1, pf_view_tile_px(view_));
+    const double px = std::max(1, cam_.tilePx());
     const Rect o = tileRect(0, 0, 1, 1);
     const int w = int(overview_.tilesW * px), h = int(overview_.tilesH * px);
     const int x = o.left + int((fx - overview_.tilesW / 2) * px), y = o.top + int((fy - overview_.tilesH / 2) * px);
@@ -178,10 +173,10 @@ void MapView::inGameView() {
     const int x = std::clamp(int(std::lround(now.cx - kGameTiles / 2.0)), 0, std::max(0, mapW_ - kGameTiles));
     const int y = std::clamp(int(std::lround(now.cy - kGameTiles / 2.0)), 0, std::max(0, mapH_ - kGameTiles));
     stopGlide();
-    pf_view_fit_rect(view_, x, y, kGameTiles, kGameTiles);
-    pf_view_clamp(view_);
+    cam_.fitRect(x, y, kGameTiles, kGameTiles);
+    cam_.clamp();
     inGame_ = true;
-    inGameZoom_ = pf_view_zoom(view_);
+    inGameZoom_ = cam_.zoom();
     storeCamera();
     app().viewChanged();
     app().status(format(pfe::tr(L"In-game view: the frame is what the game shows at 640 x 480 (%d x %d tiles). Another zoom ends it."), kGameTiles,
@@ -194,7 +189,7 @@ void MapView::inGameView() {
 void MapView::drawExtras(draw::Canvas& c) {
     Editor* e = ed();
     int x0 = 0, y0 = 0, cols = 0, rows = 0;
-    pf_view_region(view_, &x0, &y0, &cols, &rows);
+    cam_.region(x0, y0, cols, rows);
     // A grid of bigger cells (the core draws the one-tile grid with the chunks).
     if (e->show_grid && (e->grid_cell_w > 1 || e->grid_cell_h > 1)) {
         const Rect all = tileRect(0, 0, mapW_, mapH_);
@@ -219,11 +214,11 @@ void MapView::drawExtras(draw::Canvas& c) {
         }
     if (inGame_) {
         // Any zoom but the one it set ends it; a pan keeps it (the frame goes with the view's middle).
-        if (pf_view_zoom(view_) != inGameZoom_) {
+        if (cam_.zoom() != inGameZoom_) {
             inGame_ = false;
         } else {
             const Cam now = camNow();
-            const double px = std::max(1, pf_view_tile_px(view_));
+            const double px = std::max(1, cam_.tilePx());
             const Rect o = tileRect(0, 0, 1, 1);
             const int x = o.left + int((now.cx - kGameTiles / 2.0) * px), y = o.top + int((now.cy - kGameTiles / 2.0) * px);
             const int s = int(kGameTiles * px);

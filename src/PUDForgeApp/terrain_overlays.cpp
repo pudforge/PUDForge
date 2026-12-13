@@ -52,7 +52,7 @@ bool MapView::polygonPress(const draw::MouseEvent& m) {
     else fx = std::round(fx), fy = std::round(fy);
     const size_t corners = poly_.size() / 2;
     // A double click ends it, and so does a click on the first corner.
-    const double px = std::max(1, pf_view_tile_px(view_));
+    const double px = std::max(1, cam_.tilePx());
     const bool onFirst = corners >= 3 && std::hypot(fx - poly_[0], fy - poly_[1]) * px <= kit::px(8);
     if ((m.kind == draw::MouseKind::DoubleClick && corners >= 3) || onFirst) {
         finishPolygon();
@@ -252,8 +252,8 @@ void MapView::drawTerrainExtras(draw::Canvas& c) {
     const int preview = variationPreview();
     if (e->protected_count() == 0 && flag < 0 && preview < 0) return;
     // Only the tiles in sight.
-    const double px = std::max(1, pf_view_tile_px(view_));
-    const int x0 = std::max(0, int(std::floor(pf_view_scroll_x(view_)))), y0 = std::max(0, int(std::floor(pf_view_scroll_y(view_))));
+    const double px = std::max(1, cam_.tilePx());
+    const int x0 = std::max(0, int(std::floor(cam_.x()))), y0 = std::max(0, int(std::floor(cam_.y())));
     const int x1 = std::min(w, x0 + int(width() / px) + 2), y1 = std::min(h, y0 + int(height() / px) + 2);
     const pf_tileset_art* art = app().art();
     std::shared_ptr<draw::Bitmap> pic = preview >= 0 ? tileBitmap(art, preview) : nullptr;

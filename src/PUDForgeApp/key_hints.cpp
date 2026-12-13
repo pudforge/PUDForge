@@ -102,13 +102,16 @@ std::vector<KeyHint> mapKeyHints() {
         add(L"Ctrl+click", pfe::tr(L"Use this unit"), draw::kCtrl);
         add(pfe::tr(L"1 to 8"), pfe::tr(L"Player"));
         add(keyOf("view.quickPick"), pfe::tr(L"Quick picker"));
+        add(pfe::tr(L"Space"), pfe::tr(L"Unit ring"));
         break;
     case Mode::kMovement:
         add(L"Ctrl+click", pfe::tr(L"Use this movement"), draw::kCtrl);
         add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
+        add(pfe::tr(L"Space"), pfe::tr(L"Whole map"));
         break;
     }
-    add(L"Ctrl+wheel", pfe::tr(L"Zoom"), draw::kCtrl);
+    // (the wheel zooms at the mouse with or without Ctrl: VIEW-21, pfe::MapCamera)
+    add(pfe::tr(L"Wheel"), pfe::tr(L"Zoom"));
     const bool stops = e->tool() == Tool::kPlace || e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable || e->tool() == Tool::kShape;
     add(pfe::tr(L"Right-click"), stops ? pfe::tr(L"Stop") : pfe::tr(L"Menu"));
     add(L"Shift+F10", pfe::tr(L"Menu"));  // (the Menu key too)

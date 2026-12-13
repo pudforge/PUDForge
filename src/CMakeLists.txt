@@ -139,6 +139,7 @@ add_executable(pf_tests
   Tests/test_mod_install.cpp
   Tests/test_mod_workspaces.cpp
   Tests/test_scenario.cpp
+  Tests/test_camera.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
@@ -149,6 +150,7 @@ add_executable(pf_tests
   PUDForgeEditor/custom_terrain.cpp
   PUDForgeEditor/edit_watch.cpp
   PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/map_camera.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/workspaces.cpp
@@ -194,7 +196,7 @@ target_include_directories(pf_tests PRIVATE PUDForgeEditor)  # (the mods library
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli w2r_art mods mod_project mod_install mod_workspaces scenario)
+foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli w2r_art mods mod_project mod_install mod_workspaces scenario camera)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -231,6 +233,7 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/custom_terrain.cpp
   PUDForgeEditor/edit_watch.cpp
   PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/map_camera.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/workspaces.cpp
@@ -389,6 +392,14 @@ if (PF_BUILD_APP)
   target_include_directories(PUDForgeApp SYSTEM PRIVATE ${stb_SOURCE_DIR})
   target_link_libraries(PUDForgeApp PRIVATE pudforge_editor pf_kit_sdl)
   set_target_properties(PUDForgeApp PROPERTIES OUTPUT_NAME PUDForge)
+  # The commit and the build's date for the title bar, written again at every build (cmake/build_info.cmake).
+  set(pf_build_info "${CMAKE_CURRENT_BINARY_DIR}/generated/build_info.cpp")
+  add_custom_target(pf_build_info
+    COMMAND ${CMAKE_COMMAND} -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DIN=${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/build_info.cpp.in
+            -DOUT=${pf_build_info} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/build_info.cmake
+    BYPRODUCTS ${pf_build_info})
+  target_sources(PUDForgeApp PRIVATE ${pf_build_info})
+  add_dependencies(PUDForgeApp pf_build_info)
   # A preview build (.github/workflows/preview.yml passes its run number) looks for newer previews too, and names
   # itself <version>-preview.<run> to the update check (updates.cpp).
   set(PF_PREVIEW_RUN "" CACHE STRING "The preview's run number (empty: a stable build)")
@@ -418,7 +429,7 @@ if (PF_BUILD_APP)
     target_link_libraries(PUDForgeApp PRIVATE "-framework CoreFoundation")  # (system_look.cpp: the accent color)
     # The macOS shell (native_shell.h): the system's menu bar, context menus and the title bar's document, in
     # Objective-C++ (mac_shell.mm, without ARC).
-    target_sources(PUDForgeApp PRIVATE PUDForgeApp/mac_shell.mm)
+    target_sources(PUDForgeApp PRIVATE PUDForgeApp/mac_shell.mm PUDForgeApp/mac_input.mm)
     target_link_libraries(PUDForgeApp PRIVATE "-framework Cocoa")
     set_source_files_properties(PUDForgeApp/res/pudforge.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     set_target_properties(PUDForgeApp PROPERTIES MACOSX_BUNDLE_ICON_FILE pudforge.icns)

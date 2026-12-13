@@ -4,7 +4,7 @@
 // overlay is on, the eye in the tool bar has a dot (anyOverlayOn), so a map that looks wrong shows why.
 //
 // Also here: the pathing overlay's commands (the walkable ground in islands, the routes between start locations), the
-// Rush Distance card, View > Go to Start and View > Map Motion (the glides, what the wheel and the middle button do).
+// Rush Distance card, View > Go to Start and the map motion settings of Options > Map (the glides, what the wheel and the middle button do).
 
 #include <algorithm>
 #include <memory>
@@ -398,19 +398,18 @@ void addCommands() {
             });
     }
 
-    // View > Map Motion: the glides, and what the wheel and the middle button do. Settings; defaults as before.
+    // Options > Map (not a menu: settings are set once and left, StarDraft's SHL-92): the glides, and what the wheel and the middle button do. Settings; defaults as before.
     auto tick = [](const char* setting, int fallback) {
         return [setting, fallback] { app().setNumber(setting, app().number(setting, fallback) ? 0 : 1), app().editorChanged(); };
     };
     auto ticked = [](const char* setting, int fallback) { return [setting, fallback] { return app().number(setting, fallback) != 0; }; };
-    defineCommand("view.smoothZoom", "Smooth &Zoom", "View/Map &Motion", {}, tick("View/SmoothZoom", 1), [] { return true; },
+    defineCommand("view.smoothZoom", "Smooth &Zoom", "Options", {}, tick("View/SmoothZoom", 1), [] { return true; },
                   ticked("View/SmoothZoom", 1));
-    defineCommand("view.smoothPan", "Smooth &Pan", "View/Map &Motion", {}, tick("View/SmoothPan", 1), [] { return true; }, ticked("View/SmoothPan", 1));
-    defineCommand("view.wheelZooms", "The &Wheel Zooms (Shift+Wheel Scrolls)", "View/Map &Motion", {}, tick("View/WheelZooms", 0), [] { return true; },
-                  ticked("View/WheelZooms", 0));
-    defineCommand("view.middleScrolls", "The &Middle Button Scrolls Toward the Pointer", "View/Map &Motion", {}, tick("View/MiddleScrolls", 0),
+    defineCommand("view.smoothPan", "Smooth &Pan", "Options", {}, tick("View/SmoothPan", 1), [] { return true; }, ticked("View/SmoothPan", 1));
+    // (view.wheelZooms and View/WheelZooms are retired: the wheel always zooms at the mouse, VIEW-21.)
+    defineCommand("view.middleScrolls", "The &Middle Button Scrolls Toward the Pointer", "Options", {}, tick("View/MiddleScrolls", 0),
                   [] { return true; }, ticked("View/MiddleScrolls", 0));
-    menuGapBefore("view.wheelZooms");
+    menuGapBefore("view.middleScrolls");
     menuGapBefore("View/&Display");
 }
 

@@ -1,7 +1,6 @@
 #pragma once
 // The map: the core composes it in chunks of tiles, the canvas draws the chunks as bitmaps and the editing marks over
-// them. Pan, zoom and the hovered tile go through the core's pf_view, so the zoom ladder and the pixel rounding are
-// the same as every other client's.
+// them. Pan, zoom and the hovered tile go through pfe::MapCamera (PUDForgeEditor/map_camera.h), StarDraft's camera.
 
 #include <cstdint>
 #include <functional>
@@ -11,6 +10,7 @@
 #include <vector>
 
 #include "app.h"
+#include "map_camera.h"
 #include "pathing.h"
 #include "unit_tools.h"
 
@@ -38,12 +38,12 @@ public:
     void centreOn(int tx, int ty, bool glide = true);  // (a drag on the minimap: at once)
     void fitRect(int x, int y, int w, int h);
     int zoomPercent() const;
-    // The camera's motion (StarDraft's VIEW-24 and VIEW-27): with View > Map Motion's Smooth zoom on, a zoom glides to
-    // its rung in about a tenth of a second and more notches move the goal on; with Smooth pan on, a jump to a place
-    // (Fit, a zoom key, Find a Unit, the minimap, Go to Start) glides there in about a fifth, and the arrow keys and the
-    // wheel's notches glide their step. A drag, a trackpad's scroll or another map stops a glide. Snapshots have none.
+    // The camera's motion (StarDraft's VIEW-24 and VIEW-27): with Smooth zoom on, a wheel's notch or a zoom key glides
+    // in about a tenth of a second and more notches move the goal on; with Smooth pan on, a jump to a place (Fit, Find
+    // a Unit, the minimap, Go to Start) glides there in about a fifth. A pan or a wheel zoom stops a glide. Snapshots
+    // have none.
     void stopGlide();
-    bool gliding() const { return glide_.on || zoomGlide_.on; }
+    bool gliding() const { return cam_.gliding(); }
     // The tiles on screen (for the minimap's frame), in fractional tiles.
     struct Viewport {
         double x = 0, y = 0, w = 0, h = 0;
@@ -75,6 +75,10 @@ public:
     bool stroking() const { return drag_ != Drag::None && drag_ != Drag::Pan; }
     // A move by tiles (the minimap's arrows): it glides with Smooth pan on.
     void panTiles(double dx, double dy) { panBy(dx, dy); }
+    // The wheel, a pinch and a smart zoom as the map takes them (map_view.cpp), for a snapshot's report.
+    const pfe::MapCamera& camera() const { return cam_; }
+    // A snapshot's --middle: 1 Drag map, 0 Pan map, in place of the setting (-1: the setting's).
+    static inline int middleDragTest = -1;
     // View > In-Game View (VIEW-30): the part of the map the game shows at once, about the middle; another zoom ends it.
     void inGameView();
     bool inGame() const { return inGame_; }
@@ -110,11 +114,12 @@ private:
     Editor* ed() const;
     pf_map* map() const;
     void syncViewport();
+    void syncMotion();   // the Smooth zoom and Smooth pan settings into the camera
     void storeCamera();
+    void cameraMoved();  // keeps the camera with the document, the hover, the minimap; runs the glide's timer
     bool tileAt(draw::Point p, int& tx, int& ty) const;
     bool cornerAt(draw::Point p, int& cx, int& cy) const;
     draw::Rect tileRect(int tx, int ty, int w, int h) const;
-    draw::Point centring() const;
     void compose(int cx, int cy, Chunk& ch);
     int composeTilePx() const;
     void ensureHdSprites();
@@ -124,50 +129,38 @@ private:
     void strokeAt(int tx, int ty);
     bool paintPointer(int tx, int ty);
     void endDrag();
-    void wheel(const draw::MouseEvent& e);
+    bool wheel(const draw::MouseEvent& e);
+    bool brushStep(int dir);           // Alt+wheel, Alt+pinch: the brush one size (false: no brush here)
+    bool brushPinch(float scale);
     void showContextMenu(draw::Point at);
     void setHover(int tx, int ty);
     void sprayTick();
     void panTick();
-    // The glides (map_view.cpp). A camera: the zoom (a percentage, between rungs while gliding) and the map point in
-    // the view's middle, in tiles.
+    // The glides (map_view.cpp). A place: the zoom and the map point in the view's middle, in tiles.
     struct Cam {
-        double zoom = 100, cx = 0, cy = 0;
+        double zoom = 1, cx = 0, cy = 0;
     };
     Cam camNow() const;
-    void camSet(double zoom, double cx, double cy);
-    // Glides to `to`; `land` makes the end exact (a fit stays a fit). `seconds`: the glide's length.
-    void glideTo(Cam to, std::function<void()> land, double seconds = 0.22);
-    // A jump to where a scratch view lands with `op` (a fit, a centring) applied to it.
-    void glideOp(const std::function<void(pf_view*)>& op);
+    void glideTo(Cam to);             // a jump to a place: glides with Smooth pan on
     void panBy(double dx, double dy);  // tiles: glides with Smooth pan on
-    void zoomAt(int dir, int px, int py);  // a wheel's notch or a key: glides with Smooth zoom on
     void glideTick();
     bool smoothZoom() const;
     bool smoothPan() const;
-    struct Glide {
-        bool on = false;
-        Cam from, to;
-        double t = 0, seconds = 0.22;
-        uint64_t last = 0;
-        std::function<void()> land;
-        int zoomWas = 0;
-        double sxWas = 0, syWas = 0;
-    } glide_;
-    struct ZoomGlide {
-        bool on = false;
-        int goal = 100;
-        int ax = 0, ay = 0;          // the anchor in the view
-        double mx = 0, my = 0;       // the map point under it, in tiles
-        double zoom = 100;           // where the glide is
-        uint64_t last = 0;
-        int zoomWas = 0;
-        double sxWas = 0, syWas = 0;
-    } zoomGlide_;
+    pfe::MapCamera cam_;
     int glideTimer_ = 0;
-    // The middle button's other pan (View > Map Motion): the map scrolls toward the pointer while the button is held.
-    bool autoscroll_ = false;
-    uint64_t autoscrollLast_ = 0;
+    uint64_t glideLast_ = 0;
+    bool fitAfterGlide_ = false;  // a Fit glides: where it lands is a fit again
+    // The middle button held (VIEW-13, Options > Map: Middle button hold). Drag map: the map follows the mouse; Pan map:
+    // the camera moves toward the mouse while the button is held. Another button's drag from before goes on after it.
+    struct MiddlePan {
+        bool on = false, drags = true;
+        draw::Point anchor{};
+        double camX = 0, camY = 0;
+        uint64_t last = 0;
+        bool moved = false;
+    } midPan_;
+    float altSteps_ = 0;      // Alt+wheel: a trackpad's or a smooth wheel's fractions of a notch until a whole step
+    float brushPinch_ = 1;    // Alt+pinch: the pinch since the brush's last size, less than a step
     void drawPathing(draw::Canvas& c);
     std::unique_ptr<Pathing> pathing_;
     bool applyShade(bool altDown);
@@ -185,7 +178,7 @@ private:
         Tool tool = Tool::kPaint;
         Mode mode = Mode::kTerrain;
         double camX = 0, camY = 0;  // the camera before the tool zoomed out, for Esc
-        int zoom = 0;
+        double zoom = 0;
     } resize_;
     bool resizeStillOn();
     Editor::ResizeHandle resizeHandleAt(draw::Point p) const;
@@ -202,7 +195,7 @@ private:
     int stackPress(const draw::MouseEvent& e, int tx, int ty);
     void stackRelease(bool moved);
     bool escapeStroke();                              // Esc ends a stroke first (VIEW-15)
-    bool overviewKey(const draw::KeyEvent& k);       // Ctrl+Space held: the whole map (VIEW-29)
+    bool overviewKey(const draw::KeyEvent& k);       // Ctrl+Space (Space with no pie) held: the whole map (VIEW-29)
     void drawExtras(draw::Canvas& c);                 // the grid's cells, the mine zones, the in-game frame
     void drawOverview(draw::Canvas& c);
     void drawModMark(draw::Canvas& c);                // what a held key does at the pointer (map_mod_mark.inc)
@@ -211,7 +204,7 @@ private:
     bool cyclePending_ = false;
     int cycleX_ = -1, cycleY_ = -1;
     bool inGame_ = false;
-    int inGameZoom_ = 0;
+    double inGameZoom_ = 0;
     int menuX_ = -1, menuY_ = -1;
     struct Overview {
         bool on = false;
@@ -266,7 +259,6 @@ private:
     bool pickSymmetryCentre(draw::Point p);
 
     Document* doc_ = nullptr;
-    pf_view* view_ = nullptr;
     std::map<std::pair<int, int>, Chunk> chunks_;
     int composedTilePx_ = 0;
     int lastRevision_ = -1;
@@ -289,10 +281,7 @@ private:
     std::shared_ptr<draw::Bitmap> shapePicture_;
     uint64_t sprayStart_ = 0;
     int sprayTimer_ = 0, panTimer_ = 0;
-    double panCamX_ = 0, panCamY_ = 0;
     bool rightConsumed_ = false;
-    bool spaceDown_ = false;
-    float pinchCarry_ = 1;
     // Immersive mode's feedback over the map (immersive.cpp), and the timer that paints it while it moves.
     std::unique_ptr<EditEffects> fun_;
     int funTimer_ = 0;

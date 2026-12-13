@@ -242,8 +242,8 @@ Path=D:\Games\Warcraft II</pre>
 <h3 id="the-log">The log</h3>
 <p>The log keeps every message of the session with its time, newest last. A message that is the same as the one before it is counted (×2, ×3) instead of added again; an error is always added. The log opens by itself when an error comes, and its tab shows how many errors there are. Right-click the log to copy all of it or to clear it.</p>
 <h2 id="modes">Modes</h2>
-<p>The editor has two modes: terrain and units. <strong>T</strong> selects terrain mode and <strong>U</strong> selects unit mode. The panels follow the mode.</p>
-<p>A mode always has an active tool. Selecting a terrain arms the paint tool with it; selecting a unit arms the placement tool with it.</p>
+<p>The editor has two modes: terrain and units. <strong>T</strong> selects terrain mode and <strong>U</strong> selects unit mode. The panels follow the mode, and a click on a mode's panel tab (Terrain, Units, Movement) selects that mode. The tab of the mode in use is highlighted.</p>
+<p>A mode always has an active tool. Selecting a terrain arms the paint tool with it; selecting a unit arms the placement tool with it. Each mode's tools are in its panel: the Terrain panel has the Draw row (the brush and the shapes) and the Select row (Select Tiles, Lasso, Magic Wand); the Units panel has Select, Place and Erase at its top. The toolbar has only the commands for the whole program.</p>
 <h2 id="terrain-mode">Terrain mode</h2>
 <p>The terrain panel holds a palette of terrains above five rows of brush settings.</p>
 <table><thead><tr>
@@ -382,7 +382,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 </tbody></table>
 <p>A fragment stores corner terrains rather than tile values, which is what allows it to be rotated without the artwork facing the wrong way. A selection with holes keeps its holes, and the map shows through where the paste will not write.</p>
-<p><strong>Edit ▸ Blend a Paste into Its Surroundings</strong> controls whether the seam is refitted into the terrain it lands on. Disable it to move a fragment unchanged; enable it to graft a fragment into a coastline.</p>
+<p><strong>Tools ▸ Options ▸ Map ▸ Adjust edges when pasting</strong> controls whether the seam is refitted into the terrain it lands on. Disable it to move a fragment unchanged; enable it to graft a fragment into a coastline.</p>
 <h2 id="workspaces">Workspaces</h2>
 <p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+5</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace Rail</strong> hides the rail.</p>
 <table><thead><tr>
@@ -462,28 +462,36 @@ Path=D:\Games\Warcraft II</pre>
 <th>Result</th>
 </tr></thead><tbody>
 <tr>
-<td>Wheel</td>
-<td>Zoom about the pointer</td>
+<td>Wheel, Ctrl+wheel</td>
+<td>Zoom about the pointer, 1.2 times a notch (1/16 to 16 times)</td>
 </tr>
 <tr>
-<td>Shift+wheel</td>
-<td>Scroll horizontally</td>
+<td>Trackpad (macOS)</td>
+<td>Two fingers move the map; a pinch zooms; a double tap zooms in two times and back</td>
 </tr>
 <tr>
 <td>Middle button</td>
-<td>Hold and push to scroll continuously in that direction</td>
+<td>Hold and drag the map (Options: or hold and push to scroll toward the pointer)</td>
 </tr>
 <tr>
 <td>0</td>
-<td>Fit the map to the window</td>
+<td>Fit the map to the window (at most 4 times)</td>
 </tr>
 <tr>
 <td>+ and -</td>
-<td>Step the zoom ladder</td>
+<td>Zoom in 1.25 times or out 0.8 times about the middle</td>
+</tr>
+<tr>
+<td>Ctrl+0</td>
+<td>Actual size (100%)</td>
 </tr>
 <tr>
 <td>Arrow keys</td>
-<td>Scroll one tile</td>
+<td>Scroll 64 pixels</td>
+</tr>
+<tr>
+<td>Ctrl+Space (held)</td>
+<td>The whole map; release to go to the outline</td>
 </tr>
 <tr>
 <td>G</td>
@@ -581,7 +589,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 </tbody></table>
 <p><strong>Edit ▸ Undo</strong> and <strong>Redo</strong> work on the project in every workspace except Map, Data and Properties: first on changes in the page that are not applied, then on the project's history. In Map, Data and Properties they work on the map.</p>
-<p>The commands that edit or show the map (the Map, Units and Select menus, the map's View items and the modes on the tool bar) are available only in Map, Data and Properties. In the other workspaces they are unavailable, and their tooltip says to show the map first. <strong>File ▸ Save</strong> saves the map from any workspace.</p>
+<p>The commands that edit or show the map (the Map, Units and Select menus, the map's View items and the tools in the mode panels) are available only in Map, Data and Properties. In the other workspaces they are unavailable, and their tooltip says to show the map first. <strong>File ▸ Save</strong> saves the map from any workspace.</p>
 <p><strong>Map.</strong> <strong>Edit Map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. The strip over the map selects another mission or map of the project. A mission that the project has no copy of opens from the game; <strong>File ▸ Save</strong> puts a copy in the project, so the game's copy does not change.</p>
 <p>If an undo in another workspace changes the map that is open (for example, an undo of its save), the map opens again as the project now has it. If the map has changes that are not saved, you are asked first, because they are lost.</p>
 <p><strong>View ▸ Mod Graphics</strong> draws the map with the project's own unit art: the files under <code>Art/hd/unit</code> that the project replaces, over the game's. It is on by default when the project replaces one of these files. The mod's art is Remastered art, so the map shows it with <strong>View ▸ Remastered Artwork</strong> on, zoomed in past 100%. The first time, the art is read in the background, which can take some seconds; <strong>Stop</strong> turns Mod Graphics off. Terrain, icons and placement stay the game's. The choice is kept for each project in your settings, not in the project.</p>
@@ -808,8 +816,8 @@ Path=D:\Games\Warcraft II</pre>
 <th>Function</th>
 </tr></thead><tbody>
 <tr>
-<td>Space</td>
-<td>Terrain ring: hold and release, or tap then click</td>
+<td>Space (held)</td>
+<td>Terrain mode: the terrain ring. Units mode: the units by group. Release to pick</td>
 </tr>
 <tr>
 <td>Q</td>
@@ -865,7 +873,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Arrow keys</td>
-<td>Scroll a tile at a time</td>
+<td>Scroll 64 pixels</td>
 </tr>
 <tr>
 <td>Wheel</td>
@@ -873,7 +881,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Middle button</td>
-<td>Hold and push to scroll</td>
+<td>Hold and drag the map</td>
 </tr>
 <tr>
 <td>Ctrl+L</td>
@@ -902,7 +910,7 @@ Path=D:\Games\Warcraft II</pre>
 <td>Context menu</td>
 </tr>
 </tbody></table>
-<p>The terrain ring is the one gesture with no menu equivalent. Pressing Space displays ten brushes around the pointer, selected by direction. Held, it is spring loaded: move the pointer and release. Tapped, it stays open until clicked.</p>
+<p>The pie palette is held: hold Space on the map, move the pointer, and release. In Terrain mode it shows the brushes around the pointer, selected by direction. In Units mode it shows the palette's groups; the group under the pointer shows its units outside the ring. Release in the middle to change nothing. In Movement mode Space shows the whole map, as Ctrl+Space does in every mode. View &gt; Terrain Ring opens the terrain ring until it is clicked.</p>
 <h2 id="command-line">Command line</h2>
 <p><code>PUDForge.exe</code> renders a map to a PNG and exits, for screenshots and scripting:</p>
 <pre>PUDForge.exe --render map.pud --out shot.png

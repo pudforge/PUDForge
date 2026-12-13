@@ -33,7 +33,7 @@ uint64_t nowMs() { return SDL_GetTicks(); }
 
 }  // namespace
 
-MapView::MapView() : view_(pf_view_create()), fun_(std::make_unique<EditEffects>()) {
+MapView::MapView() : fun_(std::make_unique<EditEffects>()) {
     showSymmetryAxes = app().number("View/SymmetryAxes", 1) != 0;
 }
 
@@ -45,7 +45,6 @@ MapView::~MapView() {
         if (funTimer_) h->cancelTimer(funTimer_);
         if (glideTimer_) h->cancelTimer(glideTimer_);
     }
-    pf_view_free(view_);
 }
 
 Editor* MapView::ed() const { return doc_ ? doc_->ed.get() : nullptr; }
@@ -57,8 +56,8 @@ void MapView::setDocument(Document* d) {
     doc_ = d;
     chunks_.clear();
     drag_ = Drag::None;
-    glide_.on = zoomGlide_.on = false;
-    autoscroll_ = false;
+    stopGlide();
+    midPan_ = {};
     highlightRoute = -1;
     // The cards show the map in front.
     app().later([] {
@@ -70,16 +69,16 @@ void MapView::setDocument(Document* d) {
     lastRevision_ = -1;
     if (!d) return invalidate();
     mapW_ = pf_map_width(d->map), mapH_ = pf_map_height(d->map);
-    pf_view_set_map(view_, mapW_, mapH_);
+    cam_.setMap(mapW_, mapH_);
+    cam_.clearExtraBox();
     syncViewport();
     if (!d->placed) {
-        // A map opens whole: the first thing anyone wants to know is what is on it.
-        if (width() > 0 && pf_view_fit(view_, 1)) d->placed = true;
+        // A map opens whole (VIEW-25); a view with no size yet fits when it gets one (resized).
+        if (width() > 0 && cam_.fit()) d->placed = true;
         storeCamera();
     } else {
-        pf_view_set_zoom(view_, d->zoom);
-        pf_view_set_scroll(view_, d->camX, d->camY);
-        pf_view_clamp(view_);
+        cam_.setZoom(d->zoom);
+        cam_.setScroll(d->camX, d->camY);
     }
     lastRevision_ = d->ed->revision();
     invalidate();
@@ -87,23 +86,28 @@ void MapView::setDocument(Document* d) {
 
 void MapView::syncViewport() {
     const float s = host() ? host()->scale() : 1.0f;
-    pf_view_set_viewport(view_, std::max(1, width()), std::max(1, height()), double(s));
+    cam_.setViewport(std::max(1, width()), std::max(1, height()), double(s));
+    syncMotion();
+}
+
+void MapView::syncMotion() {
+    cam_.smoothZoom = smoothZoom() && host();
+    cam_.smoothPan = smoothPan() && host();
 }
 
 void MapView::storeCamera() {
     if (!doc_) return;
-    doc_->camX = pf_view_scroll_x(view_);
-    doc_->camY = pf_view_scroll_y(view_);
-    doc_->zoom = pf_view_zoom(view_);
+    doc_->camX = cam_.x();
+    doc_->camY = cam_.y();
+    doc_->zoom = cam_.zoom();
 }
 
 void MapView::resized() {
     if (!doc_) return;
-    const bool wasFitted = pf_view_fitted(view_) != 0;
+    const bool wasFitted = cam_.fitted();
     syncViewport();
     // A fit is a statement about the window: redone when the window changes, or the map floats in a corner.
-    if (!doc_->placed || wasFitted) doc_->placed = pf_view_fit(view_, 1) != 0;
-    pf_view_clamp(view_);
+    if (!doc_->placed || wasFitted) doc_->placed = cam_.fit();
     storeCamera();
     floatingCardsPlace();
 }
@@ -116,8 +120,7 @@ void MapView::mapChanged() {
     // A resize, or the undo of one: the grid the camera and the chunks were made for is gone.
     if (pf_map_width(map()) != mapW_ || pf_map_height(map()) != mapH_) {
         mapW_ = pf_map_width(map()), mapH_ = pf_map_height(map());
-        pf_view_set_map(view_, mapW_, mapH_);
-        pf_view_clamp(view_);
+        cam_.setMap(mapW_, mapH_);
         storeCamera();
         chunks_.clear();
     }
@@ -144,40 +147,46 @@ void MapView::dirtyTiles(int x, int y, int w, int h) {
             if (auto it = chunks_.find({c, r}); it != chunks_.end()) it->second.dirty = true;
 }
 
-// ------------------------------------------------------------------ camera
+// ------------------------------------------------------------------ camera (pfe::MapCamera: StarDraft's VIEW-20 to 29)
 
 void MapView::fit() {
     if (!doc_) return;
     syncViewport();
-    glideOp([](pf_view* v) { pf_view_fit(v, 0); });
+    const double z = cam_.fitZoom();
+    if (z <= 0) return;
+    glideTo({z, mapW_ / 2.0, mapH_ / 2.0});
+    fitAfterGlide_ = cam_.gliding();
+    if (!fitAfterGlide_) cam_.fit(), cameraMoved();
 }
 
 void MapView::zoomStep(int dir) {
     if (!doc_) return;
-    zoomAt(dir, width() / 2, height() / 2);
+    syncMotion();
+    inGame_ = false;
+    cam_.zoomGlide(dir > 0 ? pfe::MapCamera::kKeyIn : pfe::MapCamera::kKeyOut, width() / 2.0, height() / 2.0);
+    cameraMoved();
 }
 
 void MapView::zoomTo(int percent) {
     if (!doc_) return;
-    const int w = width(), h = height();
-    glideOp([percent, w, h](pf_view* v) { pf_view_zoom_about(v, percent, w / 2, h / 2); });
+    glideTo({percent / 100.0, cam_.centreX(), cam_.centreY()});
 }
 
 void MapView::centreOn(int tx, int ty, bool glide) {
     if (!doc_) return;
     if (!glide) {
         stopGlide();
-        pf_view_centre_on(view_, tx, ty);
-        storeCamera();
-        invalidate();
+        cam_.centreOn(tx + 0.5, ty + 0.5);
+        cameraMoved();
         return;
     }
-    glideOp([tx, ty](pf_view* v) { pf_view_centre_on(v, tx, ty); });
+    glideTo({cam_.zoom(), tx + 0.5, ty + 0.5});
 }
 
 void MapView::fitRect(int x, int y, int w, int h) {
     if (!doc_) return;
-    glideOp([x, y, w, h](pf_view* v) { pf_view_fit_rect(v, x, y, w, h); });
+    Cam to;
+    if (cam_.fitRectView(x, y, w, h, to.zoom, to.cx, to.cy)) glideTo(to);
 }
 
 // ------------------------------------------------------------------ the glides
@@ -185,217 +194,77 @@ void MapView::fitRect(int x, int y, int w, int h) {
 bool MapView::smoothZoom() const { return !app().settingsOff && app().number("View/SmoothZoom", 1) != 0; }
 bool MapView::smoothPan() const { return !app().settingsOff && app().number("View/SmoothPan", 1) != 0; }
 
-namespace {
-// The camera of a view: its zoom and the map point in its middle.
-void camOf(const pf_view* v, int w, int h, double& zoom, double& cx, double& cy) {
-    const double px = std::max(1, pf_view_tile_px(v));
-    zoom = pf_view_zoom(v);
-    cx = pf_view_scroll_x(v) + w / 2.0 / px;
-    cy = pf_view_scroll_y(v) + h / 2.0 / px;
-}
-}  // namespace
-
-MapView::Cam MapView::camNow() const {
-    Cam c;
-    camOf(view_, width(), height(), c.zoom, c.cx, c.cy);
-    return c;
-}
-
-void MapView::camSet(double zoom, double cx, double cy) {
-    pf_view_set_glide_zoom(view_, int(std::lround(zoom)));
-    const double px = std::max(1, pf_view_tile_px(view_));
-    pf_view_set_scroll(view_, cx - width() / 2.0 / px, cy - height() / 2.0 / px);
-    pf_view_clamp(view_);
-}
+MapView::Cam MapView::camNow() const { return {cam_.zoom(), cam_.centreX(), cam_.centreY()}; }
 
 void MapView::stopGlide() {
-    glide_.on = zoomGlide_.on = false;
-    glide_.land = nullptr;
+    cam_.stopGlides();
+    fitAfterGlide_ = false;
 }
 
-void MapView::glideOp(const std::function<void(pf_view*)>& op) {
+void MapView::glideTo(Cam to) {
     if (!doc_) return;
-    zoomGlide_.on = false;
-    // Where the op lands, found on a scratch view of the same map and window, from where the view is now (or is going).
-    pf_view* s = pf_view_create();
-    if (!s) return;
-    const float scale = host() ? host()->scale() : 1.0f;
-    pf_view_set_map(s, mapW_, mapH_);
-    pf_view_set_viewport(s, std::max(1, width()), std::max(1, height()), double(scale));
-    pf_view_set_glide_zoom(s, pf_view_zoom(view_));
-    pf_view_set_scroll(s, pf_view_scroll_x(view_), pf_view_scroll_y(view_));
-    op(s);
-    Cam to;
-    camOf(s, width(), height(), to.zoom, to.cx, to.cy);
-    pf_view_free(s);
-    glideTo(to, [this, op] { op(view_); });
-}
-
-void MapView::glideTo(Cam to, std::function<void()> land, double seconds) {
-    if (!doc_) return;
-    zoomGlide_.on = false;
-    if (!smoothPan() || !host()) {
-        glide_.on = false;
-        if (land) land();
-        else camSet(to.zoom, to.cx, to.cy);
-        storeCamera();
-        app().viewChanged();
-        invalidate();
-        return;
-    }
-    glide_.on = true;
-    glide_.from = camNow();
-    glide_.to = to;
-    glide_.t = 0;
-    glide_.seconds = seconds;
-    glide_.last = SDL_GetTicks();
-    glide_.land = std::move(land);
-    glide_.zoomWas = pf_view_zoom(view_), glide_.sxWas = pf_view_scroll_x(view_), glide_.syWas = pf_view_scroll_y(view_);
-    if (!glideTimer_) glideTimer_ = host()->timer(15, [this] { glideTick(); });
+    syncMotion();
+    fitAfterGlide_ = false;
+    if (std::fabs(to.zoom - cam_.zoom()) > 1e-9) inGame_ = false;  // (a zoom ends the in-game view; a jump does not)
+    cam_.glideTo(to.zoom, to.cx, to.cy);
+    cameraMoved();
 }
 
 void MapView::panBy(double dx, double dy) {
     if (!doc_) return;
-    zoomGlide_.on = false;
-    if (!smoothPan() || !host()) {
-        glide_.on = false;
-        pf_view_set_scroll(view_, pf_view_scroll_x(view_) + dx, pf_view_scroll_y(view_) + dy);
-        pf_view_clamp(view_);
-        storeCamera();
-        app().viewChanged();
-        invalidate();
-        return;
-    }
-    // A step while the last still glides goes on from its goal, so three presses go three steps.
-    Cam to = glide_.on ? glide_.to : camNow();
-    to.cx += dx, to.cy += dy;
-    // The goal kept inside the map, or the glide would spend its time going nowhere at the edge.
-    const double px = std::max(1.0, double(PF_TILE_PX) * to.zoom / 100.0 * (host() ? host()->scale() : 1.0));
-    const double hw = width() / 2.0 / px, hh = height() / 2.0 / px;
-    to.cx = mapW_ <= 2 * hw ? to.cx : std::clamp(to.cx, hw, mapW_ - hw);
-    to.cy = mapH_ <= 2 * hh ? to.cy : std::clamp(to.cy, hh, mapH_ - hh);
-    glideTo(to, nullptr, 0.14);
+    // A step while the last still glides goes on from where that one was going, so three presses go three steps.
+    syncMotion();
+    glideTo({cam_.zoom(), cam_.centreX() + dx, cam_.centreY() + dy});
 }
 
-void MapView::zoomAt(int dir, int px, int py) {
-    if (!doc_) return;
-    if (!smoothZoom() || !host()) {
-        stopGlide();
-        pf_view_zoom_step(view_, dir, px, py);
-        storeCamera();
-        app().viewChanged();
-        invalidate();
-        return;
-    }
-    glide_.on = false;  // (the wheel during a jump: the zoom goes on from where the view is)
-    const double tpx = std::max(1, pf_view_tile_px(view_));
-    if (!zoomGlide_.on) zoomGlide_.zoom = pf_view_zoom(view_), zoomGlide_.goal = pf_view_zoom(view_);
-    zoomGlide_.goal = pf_zoom_step(zoomGlide_.goal, dir);
-    zoomGlide_.ax = px, zoomGlide_.ay = py;
-    zoomGlide_.mx = pf_view_scroll_x(view_) + px / tpx;
-    zoomGlide_.my = pf_view_scroll_y(view_) + py / tpx;
-    if (!zoomGlide_.on) zoomGlide_.last = SDL_GetTicks();
-    zoomGlide_.on = true;
-    zoomGlide_.zoomWas = pf_view_zoom(view_), zoomGlide_.sxWas = pf_view_scroll_x(view_), zoomGlide_.syWas = pf_view_scroll_y(view_);
-    if (!glideTimer_) glideTimer_ = host()->timer(15, [this] { glideTick(); });
-}
-
-void MapView::glideTick() {
-    glideTimer_ = 0;
-    if (!doc_) return stopGlide();
-    const uint64_t now = SDL_GetTicks();
-    auto moved = [this](int zoom, double sx, double sy) {
-        return pf_view_zoom(view_) != zoom || pf_view_scroll_x(view_) != sx || pf_view_scroll_y(view_) != sy;
-    };
-    if (zoomGlide_.on) {
-        ZoomGlide& g = zoomGlide_;
-        if (moved(g.zoomWas, g.sxWas, g.syWas)) g.on = false;  // (something else moved the view: it stays there)
-        else {
-            const double dt = std::clamp((now - g.last) / 1000.0, 0.0, 0.1);
-            g.last = now;
-            const double gap = std::log(g.goal / g.zoom);
-            g.zoom *= std::exp(gap * (1 - std::exp(-dt / 0.035)));
-            const bool there = std::fabs(std::log(g.goal / g.zoom)) < 0.015;
-            if (there) pf_view_set_zoom(view_, g.goal);
-            else pf_view_set_glide_zoom(view_, int(std::lround(g.zoom)));
-            const double px = std::max(1, pf_view_tile_px(view_));
-            pf_view_set_scroll(view_, g.mx - g.ax / px, g.my - g.ay / px);
-            pf_view_clamp(view_);
-            g.on = !there;
-            g.zoomWas = pf_view_zoom(view_), g.sxWas = pf_view_scroll_x(view_), g.syWas = pf_view_scroll_y(view_);
-        }
-    }
-    if (glide_.on) {
-        Glide& g = glide_;
-        if (moved(g.zoomWas, g.sxWas, g.syWas)) g.on = false;
-        else {
-            const double dt = std::clamp((now - g.last) / 1000.0, 0.0, 0.1);
-            g.last = now;
-            g.t = std::min(1.0, g.t + dt / g.seconds);
-            if (g.t >= 1) {
-                g.on = false;
-                if (g.land) g.land();
-                else camSet(g.to.zoom, g.to.cx, g.to.cy);
-                g.land = nullptr;
-            } else {
-                const double e = 1 - std::pow(1 - g.t, 3.0);
-                const double z = g.from.zoom * std::pow(g.to.zoom / g.from.zoom, e);
-                // With two zooms, the middle moves as far as the zoom has gone (a zoom about one point); else on a line.
-                double part = e;
-                if (std::fabs(std::log(g.to.zoom / g.from.zoom)) > 0.01) part = (1 / g.from.zoom - 1 / z) / (1 / g.from.zoom - 1 / g.to.zoom);
-                camSet(z, g.from.cx + (g.to.cx - g.from.cx) * part, g.from.cy + (g.to.cy - g.from.cy) * part);
-            }
-            g.zoomWas = pf_view_zoom(view_), g.sxWas = pf_view_scroll_x(view_), g.syWas = pf_view_scroll_y(view_);
-        }
-    }
+void MapView::cameraMoved() {
     storeCamera();
-    if (hoverX_ >= 0) {
+    // The view moved under a pointer that did not: the hovered tile is another one.
+    if (hoverX_ >= 0 || (pointer_.x >= 0 && pointer_.x < width() && pointer_.y >= 0 && pointer_.y < height())) {
         int tx = 0, ty = 0;
         const bool on = tileAt(pointer_, tx, ty);
         setHover(on ? tx : -1, on ? ty : -1);
     }
     app().viewChanged();
     invalidate();
-    if ((glide_.on || zoomGlide_.on) && host()) glideTimer_ = host()->timer(15, [this] { glideTick(); });
+    if (cam_.gliding() && host() && !glideTimer_) {
+        glideLast_ = SDL_GetTicks();
+        glideTimer_ = host()->timer(15, [this] { glideTick(); });
+    }
 }
 
-int MapView::zoomPercent() const { return doc_ ? pf_view_zoom(view_) : 100; }
+void MapView::glideTick() {
+    glideTimer_ = 0;
+    if (!doc_) return stopGlide();
+    const uint64_t now = SDL_GetTicks();
+    const double dt = (now - glideLast_) / 1000.0;
+    glideLast_ = now;
+    const bool moved = cam_.step(dt);
+    // A fit that glided there is a fit again (a resize of the window fits again); one that was stopped is not.
+    if (fitAfterGlide_ && !cam_.gliding()) {
+        fitAfterGlide_ = false;
+        if (moved && std::fabs(cam_.zoom() - cam_.fitZoom()) < 1e-9) cam_.fit();
+    }
+    if (moved) cameraMoved();
+    else if (cam_.gliding() && host()) glideTimer_ = host()->timer(15, [this] { glideTick(); });
+}
+
+int MapView::zoomPercent() const { return doc_ ? cam_.zoomPercent() : 100; }
 
 MapView::Viewport MapView::viewport() const {
     if (!doc_) return {};
-    const double px = std::max(1, pf_view_tile_px(view_));
-    return {pf_view_scroll_x(view_), pf_view_scroll_y(view_), width() / px, height() / px};
+    const double px = std::max(1, cam_.tilePx());
+    return {cam_.x(), cam_.y(), width() / px, height() / px};
 }
 
-bool MapView::tileAt(draw::Point p, int& tx, int& ty) const {
-    const draw::Point o = centring();
-    return doc_ && pf_view_tile_at(view_, p.x - o.x, p.y - o.y, &tx, &ty) != 0;
-}
+bool MapView::tileAt(draw::Point p, int& tx, int& ty) const { return doc_ && cam_.tileAt(p.x, p.y, tx, ty); }
 
-bool MapView::cornerAt(draw::Point p, int& cx, int& cy) const {
-    if (!doc_) return false;
-    const double px = std::max(1, pf_view_tile_px(view_));
-    // Rounded from the pointer's pixels: which of a tile's four corners was meant is the whole question.
-    const draw::Point o = centring();
-    cx = int(std::lround(pf_view_scroll_x(view_) + (p.x - o.x) / px));
-    cy = int(std::lround(pf_view_scroll_y(view_) + (p.y - o.y) / px));
-    return cx >= 0 && cy >= 0 && cx <= pf_map_width(map()) && cy <= pf_map_height(map());
-}
-
-draw::Point MapView::centring() const {
-    // The core keeps a map smaller than the window at its top left corner; here it sits in the middle, where the eye
-    // looks for it.
-    if (!doc_) return {};
-    const int px = pf_view_tile_px(view_);
-    return {std::max(0, (width() - pf_map_width(map()) * px) / 2), std::max(0, (height() - pf_map_height(map()) * px) / 2)};
-}
+bool MapView::cornerAt(draw::Point p, int& cx, int& cy) const { return doc_ && cam_.cornerAt(p.x, p.y, cx, cy); }
 
 Rect MapView::tileRect(int tx, int ty, int w, int h) const {
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     int ox = 0, oy = 0;
-    pf_view_origin(view_, 0, 0, &ox, &oy);
-    const draw::Point c = centring();
-    ox += c.x, oy += c.y;
+    cam_.origin(ox, oy);
     return {ox + tx * px, oy + ty * px, ox + (tx + w) * px, oy + (ty + h) * px};
 }
 
@@ -448,7 +317,7 @@ void MapView::compose(int cx, int cy, Chunk& ch) {
 // pixel art holds its own against art reduced 6.75 times (docs/hd_art.md, the spike), and a chunk at 64 px a tile is
 // four times the memory of one at 32 for nothing anyone sees.
 int MapView::composeTilePx() const {
-    if (!app().data.hdReady() || pf_view_tile_px(view_) <= PF_TILE_PX) return PF_TILE_PX;
+    if (!app().data.hdReady() || cam_.tilePx() <= PF_TILE_PX) return PF_TILE_PX;
     const int hd = pf_tileset_art_hd_size(app().art());
     return hd > 0 ? hd : PF_TILE_PX;
 }
@@ -479,9 +348,9 @@ void MapView::paint(draw::Canvas& c) {
     fun_->look(doc_);
     const draw::Point shake = fun_->shake();
     c.pushView({shake.x, shake.y, width() + shake.x, height() + shake.y});
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     int x0 = 0, y0 = 0, cols = 0, rows = 0;
-    pf_view_region(view_, &x0, &y0, &cols, &rows);
+    cam_.region(x0, y0, cols, rows);
     const int c0 = x0 / kChunkTiles, r0 = y0 / kChunkTiles;
     const int c1 = (x0 + cols - 1) / kChunkTiles, r1 = (y0 + rows - 1) / kChunkTiles;
     // A zoom across 100 % with the Remastered artwork in changes the size every chunk is composed at.
@@ -530,7 +399,7 @@ void MapView::drawSelectionShape(draw::Canvas& c) {
     if (e->TerrainSelectionIsRect()) return c.frame(tileRect(box.x, box.y, box.w, box.h), kWhite, 2, draw::LineStyle::Dash);
     // Round its real shape: shift and alt build regions that are not rectangles, and a box round an L lies about what
     // Fill will paint. The outline is the edges between a selected tile and an unselected one.
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     for (int y = box.y; y < box.y + box.h; ++y)
         for (int x = box.x; x < box.x + box.w; ++x) {
             if (!e->TerrainSelected(x, y)) continue;
@@ -553,7 +422,7 @@ void MapView::drawBrush(draw::Canvas& c) {
         int cx = 0, cy = 0;
         if (!cornerAt(pointer_, cx, cy)) return;
         const Rect at = tileRect(cx, cy, 1, 1);
-        const int arm = std::max(3, pf_view_tile_px(view_) / 4);
+        const int arm = std::max(3, cam_.tilePx() / 4);
         return c.frame({at.left - arm, at.top - arm, at.left + arm, at.top + arm}, kWhite, 2);
     }
     if (!walkable && !e->BrushLinked() && shape != Editor::kShapeFill) return drawFootprint(c, e->BrushFootprint(hoverX_, hoverY_));
@@ -610,7 +479,7 @@ void MapView::drawPathing(draw::Canvas& c) {
         std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return size[size_t(a)] > size[size_t(b)]; });
         for (size_t i = 0; i < order.size(); ++i) rank[size_t(order[i])] = int(i);
         int x0 = 0, y0 = 0, cols = 0, rows = 0;
-        pf_view_region(view_, &x0, &y0, &cols, &rows);
+        cam_.region(x0, y0, cols, rows);
         // A row at a time, a run of one island as one box.
         for (int y = y0; y < y0 + rows && y < g.height; ++y)
             for (int x = x0; x < x0 + cols && x < g.width;) {
@@ -624,7 +493,7 @@ void MapView::drawPathing(draw::Canvas& c) {
             }
     }
     if (!showRoutes) return;
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     for (size_t i = 0; i < p.routes.size(); ++i) {
         const pfe::Route& r = p.routes[i];
         if (!r.reachable || r.path.size() < 2) continue;
@@ -687,13 +556,13 @@ void MapView::drawOverlays(draw::Canvas& c) {
         if (composedTilePx_ != PF_TILE_PX) spr = unitSpriteHd(type, paletteOwner(type, owner), pf_map_tileset(map()), &from);
         if (!spr || spr->width() <= 0) spr = unitSprite(type, paletteOwner(type, owner)), from = PF_TILE_PX;
         if (!spr || spr->width() <= 0 || from <= 0) return;
-        const int px = pf_view_tile_px(view_);
+        const int px = cam_.tilePx();
         const int w = spr->width() * px / from, h = spr->height() * px / from;
         const int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
         c.bitmap(*spr, {0, 0, spr->width(), spr->height()}, {cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h},
                  from != PF_TILE_PX || px < PF_TILE_PX, 150);
     };
-    if (hoverX_ >= 0 && drag_ != Drag::Pan) {
+    if (hoverX_ >= 0 && !midPan_.on) {
         if (e->pasting()) {
             const pfwin::TileRect frag = e->ClipboardBounds();
             const pf_clipboard* clip = e->clipboard();
@@ -762,20 +631,19 @@ bool MapView::mouse(const draw::MouseEvent& e) {
     if (resizeStillOn() && resizeMouse(e)) return true;
     switch (e.kind) {
     case MouseKind::Wheel:
-        wheel(e);
+        return wheel(e);
+    case MouseKind::Pinch:  // the zoom around the point between the fingers; Alt: the brush's size (VIEW-23)
+        if (!(e.pinch > 0) || e.pinch == 1) return true;
+        if ((e.mods & draw::kAlt) && brushPinch(e.pinch)) return true;
+        inGame_ = false;
+        cam_.zoomAt(e.pinch, e.pt.x, e.pt.y);
+        cameraMoved();
         return true;
-    case MouseKind::Pinch: {
-        pinchCarry_ *= e.pinch;
-        if (pinchCarry_ > 1.12f || pinchCarry_ < 0.89f) {
-            stopGlide();
-            pf_view_zoom_step(view_, pinchCarry_ > 1 ? 1 : -1, e.pt.x, e.pt.y);
-            pinchCarry_ = 1;
-            storeCamera();
-            app().viewChanged();
-            invalidate();
-        }
+    case MouseKind::SmartZoom:  // macOS's double tap with two fingers: two times in, the next one back
+        inGame_ = false;
+        cam_.smartZoom(e.pt.x, e.pt.y);
+        cameraMoved();
         return true;
-    }
     case MouseKind::Leave:
         if (drag_ == Drag::None) setHover(-1, -1);
         return true;
@@ -790,26 +658,21 @@ bool MapView::mouse(const draw::MouseEvent& e) {
                 return true;
             }
         }
-        if (spaceDown_) terrainRingSpaceUsed();  // radial.cpp: that Space was the hand, not a tap
-        // The middle button pans, and so does the left with Space held (the drawing programs' hand).
-        if (e.button == 2 || (e.button == 0 && spaceDown_)) {
+        // Only the middle button moves the map (StarDraft's tradeoff: the right button is for the menu).
+        if (e.button == 2) {
+            if (midPan_.on) return true;  // (a press goes on)
             stopGlide();
-            // View > Map Motion > Middle Button Scrolls: the map moves toward the pointer while the button is held,
-            // faster the further it goes from where it was pressed (the Win32 client's pan).
-            if (e.button == 2 && app().number("View/MiddleScrolls", 0)) {
-                autoscroll_ = true;
-                pressAt_ = e.pt;
-                autoscrollLast_ = SDL_GetTicks();
-                host()->capture(*this, true);
-                if (!panTimer_) panTimer_ = host()->timer(15, [this] { panTick(); });
-                return true;
-            }
-            drag_ = Drag::Pan;
-            pressAt_ = e.pt;
-            panCamX_ = pf_view_scroll_x(view_), panCamY_ = pf_view_scroll_y(view_);
+            midPan_ = {};
+            midPan_.on = true;
+            midPan_.drags = middleDragTest >= 0 ? middleDragTest == 1 : app().number("View/MiddleScrolls", 0) == 0;  // Drag map (the default), else Pan map
+            midPan_.anchor = e.pt;
+            midPan_.camX = cam_.x(), midPan_.camY = cam_.y();
+            midPan_.last = SDL_GetTicks();
             host()->capture(*this, true);
+            if (!midPan_.drags && !panTimer_) panTimer_ = host()->timer(15, [this] { panTick(); });
             return true;
         }
+        if (midPan_.on) return true;  // another button while the middle one moves the map: nothing
         int tx = 0, ty = 0;
         if (!tileAt(e.pt, tx, ty)) return true;
         host()->capture(*this, true);
@@ -818,14 +681,13 @@ bool MapView::mouse(const draw::MouseEvent& e) {
     }
     case MouseKind::Move: {
         pointer_ = e.pt;
-        if (drag_ == Drag::Pan) {
-            // Grab and drag: the tile under the pointer stays under it.
-            const double px = std::max(1, pf_view_tile_px(view_));
-            pf_view_set_scroll(view_, panCamX_ - (e.pt.x - pressAt_.x) / px, panCamY_ - (e.pt.y - pressAt_.y) / px);
-            pf_view_clamp(view_);
-            storeCamera();
-            app().viewChanged();
-            invalidate();
+        if (midPan_.on) {
+            // Drag map: the map point under the mouse stays under it. Pan map moves in panTick.
+            if (midPan_.drags) {
+                const double px = std::max(1, cam_.tilePx());
+                cam_.setScroll(midPan_.camX - (e.pt.x - midPan_.anchor.x) / px, midPan_.camY - (e.pt.y - midPan_.anchor.y) / px);
+                cameraMoved();
+            }
             return true;
         }
         int tx = 0, ty = 0;
@@ -868,7 +730,7 @@ bool MapView::mouse(const draw::MouseEvent& e) {
             // A point each few pixels: enough for the shape, few enough to test every tile against.
             double fx = 0, fy = 0;
             mapPoint(e.pt, fx, fy);
-            const double px = std::max(1, pf_view_tile_px(view_));
+            const double px = std::max(1, cam_.tilePx());
             if (lasso_.size() < 2 || std::hypot(fx - lasso_[lasso_.size() - 2], fy - lasso_.back()) * px >= 3) {
                 lasso_.push_back(fx), lasso_.push_back(fy);
                 invalidate();
@@ -909,10 +771,16 @@ bool MapView::mouse(const draw::MouseEvent& e) {
         return true;
     }
     case MouseKind::Up:
-        if (autoscroll_ && e.button == 2) {
-            autoscroll_ = false;
+        if (midPan_.on) {
+            if (e.button != 2) {
+                // The left button let go during the pan: its drag ends there, the pan goes on.
+                if (e.button == 0 && drag_ != Drag::None) endDrag();
+                return true;
+            }
+            midPan_.on = false;
             if (panTimer_) host()->cancelTimer(panTimer_), panTimer_ = 0;
-            host()->capture(*this, false);
+            // A left drag from before the pan (a stroke, a move) goes on while its button is held.
+            if (drag_ == Drag::None) host()->capture(*this, false);
             return true;
         }
         if (e.button == 1 && drag_ == Drag::None) {
@@ -1149,8 +1017,8 @@ void MapView::endDrag() {
 }
 
 void MapView::captureLost() {
-    if (autoscroll_) {
-        autoscroll_ = false;
+    if (midPan_.on) {
+        midPan_.on = false;
         if (panTimer_ && host()) host()->cancelTimer(panTimer_), panTimer_ = 0;
     }
     if (drag_ != Drag::None) endDrag();
@@ -1170,22 +1038,14 @@ void MapView::sprayTick() {
 
 void MapView::panTick() {
     panTimer_ = 0;
-    if (!autoscroll_ || !doc_) return;
+    if (!midPan_.on || midPan_.drags || !doc_) return;
     const uint64_t now = SDL_GetTicks();
-    const double dt = std::clamp((now - autoscrollLast_) / 1000.0, 0.0, 0.1);
-    autoscrollLast_ = now;
-    // A dead zone round the press, then four screen pixels a second for each pixel further out.
-    const double dx = pointer_.x - pressAt_.x, dy = pointer_.y - pressAt_.y;
-    const double d = std::hypot(dx, dy), dead = kit::px(8);
-    if (d > dead) {
-        const double px = std::max(1, pf_view_tile_px(view_));
-        const double speed = (d - dead) * 4 * dt / px / d;
-        pf_view_set_scroll(view_, pf_view_scroll_x(view_) + dx * speed, pf_view_scroll_y(view_) + dy * speed);
-        pf_view_clamp(view_);
-        storeCamera();
-        app().viewChanged();
-        invalidate();
-    }
+    double dt = (now - midPan_.last) / 1000.0;
+    midPan_.last = now;
+    // The first step after the map stood still is one frame's time at most, or the map jumps as the pan begins.
+    if (!midPan_.moved) dt = std::min(dt, 1.0 / 60);
+    midPan_.moved = cam_.middlePan(pointer_.x - midPan_.anchor.x, pointer_.y - midPan_.anchor.y, dt);
+    if (midPan_.moved) cameraMoved();
     panTimer_ = host()->timer(15, [this] { panTick(); });
 }
 
@@ -1234,7 +1094,7 @@ void MapView::drawReach(draw::Canvas& c) {
     auto field = [&](int which, int type) {
         return int(fromMap ? pf_map_unit_field(map(), which, type, 0) : pf_udta_default_field(which, type, 0));
     };
-    const int px = pf_view_tile_px(view_);
+    const int px = cam_.tilePx();
     for (int index : e->selected()) {
         pf_unit u{};
         if (pf_map_unit(map(), index, &u) != PF_OK) continue;
@@ -1255,45 +1115,70 @@ void MapView::drawReach(draw::Canvas& c) {
     }
 }
 
-void MapView::wheel(const draw::MouseEvent& e) {
-    Editor* ed_ = ed();
-    if (variationWheel(e)) return;  // terrain_overlays.cpp: Alt on a tile with no brush steps its drawing
-    // Alt sizes the brush, wherever there is one.
-    if ((e.mods & draw::kAlt) && (ed_->mode() == Mode::kTerrain || ed_->mode() == Mode::kMovement)) {
-        const int size = ed_->StepBrushSize(e.wheel > 0 ? 1 : -1);
-        if (size >= 0) {
-            app().editorChanged();
-            app().status(size == PF_BRUSH_SIZE_CORNER ? std::wstring(pfe::tr(L"Brush: one corner")) : format(pfe::tr(L"Brush: %d x %d"), size, size));
+// The wheel and a trackpad's scroll on the map (StarDraft's mapWheel, VIEW-19, VIEW-21, VIEW-23):
+//  - Alt: the brush one size up or down where there is one; on a tile with no brush its next or previous drawing.
+//    Else nothing: Alt+wheel never zooms (Ctrl+Alt zooms, as Ctrl does).
+//  - Ctrl, or a mouse wheel: the zoom at the mouse, 1.2 times a notch. A wheel's whole notches glide (Smooth zoom); a
+//    smooth wheel's fractions and a trackpad's small steps are smooth already. Windows sends a touchpad's pinch as
+//    Ctrl and fractions of a notch: 1.2 times each 4 of them, as gentle as a trackpad's.
+//  - A trackpad's two-finger scroll (precise: only macOS tells it apart): the map moves with the fingers.
+// A tilt wheel's sideways steps do nothing.
+bool MapView::wheel(const draw::MouseEvent& e) {
+    const bool ctrl = (e.mods & draw::kCtrl) != 0, alt = (e.mods & draw::kAlt) != 0;
+    const bool precise = e.precise || e.exact;
+    if (alt && !e.horizontal && e.wheel != 0) {
+        const bool whole = !precise && e.wheel == std::trunc(e.wheel);
+        altSteps_ = whole ? e.wheel : altSteps_ + e.wheel;
+        bool took = false;
+        while (std::fabs(altSteps_) >= 1) {
+            const int dir = altSteps_ > 0 ? 1 : -1;
+            altSteps_ -= float(dir);
+            draw::MouseEvent step = e;
+            step.wheel = float(dir);
+            if (!ctrl && variationWheel(step)) took = true;  // terrain_overlays.cpp: no brush, a tile's drawing
+            else if (brushStep(dir)) took = true;
         }
-        return;
+        if (took || !ctrl) return true;  // (the fractions before a whole step are the brush's too: the map stays)
     }
-    // View > Map Motion > Wheel Zooms: the plain wheel zooms (StarDraft's), Shift+wheel still scrolls. A trackpad's
-    // two-finger scroll moves the map whichever way it is set.
-    const bool notch = !(e.precise || e.exact);
-    const bool wheelZooms = notch && !e.horizontal && !(e.mods & draw::kShift) && app().number("View/WheelZooms", 0) != 0;
-    if ((e.mods & draw::kCtrl) || wheelZooms) {
-        zoomAt(e.wheel > 0 ? 1 : -1, e.pt.x, e.pt.y);
-    } else {
-        const double px = std::max(1, pf_view_tile_px(view_));
-        double dx = 0, dy = 0;
-        if (!notch) dx = -e.panX / px, dy = -e.panY / px;
-        else if (e.horizontal || (e.mods & draw::kShift)) dx = -e.wheel * 3 * 32 / px;
-        else dy = -e.wheel * 3 * 32 / px;
-        if (notch) {
-            panBy(dx, dy);
-            return;
-        }
-        stopGlide();
-        pf_view_set_scroll(view_, pf_view_scroll_x(view_) + dx, pf_view_scroll_y(view_) + dy);
-        pf_view_clamp(view_);
+    if (alt && !ctrl) return true;
+    if (ctrl || !precise) {
+        if (e.horizontal || e.wheel == 0) return false;
+        inGame_ = false;
+        const bool fraction = e.wheel != std::trunc(e.wheel);
+        syncMotion();
+        if (precise || fraction)
+            cam_.zoomAt(std::pow(pfe::MapCamera::kNotch, precise || (ctrl && fraction) ? e.wheel / 4 : e.wheel), e.pt.x, e.pt.y);
+        else cam_.zoomGlide(std::pow(pfe::MapCamera::kNotch, e.wheel), e.pt.x, e.pt.y);
+        cameraMoved();
+        return true;
     }
-    storeCamera();
-    // The wheel moved the map under a pointer that did not move: the hovered tile is a different one.
-    int tx = 0, ty = 0;
-    const bool on = tileAt(e.pt, tx, ty);
-    setHover(on ? tx : -1, on ? ty : -1);
-    app().viewChanged();
-    invalidate();
+    if (e.panX == 0 && e.panY == 0) return false;
+    cam_.panBy(e.panX, e.panY);
+    cameraMoved();
+    return true;
+}
+
+// Alt+wheel and Alt+pinch: the brush one size up or down, in the modes that have one. False: there is none here.
+bool MapView::brushStep(int dir) {
+    Editor* e = ed();
+    if (!e || (e->mode() != Mode::kTerrain && e->mode() != Mode::kMovement)) return false;
+    const int size = e->StepBrushSize(dir);
+    if (size < 0) return false;
+    app().editorChanged();
+    app().status(size == PF_BRUSH_SIZE_CORNER ? std::wstring(pfe::tr(L"Brush: one corner")) : format(pfe::tr(L"Brush: %d x %d"), size, size));
+    return true;
+}
+
+// Alt+pinch: a step of the brush each time the fingers moved apart (or together) by 1.15 times. False: no brush, the
+// pinch zooms.
+bool MapView::brushPinch(float scale) {
+    constexpr float kStep = 1.15f;
+    Editor* e = ed();
+    if (!e || (e->mode() != Mode::kTerrain && e->mode() != Mode::kMovement)) return false;
+    brushPinch_ = std::clamp(brushPinch_ * scale, 1 / (kStep * kStep), kStep * kStep);
+    for (; brushPinch_ >= kStep; brushPinch_ /= kStep) brushStep(1);
+    for (; brushPinch_ <= 1 / kStep; brushPinch_ *= kStep) brushStep(-1);
+    return true;
 }
 
 bool MapView::applyShade(bool altDown) {
@@ -1344,11 +1229,13 @@ bool MapView::leaveActiveTool() {
 bool MapView::key(const draw::KeyEvent& k) {
     if (!doc_) return false;
     if (drag_ == Drag::Shape) invalidate();  // Shift's lock on a shape shows as the key goes down or up
-    if (overviewKey(k)) return true;         // map_view_extras.cpp: Ctrl+Space held
     if (k.key == draw::Key::Space) {
-        if (k.down != spaceDown_) spaceDown_ = k.down;
-        terrainRingSpace(k);  // radial.cpp: a tap opens the terrain ring, a hold is the hand
-        return !k.down || !(k.mods & (draw::kCtrl | draw::kAlt));
+        // Space held: the mode's pie palette (radial.cpp, VIEW-10); where there is none, and with Ctrl, the overview.
+        if (k.down && !k.repeat && !(k.mods & (draw::kCtrl | draw::kAlt)) && drag_ == Drag::None && !midPan_.on && !overview_.on &&
+            openHeldPalette(*this))
+            return true;
+        if (overviewKey(k)) return true;  // map_view_extras.cpp
+        return !(k.mods & draw::kAlt);
     }
     if (!k.down) {
         if (!(k.mods & draw::kAlt)) applyShade(false);
@@ -1403,13 +1290,15 @@ bool MapView::key(const draw::KeyEvent& k) {
     case draw::Key::Down: dy = 1; break;
     default: return false;
     }
-    const double step = (k.mods & draw::kShift) ? 8 : 1;
-    panBy(dx * step, dy * step);
+    // 64 screen pixels a press, at once (VIEW-28).
+    const double step = pfe::MapCamera::kArrowPx * (host() ? host()->scale() : 1.0);
+    cam_.panBy(-dx * step, -dy * step);
+    cameraMoved();
     return true;
 }
 
 draw::Cursor MapView::cursor(draw::Point pt) {
-    if (drag_ == Drag::Pan || spaceDown_ || autoscroll_) return draw::Cursor::SizeAll;
+    if (midPan_.on) return draw::Cursor::SizeAll;
     if (draw::Cursor rc; resizeCursor(pt, rc)) return rc;
     Editor* e = ed();
     if (!e) return draw::Cursor::Arrow;

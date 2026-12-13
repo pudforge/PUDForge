@@ -5,8 +5,10 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 
 #include "app_commands.h"
+#include "canvas_imgui.h"
 #include "diagnostics.h"
 #include "display_card.h"
 #include "key_hints.h"
@@ -127,41 +129,105 @@ public:
     int tabCount() const { return int(group().panels.size()); }
     Rect headerRect() const { return {0, 0, width(), kit::px(kHeaderH)}; }
 
+    // The tabs as StarDraft's panel tabs (views_panel_tabs.inc): each its icon and its name, sharing the width. The tab
+    // of the palette in use (its mode is the editor's) is the selected one: filled, with the accent's line under it; the
+    // tab that shows in a group gets a quiet line. Too narrow for every name: the shown tab has its name, the others
+    // their icons. A click on a palette's tab picks its mode, so the tabs are the modes' switch.
+    struct TabPlace {
+        Rect r;
+        std::wstring title;
+        int icon = -1;
+        bool named = true;
+        int textW = 0;
+    };
+    // Where the tabs are, from the text's widths: a click finds them also before the group's first paint.
+    std::vector<TabPlace> placeTabs(const std::function<int(const std::wstring&)>& measure) {
+        const pfe::DockGroup& g = group();
+        const int hh = kit::px(kHeaderH);
+        menuBox_ = {width() - kit::px(26), kit::px(3), width() - kit::px(4), hh - kit::px(3)};
+        const int room = std::max(0, menuBox_.left - kit::px(2));
+        const int n = int(g.panels.size());
+        std::vector<TabPlace> out(static_cast<size_t>(n));
+        const int is = kit::px(16), gap = kit::px(5);
+        int widest = 0;
+        for (int i = 0; i < n; ++i) {
+            Panel* p = win_.panel(g.panels[size_t(i)]);
+            TabPlace& t = out[size_t(i)];
+            t.title = p ? p->name() : widen(g.panels[size_t(i)]);
+            t.icon = p ? p->icon() : -1;
+            t.textW = measure(t.title);
+            widest = std::max(widest, (t.icon >= 0 ? is + gap : 0) + t.textW + kit::px(20));
+        }
+        const int tw = n > 0 ? room / n : room;
+        const bool names = widest <= tw;
+        int named = !names && g.selected >= 0 && g.selected < n ? g.selected : -1;
+        const auto namedWidth = [&](int i) {
+            const TabPlace& t = out[size_t(i)];
+            return std::min(room, (t.icon >= 0 ? is + gap : 0) + t.textW + kit::px(20));
+        };
+        const int namedW = named < 0 ? 0 : namedWidth(named);
+        const int restW = named < 0 || n < 2 ? tw : (room - namedW) / (n - 1);
+        if (named >= 0 && n > 1 && restW < is + kit::px(8)) named = -1;
+        int left = 0;
+        for (int i = 0; i < n; ++i) {
+            const int wk = named < 0 ? tw : i == named ? namedW : restW;
+            TabPlace& t = out[size_t(i)];
+            t.r = {left, 0, i + 1 == n ? room : left + wk, hh};
+            t.named = names || i == named || t.icon < 0;
+            left += wk;
+        }
+        tabs_.clear();
+        for (const TabPlace& t : out) tabs_.push_back(t.r);
+        placedW_ = width(), placedN_ = n;
+        return out;
+    }
     void paint(draw::Canvas& c) override {
-        muted_.begin(*this);
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         const int hh = kit::px(kHeaderH);
         c.fill({0, 0, width(), hh}, t.bg);
         c.fill({0, hh - 1, width(), hh}, t.border);
         const pfe::DockGroup& g = group();
-        tabs_.clear();
-        int x = kit::px(4);
-        for (size_t i = 0; i < g.panels.size(); ++i) {
-            Panel* p = win_.panel(g.panels[i]);
-            const std::wstring title = p ? p->name() : widen(g.panels[i]);
-            const int w = c.measure(title) + kit::px(20);
-            const Rect r{x, kit::px(3), x + w, hh};
-            tabs_.push_back(r);
-            const bool sel = int(i) == g.selected;
-            if (sel) {
-                c.roundBox({r.left, r.top, r.right, r.bottom + kit::px(4)}, t.panel, t.border, float(kit::px(4)));
-                c.fill({r.left + 1, hh - 1, r.right - 1, hh}, t.panel);
-            } else if (int(i) == hot_) {
-                c.roundBox({r.left, r.top, r.right, r.bottom - 1}, t.rowHot, draw::kNone, float(kit::px(4)));
-            }
-            c.text(r, title, sel ? t.text : t.dim, draw::kCenter | draw::kMiddle | draw::kEllipsis);
-            // The palette whose pick the map's tools use, while there is more than one of its kind.
-            if (win_.isActivePalette(g.panels[i])) c.fill({r.left + kit::px(6), r.bottom - kit::px(4), r.right - kit::px(6), r.bottom - kit::px(2)}, t.accent);
-            x = r.right + kit::px(2);
+        const std::vector<TabPlace> places = placeTabs([&c](const std::wstring& s) { return c.measure(s); });
+        const std::string inUse = app().doc() ? win_.activePalette() : std::string();
+        const int is = kit::px(16), gap = kit::px(5);
+        for (int i = 0; i < int(places.size()); ++i) {
+            const TabPlace& tp = places[size_t(i)];
+            const Rect& r = tp.r;
+            const bool shown = i == g.selected, hot = i == hot_;
+            const bool active = shown && !inUse.empty() && g.panels[size_t(i)] == inUse;
+            if (active) c.fill({r.left, r.top, r.right, r.bottom - 1}, t.sel);
+            else if (hot) c.fill({r.left, r.top, r.right, r.bottom - 1}, t.rowHot);
+            if (active) c.fill({r.left, r.bottom - kit::px(2), r.right, r.bottom}, t.accent);
+            else if (shown) c.fill({r.left, r.bottom - std::max(1, kit::px(1)), r.right, r.bottom}, t.borderStrong);
+            const draw::Color col = active ? t.accent : shown || hot ? t.text : t.dim;
+            const int textW = tp.named ? tp.textW : 0;
+            const int iconW = tp.icon >= 0 ? is + (tp.named ? gap : 0) : 0;
+            const int x0 = std::max(r.left + kit::px(4), (r.left + r.right - (iconW + textW)) / 2);
+            c.pushClip(r);
+            if (tp.icon >= 0) c.icon({x0, r.top, x0 + is, r.bottom}, tp.icon, col, is);
+            if (tp.named) c.text({x0 + iconW, r.top, r.right - kit::px(2), r.bottom}, tp.title, col, draw::kMiddle | draw::kEllipsis);
+            c.popClip();
         }
-        // The group's menu: float, close.
-        menuBox_ = {width() - kit::px(26), kit::px(3), width() - kit::px(4), hh - kit::px(3)};
         c.icon(menuBox_, int(UiIcon::Dropdown), hot_ == -2 ? t.text : t.dim, kit::px(16));
+        // The panel's own paint mutes its accent while another panel has the keys; the tabs above keep theirs.
+        muted_.begin(*this);
+    }
+    std::wstring tip(draw::Point p) override {
+        const int i = tabAt(p);
+        const pfe::DockGroup& g = group();
+        if (i < 0 || i >= int(g.panels.size())) return {};
+        Panel* panel = win_.panel(g.panels[size_t(i)]);
+        return panel ? panel->name() : std::wstring();
     }
     void paintOver(draw::Canvas&) override { muted_.end(); }
 
-    int tabAt(draw::Point p) const {
+    int tabAt(draw::Point p) {
+        if (placedW_ != width() || placedN_ != int(group().panels.size()))  // (not painted since the layout changed)
+            placeTabs([](const std::wstring& t) {
+                const draw::Point m = ui::kit_sdl::measureText(t, 0, 0);
+                return m.x > 0 ? m.x : int(t.size()) * kit::px(7);
+            });
         for (size_t i = 0; i < tabs_.size(); ++i)
             if (tabs_[i].contains(p)) return int(i);
         return -1;
@@ -213,6 +279,7 @@ public:
                 return true;
             }
             win_.layoutModel().select(id);
+            if (Panel* p = win_.panel(id); p && pfe::paletteKindOf(id) != pfe::PaletteKind::None) win_.panelTouched(*p);
             pressing_ = true, pressTab_ = i, pressAt_ = e.pt;
             host()->capture(*this, true);
             win_.applyLayout();
@@ -246,6 +313,7 @@ private:
     int index_;
     Panel* shown_ = nullptr;
     std::vector<Rect> tabs_;
+    int placedW_ = -1, placedN_ = -1;  // the width and the tab count tabs_ was placed for
     Rect menuBox_;
     int hot_ = -1;
     bool pressing_ = false;
@@ -451,123 +519,15 @@ SDL_HitTestResult floatHitTest(SDL_Window* win, const SDL_Point* p, void* data) 
 
 // ------------------------------------------------------------------ the tool bar
 
-// The modes as one segmented control (StarDraft's VIEW-1, SHL-58, views_modebar.inc): the segments side by side in a
-// box rounded only at its ends, the chosen mode in the selection's color; each its icon and its name, the icons alone
-// when the names do not fit. A click picks on the release while the mouse is still on the segment, as a button.
-class ModeStrip : public draw::View {
-public:
-    struct Seg {
-        const char* command;
-        UiIcon icon;
-        const wchar_t* name;
-    };
-    static constexpr int kCount = 3;
-    static const Seg& seg(int k) {
-        static const Seg kSegs[kCount] = {{"mode.terrain", UiIcon::Terrain, L"Terrain"}, {"mode.units", UiIcon::Units, L"Units"},
-                                          {"mode.movement", UiIcon::Movement, L"Movement"}};
-        return kSegs[k];
-    }
-    // The width with the names, and with the icons alone (at the display scale).
-    static int namedWidth() { return kCount * kit::px(102); }
-    static int iconWidth() { return kCount * kit::px(34); }
-
-    int segmentAt(draw::Point p) const {
-        if (p.x < 0 || p.y < 0 || p.x >= width() || p.y >= height() || width() < kCount) return -1;
-        return std::min(p.x / (width() / kCount), kCount - 1);
-    }
-    Rect segmentRect(int k) const {
-        const int bw = width() / kCount;
-        return {k * bw, 0, k + 1 == kCount ? width() : (k + 1) * bw, height()};
-    }
-    void paint(draw::Canvas& c) override {
-        const kit::Theme& t = kit::theme();
-        c.fill({0, 0, width(), height()}, t.bg);
-        const int is = kit::px(16), gap = kit::px(5), over = kit::px(8);
-        const bool names = width() >= namedWidth();
-        for (int k = 0; k < kCount; ++k) {
-            const pfe::Command* cmd = app().commands.find(seg(k).command);
-            const bool active = cmd && cmd->isChecked(), can = cmd && app().canRun(cmd->id);
-            const bool down = held_ == k && inside_, hot = hot_ == k && can;
-            const Rect r = segmentRect(k);
-            c.pushClip(r);
-            Rect box = r;
-            if (k > 0) box.left -= over;
-            if (k + 1 < kCount) box.right += over;
-            c.roundBox(box, active ? t.sel : down ? t.ctlDown : hot ? t.ctlHot : t.ctl, active ? t.accentLine : t.border, float(kit::px(kit::kRadius)));
-            if (k + 1 < kCount) c.fill({r.right - 1, r.top + 1, r.right, r.bottom - 1}, t.border);
-            const draw::Color col = !can ? t.faint : active ? t.accent : t.text;
-            const int nameW = names ? c.measure(seg(k).name) : 0;
-            const int x0 = names ? r.left + (r.width() - (is + gap + nameW)) / 2 : r.left + (r.width() - is) / 2;
-            c.icon({x0, r.top, x0 + is, r.bottom}, int(seg(k).icon), col, is);
-            if (names) c.text({x0 + is + gap, r.top, r.right, r.bottom}, seg(k).name, col, draw::kMiddle);
-            c.popClip();
-        }
-    }
-    bool mouse(const draw::MouseEvent& e) override {
-        switch (e.kind) {
-        case draw::MouseKind::Move: {
-            const int k = segmentAt(e.pt);
-            if (held_ >= 0) {
-                if ((k == held_) != inside_) inside_ = !inside_, invalidate();
-            } else if (k != hot_) {
-                hot_ = k, invalidate();
-            }
-            return true;
-        }
-        case draw::MouseKind::Leave:
-            if (hot_ >= 0) hot_ = -1, invalidate();
-            return false;
-        case draw::MouseKind::Down:
-        case draw::MouseKind::DoubleClick:
-            if (e.button != 0) return false;
-            held_ = segmentAt(e.pt);
-            if (held_ < 0) return false;
-            inside_ = true;
-            if (draw::Host* h = host()) h->capture(*this, true);
-            invalidate();
-            return true;
-        case draw::MouseKind::Up: {
-            if (e.button != 0 || held_ < 0) return false;
-            const int k = std::exchange(held_, -1);
-            const bool pick = segmentAt(e.pt) == k;
-            inside_ = false;
-            if (draw::Host* h = host()) h->capture(*this, false);
-            invalidate();
-            if (pick) {
-                const std::string id = seg(k).command;
-                const pfe::Command* cmd = app().commands.find(id);
-                if (cmd && !app().canRun(id)) app().refused(id);
-                else app().run(id);
-            }
-            return true;
-        }
-        default: return false;
-        }
-    }
-    void captureLost() override {
-        held_ = -1, inside_ = false;
-        invalidate();
-    }
-    std::wstring tip(draw::Point p) override {
-        const int k = segmentAt(p);
-        return k < 0 ? std::wstring() : commandTip(seg(k).command);
-    }
-    draw::Cursor cursor(draw::Point) override { return draw::Cursor::Hand; }
-
-private:
-    int held_ = -1, hot_ = -1;
-    bool inside_ = false;
-};
-
+// The top bar has the program's general commands only (StarDraft's SHL-57: file, history, clipboard, delete, the view):
+// the modes are the side bars' tabs and each mode's tools are in its own panel, so nothing here changes with the mode.
 class Toolbar : public draw::View {
 public:
     struct Entry {
         const char* command;
         UiIcon icon;
     };
-    // The modes' strip's place in the entries.
-    static bool isModes(const char* id) { return id && std::string(id) == "#modes"; }
-    // The paste's turn buttons: after the modes only while something is on the cursor to place (SHL-58).
+    // The paste's turn buttons: shown only while something is on the cursor to place (SHL-58).
     static bool pasteButton(const char* id) {
         return id && (std::string(id) == "edit.rotateClip" || std::string(id) == "edit.flipClip" || std::string(id) == "edit.mirrorClip");
     }
@@ -575,20 +535,16 @@ public:
         static const Entry kEntries[] = {
             {"file.new", UiIcon::New},        {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
             {"edit.undo", UiIcon::Undo},      {"edit.redo", UiIcon::Redo},          {nullptr, UiIcon::Count},
-            {"#modes", UiIcon::Count},
+            {"edit.cut", UiIcon::Cut},        {"edit.copy", UiIcon::Copy},          {"edit.paste", UiIcon::Paste},    {nullptr, UiIcon::Count},
+            {"edit.delete", UiIcon::Delete},  {nullptr, UiIcon::Count},
             {"edit.rotateClip", UiIcon::TurnRight}, {"edit.flipClip", UiIcon::MirrorLeftRight}, {"edit.mirrorClip", UiIcon::MirrorTopBottom},
             {nullptr, UiIcon::Count},
-            {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::SelectTiles},   {"tool.lasso", UiIcon::Lasso},    {"tool.wand", UiIcon::Wand},
-            {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::PlaceUnit},
-            {"tool.erase", UiIcon::Erase},    {nullptr, UiIcon::Count},
-            {"sym.lr", UiIcon::MirrorLeftRight}, {"sym.tb", UiIcon::MirrorTopBottom}, {nullptr, UiIcon::Count},
             {"view.grid", UiIcon::Grid},      {"view.display", UiIcon::Show},       {"view.zoomOut", UiIcon::ZoomOut}, {"view.zoomIn", UiIcon::ZoomIn},
             {"view.fit", UiIcon::Fit},        {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings}, {"tools.generate", UiIcon::Generate},
         };
-        add(modes_, {});
         for (const Entry& e : kEntries) {
             entries_.push_back(e);
-            if (!e.command || isModes(e.command)) {
+            if (!e.command) {
                 buttons_.push_back(nullptr);
                 continue;
             }
@@ -617,31 +573,18 @@ public:
         }
         const bool pasting = app().ed() && app().ed()->pasting() && !(app().main && app().main->startShown());
         if (pasting != pasting_) pasting_ = pasting, resized();
-        modes_.invalidate();
     }
     void resized() override {
         const int s = kit::px(30), gap = kit::px(2), sep = kit::px(12);
         const int y = (height() - s) / 2;
-        // The modes have their names when the whole bar fits with them (the turn buttons counted while they show).
-        int fixedW = kit::px(6) + 2 * (s + gap) + kit::px(12);  // (the left edge; Feedback and Update at the right)
-        for (const Entry& e : entries_) {
-            if (!e.command) fixedW += sep;
-            else if (!isModes(e.command) && (!pasteButton(e.command) || pasting_)) fixedW += s + gap;
-        }
-        if (pasting_) fixedW += sep;
-        const bool names = fixedW + ModeStrip::namedWidth() <= width();
         int x = kit::px(6);
         seps_.clear();
         for (size_t i = 0; i < entries_.size(); ++i) {
             const char* id = entries_[i].command;
             auto& b = buttons_[i];
-            if (isModes(id)) {
-                const int w = names ? ModeStrip::namedWidth() : ModeStrip::iconWidth();
-                modes_.setFrame({x, y, x + w, y + s});
-                x += w + gap;
-                continue;
-            }
             if (!b) {
+                // The paste's group has no line of its own while it is hidden.
+                if (!pasting_ && i > 0 && pasteButton(entries_[i - 1].command)) continue;
                 seps_.push_back(x + sep / 2 - gap);
                 x += sep;
                 continue;
@@ -649,10 +592,6 @@ public:
             if (pasteButton(id)) {
                 b->setVisible(pasting_);
                 if (!pasting_) continue;
-                if (i > 0 && isModes(entries_[i - 1].command)) {  // a line between the modes and the turns
-                    seps_.push_back(x + sep / 2 - gap);
-                    x += sep;
-                }
             }
             b->setFrame({x, y, x + s, y + s});
             x += s + gap;
@@ -683,7 +622,6 @@ private:
     std::vector<Entry> entries_;
     std::vector<std::unique_ptr<kit::IconButton>> buttons_;
     std::vector<int> seps_;
-    ModeStrip modes_;
     bool pasting_ = false;
     kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report Feedback",
                               [] { app().later([] { reportFeedback({}); }); }};

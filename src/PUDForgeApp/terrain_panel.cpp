@@ -936,6 +936,10 @@ public:
                       {int(UiIcon::Contour), {}, -1, {}},  {int(UiIcon::Polygon), {}, -1, {}}};
         draw_.onClick = [](int i) { app().run(kDrawCommands[i]); };
         addRow(drawLabel_, pfe::tr(L"Draw"), draw_);
+        // The tile selection's tools: they were the top bar's, and are this mode's own (StarDraft's VIEW-3).
+        select_.segs = {{int(UiIcon::SelectTiles), {}, -1, {}}, {int(UiIcon::Lasso), {}, -1, {}}, {int(UiIcon::Wand), {}, -1, {}}};
+        select_.onClick = [](int i) { app().run(kSelectCommands[i]); };
+        addRow(selectLabel_, pfe::tr(L"Select"), select_);
         detail_.segs = {{int(UiIcon::DetailPlain), {}, -1, L"Plain: plain terrain tiles"},
                         {int(UiIcon::DetailMixed), {}, -1, L"Mixed: mixed plain and detailed terrain tiles"},
                         {int(UiIcon::DetailFull), {}, -1, L"Detail: detailed terrain tiles"}};
@@ -989,10 +993,11 @@ public:
 protected:
     Tool brushTool() const override { return Tool::kPaint; }
     Mode ownMode() const override { return Mode::kTerrain; }
-    int middleRows() const override { return 2; }
+    int middleRows() const override { return 3; }
     int footRows() const override { return 1; }
     void placeMiddle(int& y, int x, int w) override {
         placeRow(drawLabel_, draw_, y, x, w);
+        placeRow(selectLabel_, select_, y, x, w);
         // Detail and Shade share a row: three icons each, the tooltips say which.
         const int lw = kit::px(54), h = kit::px(26), gap = kit::px(8), half = (w - lw - gap) / 2;
         detailLabel_.setFrame({x, y, x + lw, y + h});
@@ -1091,7 +1096,7 @@ protected:
     void cover() {
         const bool on = stripShown();
         for (draw::View* v : std::initializer_list<draw::View*>{&shapeLabel_, &shape_, &sizeLabel_, &size_, &sizeValue_, &link_, &height_, &drawLabel_,
-                                                               &draw_, &detailLabel_, &detail_, &shade_})
+                                                               &draw_, &selectLabel_, &select_, &detailLabel_, &detail_, &shade_})
             v->setVisible(!on);
         stripLabel_.setVisible(on);
         strip_.setVisible(on);
@@ -1147,6 +1152,11 @@ protected:
             const pfe::Command* c = app().commands.find(kDrawCommands[i]);
             draw_.setOn(i, c && c->isChecked());
             draw_.segs[size_t(i)].tip = commandTip(kDrawCommands[i]);
+        }
+        for (int i = 0; i < 3; ++i) {
+            const pfe::Command* c = app().commands.find(kSelectCommands[i]);
+            select_.setOn(i, c && c->isChecked());
+            select_.segs[size_t(i)].tip = commandTip(kSelectCommands[i]);
         }
         // The cells draw the shade in hand.
         if (dark != shownDark_) shownDark_ = dark, grid_.invalidate();
@@ -1224,10 +1234,11 @@ protected:
 private:
     static constexpr const char* kDrawCommands[8] = {"tool.paint", "tool.line", "tool.rectangle", "tool.rectangleFilled", "tool.ellipse", "tool.ellipseFilled",
                                                      "tool.contour", "tool.polygon"};
-    kit::Label detailLabel_, drawLabel_, stripLabel_;
+    static constexpr const char* kSelectCommands[3] = {"tool.rect", "tool.lasso", "tool.wand"};
+    kit::Label detailLabel_, drawLabel_, selectLabel_, stripLabel_;
     VariationStrip strip_;
     Rect rowsArea_{};  // where the brush's rows are, which the strip covers
-    Segments detail_, shade_, draw_;
+    Segments detail_, shade_, draw_, select_;
     kit::IconButton replace_, decorate_;
     const pf_tileset_art* art_ = nullptr;
     int tileset_ = -1, customTile_ = -1, hdGeneration_ = -1;
