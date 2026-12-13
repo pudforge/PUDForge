@@ -1,0 +1,325 @@
+// The Units panel: the player the next unit is for, and every unit the editor places, by race and kind, in the game's
+// own portraits. Clicking a cell is what "place this" means, so there is no Place button to disagree with it.
+
+#include <algorithm>
+
+#include "button.h"
+#include "check_box.h"
+#include "dropdown.h"
+#include "menu.h"
+#include "panel.h"
+#include "res/ui_icons.h"
+#include "scroll_view.h"
+#include "text.h"
+#include "theme.h"
+#include "unit_icons.h"
+
+namespace pfapp {
+namespace kit = ui::kit;
+using draw::Rect;
+
+namespace {
+
+constexpr int kCellPreferred = 56;  // at 100 %: four across in the panel's usual width, big enough to tell a Knight from a Paladin
+constexpr int kFewest = 3, kMost = 6;
+constexpr int kGap = 3;
+constexpr int kHeadingH = 22;
+
+// The cells and their headings. Its own height is what the rows need; the scroll view shows a part of it.
+class UnitGrid : public draw::View {
+public:
+    struct Entry {
+        std::wstring heading;  // non-empty: a heading, not a cell
+        int type = -1;
+        Rect rect;
+    };
+
+    std::function<void(int)> onPick;
+    std::function<void(int, draw::Point)> onMenu;
+
+    void setEntries(std::vector<Entry> e) {
+        entries_ = std::move(e);
+        hot_ = -1;
+        place();
+        invalidate();
+    }
+    void setSelected(int type) {
+        if (type != selected_) selected_ = type, invalidate();
+    }
+    Rect cellOf(int type) const {
+        for (const Entry& e : entries_)
+            if (e.heading.empty() && e.type == type) return e.rect;
+        return {};
+    }
+
+    // Places the cells at `w` and returns the height they need.
+    int place() {
+        const int w = width();
+        const int gap = kit::px(kGap), pad = kit::px(4);
+        const int inner = std::max(1, w - 2 * pad);
+        const int per = std::clamp((inner + gap) / (kit::px(kCellPreferred) + gap), kFewest, kMost);
+        const int cell = std::max(8, (inner - gap * (per - 1)) / per);
+        int y = 0, col = 0;
+        for (Entry& e : entries_) {
+            if (!e.heading.empty()) {
+                if (col) y += cell + gap, col = 0;
+                e.rect = {pad, y, w - pad, y + kit::px(kHeadingH)};
+                y += kit::px(kHeadingH);
+                continue;
+            }
+            if (col == per) col = 0, y += cell + gap;
+            const int x = pad + col * (cell + gap);
+            e.rect = {x, y, x + cell, y + cell};
+            ++col;
+        }
+        if (col) y += cell + gap;
+        return y + pad;
+    }
+
+    void resized() override { place(); }
+
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        c.fill({0, 0, width(), height()}, t.panel);
+        Editor* e = app().ed();
+        const int owner = e ? e->placing_owner : 15;
+        for (size_t i = 0; i < entries_.size(); ++i) {
+            const Entry& en = entries_[i];
+            if (!en.heading.empty()) {
+                c.text({en.rect.left, en.rect.top + kit::px(6), en.rect.right, en.rect.bottom}, en.heading, t.dim, draw::kLeft | draw::kMiddle | draw::kEllipsis);
+                continue;
+            }
+            const bool sel = en.type == selected_, hot = int(i) == hot_;
+            c.fill(en.rect, sel ? t.sel : hot ? t.ctlHot : t.ctl);
+            // The selected cell's picture sits inside an accent band, so it still reads as itself.
+            const int inset = sel ? kit::px(3) : 0;
+            const Rect inner{en.rect.left + inset, en.rect.top + inset, en.rect.right - inset, en.rect.bottom - inset};
+            c.pushClip(inner);
+            drawUnitIcon(c, inner, en.type, paletteOwner(en.type, owner));
+            c.popClip();
+            if (sel) c.frame(en.rect, t.accent, kit::px(2));
+            else if (hot) c.frame(en.rect, t.borderHot);
+        }
+    }
+
+    int hit(draw::Point p) const {
+        for (size_t i = 0; i < entries_.size(); ++i)
+            if (entries_[i].heading.empty() && entries_[i].rect.contains(p)) return int(i);
+        return -1;
+    }
+    bool mouse(const draw::MouseEvent& m) override {
+        if (m.kind == draw::MouseKind::Move) {
+            const int h = hit(m.pt);
+            if (h != hot_) hot_ = h, invalidate();
+            return false;
+        }
+        if (m.kind == draw::MouseKind::Leave) {
+            if (hot_ >= 0) hot_ = -1, invalidate();
+            return false;
+        }
+        if (m.kind == draw::MouseKind::Down && m.button == 0) {
+            const int h = hit(m.pt);
+            if (h < 0) return false;
+            if (onPick) onPick(entries_[size_t(h)].type);
+            return true;
+        }
+        if (m.kind == draw::MouseKind::Down && m.button == 1) {
+            const int h = hit(m.pt);
+            if (h < 0 || !onMenu) return false;
+            onMenu(entries_[size_t(h)].type, m.pt);
+            return true;
+        }
+        return false;
+    }
+    bool sameItem(draw::Point a, draw::Point b) const override { return hit(a) == hit(b); }
+    draw::Cursor cursor(draw::Point p) override { return hit(p) >= 0 ? draw::Cursor::Hand : draw::Cursor::Arrow; }
+    bool hoverTip() const override { return true; }
+    std::wstring tip(draw::Point p) override {
+        const int h = hit(p);
+        if (h < 0) return {};
+        const char* name = pf_unit_name(entries_[size_t(h)].type);
+        return name ? widen(name) : std::wstring();
+    }
+
+private:
+    std::vector<Entry> entries_;
+    int selected_ = -1, hot_ = -1;
+};
+
+class UnitsPanel : public Panel {
+public:
+    UnitsPanel() {
+        owner_.onChange = [this](int row) {
+            Editor* e = app().ed();
+            const auto& slots = playerSlots();
+            if (!e || row < 0 || row >= int(slots.size())) return;
+            e->placing_owner = slots[size_t(row)];
+            // With the race filter on, the armed unit becomes the new player's own before anything draws it.
+            e->RetargetPlacingType();
+            app().editorChanged();
+        };
+        owner_.setTip(L"The player the next unit is for (1 to 8 on the map)");
+        allRaces_.setLabel(L"Show units from all races");
+        allRaces_.setTip(L"Off: the chosen player's race, plus neutral units and heroes. Handing a unit to the other race converts it.");
+        allRaces_.onChange = [](bool on) {
+            if (Editor* e = app().ed()) e->show_all_races = on, app().editorChanged();
+        };
+        unused_.setLabel(L"Offer unused and special units");
+        unused_.setTip(L"Offer unused and special units (may crash the game)");
+        unused_.onChange = [](bool on) {
+            if (Editor* e = app().ed()) e->offer_unused_units = on, app().editorChanged();
+        };
+        grid_.onPick = [](int type) {
+            Editor* e = app().ed();
+            if (!e) return;
+            e->placing_type = type;
+            e->SetTool(Tool::kPlace);
+            if (const char* n = pf_unit_name(type)) app().status(widen(n));
+            app().editorChanged();
+        };
+        grid_.onMenu = [this](int type, draw::Point at) {
+            // The unit is named in the item: the pointer is the only thing that says which cell this is about, and it
+            // is about to be over a menu instead.
+            const char* name = pf_unit_name(type);
+            std::vector<kit::MenuItem> items(1);
+            items[0].label = format(L"%ls Unit Properties", name ? widen(name).c_str() : L"");
+            items[0].enabled = app().commands.find("map.units") != nullptr;
+            items[0].run = [] { app().run("map.units"); };
+            kit::Menu::popup(grid_, at, items, kit::Menu::measure(items));
+        };
+        players_.setTip(L"Player Properties");
+        // On the sheet where the rest of the chosen player lives.
+        players_.onClick = [] { app().run("map.players"); };
+        scroll_.setContent(&grid_);
+        add(owner_, {});
+        add(players_, {});
+        add(allRaces_, {});
+        add(unused_, {});
+        add(scroll_, {});
+    }
+
+    std::string id() const override { return "units"; }
+    std::wstring title() const override { return L"Units"; }
+    int icon() const override { return int(UiIcon::Units); }
+
+    void resized() override { layout(); }
+    void layout() {
+        const int pad = kit::px(8), row = kit::px(kit::kFieldH), w = std::max(0, width() - 2 * pad);
+        int y = pad;
+        // Square, so the ellipsis reads as "there is more of this here" rather than as a control with a name.
+        const bool props = app().commands.find("map.players") != nullptr;
+        players_.setVisible(props && app().doc());
+        owner_.setFrame({pad, y, pad + w - (props ? row + kit::px(4) : 0), y + row});
+        players_.setFrame({pad + w - row, y, pad + w, y + row});
+        y += row + kit::px(6);
+        allRaces_.setFrame({pad, y, pad + w, y + kit::px(20)});
+        y += kit::px(22);
+        unused_.setFrame({pad, y, pad + w, y + kit::px(20)});
+        y += kit::px(26);
+        scroll_.setFrame({0, y, width(), std::max(y, height())});
+        sizeGrid();
+    }
+    void sizeGrid() {
+        const int w = scroll_.viewportWidth() > 0 ? scroll_.viewportWidth() : scroll_.width();
+        grid_.setSize(w, grid_.height());
+        grid_.setSize(w, grid_.place());
+        scroll_.refresh();
+    }
+
+    void paint(draw::Canvas& c) override {
+        c.fill({0, 0, width(), height()}, kit::theme().panel);
+        if (!app().doc()) c.text({0, 0, width(), height()}, L"No map", kit::theme().faint, draw::kCenter | draw::kMiddle);
+    }
+
+    void refresh() override {
+        Editor* e = app().ed();
+        const bool on = e != nullptr;
+        owner_.setVisible(on), players_.setVisible(on), allRaces_.setVisible(on), unused_.setVisible(on), scroll_.setVisible(on);
+        if (!e) return invalidate();
+        const pf_map* map = e->map();
+        // A player's race can change on the player sheet while the list shows the old one, so the labels are made
+        // again whenever one has moved; only then, because new items close an open list.
+        std::vector<int> races;
+        for (int s : playerSlots()) races.push_back(map ? pf_map_race(map, s) : PF_RACE_NEUTRAL);
+        if (races != shownRaces_ || owner_.value() < 0) {
+            shownRaces_ = races;
+            std::vector<kit::DropdownItem> items;
+            for (int s : playerSlots()) {
+                kit::DropdownItem it;
+                it.label = playerLabel(s, map);
+                const uint32_t rgb = pf_player_color(s);
+                it.swatch = draw::rgb(int(rgb >> 16 & 255), int(rgb >> 8 & 255), int(rgb & 255));
+                items.push_back(std::move(it));
+            }
+            owner_.setItems(std::move(items));
+        }
+        const auto& slots = playerSlots();
+        const auto at = std::find(slots.begin(), slots.end(), e->placing_owner);
+        owner_.setValue(at == slots.end() ? 0 : int(at - slots.begin()));
+        allRaces_.setOn(e->show_all_races);
+        unused_.setOn(e->offer_unused_units);
+
+        // Which cells there are depends on the chosen player's race and the two options; rebuilding only when one of
+        // them moved, since this runs after every edit.
+        const int race = map ? pf_map_race(map, e->placing_owner) : PF_RACE_NEUTRAL;
+        if (race != race_ || e->show_all_races != allRacesShown_ || e->offer_unused_units != unusedShown_ || !built_) {
+            race_ = race, allRacesShown_ = e->show_all_races, unusedShown_ = e->offer_unused_units, built_ = true;
+            // Before the rebuild: the armed unit may no longer have a cell here, and the cell to light is what it became.
+            e->RetargetPlacingType();
+            rebuild(*e);
+        }
+        grid_.setSelected(e->tool() == Tool::kPlace ? e->placing_type : -1);
+        // The cells are in the chosen player's colours.
+        grid_.invalidate();
+        invalidate();
+    }
+
+    void documentChanged() override {
+        built_ = false;
+        shownRaces_.clear();
+        refresh();
+    }
+
+private:
+    void rebuild(Editor& e) {
+        // The chosen player's own race leads, so the other side's heroes (all the filter keeps of it) come last, beside
+        // the neutral units they behave like. Only while filtering: with every race shown, reshuffling the headings on
+        // each change of player is worse.
+        char lead = 0;
+        if (!e.show_all_races && e.map()) lead = pf_map_race(e.map(), e.placing_owner) == PF_RACE_ORC ? 'o' : 'h';
+        std::vector<UnitGrid::Entry> entries;
+        std::wstring open;
+        for (int id : unitsInPaletteOrder(lead, e.offer_unused_units)) {
+            // Whole sections go rather than being greyed: headings naming nothing are scrolling for nothing.
+            if (!e.OffersUnit(id)) continue;
+            const std::wstring heading = unitGroupHeading(id);
+            if (heading != open) {
+                open = heading;
+                UnitGrid::Entry h;
+                h.heading = heading;
+                entries.push_back(std::move(h));
+            }
+            UnitGrid::Entry cell;
+            cell.type = id;
+            entries.push_back(std::move(cell));
+        }
+        grid_.setEntries(std::move(entries));
+        sizeGrid();
+    }
+
+    kit::Dropdown owner_;
+    kit::Button players_{L"\u2026", kit::Tone::Normal, nullptr};
+    kit::CheckBox allRaces_, unused_;
+    // The grid before the scroll view that shows it, so the view goes first and never holds a dead content.
+    UnitGrid grid_;
+    kit::ScrollView scroll_;
+    std::vector<int> shownRaces_;
+    int race_ = -1;
+    bool allRacesShown_ = false, unusedShown_ = false, built_ = false;
+};
+
+}  // namespace
+
+std::unique_ptr<Panel> makeUnitsPanel() { return std::make_unique<UnitsPanel>(); }
+
+}  // namespace pfapp

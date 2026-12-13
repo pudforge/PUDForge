@@ -1,4 +1,5 @@
 #include "map_view.h"
+#include "unit_icons.h"
 
 #include <SDL3/SDL_timer.h>
 
@@ -367,7 +368,17 @@ void MapView::drawOverlays(draw::Canvas& c) {
             pf_map_unit_footprint(m, e->placing_type, &fw, &fh);
             const bool ok = e->PlacementRefusal(ox, oy, e->placing_type).empty();
             const Rect r = tileRect(ox, oy, fw, fh);
-            c.fill(r, ok ? kAllowed : kRefused, 60);
+            // The unit itself, half seen, in the colours of the player it will belong to: the frame alone says where,
+            // not what, and a misread palette cell is only noticed after the click.
+            if (auto spr = unitSprite(e->placing_type, paletteOwner(e->placing_type, e->placing_owner));
+                spr && spr->width() > 0) {
+                const int px = pf_view_tile_px(view_);
+                const int w = spr->width() * px / 32, h = spr->height() * px / 32;
+                const int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+                c.bitmap(*spr, {0, 0, spr->width(), spr->height()}, {cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h},
+                         px < 32, 150);
+            }
+            c.fill(r, ok ? kAllowed : kRefused, ok ? 24 : 60);
             c.frame(r, ok ? kAllowed : kRefused, 2);
         }
     }

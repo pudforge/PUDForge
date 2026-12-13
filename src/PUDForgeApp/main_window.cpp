@@ -771,6 +771,19 @@ void MainWindow::mapChanged(bool full) {
 }
 
 void MainWindow::editorChanged() {
+    // The panel of the mode in hand comes to the front when the mode changes (by key, menu or tool bar), the way the
+    // Win32 client's one panel changed its palette with the mode. Only on a change: a user who looks at another tab
+    // in the same mode keeps it.
+    if (Editor* e = app().ed(); e && e->mode() != lastMode_) {
+        lastMode_ = e->mode();
+        const char* id = lastMode_ == Mode::kUnit ? "units" : lastMode_ == Mode::kMovement ? "movement" : "terrain";
+        pfe::DockSide side;
+        int g = 0, t = 0;
+        if (dock_.find(id, side, g, t) && dock_.column(side).groups[size_t(g)].selected != t) {
+            dock_.select(id);
+            app().later([this] { applyLayout(); });
+        }
+    }
     map_.redrawAll();
     for (auto& p : panels_) p->editorChanged();
     toolbar_->refresh();

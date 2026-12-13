@@ -78,6 +78,7 @@ private:
     std::unique_ptr<StatusBar> status_;
     std::vector<std::unique_ptr<Panel>> panels_;
     pfe::DockLayout dock_;
+    Mode lastMode_ = Mode::kTerrain;
     std::vector<std::unique_ptr<DockGroupView>> groups_;
     std::vector<std::unique_ptr<Splitter>> splitters_;
     std::map<std::string, std::unique_ptr<FloatFrame>> floats_;

@@ -591,17 +591,13 @@ public:
         if (!app().doc()) c.text({0, 0, width(), height()}, L"No map", t.faint, draw::kCenter | draw::kMiddle);
     }
     void documentChanged() override {
-        if (Editor* e = app().ed()) lastMode_ = e->mode();
         rebuild();
         refresh();
     }
     void mapChanged(bool full) override {
         if (full) refresh();
     }
-    void editorChanged() override {
-        followMode();
-        refresh();
-    }
+    void editorChanged() override { refresh(); }
     void refresh() override {
         Editor* e = app().ed();
         for (View* v : children()) v->setVisible(e != nullptr);
@@ -705,28 +701,6 @@ protected:
         placeFoot(y, pad, w);
     }
 
-    // The tab of the mode in hand comes to the front when the mode changes (by key, menu or tool bar), the way the
-    // Win32 client's one panel changed its palette with the mode.
-    void followMode() {
-        Editor* e = app().ed();
-        if (!e) return;
-        const Mode m = e->mode();
-        if (m != lastMode_ && m == ownMode()) {
-            const std::string me = id();
-            app().later([me] {
-                MainWindow* w = app().main;
-                if (!w) return;
-                pfe::DockLayout& l = w->layoutModel();
-                pfe::DockSide side;
-                int g = 0, t = 0;
-                if (l.find(me, side, g, t) && l.column(side).groups[size_t(g)].selected != t) {
-                    l.select(me);
-                    w->applyLayout();
-                }
-            });
-        }
-        lastMode_ = m;
-    }
 
     kit::ScrollView scroll_;
     Grid grid_;
@@ -734,7 +708,6 @@ protected:
     kit::Label shapeLabel_, sizeLabel_, mirrorLabel_, sizeValue_;
     Segments shape_, mirror_;
     kit::Slider size_;
-    Mode lastMode_ = Mode::kTerrain;
 };
 
 // The terrains, one cell each (the dark drawing of a pair is the Shade row's), and Custom: one tile from the whole

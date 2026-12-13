@@ -55,16 +55,17 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Terrain rectangle select (add, subtract), unit select, band, move with refusal ghost
 - [x] Place (with drag runs), erase, eyedropper (Ctrl+click), paste armed with R/F/M and 1-8
 - [x] Brush outline, placement and paste ghosts as outlines, symmetry axes
-- [ ] Sprites in the ghosts (placement, paste, refused move)
+- [x] The unit's sprite in the placement ghost
+- [ ] Sprites in the paste and refused-move ghosts
 - [x] Sight and range rings; animated water
 - [ ] Unit sounds
-- [ ] Double-click opens the unit's properties
+- [x] Double-click opens the unit's properties
 
 ### Panels
 - [x] Minimap (click and drag to move the view, wheel to zoom), Log
 - [x] Terrain: brushes, custom tile picker, detail, shape, sizes, mirrors, shade, Replace, Decorate
 - [ ] Terrain palette's own right-click menu (columns)
-- [ ] Units: player, palette by race, inspector
+- [x] Units: player, palette by race, inspector; Units menu, Select > By Kind, 1-8 give or pick the player
 - [x] Movement
 
 ### Dialogs
