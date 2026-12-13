@@ -15,6 +15,7 @@ enum class BadgeTone { Neutral, Good, Warn, Bad };
 
 class Badge : public draw::View {
 public:
+    using draw::View::text;  // (text() is this view's accessor; the event handler of that name stays visible)
     Badge() = default;
     Badge(std::wstring text, BadgeTone tone) : text_(std::move(text)), tone_(tone) {}
 

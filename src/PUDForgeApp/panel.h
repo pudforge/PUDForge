@@ -48,5 +48,6 @@ std::unique_ptr<Panel> makeMovementPanel();
 std::unique_ptr<Panel> makeInspectorPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
 std::unique_ptr<Panel> makeLogPanel();
+std::unique_ptr<Panel> makeCustomTerrainPanel();
 
 }  // namespace pfapp

@@ -14,6 +14,7 @@ namespace ui::kit {
 
 class Link : public draw::View {
 public:
+    using draw::View::text;  // (text() is this view's accessor; the event handler of that name stays visible)
     Link() = default;
     Link(std::wstring text, std::function<void()> onClick, Tone tone = Tone::Primary)
         : onClick(std::move(onClick)), text_(std::move(text)), tone_(tone) {}

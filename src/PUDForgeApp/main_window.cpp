@@ -256,7 +256,7 @@ public:
     Panel& panel() { return panel_; }
 
 private:
-    MainWindow& win_;
+    [[maybe_unused]] MainWindow& win_;
     Panel& panel_;
 };
 
@@ -377,7 +377,8 @@ public:
 // ------------------------------------------------------------------ the window
 
 MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::make_unique<StatusBar>()) {
-    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeHistoryPanel, makeLogPanel})
+    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeHistoryPanel, makeLogPanel,
+                      makeCustomTerrainPanel})
         if (auto p = make()) panels_.push_back(std::move(p));
     add(menuBar_, {});
     add(*toolbar_, {});

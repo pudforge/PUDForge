@@ -39,6 +39,7 @@ struct RowState {
 
 class ListView : public draw::View {
 public:
+    using draw::View::cursor;  // (cursor() is the keyboard row; the mouse cursor handler stays visible)
     ListView();
     ~ListView() override;
 

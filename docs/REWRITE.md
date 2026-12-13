@@ -74,16 +74,17 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Map window: Properties, Players, Units (UDTA), Upgrades (UGRD), Restrictions (ALOW), Statistics
 - [x] Place start locations, randomize light and dark, Check map
 - [x] Convert units, AI scripts, Export PNG, Options, Select Warcraft II data
-- [x] About, User guide, Check for updates, Report an issue (networking is Windows only for now)
+- [x] About, User guide, Check for updates, Report an issue
 - [ ] Update install (the release asset is still the Win32 exe; previews and the release need one asset per OS first)
-- [ ] Networking on macOS and Linux (Check for Updates, Report an Issue)
+- [x] Networking on macOS and Linux (libcurl, loaded at run time; without it the two items open the web page)
 
 ### Platform
 - [ ] Crash reports, update install, `--render` / `--tilesheet` CLI
 - [ ] Strings in one table (the Win32 client's Strings.rc)
-- [ ] CI for Windows, macOS and Linux; release packaging
+- [x] CI for Windows, macOS and Linux; preview packages (Windows zip, Linux tar.gz, macOS .app zipped, signed ad hoc)
+- [ ] Release packaging for macOS and Linux on master (signing, notarization, an icon for the .app)
 - [ ] Delete `src/PUDForgeWin`, update CLAUDE.md and the docs
 
 ### StarDraft extras
-- [ ] Generalized symmetry (rotations, owner remap per copy)
+- [x] Generalized symmetry (rotations, owner remap per copy): `PUDForgeEditor/Symmetry.*`, Edit > Symmetry, Symmetry Options
 - [ ] Resize and crop tool, shape tools, stamps, pathing overlay, start page

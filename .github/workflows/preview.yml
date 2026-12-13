@@ -3,6 +3,9 @@ name: Preview
 # Every push to `next` (the SDL3 rewrite) that builds and passes is a pre-release, v<version>-preview.<run>, so the
 # testers can try a change the day it lands and say what they think before it reaches master. A pre-release is never
 # the "latest" release, so Check for Updates on the released client does not offer it.
+#
+# One build job per system, each uploading its package as an artifact; the publish job runs only when all three passed
+# and makes one release with the three files, so a preview is never missing a system.
 on:
   push:
     branches: [next]
@@ -31,38 +34,170 @@ jobs:
         run: ctest --test-dir build -C Release -j4 --output-on-failure
 
       - name: Package
-        id: pack
         shell: pwsh
         run: |
-          $m = Select-String -Path src/PUDForgeEditor/version.h -Pattern '#define PF_APP_VERSION_STR\s+"([^"]+)"'
-          $version = $m.Matches[0].Groups[1].Value
-          $tag = "v$version-preview.${{ github.run_number }}"
           New-Item -ItemType Directory pack | Out-Null
           Copy-Item build/Release/PUDForge.exe pack/
           Copy-Item -Recurse build/Release/res pack/res
           Copy-Item build/Release/user-guide.html pack/
-          Compress-Archive -Path pack/* -DestinationPath "PUDForge-$tag-windows.zip"
-          "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Append
-          "zip=PUDForge-$tag-windows.zip" | Out-File $env:GITHUB_OUTPUT -Append
+          Compress-Archive -Path pack/* -DestinationPath PUDForge-windows.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-windows
+          path: PUDForge-windows.zip
+          retention-days: 7
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      # SDL's build dependencies (its docs/README-linux.md), libcurl's header (the Help menu's network, loaded at run
+      # time) and Mesa's Vulkan on the CPU (lavapipe) for the snapshot.
+      - name: Install the build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libcurl4-openssl-dev mesa-vulkan-drivers \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \
+            libegl1-mesa-dev libdbus-1-dev libudev-dev
+
+      - name: Configure
+        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
+      # The main window drawn without a window, on lavapipe. A machine with no Vulkan device fails this, not the run.
+      - name: Snapshot
+        continue-on-error: true
+        env:
+          SDL_VIDEODRIVER: offscreen
+        run: build/PUDForge --snapshot snapshot-linux.png
+
+      # A tar rather than the artifact's zip: it keeps the program's executable bit.
+      - name: Package
+        run: |
+          mkdir -p pack/PUDForge
+          cp build/PUDForge build/user-guide.html pack/PUDForge/
+          cp -r build/res pack/PUDForge/res
+          tar -C pack -czf PUDForge-linux-x86_64.tar.gz PUDForge
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-linux
+          path: PUDForge-linux-x86_64.tar.gz
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: snapshot-linux
+          path: snapshot-linux.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  macos:
+    runs-on: macos-14  # arm64
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
+      # The bundle as macOS reads it: a good Info.plist, the program, and the files the program looks for in
+      # Contents/Resources (SDL_GetBasePath() inside a bundle).
+      - name: Check the app bundle
+        run: |
+          app=build/PUDForge.app
+          plutil -lint "$app/Contents/Info.plist"
+          plutil -p "$app/Contents/Info.plist" | grep -E "CFBundleExecutable|CFBundleShortVersionString"
+          test -x "$app/Contents/MacOS/PUDForge"
+          ls "$app/Contents/Resources/res/"atlas-*.png
+          test -f "$app/Contents/Resources/user-guide.html"
+          "$app/Contents/MacOS/PUDForge" --version
+
+      # GitHub's macOS machines have had a Metal device; if one has none, the snapshot fails and the run goes on.
+      - name: Snapshot
+        continue-on-error: true
+        run: |
+          build/PUDForge.app/Contents/MacOS/PUDForge --snapshot snapshot-macos.png 2>&1 | tee snap.txt
+          ! grep -q "no icon atlases" snap.txt
+
+      # Not signed with a Developer ID: signed ad hoc, so the bundle is whole (the linker signs only the program, and
+      # the resources are copied in after it). ditto keeps the modes and the signature that a plain zip would lose.
+      - name: Package
+        run: |
+          codesign --force --deep --sign - build/PUDForge.app
+          codesign --verify --strict --deep --verbose=2 build/PUDForge.app
+          ditto -c -k --keepParent build/PUDForge.app PUDForge-macos-arm64.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pack-macos
+          path: PUDForge-macos-arm64.zip
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: snapshot-macos
+          path: snapshot-macos.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+  publish:
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 10  # (the notes list the last ten commits)
+
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: pack-*
+          path: packs
+          merge-multiple: true
 
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          $notes = "Preview of the SDL3 rewrite, from ``next`` at ${{ github.sha }}. Not signed; Windows may warn.`n`n" +
-                   "What is done and what is not: docs/REWRITE.md. Tell us what you think: open an issue or post on Discord.`n`n" +
-                   "Changes:`n" + (git log -10 --format='- %s' ${{ github.sha }} | Out-String)
-          gh release create "${{ steps.pack.outputs.tag }}" "${{ steps.pack.outputs.zip }}" `
-            --prerelease --target ${{ github.sha }} --title "${{ steps.pack.outputs.tag }}" --notes $notes
+          version=$(sed -nE 's/^#define PF_APP_VERSION_STR[[:space:]]+"([^"]+)".*/\1/p' src/PUDForgeEditor/version.h)
+          tag="v$version-preview.${{ github.run_number }}"
+          cd packs
+          mv PUDForge-windows.zip "PUDForge-$tag-windows.zip"
+          mv PUDForge-linux-x86_64.tar.gz "PUDForge-$tag-linux-x86_64.tar.gz"
+          mv PUDForge-macos-arm64.zip "PUDForge-$tag-macos-arm64.zip"
+          {
+            echo "Preview of the SDL3 rewrite, from \`next\` at ${{ github.sha }}. Not signed: Windows may warn, and on"
+            echo "macOS open the app the first time with right-click, Open (or run \`xattr -dr com.apple.quarantine PUDForge.app\`)."
+            echo "On Linux, unpack the tar and run \`PUDForge/PUDForge\`."
+            echo
+            echo "What is done and what is not: docs/REWRITE.md. Tell us what you think: open an issue or post on Discord."
+            echo
+            echo "Changes:"
+            git log -10 --format='- %s' ${{ github.sha }}
+          } > ../notes.md
+          gh release create "$tag" PUDForge-* --prerelease --target ${{ github.sha }} --title "$tag" --notes-file ../notes.md
 
       # The newest ten stay: enough to find which preview broke something, not so many that the releases page is
       # nothing but previews.
       - name: Prune old previews
         env:
           GH_TOKEN: ${{ github.token }}
-        shell: pwsh
         run: |
-          $old = gh release list --limit 200 --json tagName,createdAt | ConvertFrom-Json |
-                 Where-Object { $_.tagName -like '*-preview.*' } | Sort-Object createdAt -Descending | Select-Object -Skip 10
-          foreach ($r in $old) { gh release delete $r.tagName --yes --cleanup-tag }
+          gh release list --limit 200 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | test("-preview\\."))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+          while read -r t; do gh release delete "$t" --yes --cleanup-tag; done

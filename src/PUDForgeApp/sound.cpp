@@ -59,7 +59,8 @@ void playUnitSound(int type, int kind) {
     Player& p = player();
     char path[128] = {};
     if (pf_unit_sound_path(type, kind, p.pick(p.rng), path, int(sizeof(path))) <= 0) return;  // not heard doing this
-    const Clip& c = clip(p, path);
+    const std::string key(path);  // (a named string: GCC takes a reference returned past a temporary argument for a dangling one)
+    const Clip& c = clip(p, key);
     if (c.pcm.empty()) return;
     if (!p.stream) {
         // Opened on the first sound rather than at start: most sessions never play one.

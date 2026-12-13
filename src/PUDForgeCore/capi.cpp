@@ -2805,6 +2805,15 @@ pf_clipboard* pf_clipboard_copy_masked(const pf_map* map, int x, int y, int w,
 
 void pf_clipboard_free(pf_clipboard* clip) { delete clip; }
 
+pf_clipboard* pf_clipboard_clone(const pf_clipboard* clip) {
+  if (!clip) return nullptr;
+  try {
+    return new pf_clipboard(*clip);
+  } catch (...) {
+    return nullptr;
+  }
+}
+
 int pf_clipboard_width(const pf_clipboard* clip) { return clip ? clip->width : 0; }
 int pf_clipboard_height(const pf_clipboard* clip) { return clip ? clip->height : 0; }
 int pf_clipboard_tile_included(const pf_clipboard* clip, int x, int y) {

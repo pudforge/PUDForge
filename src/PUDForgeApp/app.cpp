@@ -102,6 +102,8 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
     pf_map_clear_history(map);  // a freshly opened file has nothing to undo back to
     d->ed = std::make_unique<Editor>(map);
     for (const Editor::Option& o : Editor::SavedOptions()) o.set(*d->ed, number(std::string("Editor/") + o.name, o.fallback));
+    // Symmetry is kept per map name in the user's settings (symmetry_window.cpp), never in the PUD.
+    d->ed->LoadSymmetrySettings(text("Symmetry/" + d->name));
     d->sprites = pf_sprite_set_create();
     if (d->sprites) data.addMissingSprites(map, d->sprites);
     d->ed->MarkClean();

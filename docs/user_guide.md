@@ -108,7 +108,7 @@ settings.
 | Detail | *Plain*, *Mixed* or *Detail*. How much of the painted ground carries rocks and flowers: none, about three tiles in ten, or all of it. Terrain the tileset draws only one way ignores the setting. Default *Plain*. |
 | Shape | Square, round, spray or fill. Spray continues to apply while the button is held. |
 | Size | ½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a centre tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile. |
-| Mirror | None, left to right, top to bottom, or either diagonal. Mirrors combine. Diagonals require a square map. |
+| Mirror | None, left to right, top to bottom, either diagonal, a half turn or quarter turns. They combine. Diagonals and quarter turns require a square map. See [Symmetry](#symmetry). |
 | Shade | *Light*, *Dark* or *Mix*. *Mix* varies the two shades while painting. |
 
 Ground, water and coast each exist in a light and a dark version. The **Shade**
@@ -202,6 +202,36 @@ the selection or the whole map at once.
 A value you paint here survives a terrain edit over the same tile, and a save
 and a reload. Nothing in the format records which tiles you meant, and nothing
 needs to: a value that disagrees with the tile under it is the answer.
+
+## Symmetry
+
+With symmetry on, each edit is also made at each copy: painting, the
+movement layer, the bucket, placing, erasing, moving and deleting units, and
+paste. The mirrors and the turns combine. For example, left to right and a half
+turn give four copies, and one mirror with quarter turns gives eight. One edit
+with all its copies is one undo step.
+
+**Edit ▸ Symmetry** has the mirrors (F5 to F8), a half turn (F9), quarter turns
+(Shift+F9) and None (Shift+F5). Quarter turns require a square map: a turn
+makes a tall map wide, so most of each copy would be off the map.
+
+The copies turn and mirror about the centre. The default centre is the middle
+of the map. **Pick the Centre on the Map** (Shift+F7) sets it with the next
+click; it snaps to the middle or the edge of a tile. **Centre on the Middle of
+the Map** (Shift+F8) puts it back. A copy that falls off the map is not made.
+
+A unit at a copy belongs to another player. By default, copy *k* gives the unit
+to the *k*-th next player in use, so in a two-player map with a half turn,
+player 1's unit becomes player 2's at the turned copy. A copy that cannot stand
+where it lands is not placed; the unit you placed stays. Erase, move and delete
+also act on the unit at each copy of the same type, or its other race's
+counterpart.
+
+**Symmetry Options** (Ctrl+Shift+M) shows the mirrors, the turns, the centre in
+tiles, and one row for each copy: switch the copy off, or choose which player
+each player becomes there. The settings are kept for each map name in your
+settings, not in the map. The map shows the axes, the centre, and an outline of
+the brush, the unit or the fragment at each copy.
 
 ## Selections
 

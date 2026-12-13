@@ -15,6 +15,7 @@ namespace pfapp {
 
 class MapView : public draw::View {
 public:
+    using draw::View::compose;  // (compose() below draws a chunk; the text composition handler stays visible)
     MapView();
     ~MapView() override;
 
@@ -47,6 +48,11 @@ public:
     // Leave the tool in hand (placement, a brush): Esc and a right click. true: something was left.
     bool leaveActiveTool();
 
+    // Map > Resize Map: a frame over the map with eight handles (resize_tool.cpp). Enter applies, Esc leaves.
+    void beginResize();
+    bool resizing() const { return resize_.on; }
+    void endResize();
+
     void paint(draw::Canvas& c) override;
     bool mouse(const draw::MouseEvent& e) override;
     bool key(const draw::KeyEvent& e) override;
@@ -56,7 +62,7 @@ public:
     void captureLost() override;
 
 private:
-    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place };
+    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize };
     struct Chunk {
         draw::Bitmap bmp;
         bool dirty = true;
@@ -87,8 +93,39 @@ private:
     bool applyShade(bool altDown);
 
     void drawOverlays(draw::Canvas& c);
+
+    // resize_tool.cpp
+    struct ResizeState {
+        bool on = false;
+        Editor::ResizeFrame frame, start;
+        Editor::ResizeHandle handle = Editor::ResizeHandle::kNone;
+        draw::Point pressAt{};
+        int revision = 0;
+        Document* doc = nullptr;
+        Tool tool = Tool::kPaint;
+        Mode mode = Mode::kTerrain;
+        double camX = 0, camY = 0;  // the camera before the tool zoomed out, for Esc
+        int zoom = 0;
+    } resize_;
+    bool resizeStillOn();
+    Editor::ResizeHandle resizeHandleAt(draw::Point p) const;
+    bool resizeMouse(const draw::MouseEvent& e);
+    bool resizeKey(const draw::KeyEvent& e);
+    void drawResize(draw::Canvas& c);
+    void applyResize();
+    int mapW_ = 0, mapH_ = 0;  // the size the view was set for: an undo can change it under the view
+
+    // custom_terrain_tool.cpp: the stamp brush that places custom terrain
+    void stampPress(int tx, int ty);
+    void stampMove(int tx, int ty);
+    void stampEnd();
+    void drawStamp(draw::Canvas& c);
     void drawBrush(draw::Canvas& c);
     void drawSelectionShape(draw::Canvas& c);
+    // symmetry_window.cpp: the centre, the axes and the copies of what the pointer would do; the click that sets the
+    // centre (true: the click was that).
+    void drawSymmetry(draw::Canvas& c);
+    bool pickSymmetryCentre(draw::Point p);
 
     Document* doc_ = nullptr;
     pf_view* view_ = nullptr;

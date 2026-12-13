@@ -1,7 +1,8 @@
 // The Help menu: the user guide, Check for Updates, Report an Issue and About.
 //
-// The network is WinHTTP and Windows-only for now: SDL has no HTTP, and the other systems get a link to the same page
-// instead of an answer. The check asks GitHub's releases API; a report posts to the feedback Worker, which holds the
+// SDL has no HTTP. The network is WinHTTP on Windows and libcurl elsewhere, loaded when first needed rather than linked,
+// so a Linux system without it still starts the program; a build or a system without either gets a link to the same
+// page instead of an answer. The check asks GitHub's releases API; a report posts to the feedback Worker, which holds the
 // GitHub token and files the issue, so nothing secret ships in the program (a token in a download is a token everyone
 // who downloads it has).
 
@@ -31,6 +32,12 @@
 #include <windows.h>
 #include <winhttp.h>
 #pragma comment(lib, "winhttp.lib")
+#elif defined(PF_HAVE_CURL)
+#include <curl/curl.h>
+#include <dlfcn.h>
+
+#include <mutex>
+#include <type_traits>
 #endif
 
 namespace pfapp {
@@ -112,14 +119,108 @@ Reply request(const wchar_t* method, const std::wstring& url, const wchar_t* hea
     WinHttpCloseHandle(session);
     return r;
 }
-constexpr bool kHaveNetwork = true;
+bool haveNetwork() { return true; }
+#elif defined(PF_HAVE_CURL)
+// The few functions of libcurl used here. Its ABI has been stable since 2006 (libcurl.so.4), and the option numbers
+// are part of it, so the header this was built with fits any copy a system has.
+struct Curl {
+    CURLcode (*global_init)(long);
+    CURL* (*easy_init)();
+    CURLcode (*easy_setopt)(CURL*, CURLoption, ...);
+    CURLcode (*easy_perform)(CURL*);
+    CURLcode (*easy_getinfo)(CURL*, CURLINFO, ...);
+    void (*easy_cleanup)(CURL*);
+    const char* (*easy_strerror)(CURLcode);
+    curl_slist* (*slist_append)(curl_slist*, const char*);
+    void (*slist_free_all)(curl_slist*);
+};
+
+// The system's libcurl, or null. Loaded rather than linked: a desktop may have only the GnuTLS build, and a missing
+// library must cost the two Help items their answer, not the whole program its start.
+const Curl* curl() {
+    static Curl c{};
+    static bool ok = false;
+    static std::once_flag once;
+    std::call_once(once, [] {
+#if defined(__APPLE__)
+        const char* names[] = {"/usr/lib/libcurl.4.dylib", "libcurl.4.dylib", "libcurl.dylib"};
+#else
+        const char* names[] = {"libcurl.so.4", "libcurl-gnutls.so.4", "libcurl.so"};
+#endif
+        void* lib = nullptr;
+        for (const char* n : names)
+            if ((lib = dlopen(n, RTLD_NOW | RTLD_LOCAL))) break;
+        if (!lib) return;
+        auto get = [&](auto& fn, const char* name) { return (fn = reinterpret_cast<std::remove_reference_t<decltype(fn)>>(dlsym(lib, name))) != nullptr; };
+        ok = get(c.global_init, "curl_global_init") && get(c.easy_init, "curl_easy_init") && get(c.easy_setopt, "curl_easy_setopt") &&
+             get(c.easy_perform, "curl_easy_perform") && get(c.easy_getinfo, "curl_easy_getinfo") && get(c.easy_cleanup, "curl_easy_cleanup") &&
+             get(c.easy_strerror, "curl_easy_strerror") && get(c.slist_append, "curl_slist_append") &&
+             get(c.slist_free_all, "curl_slist_free_all") && c.global_init(CURL_GLOBAL_DEFAULT) == CURLE_OK;
+    });
+    return ok ? &c : nullptr;
+}
+
+size_t appendBody(char* data, size_t size, size_t count, void* out) {
+    static_cast<std::string*>(out)->append(data, size * count);
+    return size * count;
+}
+
+// As the WinHTTP one: one HTTPS request into memory, following redirects, named after the program and its version.
+Reply request(const wchar_t* method, const std::wstring& url, const wchar_t* headers, const std::string& body) {
+    Reply r;
+    const Curl* c = curl();
+    if (!c) return r.why = L"libcurl was not found on this system.", r;
+    CURL* h = c->easy_init();
+    if (!h) return r.why = L"libcurl could not start a request.", r;
+    const std::string u = narrow(url), m = narrow(method), agent = std::string("PUDForge/") + PF_APP_VERSION_STR;
+    curl_slist* list = nullptr;
+    // The headers come as WinHTTP takes them, each ended by CR LF.
+    const std::string all = headers ? narrow(headers) : std::string();
+    for (size_t at = 0, end; at < all.size(); at = end + 2) {
+        if ((end = all.find("\r\n", at)) == std::string::npos) end = all.size();
+        if (end > at) list = c->slist_append(list, all.substr(at, end - at).c_str());
+    }
+    char error[CURL_ERROR_SIZE] = {};
+    c->easy_setopt(h, CURLOPT_URL, u.c_str());
+    c->easy_setopt(h, CURLOPT_USERAGENT, agent.c_str());
+    c->easy_setopt(h, CURLOPT_HTTPHEADER, list);
+    c->easy_setopt(h, CURLOPT_FOLLOWLOCATION, 1L);
+    c->easy_setopt(h, CURLOPT_MAXREDIRS, 5L);
+    c->easy_setopt(h, CURLOPT_NOSIGNAL, 1L);  // (off the main thread: no SIGALRM for the timeouts)
+    // As WinHTTP's: ten seconds to connect, and a ceiling on the whole so nobody concludes the program hung.
+    c->easy_setopt(h, CURLOPT_CONNECTTIMEOUT, 10L);
+    c->easy_setopt(h, CURLOPT_TIMEOUT, 30L);
+    c->easy_setopt(h, CURLOPT_ERRORBUFFER, error);
+    c->easy_setopt(h, CURLOPT_WRITEFUNCTION, &appendBody);
+    c->easy_setopt(h, CURLOPT_WRITEDATA, &r.body);
+    if (m == "POST") {
+        c->easy_setopt(h, CURLOPT_POSTFIELDSIZE, long(body.size()));
+        c->easy_setopt(h, CURLOPT_POSTFIELDS, body.c_str());
+    } else if (m != "GET") {
+        c->easy_setopt(h, CURLOPT_CUSTOMREQUEST, m.c_str());
+    }
+    const CURLcode res = c->easy_perform(h);
+    if (res == CURLE_OK) {
+        long status = 0;
+        c->easy_getinfo(h, CURLINFO_RESPONSE_CODE, &status);
+        r.reached = true;
+        r.status = int(status);
+    } else {
+        r.body.clear();
+        r.why = widen(error[0] ? error : c->easy_strerror(res));
+    }
+    c->easy_cleanup(h);
+    c->slist_free_all(list);
+    return r;
+}
+bool haveNetwork() { return curl() != nullptr; }
 #else
 Reply request(const wchar_t*, const std::wstring&, const wchar_t*, const std::string&) {
     Reply r;
     r.why = L"This version of PUDForge cannot reach the network on this system yet.";
     return r;
 }
-constexpr bool kHaveNetwork = false;
+bool haveNetwork() { return false; }
 #endif
 
 // `job` on a thread of its own, with the program still drawing until it is done: a bad connection takes seconds to
@@ -146,7 +247,7 @@ void openGuide() {
     const std::string local = std::string(base ? base : "") + "user-guide.html";
     std::error_code ec;
     if (std::filesystem::exists(pathOf(local), ec)) {
-        std::string url = "file:///" + local;
+        std::string url = (local.rfind('/', 0) == 0 ? "file://" : "file:///") + local;  // (a macOS or Linux path has its own /)
         for (char& c : url)
             if (c == '\\') c = '/';
         if (openUrl(url)) return;
@@ -193,7 +294,7 @@ void offerRelease(const pfwin::ReleaseInfo& r) {
 }
 
 void checkForUpdates() {
-    if (!kHaveNetwork) {
+    if (!haveNetwork()) {
         if (confirm(L"Check for Updates", L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?",
                     L"Open"))
             openUrl(kReleasesUrl);
@@ -323,7 +424,7 @@ void reportIssue() {
     text.setWrap(true);
     kit::CheckBox withLog(L"Include the message log", true);
     kit::Label version(format(L"PUDForge %ls", PF_APP_VERSION_WSTR), kit::LabelTone::Dim);
-    const std::wstring hint = kHaveNetwork ? L"Your report is published to the PUDForge issue list, where you can follow its progress. Please "
+    const std::wstring hint = haveNetwork() ? L"Your report is published to the PUDForge issue list, where you can follow its progress. Please "
                                              L"do not include personal information."
                                            : L"This version of PUDForge cannot send reports on this system yet. Send opens the issue list "
                                              L"in your browser instead.";
@@ -358,7 +459,7 @@ void reportIssue() {
             text.focus();
             return;
         }
-        if (!kHaveNetwork) {
+        if (!haveNetwork()) {
             openUrl(kIssuesUrl);
             return d.close(kCancel);
         }

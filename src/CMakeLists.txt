@@ -97,18 +97,21 @@ add_executable(pf_tests
   Tests/test_editor.cpp
   Tests/test_update.cpp
   Tests/test_dock.cpp
+  Tests/test_custom_terrain.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
+  PUDForgeEditor/Symmetry.cpp
   PUDForgeEditor/UpdateFeed.cpp
   PUDForgeEditor/dock_layout.cpp
+  PUDForgeEditor/custom_terrain.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock)
+foreach(group format terrain units art api editor update dock custom_terrain)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -240,6 +243,7 @@ if (WIN32 AND PF_BUILD_CLASSIC)
     PUDForgeWin/MapWindow.cpp
     PUDForgeWin/GameData.cpp
     PUDForgeEditor/Editor.cpp
+    PUDForgeEditor/Symmetry.cpp
     PUDForgeWin/Form.cpp
     PUDForgeWin/Icons.cpp
     PUDForgeWin/Log.cpp
@@ -343,10 +347,12 @@ option(PF_BUILD_APP "Build the SDL3 editor (PUDForge)" ON)
 
 add_library(pudforge_editor STATIC
   PUDForgeEditor/Editor.cpp
+  PUDForgeEditor/Symmetry.cpp
   PUDForgeEditor/UpdateFeed.cpp
   PUDForgeEditor/settings.cpp
   PUDForgeEditor/commands.cpp
-  PUDForgeEditor/dock_layout.cpp)
+  PUDForgeEditor/dock_layout.cpp
+  PUDForgeEditor/custom_terrain.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
@@ -360,6 +366,11 @@ target_compile_features(pf_kit PUBLIC cxx_std_20)
 if (MSVC)
   # The kit came over warning-clean at StarDraft's /W4 without /permissive-.
   target_compile_options(pf_kit PUBLIC /wd4244)
+else()
+  # The kit's option structs (DropdownItem, Tab, ...) are brace-filled with the
+  # first few members and leave the rest at their defaults, by design; GCC's
+  # and Clang's -Wextra would flag every one. StarDraft builds it the same way.
+  target_compile_options(pf_kit PUBLIC -Wno-missing-field-initializers)
 endif()
 
 file(GLOB pf_kit_tests CONFIGURE_DEPENDS kit/tests/*.cpp)
@@ -384,7 +395,16 @@ if (PF_BUILD_APP)
   FetchContent_Declare(stb
     GIT_REPOSITORY https://github.com/nothings/stb.git
     GIT_TAG 2c980bb59875b0d32144a71867fbdebb2f77cd20)
+  # Our -Wall -Wextra -Wpedantic is for our code: with GCC and Clang it would
+  # otherwise reach SDL's own sources and bury our warnings under theirs.
+  if (NOT MSVC)
+    get_directory_property(pf_warning_options COMPILE_OPTIONS)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "")
+  endif()
   FetchContent_MakeAvailable(SDL3 imgui stb)
+  if (NOT MSVC)
+    set_directory_properties(PROPERTIES COMPILE_OPTIONS "${pf_warning_options}")
+  endif()
 
   add_library(imgui STATIC
     ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
@@ -396,10 +416,13 @@ if (PF_BUILD_APP)
   target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
   if (MSVC)
     target_compile_options(imgui PRIVATE /W0)
+  else()
+    target_compile_options(imgui PRIVATE -w)
   endif()
 
   add_library(pf_kit_sdl STATIC kit_sdl/canvas_imgui.cpp kit_sdl/sdl_host.cpp)
-  target_include_directories(pf_kit_sdl PUBLIC kit_sdl PRIVATE ${stb_SOURCE_DIR})
+  target_include_directories(pf_kit_sdl PUBLIC kit_sdl)
+  target_include_directories(pf_kit_sdl SYSTEM PRIVATE ${stb_SOURCE_DIR})  # (SYSTEM: stb's warnings are not ours)
   target_link_libraries(pf_kit_sdl PUBLIC pf_kit imgui SDL3::SDL3-static)
   if (MSVC)
     target_compile_options(pf_kit_sdl PRIVATE /W3)
@@ -407,7 +430,8 @@ if (PF_BUILD_APP)
 
   file(GLOB pf_app_sources CONFIGURE_DEPENDS PUDForgeApp/*.cpp)
   add_executable(PUDForgeApp WIN32 MACOSX_BUNDLE ${pf_app_sources})
-  target_include_directories(PUDForgeApp PRIVATE PUDForgeApp PUDForgeApp/res PUDForgeCore ${stb_SOURCE_DIR})
+  target_include_directories(PUDForgeApp PRIVATE PUDForgeApp PUDForgeApp/res PUDForgeCore)
+  target_include_directories(PUDForgeApp SYSTEM PRIVATE ${stb_SOURCE_DIR})
   target_link_libraries(PUDForgeApp PRIVATE pudforge_editor pf_kit_sdl)
   set_target_properties(PUDForgeApp PROPERTIES OUTPUT_NAME PUDForge)
   if (MSVC)
@@ -417,14 +441,49 @@ if (PF_BUILD_APP)
     target_link_options(PUDForgeApp PRIVATE /SUBSYSTEM:CONSOLE)
     target_compile_definitions(PUDForgeApp PRIVATE NOMINMAX)
   endif()
-  # The icon atlases go beside the program (res/).
+  # The icon atlases go beside the program (res/), and on macOS in the bundle's
+  # Contents/Resources: SDL_GetBasePath() is that folder for a program in a
+  # bundle, so main.cpp finds them the same way on every system.
+  if (APPLE)
+    file(STRINGS PUDForgeEditor/version.h pf_version_line REGEX "#define PF_APP_VERSION_STR ")
+    string(REGEX MATCH "[0-9]+(\\.[0-9]+)*" pf_bundle_version "${pf_version_line}")
+    set_target_properties(PUDForgeApp PROPERTIES
+      MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/Info.plist.in
+      MACOSX_BUNDLE_SHORT_VERSION_STRING "${pf_bundle_version}"
+      MACOSX_BUNDLE_BUNDLE_VERSION "${pf_bundle_version}")
+    set(pf_resource_dir $<TARGET_BUNDLE_CONTENT_DIR:PUDForgeApp>/Resources)
+  else()
+    set(pf_resource_dir $<TARGET_FILE_DIR:PUDForgeApp>)
+  endif()
   file(GLOB pf_atlases ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/atlas-*.png)
   add_custom_command(TARGET PUDForgeApp POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:PUDForgeApp>/res
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} $<TARGET_FILE_DIR:PUDForgeApp>/res
+    COMMAND ${CMAKE_COMMAND} -E make_directory ${pf_resource_dir}/res
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} ${pf_resource_dir}/res
     # Help > User Guide opens it from beside the program, so F1 works offline.
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/user-guide.html $<TARGET_FILE_DIR:PUDForgeApp>/)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/user-guide.html ${pf_resource_dir}/)
+  # PUDForge Testing.exe, at the top of the checkout: builds the newest commit of next and runs it (src/tools).
+  if(MSVC)
+    add_executable(PUDForgeTesting tools/testing_launcher.cpp)
+    target_compile_features(PUDForgeTesting PRIVATE cxx_std_17)
+    target_compile_definitions(PUDForgeTesting PRIVATE UNICODE _UNICODE PF_TESTING_REPO=L"${CMAKE_CURRENT_SOURCE_DIR}/..")
+    set_target_properties(PUDForgeTesting PROPERTIES OUTPUT_NAME "PUDForge Testing"
+      RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_CURRENT_SOURCE_DIR}/.."
+      RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/..")
+  endif()
   if(WIN32 AND NOT MSVC)
     target_link_libraries(PUDForgeApp PRIVATE winhttp)  # (MSVC takes it from the #pragma in the help dialogs)
+  endif()
+  # Check for Updates and Report an Issue off Windows: libcurl, loaded at run
+  # time (help_dialogs.cpp), so only its header is needed here. Without it the
+  # two items open the web page instead.
+  if (NOT WIN32)
+    find_package(CURL QUIET)
+    if (CURL_FOUND)
+      target_include_directories(PUDForgeApp PRIVATE ${CURL_INCLUDE_DIRS})
+      target_compile_definitions(PUDForgeApp PRIVATE PF_HAVE_CURL=1)
+      target_link_libraries(PUDForgeApp PRIVATE ${CMAKE_DL_LIBS})
+    else()
+      message(STATUS "No libcurl headers: Check for Updates and Report an Issue will open the web page instead")
+    endif()
   endif()
 endif()

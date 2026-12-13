@@ -9,7 +9,7 @@ namespace pfe {
 DockLayout DockLayout::defaults() {
     DockLayout d;
     d.left.width = 300;
-    d.left.groups = {{{"terrain", "units", "movement"}, 0, 0}};
+    d.left.groups = {{{"terrain", "units", "movement", "customTerrain"}, 0, 0}};
     d.right.width = 280;
     d.right.groups = {{{"minimap"}, 0, 240}, {{"inspector", "history", "log"}, 0, 0}};
     return d;

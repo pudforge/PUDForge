@@ -11,3 +11,6 @@ vid/
 reference/
 build-app/
 build-*/
+/PUDForge Testing.exe
+/PUDForge Testing.pdb
+/.testing/

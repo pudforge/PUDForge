@@ -82,8 +82,8 @@ inline std::string jsonText(const Json& j) {
 // The fields of an object not in `known`, as ", \"k\": v" text.
 inline std::string extraFields(const Json& j, std::initializer_list<const char*> known) {
     std::string o;
-    for (const auto& [k, v] : j.fields)
-        if (std::none_of(known.begin(), known.end(), [&](const char* n) { return k == n; })) o += ", " + quote(k) + ": " + jsonText(v);
+    for (const auto& [k, v] : j.fields)  // (a binding is captured through a reference: C++17 code includes this too)
+        if (std::none_of(known.begin(), known.end(), [&key = k](const char* n) { return key == n; })) o += ", " + quote(k) + ": " + jsonText(v);
     return o;
 }
 

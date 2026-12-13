@@ -1443,6 +1443,12 @@ PF_API pf_clipboard *pf_clipboard_copy_masked(const pf_map *map, int x, int y,
                                               int include_terrain,
                                               int include_units);
 PF_API void pf_clipboard_free(pf_clipboard *clip);
+/**
+ * A copy of a fragment, to be turned and pasted while the original stays as it
+ * is: a paste repeated under symmetry lays the fragment once per copy, each
+ * turned its own way. NULL for NULL. Free it with `pf_clipboard_free`.
+ */
+PF_API pf_clipboard *pf_clipboard_clone(const pf_clipboard *clip);
 
 PF_API int pf_clipboard_width(const pf_clipboard *clip);
 PF_API int pf_clipboard_height(const pf_clipboard *clip);

@@ -9,6 +9,9 @@
 #include "harness.hpp"
 
 #include "../PUDForgeEditor/Editor.hpp"
+#include "../PUDForgeEditor/Symmetry.hpp"
+
+#include <algorithm>
 
 TEST_GROUP("editor")
 
@@ -2748,5 +2751,229 @@ TEST(the_eyedropper_adopts_a_movement_value) {
   CHECK(ed.PickMovement(20, 20));
   CHECK_EQ(ed.movement_value, pf_tile_movement(pf_map_tile_at(map, 20, 20)));
   CHECK(!ed.PickMovement(-1, 0));
+  pf_map_free(map);
+}
+
+// ------------------------------------------------------------- symmetry
+
+namespace {
+
+int terrain_at(pf_map* map, int x, int y) {
+  return pf_tile_dominant_terrain(uint16_t(pf_map_tile_at(map, x, y)));
+}
+
+/// Two human players in use and the other six slots empty, so the default
+/// owner remap has exactly two players to move between.
+void two_players(pf_map* map) {
+  for (int p = 0; p < 8; p++) {
+    pf_map_set_owner(map, p, p < 2 ? PF_OWNER_HUMAN : PF_OWNER_NOBODY);
+    pf_map_set_race(map, p, PF_RACE_HUMAN);
+  }
+}
+
+int owner_at(pf_map* map, int x, int y) {
+  const int i = pf_map_unit_at(map, x, y);
+  pf_unit u{};
+  if (i < 0 || pf_map_unit(map, i, &u) != PF_OK) return -1;
+  return u.owner;
+}
+
+}  // namespace
+
+TEST(symmetry_group_is_the_mirrors_and_turns_together) {
+  using pfwin::SymmetryGroup;
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_NONE, 1, true).size()), 1);
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_NONE, 2, true).size()), 2);
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_NONE, 4, true).size()), 4);
+  // Two mirrors make the half turn between them, and nothing more.
+  const std::vector<int> lr_tb = SymmetryGroup(PF_MIRROR_LEFT_RIGHT | PF_MIRROR_TOP_BOTTOM, 1, true);
+  CHECK_EQ(int(lr_tb.size()), 4);
+  CHECK(std::find(lr_tb.begin(), lr_tb.end(), int(pfwin::kSymTurn180)) != lr_tb.end());
+  // A mirror and a half turn: the other mirror comes with them.
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_LEFT_RIGHT, 2, true).size()), 4);
+  // A mirror and quarter turns are every way a square lies on itself.
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_LEFT_RIGHT, 4, true).size()), 8);
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_DIAG_NW_SE, 2, true).size()), 4);
+  // Off a square map, nothing that swaps the axes.
+  CHECK_EQ(int(SymmetryGroup(PF_MIRROR_DIAG_NW_SE, 4, false).size()), 2);
+}
+
+TEST(half_turn_paints_the_turned_copy) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  CHECK(ed.SetSymmetryTurns(2));
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(4, 8));
+  ed.EndStroke();
+  CHECK_EQ(terrain_at(map, 4, 8), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 64 - 4 - 1, 64 - 8 - 1), int(PF_TERRAIN_FOREST));
+  // Not a mirror: the tile a left-right mirror would paint stays grass.
+  CHECK_EQ(terrain_at(map, 64 - 4 - 1, 8), int(PF_TERRAIN_GROUND_LIGHT));
+  pf_map_free(map);
+}
+
+TEST(quarter_turns_paint_four_copies_as_one_undo_step) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  CHECK(ed.SetSymmetryTurns(4));
+  const int before = ed.HistoryCount();
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(4, 8));
+  CHECK(ed.PaintAt(5, 8));
+  ed.EndStroke();
+  // Clockwise on screen: (4, 8) goes to (64 - 8 - 1, 4), then on round.
+  const int spots[][2] = {{4, 8}, {55, 4}, {59, 55}, {8, 59}, {55, 5}};
+  for (const auto& s : spots) CHECK_EQ(terrain_at(map, s[0], s[1]), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(ed.HistoryCount(), before + 1);
+  CHECK(ed.Undo());
+  for (const auto& s : spots) CHECK_EQ(terrain_at(map, s[0], s[1]), int(PF_TERRAIN_GROUND_LIGHT));
+  pf_map_free(map);
+}
+
+TEST(quarter_turns_are_refused_on_a_map_that_is_not_square) {
+  pf_status status = PF_OK;
+  pf_map* map = pf_map_create(96, 64, PF_TILESET_FOREST, &status);
+  CHECK(map != nullptr);
+  Editor ed(map);
+  CHECK(!ed.SetSymmetryTurns(4));
+  CHECK(ed.last_refusal.find("square") != std::string::npos);
+  CHECK_EQ(ed.symmetry_turns(), 1);
+  // The half turn keeps a wide map wide, so it is fine.
+  CHECK(ed.SetSymmetryTurns(2));
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(4, 8));
+  ed.EndStroke();
+  CHECK_EQ(terrain_at(map, 96 - 4 - 1, 64 - 8 - 1), int(PF_TERRAIN_FOREST));
+  pf_map_free(map);
+}
+
+TEST(turned_placement_gives_each_copy_its_owner) {
+  pf_map* map = blank();
+  two_players(map);
+  Editor ed(map);
+  ed.placing_type = 0;   // footman
+  ed.placing_owner = 0;
+  CHECK(ed.SetSymmetryTurns(2));
+  const int before = ed.HistoryCount();
+  CHECK(ed.PlaceUnit(10, 10) >= 0);
+  CHECK_EQ(pf_map_unit_count(map), 2);
+  CHECK_EQ(ed.HistoryCount(), before + 1);
+  CHECK_EQ(owner_at(map, 10, 10), 0);
+  // Player 1's unit is player 2's at the turned copy.
+  CHECK_EQ(owner_at(map, 53, 53), 1);
+
+  // A footprint bigger than a tile lands at the turned footprint's corner.
+  ed.placing_type = 0x3a;   // farm, 2x2
+  CHECK(ed.PlaceUnit(20, 12) >= 0);
+  CHECK_EQ(pf_map_unit_at(map, 64 - 20 - 2, 64 - 12 - 2) >= 0, true);
+  pf_unit farm{};
+  CHECK_EQ(pf_map_unit(map, pf_map_unit_at(map, 42, 50), &farm), PF_OK);
+  CHECK_EQ(int(farm.x), 42);
+  CHECK_EQ(int(farm.y), 50);
+
+  // The table overrides the default.
+  ed.placing_type = 0;
+  ed.SetSymmetryOwner(pfwin::kSymTurn180, 0, 5);
+  CHECK(ed.PlaceUnit(12, 30) >= 0);
+  CHECK_EQ(owner_at(map, 51, 33), 5);
+  pf_map_free(map);
+}
+
+TEST(default_owner_walks_the_players_in_use) {
+  pf_map* map = blank();
+  for (int p = 0; p < 8; p++) pf_map_set_owner(map, p, p < 4 ? PF_OWNER_HUMAN : PF_OWNER_NOBODY);
+  Editor ed(map);
+  CHECK(ed.SetSymmetryTurns(4));
+  CHECK_EQ(ed.SymmetryOwner(pfwin::kSymTurn90, 0), 1);
+  CHECK_EQ(ed.SymmetryOwner(pfwin::kSymTurn180, 0), 2);
+  CHECK_EQ(ed.SymmetryOwner(pfwin::kSymTurn270, 3), 2);
+  // Neutral and unused slots belong to nobody's turn.
+  CHECK_EQ(ed.SymmetryOwner(pfwin::kSymTurn90, 15), 15);
+  CHECK_EQ(ed.SymmetryOwner(pfwin::kSymTurn90, 6), 6);
+  pf_map_free(map);
+}
+
+TEST(a_copy_that_cannot_stand_is_skipped_not_the_source) {
+  pf_map* map = blank();
+  two_players(map);
+  Editor ed(map);
+  // Water where the turned copy would go.
+  ed.brush_index = brush_for(PF_TERRAIN_WATER_LIGHT);
+  ed.brush_size = 5;
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(53, 53));
+  ed.EndStroke();
+  CHECK(ed.SetSymmetryTurns(2));
+  ed.placing_type = 0;
+  CHECK(ed.PlaceUnit(10, 10) >= 0);
+  CHECK_EQ(pf_map_unit_count(map), 1);
+  CHECK_EQ(ed.symmetry_refused(), 1);
+  CHECK(ed.last_refusal.empty());
+  pf_map_free(map);
+}
+
+TEST(erase_and_move_reach_the_copies) {
+  pf_map* map = blank();
+  two_players(map);
+  Editor ed(map);
+  ed.placing_type = 0;
+  CHECK(ed.SetSymmetryTurns(2));
+  CHECK(ed.PlaceUnit(10, 10) >= 0);
+  CHECK_EQ(pf_map_unit_count(map), 2);
+  // A move turns with the copy: right at the source is left at the copy.
+  ed.SelectAt(10, 10, false);
+  CHECK(ed.MoveSelectionBy(2, 1, true));
+  CHECK(pf_map_unit_at(map, 12, 11) >= 0);
+  CHECK(pf_map_unit_at(map, 51, 52) >= 0);
+  CHECK(ed.EraseAt(12, 11));
+  CHECK_EQ(pf_map_unit_count(map), 0);
+  // One step for both.
+  CHECK(ed.Undo());
+  CHECK_EQ(pf_map_unit_count(map), 2);
+  pf_map_free(map);
+}
+
+TEST(paste_repeats_at_the_turned_copy) {
+  pf_map* map = blank();
+  two_players(map);
+  Editor ed(map);
+  ed.placing_type = 0;
+  CHECK(ed.PlaceUnit(5, 5) >= 0);
+  CHECK(ed.Copy(Editor::Grab::kUnits, {4, 4, 3, 2}) == 1);
+  CHECK(ed.SetSymmetryTurns(2));
+  ed.BeginPaste();
+  const int before = ed.HistoryCount();
+  CHECK(ed.PasteAt(20, 10) >= 0);
+  CHECK_EQ(ed.HistoryCount(), before + 1);
+  // The fragment's unit sat at (1, 1) of a 3x2 box; turned, at (1, 0).
+  CHECK_EQ(owner_at(map, 21, 11), 0);
+  CHECK_EQ(owner_at(map, 64 - 20 - 3 + 1, 64 - 10 - 2), 1);
+  pf_map_free(map);
+}
+
+TEST(symmetry_settings_round_trip) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.ToggleMirror(PF_MIRROR_DIAG_NW_SE);
+  CHECK(ed.SetSymmetryTurns(4));
+  ed.SetSymmetryCentre(41, 41);
+  ed.SetSymmetryCopyOn(pfwin::kSymTurn90, false);
+  ed.SetSymmetryOwner(pfwin::kSymTurn180, 1, 3);
+  const std::string saved = ed.SymmetrySettings();
+  Editor other(map);
+  other.LoadSymmetrySettings(saved);
+  CHECK(other.SymmetrySettings() == saved);
+  CHECK_EQ(other.symmetry_turns(), 4);
+  CHECK(!other.SymmetryCopyOn(pfwin::kSymTurn90));
+  CHECK_EQ(other.SymmetryOwner(pfwin::kSymTurn180, 1), 3);
+  int cx2 = 0, cy2 = 0;
+  other.SymmetryCentre(cx2, cy2);
+  CHECK_EQ(cx2, 41);
+  // None clears the turns too.
+  other.ToggleMirror(PF_MIRROR_NONE);
+  CHECK(!other.SymmetryActive());
   pf_map_free(map);
 }

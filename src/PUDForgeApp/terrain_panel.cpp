@@ -17,6 +17,7 @@
 #include "panel.h"
 #include "scroll_view.h"
 #include "slider.h"
+#include "symmetry_window.h"
 #include "text.h"
 #include "theme.h"
 #include "ui_icons.h"
@@ -288,10 +289,11 @@ private:
 // what a click means is the owner's business; the row only shows which are on.
 class Segments : public draw::View {
 public:
+    static constexpr int kTurnHalf = 16, kTurnQuarter = 32;  // Seg::mirror values past the pf_mirror flags
     struct Seg {
         int icon = -1;
         std::wstring text;
-        int mirror = -1;  // a PF_MIRROR_* drawn as an axis through a square
+        int mirror = -1;  // a PF_MIRROR_* drawn as an axis through a square, or kTurnHalf/kTurnQuarter as a ring
         std::wstring tip;
         bool on = false;
         bool shown = true;
@@ -424,13 +426,25 @@ private:
     static void drawMirror(draw::Canvas& c, Rect r, int flag, draw::Color ink) {
         const int s = kit::px(14);
         const float x = float(r.left + (r.width() - s) / 2), y = float(r.top + (r.height() - s) / 2), f = float(s);
-        c.smoothFrame({x + 0.5f, y + 0.5f}, f - 1, f - 1, ink, 1.0f);
+        const bool turn = flag == kTurnHalf || flag == kTurnQuarter;
+        if (turn) c.ellipse({int(x), int(y), int(x) + s, int(y) + s}, draw::kNone, ink);
+        else c.smoothFrame({x + 0.5f, y + 0.5f}, f - 1, f - 1, ink, 1.0f);
         const float m = 0.5f + float(s / 2), w = float(std::max(1, kit::px(2)));
         using P = draw::Canvas::PointF;
         if (flag == PF_MIRROR_LEFT_RIGHT) c.smoothLine(P{x + m, y - 2}, P{x + m, y + f + 2}, ink, w);
         if (flag == PF_MIRROR_TOP_BOTTOM) c.smoothLine(P{x - 2, y + m}, P{x + f + 2, y + m}, ink, w);
         if (flag == PF_MIRROR_DIAG_SW_NE) c.smoothLine(P{x - 1, y + f + 1}, P{x + f + 1, y - 1}, ink, w);
         if (flag == PF_MIRROR_DIAG_NW_SE) c.smoothLine(P{x - 1, y - 1}, P{x + f + 1, y + f + 1}, ink, w);
+        // A turn: a ring round the centre with a spoke to each place the edit lands.
+        if (turn) {
+            const float cx = x + m, cy = y + m, rr = f / 2 - 3;
+            c.smoothLine(P{cx, cy}, P{cx, cy - rr}, ink, w);
+            c.smoothLine(P{cx, cy}, P{cx, cy + rr}, ink, w);
+            if (flag == kTurnQuarter) {
+                c.smoothLine(P{cx, cy}, P{cx - rr, cy}, ink, w);
+                c.smoothLine(P{cx, cy}, P{cx + rr, cy}, ink, w);
+            }
+        }
     }
 
     int hot_ = -1, down_ = -1, focus_ = 0;
@@ -629,7 +643,10 @@ public:
             // Size means nothing to the bucket.
             size_.setEnabled(e->brush_shape != Editor::kShapeFill);
             static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
-            for (int i = 0; i < 5; ++i) mirror_.setOn(i, i == 0 ? e->mirrors == PF_MIRROR_NONE : (e->mirrors & kFlags[i]) != 0);
+            for (int i = 1; i < 5; ++i) mirror_.setOn(i, (e->mirrors & kFlags[i]) != 0);
+            mirror_.setOn(0, e->SymmetryGroupOps().size() <= 1);
+            mirror_.setOn(5, e->symmetry_turns() == 2);
+            mirror_.setOn(6, e->symmetry_turns() == 4);
         }
         invalidate();
     }
@@ -663,14 +680,21 @@ protected:
                         {-1, {}, PF_MIRROR_LEFT_RIGHT, L"Mirror left to right"},
                         {-1, {}, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
                         {-1, {}, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
-                        {-1, {}, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"}};
-        // Toggles after the first: the axes combine, and "none" clears them.
+                        {-1, {}, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
+                        {-1, {}, Segments::kTurnHalf, L"Turn half way round the centre: two copies"},
+                        {-1, {}, Segments::kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
+        // Toggles after the first: the axes and the turns combine, and "none" clears them.
         mirror_.onClick = [this](int i) {
             static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
             if (Editor* e = app().ed()) {
-                e->ToggleMirror(kFlags[i]);
+                if (i >= 5) {
+                    const int turns = i == 5 ? 2 : 4;
+                    e->SetSymmetryTurns(e->symmetry_turns() == turns ? 1 : turns);
+                } else {
+                    e->ToggleMirror(kFlags[i]);
+                }
                 arm(*e);
-                app().editorChanged();
+                symmetryChanged();
             }
         };
         addRow(mirrorLabel_, L"Mirror", mirror_);

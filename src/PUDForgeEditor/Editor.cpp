@@ -1,6 +1,11 @@
 #include "Editor.hpp"
 
 #include <algorithm>
+#include <cstdlib>
+#include <cstdio>
+#include <sstream>
+
+#include "Symmetry.hpp"
 
 namespace pfwin {
 namespace {
@@ -39,7 +44,10 @@ void SquareAround(int x, int y, int size, std::vector<int>& out) {
 
 }  // namespace
 
-Editor::Editor(pf_map* map) { SetMap(map); }
+Editor::Editor(pf_map* map) {
+  for (auto& row : sym_owner_) std::fill(std::begin(row), std::end(row), -1);
+  SetMap(map);
+}
 
 Editor::~Editor() {
   if (clipboard_) pf_clipboard_free(clipboard_);
@@ -56,6 +64,8 @@ void Editor::SetMap(pf_map* map) {
   // came from, so copying out of one and pasting into the next is the point of
   // it being detached. Only the armed paste is cancelled.
   pasting_ = false;
+  stamping_ = false;
+  stamp_run_ = false;
   revision_ = clean_revision_ = 0;
   if (map_) {
     pf_map_set_variation_policy(map_, variation_policy_);
@@ -73,6 +83,7 @@ Mode Editor::ModeOfTool(Tool tool) {
 
 void Editor::SetMode(Mode mode) {
   mode_ = mode;
+  stamping_ = false;
   if (ModeOfTool(tool_) != mode) {
     tool_ = mode == Mode::kTerrain    ? Tool::kPaint
             : mode == Mode::kMovement ? Tool::kWalkable
@@ -86,6 +97,8 @@ void Editor::SetMode(Mode mode) {
 void Editor::SetTool(Tool tool) {
   mode_ = ModeOfTool(tool);
   tool_ = tool;
+  // Picking any tool, the brush included, is putting the stamp down.
+  stamping_ = false;
   // The terrain rectangle belongs to the terrain-select tool. Leaving it drawn
   // implies it still applies, and Fill would then act on something the user
   // cannot see themselves editing.
@@ -225,7 +238,150 @@ const std::vector<Editor::Option>& Editor::SavedOptions() {
 
 int Editor::ToggleMirror(int flag) {
   mirrors = flag == PF_MIRROR_NONE ? PF_MIRROR_NONE : (mirrors ^ flag);
+  // "None" means no copies at all, and a turn is a copy as much as a mirror is.
+  if (flag == PF_MIRROR_NONE) sym_turns_ = 1;
   return mirrors;
+}
+
+bool Editor::SetSymmetryTurns(int turns) {
+  if (turns != 1 && turns != 2 && turns != 4) return false;
+  if (turns == 4 && map_ && pf_map_width(map_) != pf_map_height(map_)) {
+    last_refusal =
+        "Quarter turns need a square map: a turn makes a tall map wide, so most "
+        "of every turned copy would fall off the map.";
+    return false;
+  }
+  sym_turns_ = turns;
+  last_refusal.clear();
+  return true;
+}
+
+void Editor::SetSymmetryCentre(int x2, int y2) {
+  if (x2 < 0 || y2 < 0) { sym_cx2_ = sym_cy2_ = -1; return; }
+  sym_cx2_ = x2;
+  sym_cy2_ = y2;
+  if (map_) {
+    sym_cx2_ = std::min(sym_cx2_, 2 * pf_map_width(map_));
+    sym_cy2_ = std::min(sym_cy2_, 2 * pf_map_height(map_));
+  }
+}
+
+void Editor::SymmetryCentre(int& x2, int& y2) const {
+  const int w = map_ ? pf_map_width(map_) : 0, h = map_ ? pf_map_height(map_) : 0;
+  x2 = SymmetryCentreIsDefault() ? w : sym_cx2_;
+  y2 = SymmetryCentreIsDefault() ? h : sym_cy2_;
+  SymmetryCentreFor(SymmetryGroupOps(), w, h, x2, y2);
+}
+
+std::vector<int> Editor::SymmetryGroupOps() const {
+  const bool square = map_ && pf_map_width(map_) == pf_map_height(map_);
+  return SymmetryGroup(mirrors, sym_turns_, square);
+}
+
+std::vector<int> Editor::SymmetryCopies() const {
+  std::vector<int> out;
+  for (int op : SymmetryGroupOps()) {
+    if (op != kSymIdentity && SymmetryCopyOn(op)) out.push_back(op);
+  }
+  return out;
+}
+
+void Editor::SetSymmetryCopyOn(int op, bool on) {
+  if (op <= kSymIdentity || op >= kSymOpCount) return;
+  if (on) sym_copies_off_ &= ~(1u << op);
+  else sym_copies_off_ |= 1u << op;
+}
+
+std::vector<int> Editor::PlayersInUse() const {
+  std::vector<int> out;
+  if (!map_) return out;
+  for (int p = 0; p < 8; p++) {
+    if (pf_map_owner(map_, p) != PF_OWNER_NOBODY) out.push_back(p);
+  }
+  return out;
+}
+
+int Editor::DefaultSymmetryOwner(int op, int owner) const {
+  if (op == kSymIdentity || owner < 0 || owner >= 8) return owner;
+  const std::vector<int> group = SymmetryGroupOps();
+  const auto k = std::find(group.begin(), group.end(), op);
+  if (k == group.end()) return owner;
+  const std::vector<int> players = PlayersInUse();
+  const auto at = std::find(players.begin(), players.end(), owner);
+  if (at == players.end()) return owner;
+  // The copy's place in the group, counted over the players in use: copy k of
+  // n is the k-th next player, so a four-way map with four players gives each
+  // quarter its own.
+  const size_t i = size_t(at - players.begin()) + size_t(k - group.begin());
+  return players[i % players.size()];
+}
+
+int Editor::SymmetryOwner(int op, int owner) const {
+  if (op <= kSymIdentity || op >= kSymOpCount || owner < 0 || owner >= 8) return owner;
+  const int set = sym_owner_[op][owner];
+  return set >= 0 ? set : DefaultSymmetryOwner(op, owner);
+}
+
+void Editor::SetSymmetryOwner(int op, int owner, int becomes) {
+  if (op <= kSymIdentity || op >= kSymOpCount || owner < 0 || owner >= 8) return;
+  sym_owner_[op][owner] = becomes >= 0 && becomes < 8 ? becomes : -1;
+}
+
+bool Editor::SymmetryRect(int op, const TileRect& in, TileRect& out) const {
+  if (!map_) return false;
+  int cx2 = 0, cy2 = 0;
+  SymmetryCentre(cx2, cy2);
+  SymTransformRect(op, cx2, cy2, in.x, in.y, in.w, in.h, out.x, out.y, out.w, out.h);
+  return out.x >= 0 && out.y >= 0 && out.x + out.w <= pf_map_width(map_) &&
+         out.y + out.h <= pf_map_height(map_);
+}
+
+std::string Editor::SymmetrySettings() const {
+  std::ostringstream o;
+  o << "m=" << mirrors << ";t=" << sym_turns_ << ";c=" << sym_cx2_ << ","
+    << sym_cy2_ << ";off=" << sym_copies_off_;
+  for (int op = 1; op < kSymOpCount; op++) {
+    bool any = false;
+    for (int p = 0; p < 8; p++) any = any || sym_owner_[op][p] >= 0;
+    if (!any) continue;
+    o << ";o" << op << "=";
+    for (int p = 0; p < 8; p++) o << (p ? "," : "") << sym_owner_[op][p];
+  }
+  return o.str();
+}
+
+void Editor::LoadSymmetrySettings(const std::string& text) {
+  mirrors = PF_MIRROR_NONE;
+  sym_turns_ = 1;
+  sym_cx2_ = sym_cy2_ = -1;
+  sym_copies_off_ = 0;
+  for (auto& row : sym_owner_) std::fill(std::begin(row), std::end(row), -1);
+  std::istringstream in(text);
+  std::string part;
+  while (std::getline(in, part, ';')) {
+    const size_t eq = part.find('=');
+    if (eq == std::string::npos) continue;
+    const std::string key = part.substr(0, eq), value = part.substr(eq + 1);
+    int a = 0, b = 0;
+    if (key == "m" && std::sscanf(value.c_str(), "%d", &a) == 1) mirrors = a & 15;
+    else if (key == "t" && std::sscanf(value.c_str(), "%d", &a) == 1) {
+      // Through the setter, so a quarter turn saved for a square map is not
+      // brought back onto one that has since been resized.
+      if (!SetSymmetryTurns(a)) sym_turns_ = a == 4 ? 2 : 1;
+    } else if (key == "c" && std::sscanf(value.c_str(), "%d,%d", &a, &b) == 2) {
+      SetSymmetryCentre(a, b);
+    } else if (key == "off" && std::sscanf(value.c_str(), "%d", &a) == 1) {
+      sym_copies_off_ = unsigned(a) & 0xFEu;
+    } else if (key.size() == 2 && key[0] == 'o' && key[1] > '0' && key[1] < '8') {
+      const int op = key[1] - '0';
+      std::istringstream list(value);
+      std::string v;
+      for (int p = 0; p < 8 && std::getline(list, v, ','); p++) {
+        if (std::sscanf(v.c_str(), "%d", &a) == 1) SetSymmetryOwner(op, p, a);
+      }
+    }
+  }
+  last_refusal.clear();
 }
 
 // --------------------------------------------------------------- undo/redo
@@ -393,11 +549,19 @@ bool Editor::PaintCornerAt(int cx, int cy) {
                         pf_scatter_density());
   }
 
-  // Mirrored in corner space, not tile space — see pf_symmetry_corners.
-  std::vector<int> spots(16);
-  const int pairs = pf_symmetry_corners(map_, cx, cy, mirrors, spots.data(), 16);
-  spots.resize(size_t(std::max(pairs, 0)) * 2);
-  if (spots.empty()) { spots.push_back(cx); spots.push_back(cy); }
+  // Copied in corner space, not tile space — see pf_symmetry_corners.
+  std::vector<int> spots{cx, cy};
+  int cx2 = 0, cy2 = 0;
+  SymmetryCentre(cx2, cy2);
+  for (int op : SymmetryCopies()) {
+    int ox = 0, oy = 0;
+    SymTransformCorner(op, cx2, cy2, cx, cy, ox, oy);
+    bool seen = false;
+    for (size_t i = 0; i + 1 < spots.size(); i += 2) {
+      seen = seen || (spots[i] == ox && spots[i + 1] == oy);
+    }
+    if (!seen) { spots.push_back(ox); spots.push_back(oy); }
+  }
 
   bool ok = false;
   for (size_t i = 0; i + 1 < spots.size(); i += 2) {
@@ -669,11 +833,58 @@ bool Editor::InBounds(int x, int y) const {
          x < pf_map_width(map_) && y < pf_map_height(map_);
 }
 
+std::vector<Editor::SymSpot> Editor::SymmetrySpots(int x, int y, int w, int h) const {
+  std::vector<SymSpot> out{{x, y, kSymIdentity}};
+  for (int op : SymmetryCopies()) {
+    TileRect at;
+    if (!SymmetryRect(op, {x, y, w, h}, at)) continue;
+    // A point on an axis is its own copy, and doing an edit twice in one place
+    // is at best wasted and at worst a stacked unit.
+    bool seen = false;
+    for (const SymSpot& s : out) seen = seen || (s.x == at.x && s.y == at.y);
+    if (!seen) out.push_back({at.x, at.y, op});
+  }
+  return out;
+}
+
 std::vector<int> Editor::SymmetryPoints(int x, int y, int w, int h) const {
-  std::vector<int> out(16);
-  const int pairs = pf_symmetry_points(map_, x, y, w, h, mirrors, out.data(), 8);
-  out.resize(size_t(std::max(pairs, 0)) * 2);
-  if (out.empty()) { out.push_back(x); out.push_back(y); }
+  std::vector<int> out;
+  for (const SymSpot& s : SymmetrySpots(x, y, w, h)) {
+    out.push_back(s.x);
+    out.push_back(s.y);
+  }
+  return out;
+}
+
+int Editor::SymmetryTwin(const pf_unit& u, int op) const {
+  if (!map_) return -1;
+  int fw = 1, fh = 1;
+  pf_map_unit_footprint(map_, u.type, &fw, &fh);
+  TileRect at;
+  if (!SymmetryRect(op, {u.x, u.y, fw, fh}, at)) return -1;
+  if (at.x == u.x && at.y == u.y) return -1;
+  const int other = pf_unit_counterpart(u.type);
+  for (int i = 0, n = pf_map_unit_count(map_); i < n; i++) {
+    pf_unit t{};
+    if (pf_map_unit(map_, i, &t) != PF_OK || t.x != at.x || t.y != at.y) continue;
+    if (t.type == u.type || t.type == other) return i;
+  }
+  return -1;
+}
+
+std::vector<std::pair<int, int>> Editor::SymmetryTwins(const std::vector<int>& units) const {
+  std::vector<std::pair<int, int>> out;  // (index, op)
+  const std::vector<int> copies = SymmetryCopies();
+  if (copies.empty()) return out;
+  std::set<int> taken(units.begin(), units.end());
+  for (int i : units) {
+    pf_unit u{};
+    if (pf_map_unit(map_, i, &u) != PF_OK) continue;
+    for (int op : copies) {
+      const int t = SymmetryTwin(u, op);
+      if (t >= 0 && taken.insert(t).second) out.push_back({t, op});
+    }
+  }
   return out;
 }
 
@@ -898,7 +1109,38 @@ int Editor::PasteAt(int x, int y) {
     last_refusal = "there is nothing to paste";
     return -1;
   }
+  const int fw = pf_clipboard_width(clipboard_), fh = pf_clipboard_height(clipboard_);
+  const bool fits = x >= 0 && y >= 0 && x + fw <= pf_map_width(map_) &&
+                    y + fh <= pf_map_height(map_);
   Checkpoint("Paste");
+  // The copies first and the source last, so where they overlap the source
+  // is what stays: it is the one the user aimed.
+  sym_refused_ = 0;
+  if (fits) {
+    for (int op : SymmetryCopies()) {
+      TileRect at;
+      if (!SymmetryRect(op, {x, y, fw, fh}, at)) continue;
+      pf_clipboard* copy = pf_clipboard_clone(clipboard_);
+      if (!copy) continue;
+      bool flip = false;
+      int turns = 0;
+      SymClipboardSteps(op, flip, turns);
+      if (flip) pf_clipboard_flip(copy);
+      if (turns) pf_clipboard_rotate(copy, turns);
+      for (int i = 0, n = pf_clipboard_unit_count(copy); i < n; i++) {
+        pf_unit u{};
+        if (pf_clipboard_unit(copy, i, &u) != PF_OK) continue;
+        const int owner = SymmetryOwner(op, u.owner);
+        if (owner != u.owner) {
+          pf_clipboard_set_unit(copy, i, CounterpartFor(u.type, owner), owner);
+        }
+      }
+      const int carried = pf_clipboard_unit_count(copy);
+      const int got = pf_map_paste_ex(map_, copy, at.x, at.y, fit_pasted_edges ? 1 : 0);
+      if (got >= 0) sym_refused_ += carried - got;
+      pf_clipboard_free(copy);
+    }
+  }
   const int placed =
       pf_map_paste_ex(map_, clipboard_, x, y, fit_pasted_edges ? 1 : 0);
   if (placed < 0) {
@@ -1021,9 +1263,10 @@ std::string Editor::PlaceStepName() const {
 int Editor::PlaceUnit(int x, int y) {
   int fw = 1, fh = 1;
   pf_map_unit_footprint(map_, placing_type, &fw, &fh);
-  const std::vector<int> spots = SymmetryPoints(x, y, fw, fh);
+  const std::vector<SymSpot> spots = SymmetrySpots(x, y, fw, fh);
   int first = -1;
-  if (spots.size() <= 2) {
+  sym_refused_ = 0;
+  if (spots.size() <= 1) {
     first = PlaceOneUnit(x, y);
   } else {
     // A mirrored placement is one action, so one undo step. Restored rather than
@@ -1033,9 +1276,17 @@ int Editor::PlaceUnit(int x, int y) {
     Checkpoint(PlaceStepName().c_str());
     grouping_ = true;
     first = PlaceOneUnit(x, y);
-    for (size_t i = 2; i + 1 < spots.size(); i += 2) {
-      PlaceOneUnit(spots[i], spots[i + 1]);
+    const std::string said = last_refusal;
+    // Each copy is checked as the source was and skipped alone when it cannot
+    // stand: a copy in the sea is no reason to refuse the unit on land.
+    const int forced = pf_unit_default_owner(placing_type);
+    const int base_owner = forced >= 0 ? forced : placing_owner;
+    for (size_t i = 1; i < spots.size(); i++) {
+      const int owner = forced >= 0 ? forced : SymmetryOwner(spots[i].op, base_owner);
+      const int type = TypeForOwner(placing_type, owner, spots[i].x, spots[i].y);
+      if (PlaceOneUnit(spots[i].x, spots[i].y, type, owner) < 0) sym_refused_++;
     }
+    last_refusal = said;
     grouping_ = was_grouping;
   }
   if (placing_run_) {
@@ -1071,20 +1322,21 @@ bool Editor::LeavePlacement() {
   return true;
 }
 
-int Editor::PlaceOneUnit(int x, int y) {
-  const std::string refusal = PlacementRefusal(x, y, placing_type);
+int Editor::PlaceOneUnit(int x, int y, int type, int owner) {
+  if (type < 0) type = placing_type;
+  const std::string refusal = PlacementRefusal(x, y, type);
   if (!refusal.empty()) { last_refusal = refusal; return -1; }
   last_refusal.clear();
   Checkpoint(PlaceStepName().c_str());
   // A resource placed with nothing in it is useless, so it starts at whatever
   // the shipped maps most often carry. Which amount, and which of gold and oil
   // this even is, is the core's to say.
-  const int value = pf_unit_default_value(placing_type);
+  const int value = pf_unit_default_value(type);
   // Scenery belongs to nobody whoever is selected in the palette: a gold mine
   // owned by red is a mistake, and every shipped one is neutral.
-  const int forced = pf_unit_default_owner(placing_type);
-  const int owner = forced >= 0 ? forced : placing_owner;
-  const int index = pf_map_add_unit(map_, x, y, placing_type, owner, value);
+  const int forced = pf_unit_default_owner(type);
+  if (owner < 0) owner = forced >= 0 ? forced : placing_owner;
+  const int index = pf_map_add_unit(map_, x, y, type, owner, value);
   // Placing is not selecting, and it drops whatever was selected: otherwise the
   // next drag moves units you had stopped thinking about.
   if (index >= 0) { ClearSelection(); Bump(); }
@@ -1094,11 +1346,17 @@ int Editor::PlaceOneUnit(int x, int y) {
 bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
   if (!map_ || selected_.empty()) return false;
   const std::vector<int> moving(selected_.begin(), selected_.end());
+  // The twins at each copy move the way the copy turns the move. They are
+  // found by where they stand now, so a drag made of many small moves keeps
+  // finding them.
+  const std::vector<std::pair<int, int>> twins = SymmetryTwins(moving);
+  std::vector<int> ignore = moving;
+  for (const auto& t : twins) ignore.push_back(t.first);
   // All or nothing: the whole selection keeps its shape or nothing moves.
   for (int i : moving) {
     pf_unit u{};
     if (pf_map_unit(map_, i, &u) != PF_OK) return false;
-    const std::string refusal = PlacementRefusal(u.x + dx, u.y + dy, u.type, moving);
+    const std::string refusal = PlacementRefusal(u.x + dx, u.y + dy, u.type, ignore);
     if (!refusal.empty()) { last_refusal = refusal; return false; }
   }
   last_refusal.clear();
@@ -1106,11 +1364,25 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
     Checkpoint(moving.size() == 1 ? "Move Unit"
                                   : ("Move " + std::to_string(moving.size()) + " Units").c_str());
   }
+  // A twin that cannot follow stays where it is; the selection still moves.
+  std::vector<std::pair<int, std::pair<int, int>>> twin_moves;
+  for (const auto& t : twins) {
+    pf_unit u{};
+    if (pf_map_unit(map_, t.first, &u) != PF_OK) continue;
+    const SymMatrix m = SymOpMatrix(t.second);
+    const int tx = u.x + m.a * dx + m.b * dy, ty = u.y + m.c * dx + m.d * dy;
+    if (PlacementRefusal(tx, ty, u.type, ignore).empty()) {
+      twin_moves.push_back({t.first, {tx, ty}});
+    }
+  }
   for (int i : moving) {
     pf_unit u{};
     if (pf_map_unit(map_, i, &u) == PF_OK) {
       pf_map_move_unit(map_, i, u.x + dx, u.y + dy);
     }
+  }
+  for (const auto& t : twin_moves) {
+    pf_map_move_unit(map_, t.first, t.second.first, t.second.second);
   }
   Bump();
   return true;
@@ -1119,9 +1391,13 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
 bool Editor::DeleteSelected() {
   if (!map_ || selected_.empty()) return false;
   Checkpoint(selected_.size() == 1 ? "Delete Unit" : "Delete Units");
+  std::set<int> doomed = selected_;
+  for (const auto& t : SymmetryTwins({selected_.begin(), selected_.end()})) {
+    doomed.insert(t.first);
+  }
   // Removing a unit renumbers everything after it, so delete from the back.
   int removed = 0;
-  for (auto it = selected_.rbegin(); it != selected_.rend(); ++it) {
+  for (auto it = doomed.rbegin(); it != doomed.rend(); ++it) {
     if (pf_map_remove_unit(map_, *it) == PF_OK) removed++;
   }
   selected_.clear();
@@ -1133,8 +1409,17 @@ bool Editor::EraseAt(int x, int y) {
   const int index = map_ ? pf_map_unit_at(map_, x, y) : -1;
   if (index < 0) return false;
   Checkpoint("Erase Unit");
-  if (pf_map_remove_unit(map_, index) != PF_OK) return false;
-  selected_.erase(index);
+  std::set<int> doomed{index};
+  for (const auto& t : SymmetryTwins({index})) doomed.insert(t.first);
+  bool gone = false;
+  for (auto it = doomed.rbegin(); it != doomed.rend(); ++it) {
+    if (pf_map_remove_unit(map_, *it) == PF_OK) gone = true;
+  }
+  if (!gone) return false;
+  // Indices after a removed unit have moved, so a held selection would point
+  // at other units.
+  if (doomed.size() > 1) selected_.clear();
+  else selected_.erase(index);
   Bump();
   return true;
 }
@@ -1701,6 +1986,247 @@ int Editor::ResetMovement() {
   }
   if (changed) Bump();
   return changed;
+}
+
+// ------------------------------------------------------------------ stamps
+
+bool Editor::CaptureTerrainSelection(StampBrush& out) const {
+  const TileRect box = terrain_selection_;
+  if (!map_ || box.empty()) return false;
+  out = {};
+  out.w = box.w;
+  out.h = box.h;
+  out.tiles.assign(size_t(box.w) * size_t(box.h), 0);
+  out.mask.assign(size_t(box.w) * size_t(box.h), 0);
+  for (int y = 0; y < box.h; y++) {
+    for (int x = 0; x < box.w; x++) {
+      const size_t i = size_t(y) * size_t(box.w) + size_t(x);
+      if (!TerrainSelected(box.x + x, box.y + y)) continue;
+      out.tiles[i] = uint16_t(pf_map_tile_at(map_, box.x + x, box.y + y));
+      out.mask[i] = 1;
+    }
+  }
+  return true;
+}
+
+void Editor::ArmStamp(StampBrush stamp) {
+  if (stamp.w <= 0 || stamp.h <= 0 ||
+      stamp.tiles.size() != size_t(stamp.w) * size_t(stamp.h) ||
+      stamp.mask.size() != stamp.tiles.size()) {
+    return;
+  }
+  SetTool(Tool::kPaint);
+  pasting_ = false;
+  stamp_ = std::move(stamp);
+  stamping_ = true;
+}
+
+void Editor::DisarmStamp() {
+  if (stamp_run_) EndStampRun();
+  stamping_ = false;
+}
+
+void Editor::StampOrigin(int x, int y, int& ox, int& oy) const {
+  ox = x - stamp_.w / 2;
+  oy = y - stamp_.h / 2;
+}
+
+void Editor::BeginStampRun() {
+  if (stamp_run_ || !map_) return;
+  stamp_run_ = true;
+  stamp_run_checkpointed_ = false;
+  stamp_run_placed_ = 0;
+  pre_stranded_ = StrandedNow();
+}
+
+bool Editor::PlaceStampAt(int ox, int oy) {
+  if (!map_ || !stamping_ || stamp_.w <= 0) return false;
+  if (stamp_run_ && stamp_run_placed_ > 0 &&
+      std::abs(ox - stamp_last_x_) < stamp_.w &&
+      std::abs(oy - stamp_last_y_) < stamp_.h) {
+    return false;
+  }
+  const int mw = pf_map_width(map_), mh = pf_map_height(map_);
+  const int x0 = std::max(0, ox), y0 = std::max(0, oy);
+  const int x1 = std::min(mw, ox + stamp_.w), y1 = std::min(mh, oy + stamp_.h);
+  int inside = 0;
+  for (int y = y0; y < y1; y++) {
+    for (int x = x0; x < x1; x++) inside += stamp_.has(x - ox, y - oy) ? 1 : 0;
+  }
+  if (inside == 0) {
+    last_refusal = "the stamp is off the map there";
+    return false;
+  }
+  // The checkpoint waits for the first stamp that lands, so a press off the
+  // map costs no undo step.
+  if (!stamp_run_checkpointed_) {
+    if (!stamp_run_) pre_stranded_ = StrandedNow();
+    Checkpoint("Place Custom Terrain");
+    stamp_run_checkpointed_ = stamp_run_;
+  }
+  const int cw = x1 - x0, ch = y1 - y0;
+  if (fit_pasted_edges) {
+    // The seam is a paste's: the stamp's ground goes in as corner terrains,
+    // which refits the tiles round it, and then its own tiles are laid as they
+    // are. A scratch map turns the tiles into corners; where the mask has a hole
+    // it holds the map's own tile, so the corners on that edge are the map's.
+    pf_status st = PF_OK;
+    if (pf_map* scratch = pf_map_create(cw, ch, pf_map_tileset(map_), &st)) {
+      std::vector<uint8_t> holes(size_t(cw) * size_t(ch), 0);
+      bool any_hole = false;
+      for (int y = 0; y < ch; y++) {
+        for (int x = 0; x < cw; x++) {
+          const bool in = stamp_.has(x0 + x - ox, y0 + y - oy);
+          const int tile = in ? stamp_.tiles[size_t(y0 + y - oy) * size_t(stamp_.w) + size_t(x0 + x - ox)]
+                              : pf_map_tile_at(map_, x0 + x, y0 + y);
+          pf_map_set_tile(scratch, x, y, tile);
+          holes[size_t(y) * size_t(cw) + size_t(x)] = in ? 1 : 0;
+          any_hole = any_hole || !in;
+        }
+      }
+      if (pf_clipboard* clip = pf_clipboard_copy_masked(scratch, 0, 0, cw, ch, any_hole ? holes.data() : nullptr, 1, 0)) {
+        pf_map_paste_ex(map_, clip, x0, y0, 1);
+        pf_clipboard_free(clip);
+      }
+      pf_map_free(scratch);
+    }
+  }
+  for (int y = y0; y < y1; y++) {
+    for (int x = x0; x < x1; x++) {
+      if (!stamp_.has(x - ox, y - oy)) continue;
+      const int tile = stamp_.tiles[size_t(y - oy) * size_t(stamp_.w) + size_t(x - ox)];
+      pf_map_set_tile(map_, x, y, tile);
+      // The movement layer follows the ground, as it does after a brush.
+      pf_map_set_movement(map_, x, y, pf_tile_movement(tile));
+    }
+  }
+  stamp_last_x_ = ox;
+  stamp_last_y_ = oy;
+  stamp_run_placed_++;
+  last_refusal.clear();
+  if (!stamp_run_) {
+    RemoveStrandedUnits();
+    pf_map_rebuild_regions(map_);
+  }
+  Bump();
+  return true;
+}
+
+int Editor::EndStampRun() {
+  if (!stamp_run_) return 0;
+  stamp_run_ = false;
+  if (stamp_run_placed_ == 0) return 0;
+  const int stranded = RemoveStrandedUnits();
+  pf_map_rebuild_regions(map_);
+  Bump();
+  return stranded;
+}
+
+// ------------------------------------------------------------------ resize
+
+const std::vector<int>& Editor::MapSizes() {
+  static const std::vector<int> kSizes = {32, 64, 96, 128};
+  return kSizes;
+}
+
+int Editor::SnapMapSize(int side) {
+  int best = MapSizes().front();
+  for (int s : MapSizes()) {
+    if (std::abs(s - side) < std::abs(best - side)) best = s;
+  }
+  return best;
+}
+
+Editor::ResizeFrame Editor::CurrentResizeFrame() const {
+  if (!map_) return {};
+  return {0, 0, SnapMapSize(std::max(pf_map_width(map_), pf_map_height(map_)))};
+}
+
+Editor::ResizeFrame Editor::ClampResizeFrame(ResizeFrame f, int map_w, int map_h) {
+  f.size = SnapMapSize(f.size);
+  f.x = std::max(1 - f.size, std::min(f.x, map_w - 1));
+  f.y = std::max(1 - f.size, std::min(f.y, map_h - 1));
+  return f;
+}
+
+Editor::ResizeFrame Editor::DragResizeFrame(const ResizeFrame& from, ResizeHandle handle, int dx, int dy, int map_w, int map_h) {
+  ResizeFrame f = from;
+  const int right = from.x + from.size, bottom = from.y + from.size;
+  // A corner takes whichever way the pointer went further: the frame is
+  // square, so one number decides it.
+  auto pick = [](int a, int b) { return std::abs(a) >= std::abs(b) ? a : b; };
+  switch (handle) {
+    case ResizeHandle::kNone: return from;
+    case ResizeHandle::kMove: f.x += dx; f.y += dy; break;
+    case ResizeHandle::kRight: f.size = SnapMapSize(from.size + dx); break;
+    case ResizeHandle::kBottom: f.size = SnapMapSize(from.size + dy); break;
+    case ResizeHandle::kLeft: f.size = SnapMapSize(from.size - dx); f.x = right - f.size; break;
+    case ResizeHandle::kTop: f.size = SnapMapSize(from.size - dy); f.y = bottom - f.size; break;
+    case ResizeHandle::kBottomRight: f.size = SnapMapSize(from.size + pick(dx, dy)); break;
+    case ResizeHandle::kTopLeft:
+      f.size = SnapMapSize(from.size - pick(dx, dy));
+      f.x = right - f.size;
+      f.y = bottom - f.size;
+      break;
+    case ResizeHandle::kTopRight:
+      f.size = SnapMapSize(from.size + pick(dx, -dy));
+      f.y = bottom - f.size;
+      break;
+    case ResizeHandle::kBottomLeft:
+      f.size = SnapMapSize(from.size + pick(-dx, dy));
+      f.x = right - f.size;
+      break;
+  }
+  return ClampResizeFrame(f, map_w, map_h);
+}
+
+int Editor::UnitsLostByResize(const ResizeFrame& f) const {
+  if (!map_) return 0;
+  int lost = 0;
+  for (int i = 0, n = pf_map_unit_count(map_); i < n; i++) {
+    pf_unit u{};
+    if (pf_map_unit(map_, i, &u) != PF_OK) continue;
+    int fw = 1, fh = 1;
+    pf_map_unit_footprint(map_, u.type, &fw, &fh);
+    const int x = int(u.x) - f.x, y = int(u.y) - f.y;
+    if (x < 0 || y < 0 || x + fw > f.size || y + fh > f.size) lost++;
+  }
+  return lost;
+}
+
+std::string Editor::ResizeReadout(const ResizeFrame& f, int map_w, int map_h) {
+  std::string out = std::to_string(f.size) + " x " + std::to_string(f.size);
+  const struct { int delta; const char* side; } sides[] = {
+      {-f.x, "left"}, {-f.y, "top"}, {f.x + f.size - map_w, "right"}, {f.y + f.size - map_h, "bottom"}};
+  for (const auto& s : sides) {
+    if (s.delta == 0) continue;
+    out += std::string(", ") + (s.delta > 0 ? "+" : "") + std::to_string(s.delta) + " " + s.side;
+  }
+  return out;
+}
+
+int Editor::ResizeMap(const ResizeFrame& f) {
+  if (!map_) return -1;
+  const int w = pf_map_width(map_), h = pf_map_height(map_);
+  if (f.x == 0 && f.y == 0 && f.size == w && f.size == h) {
+    last_refusal = "the map is already that size";
+    return -1;
+  }
+  Checkpoint("Resize Map");
+  pf_status st = PF_OK;
+  const int dropped = pf_map_resize(map_, f.size, f.size, -f.x, -f.y, &st);
+  if (dropped < 0) {
+    // A resize the core refused changed nothing and must not leave an undo step.
+    pf_map_undo(map_);
+    last_refusal = "the map could not be resized";
+    return -1;
+  }
+  ClearSelection();
+  ClearTerrainSelection();
+  pasting_ = false;
+  last_refusal.clear();
+  Bump();
+  return dropped;
 }
 
 }  // namespace pfwin

@@ -274,10 +274,66 @@ class Editor {
   /// test can reach. `saved_options_round_trip` reaches this one.
   static const std::vector<Option>& SavedOptions();
 
+  // -------------------------------------------------------------- symmetry
+  //
+  // Every edit is repeated at each copy of the symmetry group: the mirrors and
+  // turns together, about a centre. The math is Symmetry.hpp's; what lives here
+  // is the user's choice and what each copy does with an owner.
+
   /// Mirror axes (pf_mirror flags). They combine; kNone clears them all.
   int mirrors = PF_MIRROR_NONE;
-  /// Turn one mirror on or off; PF_MIRROR_NONE clears them all.
+  /// Turn one mirror on or off; PF_MIRROR_NONE clears mirrors and turns.
   int ToggleMirror(int flag);
+
+  /// 1 (no turn), 2 (half turn) or 4 (quarter turns).
+  int symmetry_turns() const { return sym_turns_; }
+  /// Refuses 4 on a map that is not square, with last_refusal set: a quarter
+  /// turn makes a tall map wide, so most of every copy would be off the map.
+  bool SetSymmetryTurns(int turns);
+
+  /// The centre in half tiles (2 * x), or -1 for the map's middle. Snapped to
+  /// whole and half tiles by being whole numbers of half tiles.
+  void SetSymmetryCentre(int x2, int y2);
+  bool SymmetryCentreIsDefault() const { return sym_cx2_ < 0 || sym_cy2_ < 0; }
+  /// The centre the copies are made about, in half tiles: the one set, or
+  /// the map's middle, then snapped so no copy lands between tiles.
+  void SymmetryCentre(int& x2, int& y2) const;
+  /// The next click on the map sets the centre rather than editing.
+  bool picking_symmetry_centre = false;
+
+  /// Every op the current settings generate (SymOp), identity first,
+  /// whether its copy is on or not.
+  std::vector<int> SymmetryGroupOps() const;
+  /// The copies an edit is repeated at: the group without the identity and
+  /// without the copies switched off.
+  std::vector<int> SymmetryCopies() const;
+  bool SymmetryActive() const { return !SymmetryCopies().empty(); }
+  bool SymmetryCopyOn(int op) const { return !(sym_copies_off_ & (1u << op)); }
+  void SetSymmetryCopyOn(int op, bool on);
+
+  /// Who a unit of `owner` belongs to at the copy made by `op`. The user's
+  /// table where it says, otherwise the copy's place in the group moves the
+  /// owner along the players in use: in a two-player half turn, player 1's
+  /// unit is player 2's at the turned copy. Neutral and unused slots stay.
+  int SymmetryOwner(int op, int owner) const;
+  int DefaultSymmetryOwner(int op, int owner) const;
+  /// -1 puts the default back.
+  void SetSymmetryOwner(int op, int owner, int becomes);
+  int SymmetryOwnerSetting(int op, int owner) const { return sym_owner_[op][owner & 7]; }
+  /// The players whose slot is in use (OWNR anything but nobody), in order.
+  std::vector<int> PlayersInUse() const;
+
+  /// Where a footprint lands at the copy `op`; false when any of it is off
+  /// the map.
+  bool SymmetryRect(int op, const TileRect& in, TileRect& out) const;
+
+  /// The settings as one line of text, for the user's settings under the
+  /// map's name (never in the map file), and back. Load ignores what it does
+  /// not know, so a newer build's line still loads.
+  std::string SymmetrySettings() const;
+  void LoadSymmetrySettings(const std::string& text);
+  /// Units of the last placement's copies that could not stand.
+  int symmetry_refused() const { return sym_refused_; }
 
   // ------------------------------------------------------------- undo/redo
   /// Snapshot before a change, unless one has already been taken for the action
@@ -742,7 +798,7 @@ class Editor {
   /// units the click will not touch says the opposite.
   void BeginPaste() {
     pasting_ = clipboard_ != nullptr;
-    if (pasting_) ClearSelection();
+    if (pasting_) ClearSelection(), stamping_ = false;
   }
   void CancelPaste() { pasting_ = false; }
 
@@ -750,6 +806,86 @@ class Editor {
   /// offered the same choice, and both answers are right for different work:
   /// off to move a fragment intact, on to graft it into a coastline.
   bool fit_pasted_edges = true;
+
+  // ------------------------------------------------ custom terrain (stamps)
+  //
+  // A stamp is tiles as they are, not corner terrains: it keeps the exact
+  // drawings someone picked (a bridge end, a decorated shore), which a fragment
+  // re-derived from its corners would not. The files are the host's
+  // (custom_terrain.h); here is only the brush.
+
+  struct StampBrush {
+    int w = 0, h = 0;
+    std::vector<uint16_t> tiles;  ///< w * h, row by row
+    std::vector<uint8_t> mask;    ///< w * h: 1 where the stamp has a tile
+    std::string name;
+    bool has(int x, int y) const {
+      return x >= 0 && y >= 0 && x < w && y < h && mask[size_t(y) * size_t(w) + size_t(x)];
+    }
+  };
+  /// The terrain selection as a stamp: its box's tiles and its shape. False
+  /// when nothing is selected.
+  bool CaptureTerrainSelection(StampBrush& out) const;
+  /// Hold a stamp: the next click on the map places it. Drops an armed paste
+  /// and goes to the terrain brush, the tool a stamp stands in for.
+  void ArmStamp(StampBrush stamp);
+  void DisarmStamp();
+  bool stamping() const { return stamping_; }
+  const StampBrush& stamp() const { return stamp_; }
+  /// Top-left tile for a stamp whose middle is under the pointer.
+  void StampOrigin(int x, int y, int& ox, int& oy) const;
+
+  /// A press and the drag after it, as one undo step ("Place Custom Terrain").
+  void BeginStampRun();
+  bool StampRunActive() const { return stamp_run_; }
+  /// Place the stamp with its top-left at (ox, oy); the part off the map is
+  /// left out. Tiles outside the mask keep the map's. With
+  /// `fit_pasted_edges` the ground round it is refitted the way a paste's is.
+  /// In a run, a place that overlaps the last one is skipped, so a drag lays a
+  /// row of stamps rather than a smear.
+  /// @return whether it placed
+  bool PlaceStampAt(int ox, int oy);
+  /// Ends the run: drops the units the stamps stranded, rebuilds regions.
+  /// @return units removed
+  int EndStampRun();
+  int stamp_run_placed() const { return stamp_run_placed_; }
+
+  // --------------------------------------------------------------- resize
+
+  /// The sides Warcraft II offers. Its maps are square, and its own editor and
+  /// the map properties page list exactly these.
+  static const std::vector<int>& MapSizes();
+  /// The allowed side nearest to `side`.
+  static int SnapMapSize(int side);
+
+  /// The new map as a square over the old one, in the old map's tiles. x and y
+  /// go negative when ground is added on the left or at the top.
+  struct ResizeFrame {
+    int x = 0, y = 0, size = 0;
+    bool operator==(const ResizeFrame& o) const { return x == o.x && y == o.y && size == o.size; }
+    bool operator!=(const ResizeFrame& o) const { return !(*this == o); }
+  };
+  enum class ResizeHandle { kNone, kMove, kLeft, kRight, kTop, kBottom, kTopLeft, kTopRight, kBottomLeft, kBottomRight };
+  /// The frame the tool starts with: the map as it is (a non-square map gets
+  /// the allowed side nearest its larger one).
+  ResizeFrame CurrentResizeFrame() const;
+  /// A handle dragged by (dx, dy) tiles from where the drag began. A side or a
+  /// corner keeps the opposite one where it was and snaps to an allowed side;
+  /// the other axis follows from the top or the left, because the map stays
+  /// square. kMove shifts the frame. The result is clamped.
+  static ResizeFrame DragResizeFrame(const ResizeFrame& from, ResizeHandle handle, int dx, int dy, int map_w, int map_h);
+  /// Keeps at least one tile of the old map inside the frame: a frame wholly
+  /// off the map would throw everything away and keep nothing to place by.
+  static ResizeFrame ClampResizeFrame(ResizeFrame f, int map_w, int map_h);
+  /// How many units would not fit whole in the frame.
+  int UnitsLostByResize(const ResizeFrame& f) const;
+  /// "96 x 96, +16 left, -8 top": what each side gains or loses.
+  static std::string ResizeReadout(const ResizeFrame& f, int map_w, int map_h);
+  /// Make the map the frame, as one undo step ("Resize Map"). New ground is
+  /// the core's fill; units outside go. Both selections are dropped: they are
+  /// shapes on a grid that is gone.
+  /// @return units removed, or -1 with last_refusal set when nothing changed
+  int ResizeMap(const ResizeFrame& f);
 
   // ---------------------------------------------------------------- state
   /// Last thing that stopped an action, for the status line. Empty when the
@@ -772,6 +908,14 @@ class Editor {
   int CounterpartFor(int type, int owner) const;
   /// Every position a point maps to under the current symmetry, itself first.
   std::vector<int> SymmetryPoints(int x, int y, int w = 1, int h = 1) const;
+  /// The same with the op that made each, off-map copies dropped.
+  struct SymSpot { int x, y, op; };
+  std::vector<SymSpot> SymmetrySpots(int x, int y, int w, int h) const;
+  /// The unit at the copy of `u` under `op`: same place as the copy, same
+  /// type or its race counterpart. -1 when there is none.
+  int SymmetryTwin(const pf_unit& u, int op) const;
+  /// Indices of the twins of `units` at every copy, not in `units` itself.
+  std::vector<std::pair<int, int>> SymmetryTwins(const std::vector<int>& units) const;
   /// The tiles the current brush covers at a point, as x,y pairs. Empty for a
   /// square brush, which the core paints from a size instead.
   std::vector<int> BrushPoints(int x, int y, int shape, double density);
@@ -798,7 +942,12 @@ class Editor {
   std::set<int> StrandedNow() const;
   /// Drop units this stroke stranded — failing now but not at BeginStroke.
   int RemoveStrandedUnits();
-  int PlaceOneUnit(int x, int y);
+  int PlaceOneUnit(int x, int y, int type = -1, int owner = -1);
+  int sym_turns_ = 1;
+  int sym_cx2_ = -1, sym_cy2_ = -1;
+  unsigned sym_copies_off_ = 0;
+  int sym_owner_[8][8];
+  int sym_refused_ = 0;
   /// "Place Footman": what a placement is called in the history.
   std::string PlaceStepName() const;
   bool allow_illegal_placement_ = false;
@@ -826,6 +975,12 @@ class Editor {
   pf_clipboard* clipboard_ = nullptr;
   int clipboard_revision_ = 0;
   bool pasting_ = false;
+  StampBrush stamp_;
+  bool stamping_ = false;
+  bool stamp_run_ = false;
+  bool stamp_run_checkpointed_ = false;
+  int stamp_run_placed_ = 0;
+  int stamp_last_x_ = 0, stamp_last_y_ = 0;
   bool stroke_ = false;
   /// What the current stroke has painted, so the shade pass covers that and
   /// not the whole map.

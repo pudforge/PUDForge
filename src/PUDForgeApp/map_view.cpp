@@ -20,8 +20,6 @@ constexpr draw::Color kWhite = draw::rgb(255, 255, 255);
 constexpr draw::Color kAllowed = draw::rgb(96, 220, 120);
 constexpr draw::Color kRefused = draw::rgb(240, 80, 70);
 constexpr draw::Color kAxis = draw::rgb(74, 209, 255);
-constexpr int kPanTickMs = 16;
-constexpr double kPanDeadZone = 6, kPanGain = 6, kPanMaxPxPerSec = 4000;
 constexpr int kWaterTickMs = 180;
 
 uint64_t nowMs() { return SDL_GetTicks(); }
@@ -48,10 +46,12 @@ void MapView::setDocument(Document* d) {
     doc_ = d;
     chunks_.clear();
     drag_ = Drag::None;
+    resize_.on = false;
     hoverX_ = hoverY_ = -1;
     lastRevision_ = -1;
     if (!d) return invalidate();
-    pf_view_set_map(view_, pf_map_width(d->map), pf_map_height(d->map));
+    mapW_ = pf_map_width(d->map), mapH_ = pf_map_height(d->map);
+    pf_view_set_map(view_, mapW_, mapH_);
     syncViewport();
     if (!d->placed) {
         // A map opens whole: the first thing anyone wants to know is what is on it.
@@ -93,6 +93,14 @@ void MapView::mapChanged() {
     if (!e) return;
     if (e->revision() == lastRevision_ && e->touched().w == 0) return invalidate();
     lastRevision_ = e->revision();
+    // A resize, or the undo of one: the grid the camera and the chunks were made for is gone.
+    if (pf_map_width(map()) != mapW_ || pf_map_height(map()) != mapH_) {
+        mapW_ = pf_map_width(map()), mapH_ = pf_map_height(map());
+        pf_view_set_map(view_, mapW_, mapH_);
+        pf_view_clamp(view_);
+        storeCamera();
+        chunks_.clear();
+    }
     const pfwin::TileRect t = e->touched();
     // Painting knows which tiles it touched; anything else (undo, a unit, a dialog) redraws the lot. The units'
     // sprites stand over their tiles, so a few tiles round the edit are redrawn as well.
@@ -374,6 +382,8 @@ void MapView::drawOverlays(draw::Canvas& c) {
             const Rect r = tileRect(hoverX_, hoverY_, frag.w, frag.h);
             c.fill(r, all ? kAllowed : kRefused, 36);
             c.frame(r, all ? kAllowed : kRefused, 2);
+        } else if (e->stamping()) {
+            drawStamp(c);
         } else if (e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable) {
             drawBrush(c);
         } else if (e->tool() == Tool::kPlace) {
@@ -399,18 +409,9 @@ void MapView::drawOverlays(draw::Canvas& c) {
             c.frame(at, kRefused, 2);
         }
     drawReach(c);
-    // The axes a mirrored edit reflects across: with symmetry on, an edit lands where the pointer is not.
-    if (e->mirrors != PF_MIRROR_NONE) {
-        const int w = pf_map_width(m), h = pf_map_height(m);
-        auto axis = [&](int ax, int ay, int bx, int by) {
-            const Rect a = tileRect(ax, ay, 0, 0), b = tileRect(bx, by, 0, 0);
-            c.line(a.left, a.top, b.left, b.top, kAxis, 1, draw::LineStyle::Dot);
-        };
-        if (e->mirrors & PF_MIRROR_LEFT_RIGHT) axis(w / 2, 0, w / 2, h);
-        if (e->mirrors & PF_MIRROR_TOP_BOTTOM) axis(0, h / 2, w, h / 2);
-        if (e->mirrors & PF_MIRROR_DIAG_NW_SE) axis(0, 0, w, h);
-        if (e->mirrors & PF_MIRROR_DIAG_SW_NE) axis(w, 0, 0, h);
-    }
+    if (resize_.on) drawResize(c);
+    // The axes and the copies: with symmetry on, an edit also lands where the pointer is not.
+    drawSymmetry(c);
 }
 
 // ------------------------------------------------------------------ input
@@ -425,6 +426,7 @@ void MapView::setHover(int tx, int ty) {
 bool MapView::mouse(const draw::MouseEvent& e) {
     if (!doc_) return false;
     using draw::MouseKind;
+    if (resizeStillOn() && resizeMouse(e)) return true;
     switch (e.kind) {
     case MouseKind::Wheel:
         wheel(e);
@@ -487,6 +489,9 @@ bool MapView::mouse(const draw::MouseEvent& e) {
         setHover(on ? tx : -1, on ? ty : -1);
         Editor* ed_ = ed();
         switch (drag_) {
+        case Drag::Stamp:
+            if (on) stampMove(tx, ty);
+            break;
         case Drag::Paint:
         case Drag::Spray:
         case Drag::Place:
@@ -548,6 +553,10 @@ bool MapView::mouse(const draw::MouseEvent& e) {
 
 void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
     Editor* ed_ = ed();
+    if (e.button == 0 && pickSymmetryCentre(e.pt)) {
+        host()->capture(*this, false);
+        return;
+    }
     // An armed paste owns the next click, whatever tool is current. Right button cancels.
     if (ed_->pasting()) {
         host()->capture(*this, false);
@@ -570,6 +579,14 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         }
         invalidate();
         return;
+    }
+    if (ed_->stamping()) {
+        if (e.button == 1) {
+            host()->capture(*this, false);
+            if (leaveActiveTool()) rightConsumed_ = true;
+            return;
+        }
+        if (!(e.mods & draw::kCtrl)) return stampPress(tx, ty);
     }
     // The right button opens the context menu on button-up, so a right press that puts a tool down opens none.
     if (e.button == 1) {
@@ -716,6 +733,8 @@ void MapView::endDrag() {
         else if (placed > 0 && refused > 0) app().status(format(L"Placed %d units; %d could not stand there.", placed, refused), 1);
         else if (placed > 1) app().status(format(L"Placed %d units.", placed));
         app().mapEdited();
+    } else if (d == Drag::Stamp) {
+        stampEnd();
     } else if (d == Drag::Paint || d == Drag::Spray) {
         if (e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable) {
             const int stranded = e->EndStroke();
@@ -860,6 +879,24 @@ bool MapView::applyShade(bool altDown) {
 bool MapView::leaveActiveTool() {
     Editor* e = ed();
     if (!e) return false;
+    if (resize_.on) {
+        endResize();
+        app().status(L"Resize Map left. The map was not changed.");
+        return true;
+    }
+    if (e->picking_symmetry_centre) {
+        e->picking_symmetry_centre = false;
+        app().status(L"The symmetry centre stays where it was.");
+        invalidate();
+        return true;
+    }
+    if (e->stamping()) {
+        e->DisarmStamp();
+        app().editorChanged();
+        app().status(L"Custom terrain put down.");
+        invalidate();
+        return true;
+    }
     if (e->LeavePlacement()) {
         app().editorChanged();
         app().status(L"Stopped placing units.");
@@ -887,6 +924,7 @@ bool MapView::key(const draw::KeyEvent& k) {
         return false;
     }
     if (k.mods & draw::kAlt) applyShade(true);
+    if (resizeStillOn() && resizeKey(k)) return true;
     Editor* e = ed();
     if (e->pasting() && !(k.mods & (draw::kCtrl | draw::kAlt))) {
         bool turned = false;
@@ -953,6 +991,11 @@ void MapView::showContextMenu(draw::Point at) {
         add("edit.assign");
         add("edit.activate");
         add("edit.deactivate");
+        sep();
+    }
+    if (!e->terrain_selection().empty()) {
+        add("customTerrain.save");
+        add("customTerrain.copyText");
         sep();
     }
     add("edit.cut");

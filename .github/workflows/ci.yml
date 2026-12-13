@@ -1,7 +1,7 @@
 name: CI
 
-# Windows only. The client is the product and it is the one target that cannot
-# be built anywhere else, so a green run here is the thing worth having.
+# The release build is Windows: the job `build` makes and releases the exe.
+# The job `test` builds and tests the SDL3 editor on Linux and macOS.
 on:
   push:
     branches: [master]
@@ -17,6 +17,43 @@ permissions:
   actions: read
 
 jobs:
+  # The SDL3 editor on the other two systems: it builds (GCC and Clang on
+  # Linux, Apple's Clang on macOS) and the tests pass. Nothing is released
+  # from here; .github/workflows/preview.yml packages the same builds.
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc, os: ubuntu-24.04, cc: gcc, cxx: g++ }
+          - { name: linux-clang, os: ubuntu-24.04, cc: clang, cxx: clang++ }
+          - { name: macos, os: macos-14, cc: clang, cxx: clang++ }
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install the build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libcurl4-openssl-dev \
+            libasound2-dev libpulse-dev libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev \
+            libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev libdecor-0-dev libdrm-dev libgbm-dev \
+            libegl1-mesa-dev libdbus-1-dev libudev-dev
+
+      - name: Configure
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'Linux' && '-G Ninja' || '-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' }}
+
+      - name: Build
+        run: cmake --build build --parallel
+
+      - name: Test
+        run: ctest --test-dir build -j4 --output-on-failure
+
   build:
     name: windows-2022
     # Pinned rather than latest so the toolset is the one the desktop builds

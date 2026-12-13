@@ -1,0 +1,87 @@
+// PUDForge Testing: builds the newest commit of `next` and runs it, so a tester runs the latest version without a
+// terminal. It builds in a checkout of its own (<repo>/.testing/tree, a git worktree), not the working tree: work in
+// progress there must not break the tester's build, and whatever build folder compiled this launcher must not matter.
+// It runs a copy of the build (.testing/run): a running PUDForge.exe blocks the next link (CLAUDE.md), and the copy
+// keeps the last good build when a build fails.
+#include <windows.h>
+
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+int run(std::wstring cmd) {
+    STARTUPINFOW si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) return -1;
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+    return int(code);
+}
+
+void pause(const char* why) {
+    std::printf("\n%s\nPress Enter to close.", why);
+    std::getchar();
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    SetConsoleTitleW(L"PUDForge Testing");
+    // (Without its trailing separator: a quoted path that ends in a backslash escapes its own closing quote.)
+    const fs::path repo = fs::path(PF_TESTING_REPO).lexically_normal().parent_path();
+    const fs::path tree = repo / L".testing" / L"tree";
+    const fs::path build = repo / L".testing" / L"build";
+    const fs::path out = build / L"Release";
+    const fs::path testing = repo / L".testing" / L"run";
+    const fs::path exe = testing / L"PUDForge.exe";
+    const std::wstring q = L"\"";
+
+    std::printf("Getting the newest version of next...\n");
+    int built = fs::exists(tree / L".git") ? run(L"git -C " + q + tree.wstring() + q + L" checkout -q -f --detach next")
+                                            : run(L"git -C " + q + repo.wstring() + q + L" worktree add -f --detach " + q + tree.wstring() + q + L" next");
+    if (built == 0 && !fs::exists(build / L"CMakeCache.txt")) {
+        std::printf("\nSetting up the build. The first time takes several minutes (it fetches SDL and the other libraries).\n\n");
+        built = run(L"cmake -S " + q + (tree / L"src").wstring() + q + L" -B " + q + build.wstring() + q + L" -G \"Visual Studio 17 2022\" -A x64");
+    }
+    if (built == 0) {
+        std::printf("\nBuilding...\n\n");
+        built = run(L"cmake --build " + q + build.wstring() + q + L" --config Release --target PUDForgeApp -- -m -v:m -nologo");
+    }
+
+    if (built == 0) {
+        std::error_code ec;
+        fs::create_directories(testing, ec);
+        fs::copy_file(out / L"PUDForge.exe", exe, fs::copy_options::overwrite_existing, ec);
+        if (ec) {
+            // PUDForge Testing is already open: the copy is in use.
+            pause("Could not update the test copy. Close PUDForge and try again.");
+            return 1;
+        }
+        fs::copy(out / L"res", testing / L"res", fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+        fs::copy_file(out / L"user-guide.html", testing / L"user-guide.html", fs::copy_options::overwrite_existing, ec);
+    } else if (fs::exists(exe)) {
+        pause("The build failed (see above). Press Enter to run the last version that built.");
+    } else {
+        pause("The build failed (see above), and there is no earlier version to run.");
+        return 1;
+    }
+
+    std::wstring cmd = L"\"" + exe.wstring() + L"\"";
+    for (int i = 1; i < argc; ++i) cmd += L" \"" + std::wstring(argv[i]) + L"\"";
+    STARTUPINFOW si{sizeof si};
+    PROCESS_INFORMATION pi{};
+    const std::wstring dir = testing.wstring();
+    if (!CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, dir.c_str(), &si, &pi)) {
+        pause("Could not start PUDForge.");
+        return 1;
+    }
+    CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+    return 0;
+}

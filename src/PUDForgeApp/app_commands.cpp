@@ -5,9 +5,11 @@
 
 #include <algorithm>
 
+#include "custom_terrain_ui.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
 #include "main_window.h"
+#include "symmetry_window.h"
 #include "text.h"
 
 namespace pfapp {
@@ -166,12 +168,15 @@ void registerCommands() {
     def("edit.copyTerrain", "Copy the T&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });
     def("edit.copyUnits", "Copy the U&nits", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kUnits); });
     def("edit.paste", "&Paste", "Edit", {"Ctrl+V"}, [] {
+            // Custom terrain's text (Copy as Text, or from someone else) is held as the stamp brush.
+            if (pasteCustomTerrainText()) return;
+            if (!E().HasClipboard()) return app().status(L"The clipboard holds no map fragment and no custom terrain.", 1);
             // Armed, not pasted: only the pointer knows where it lands, so the map shows it under the cursor.
             E().BeginPaste();
             app().status(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 pick the player, Esc cancels.");
             changed();
         },
-        [] { return haveDoc() && E().HasClipboard(); });
+        [] { return haveDoc() && (E().HasClipboard() || SDL_HasClipboardText()); });
     def("edit.flipClip", "&Flip Left to Right", "Edit/Turn the Paste", {"Ctrl+H"}, [] { E().FlipClipboard(), changed(); },
         [] { return haveDoc() && E().HasClipboard(); });
     def("edit.mirrorClip", "&Mirror Top to Bottom", "Edit/Turn the Paste", {"Ctrl+J"}, [] { E().MirrorClipboard(), changed(); },
@@ -281,21 +286,23 @@ void registerCommands() {
     def("view.resetLayout", "&Reset the Panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
 
     // ---- Symmetry
+    // The mirrors first, so the submenu sits here in Edit; the turns, the centre and the options window follow from
+    // symmetry_window.cpp.
     struct Mirror {
         const char* id;
         const char* label;
         int flag;
+        const char* key;
     };
-    static const Mirror kMirrors[] = {{"sym.lr", "Mirror &Left and Right", PF_MIRROR_LEFT_RIGHT},
-                                      {"sym.tb", "Mirror &Top and Bottom", PF_MIRROR_TOP_BOTTOM},
-                                      {"sym.d1", "Mirror Across the &Diagonal", PF_MIRROR_DIAG_NW_SE},
-                                      {"sym.d2", "Mirror Across the &Other Diagonal", PF_MIRROR_DIAG_SW_NE}};
+    static const Mirror kMirrors[] = {{"sym.lr", "Mirror &Left and Right", PF_MIRROR_LEFT_RIGHT, "F5"},
+                                      {"sym.tb", "Mirror &Top and Bottom", PF_MIRROR_TOP_BOTTOM, "F6"},
+                                      {"sym.d1", "Mirror Across the &Diagonal", PF_MIRROR_DIAG_NW_SE, "F7"},
+                                      {"sym.d2", "Mirror Across the &Other Diagonal", PF_MIRROR_DIAG_SW_NE, "F8"}};
     for (const Mirror& m : kMirrors) {
         const int f = m.flag;
-        def(m.id, m.label, "Edit/&Symmetry", {}, [f] { E().ToggleMirror(f), changed(); }, haveDoc, [f] { return haveDoc() && (E().mirrors & f); });
+        def(m.id, m.label, "Edit/&Symmetry", {m.key}, [f] { E().ToggleMirror(f), symmetryChanged(); }, haveDoc,
+            [f] { return haveDoc() && (E().mirrors & f); });
     }
-    def("sym.none", "&None", "Edit/&Symmetry", {}, [] { E().ToggleMirror(PF_MIRROR_NONE), changed(); }, haveDoc,
-        [] { return haveDoc() && E().mirrors == PF_MIRROR_NONE; });
 
     // ---- Select
     def("edit.selectAll", "&All Units", "Select", {"Ctrl+A"}, [] {

@@ -17,6 +17,7 @@ Color labelColor(LabelTone t);
 
 class Label : public draw::View {
 public:
+    using draw::View::text;  // (text() is this view's accessor; the event handler of that name stays visible)
     Label() = default;
     explicit Label(std::wstring text, LabelTone tone = LabelTone::Normal) : text_(std::move(text)), tone_(tone) {}
 

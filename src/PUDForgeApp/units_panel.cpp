@@ -153,7 +153,7 @@ private:
 class UnitsPanel : public Panel {
 public:
     UnitsPanel() {
-        owner_.onChange = [this](int row) {
+        owner_.onChange = [](int row) {
             Editor* e = app().ed();
             const auto& slots = playerSlots();
             if (!e || row < 0 || row >= int(slots.size())) return;

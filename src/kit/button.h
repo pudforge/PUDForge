@@ -15,6 +15,7 @@ enum class Tone { Normal, Primary, Danger, Quiet };
 
 class Button : public draw::View {
 public:
+    using draw::View::text;  // (text() is this view's accessor; the event handler of that name stays visible)
     Button() = default;
     Button(std::wstring text, Tone tone, std::function<void()> onClick) : onClick(std::move(onClick)), text_(std::move(text)), tone_(tone) {}
 
