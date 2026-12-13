@@ -1652,6 +1652,31 @@ PF_API pf_status pf_map_redo(pf_map *map);
 /** Forget all history, e.g. straight after opening or saving a file. */
 PF_API void pf_map_clear_history(pf_map *map);
 
+/**
+ * Name the newest applied step, the one the last `pf_map_checkpoint` opened.
+ *
+ * After the checkpoint rather than inside it, so `pf_map_checkpoint` keeps its
+ * signature and a caller that groups several calls into one step (and so skips
+ * the later checkpoints) names the step once, at the point it really opened.
+ * Unnamed steps read back as "", which a client shows as a generic "Edit".
+ * PF_ERR_OUT_OF_RANGE when there is no applied step to name.
+ */
+PF_API pf_status pf_map_set_step_name(pf_map *map, const char *name);
+/** Steps in the history, applied and undone together. */
+PF_API int pf_map_history_count(const pf_map *map);
+/**
+ * How many steps are applied: 0 is the state the history starts from, and
+ * `pf_map_history_count` is everything redone. Steps at or past it are undone.
+ */
+PF_API int pf_map_history_position(const pf_map *map);
+/**
+ * Step `step`'s name, oldest first. Writes at most `cap - 1` characters plus a
+ * terminator and returns the full length, or -1 for a step out of range.
+ */
+PF_API int pf_map_history_name(const pf_map *map, int step, char *out, int cap);
+/** Undo or redo until `position` steps are applied. */
+PF_API pf_status pf_map_history_goto(pf_map *map, int position);
+
 /* ------------------------------------------------------------- painting */
 
 /**

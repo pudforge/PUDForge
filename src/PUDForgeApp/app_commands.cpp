@@ -276,6 +276,8 @@ void registerCommands() {
             [z] { return haveDoc() && view().zoomPercent() == z; }, true);
     def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
         [] { return app().main->barsShown(); });
+    // Brings the History tab to the front rather than toggling it, so it is also a way to script a look at it.
+    def("view.history", "Show the Undo &History", "View/&Panels", {}, [] { app().main->showPanel("history"); }, always);
     def("view.resetLayout", "&Reset the Panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
 
     // ---- Symmetry
@@ -404,6 +406,14 @@ std::vector<kit::MenuGroup> buildMenus() {
             exitAt = g.items.insert(exitAt, sep());
             exitAt = g.items.insert(exitAt, recent);
             g.items.insert(exitAt, sep());
+        }
+        if (std::string(name) == "Edit" && haveDoc()) {
+            // "Undo Paint Terrain": which step a press takes back. Rebuilt on every map change, so it follows the history.
+            const int at = E().HistoryPosition();
+            for (kit::MenuItem& m : g.items) {
+                if (m.label == L"Undo" && E().CanUndo()) m.label += L" " + widen(E().HistoryName(at - 1));
+                else if (m.label == L"Redo" && E().CanRedo()) m.label += L" " + widen(E().HistoryName(at));
+            }
         }
         if (std::string(name) == "View") {
             // The panels, each with a check while it is shown.

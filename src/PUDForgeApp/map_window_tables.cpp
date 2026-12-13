@@ -244,7 +244,7 @@ public:
 
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
-        ed.Checkpoint();
+        ed.Checkpoint("Unit Data");
         // A map with no section gets one, seeded from the game's table, which is what it was using already.
         if (!edits_.empty() && !pf_map_has_unit_data(map)) pf_map_add_unit_data(map);
         // The page showed the game's table while the tick was on, because that is what the game read. Turning it off
@@ -366,7 +366,7 @@ public:
 
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
-        ed.Checkpoint();
+        ed.Checkpoint("Upgrade Data");
         if (!edits_.empty() && !pf_map_has_upgrade_data(map)) pf_map_add_upgrade_data(map);
         if (defaultsBefore && !defaults) pf_map_reset_upgrade_data(map);  // see UnitModel::apply
         for (const auto& [key, v] : edits_) pf_map_set_upgrade_field(map, key[0], key[1], v);
@@ -984,7 +984,7 @@ public:
                 if (bits_[b][p] != before_[b][p]) any = true;
         if (!any && has == want) return 0;
         if (!want) {
-            ed.Checkpoint();
+            ed.Checkpoint("Restrictions");
             // The game's defaults are the absence of the section, not a section holding the open table.
             pf_map_clear_restrictions(map);
             note = L"Restrictions removed; the map uses the game defaults";
@@ -997,7 +997,7 @@ public:
                 if (now != bits_[b][p]) ++touched;
             }
         if (touched == 0 && has) return 0;
-        ed.Checkpoint();
+        ed.Checkpoint("Restrictions");
         // Seeded with the game's table, which is how a map with no section already plays.
         if (!has) pf_map_add_restrictions(map);
         for (int b = 0; b < 6; ++b)

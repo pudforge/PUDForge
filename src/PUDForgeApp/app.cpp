@@ -10,6 +10,7 @@
 #include "file_write.h"
 #include "main_window.h"
 #include "sdl_host.h"
+#include "sound.h"
 #include "text.h"
 
 namespace pfapp {
@@ -252,7 +253,7 @@ void App::viewChanged() {
 }
 
 void App::unitSound(int type, int kind) {
-    (void)type, (void)kind;  // (M5: the sounds)
+    playUnitSound(type, kind);
 }
 
 // ------------------------------------------------------------------ recent

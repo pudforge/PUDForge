@@ -31,6 +31,15 @@ public:
     virtual int preferredHeight() const { return 0; }
 };
 
+// How a palette panel sizes its cells: false, the column count holds and the cells share the width (a texture big
+// enough to recognise); true, the cell holds at the artwork's size and the width decides the count (more of them, none
+// stretched). Kept per panel under "Palette/<id>".
+bool paletteScaled(const std::string& panelId);
+// The right button on a palette: `lead` (what the pointer is over) first, then the two sizings. `changed` runs after a
+// pick, to lay the palette out again.
+void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, std::function<void()> changed,
+                 std::vector<ui::kit::MenuItem> lead = {});
+
 // The panels, made once by the main window (each kind in its own file).
 std::unique_ptr<Panel> makeMinimapPanel();
 std::unique_ptr<Panel> makeTerrainPanel();

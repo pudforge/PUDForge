@@ -22,7 +22,7 @@ namespace {
 void placeStarts() {
     Document* d = app().doc();
     if (!d) return;
-    d->ed->Checkpoint();
+    d->ed->Checkpoint("Place Start Locations");
     const int placed = pf_map_place_start_locations(d->map, PF_MIRROR_NONE);
     // An operation that did nothing must not take an undo step.
     if (placed <= 0) pf_map_undo(d->map);
@@ -34,7 +34,7 @@ void placeStarts() {
 void randomizeShades() {
     Document* d = app().doc();
     if (!d) return;
-    d->ed->Checkpoint();
+    d->ed->Checkpoint("Randomize Shades");
     // The terrain rectangle when there is one, else the whole map (a rectangle of 0 x 0).
     const pfwin::TileRect& box = d->ed->terrain_selection();
     const int changed = pf_map_randomize_shades(d->map, box.x, box.y, box.w, box.h, uint32_t(SDL_GetTicks()));

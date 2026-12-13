@@ -132,6 +132,5 @@ private:
 
 std::unique_ptr<Panel> makeMinimapPanel() { return std::make_unique<MinimapPanel>(); }
 std::unique_ptr<Panel> makeLogPanel() { return std::make_unique<LogPanel>(); }
-std::unique_ptr<Panel> makeHistoryPanel() { return nullptr; }  // (M6: the undo history needs step names from the core)
 
 }  // namespace pfapp

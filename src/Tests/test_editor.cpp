@@ -262,6 +262,111 @@ TEST(stroke_is_one_undo_step) {
   pf_map_free(map);
 }
 
+TEST(history_names_follow_undo_and_redo) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(10, 10));
+  ed.EndStroke();
+  ed.placing_type = 0;
+  // A mirrored placement is several calls and one step, so one name.
+  ed.mirrors = PF_MIRROR_LEFT_RIGHT;
+  CHECK(ed.PlaceUnit(20, 20) >= 0);
+  ed.mirrors = PF_MIRROR_NONE;
+  ed.SelectAll();
+  CHECK(ed.MoveSelectionBy(1, 0, true));
+
+  CHECK_EQ(ed.HistoryCount(), 3);
+  CHECK_EQ(ed.HistoryPosition(), 3);
+  CHECK(ed.HistoryName(0) == std::string("Paint Terrain"));
+  CHECK(ed.HistoryName(1) == std::string("Place ") + pf_unit_name(0));
+  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+
+  // Undone steps keep their names and their order, and redo brings them back.
+  CHECK(ed.Undo());
+  CHECK(ed.Undo());
+  CHECK_EQ(ed.HistoryPosition(), 1);
+  CHECK(ed.HistoryName(1) == std::string("Place ") + pf_unit_name(0));
+  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+  CHECK(ed.Redo());
+  CHECK_EQ(ed.HistoryPosition(), 2);
+  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+  CHECK_EQ(pf_map_history_name(map, 3, nullptr, 0), -1);
+  pf_map_free(map);
+}
+
+TEST(history_goto_walks_back_and_forward) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  for (int x = 10; x < 13; x++) {
+    ed.BeginStroke();
+    CHECK(ed.PaintAt(x * 4, 10));
+    ed.EndStroke();
+  }
+  const auto forest = [&](int x) {
+    return pf_tile_dominant_terrain(uint16_t(pf_map_tile_at(map, x * 4, 10))) == PF_TERRAIN_FOREST;
+  };
+  CHECK(ed.GoToHistory(0));
+  CHECK_EQ(ed.HistoryPosition(), 0);
+  CHECK(!forest(10) && !forest(11) && !forest(12));
+  CHECK_EQ(ed.HistoryCount(), 3);
+  CHECK(ed.GoToHistory(2));
+  CHECK(forest(10) && forest(11) && !forest(12));
+  CHECK(ed.CanRedo());
+  // Where it already is is not a step, and past either end is refused.
+  CHECK(!ed.GoToHistory(2));
+  CHECK_EQ(pf_map_history_goto(map, 4), PF_ERR_OUT_OF_RANGE);
+  CHECK_EQ(pf_map_history_goto(map, -1), PF_ERR_OUT_OF_RANGE);
+  CHECK_EQ(ed.HistoryPosition(), 2);
+  CHECK(ed.GoToHistory(3));
+  CHECK(forest(12) && !ed.CanRedo());
+  pf_map_free(map);
+}
+
+TEST(a_new_edit_after_undo_drops_the_redo_names) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(10, 10));
+  ed.EndStroke();
+  ed.placing_type = 0;
+  CHECK(ed.PlaceUnit(30, 30) >= 0);
+  CHECK(ed.Undo());
+  CHECK_EQ(ed.HistoryCount(), 2);
+  ed.SelectAll();  // nothing: the footman was undone
+  CHECK(ed.PlaceUnit(40, 40) >= 0);
+  ed.SelectAll();
+  CHECK(ed.DeleteSelected());
+  CHECK_EQ(ed.HistoryCount(), 3);
+  CHECK_EQ(ed.HistoryPosition(), 3);
+  CHECK(ed.HistoryName(2) == std::string("Delete Unit"));
+  pf_map_free(map);
+}
+
+TEST(clear_history_clears_the_names) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.BeginStroke();
+  CHECK(ed.PaintAt(10, 10));
+  ed.EndStroke();
+  CHECK(ed.Undo());
+  pf_map_clear_history(map);
+  CHECK_EQ(ed.HistoryCount(), 0);
+  CHECK_EQ(ed.HistoryPosition(), 0);
+  // No step left to name, and a fresh unnamed checkpoint reads back empty.
+  CHECK_EQ(pf_map_set_step_name(map, "x"), PF_ERR_OUT_OF_RANGE);
+  CHECK_EQ(pf_map_checkpoint(map), PF_OK);
+  char buf[8] = {'?'};
+  CHECK_EQ(pf_map_history_name(map, 0, buf, int(sizeof buf)), 0);
+  CHECK_EQ(buf[0], 0);
+  CHECK(ed.HistoryName(0) == std::string("Edit"));
+  pf_map_free(map);
+}
+
 TEST(painting_bumps_revision_and_dirty) {
   pf_map* map = blank();
   Editor ed(map);

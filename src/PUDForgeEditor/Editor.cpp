@@ -230,9 +230,27 @@ int Editor::ToggleMirror(int flag) {
 
 // --------------------------------------------------------------- undo/redo
 
-void Editor::Checkpoint() {
+void Editor::Checkpoint(const char* name) {
   if (grouping_ || !map_) return;
   pf_map_checkpoint(map_);
+  pf_map_set_step_name(map_, name);
+}
+
+bool Editor::GoToHistory(int position) {
+  if (!map_ || position == pf_map_history_position(map_)) return false;
+  if (pf_map_history_goto(map_, position) != PF_OK) return false;
+  AfterHistoryStep();
+  return true;
+}
+
+std::string Editor::HistoryName(int step) const {
+  if (!map_) return {};
+  const int n = pf_map_history_name(map_, step, nullptr, 0);
+  if (n <= 0) return n == 0 ? "Edit" : std::string();
+  std::string name(size_t(n) + 1, '\0');
+  pf_map_history_name(map_, step, name.data(), n + 1);
+  name.resize(size_t(n));
+  return name;
 }
 
 bool Editor::Undo() {
@@ -262,7 +280,7 @@ void Editor::BeginStroke() {
   // pattern instead of shimmering as the pointer passes back over itself.
   scatter_seed_ = scatter_seed_ * 1664525u + 1013904223u;
   if (!scatter_seed_) scatter_seed_ = 1;
-  Checkpoint();
+  Checkpoint(tool_ == Tool::kWalkable ? "Paint Movement" : "Paint Terrain");
   // What is already stranded is grandfathered. Snapshot even when the option
   // currently allows keeping, so toggling it mid-stroke cannot widen the sweep.
   pre_stranded_ = StrandedNow();
@@ -436,7 +454,11 @@ int Editor::FillTerrainEverywhere(int x, int y) {
   // what it would do before doing any of it and settles the boundary in several
   // passes. Its scope is the terrain selection or the map, so a shift-click
   // inside a rectangle stays inside it.
-  return ReplaceTerrain(from, TerrainOfBrush());
+  const bool fresh_step = !grouping_;
+  const int changed = ReplaceTerrain(from, TerrainOfBrush());
+  // The same edit as Replace underneath, but the user asked for a fill.
+  if (changed > 0 && fresh_step) pf_map_set_step_name(map_, "Fill Terrain");
+  return changed;
 }
 
 std::vector<int> Editor::BrushPoints(int x, int y, int shape, double density) {
@@ -876,7 +898,7 @@ int Editor::PasteAt(int x, int y) {
     last_refusal = "there is nothing to paste";
     return -1;
   }
-  Checkpoint();
+  Checkpoint("Paste");
   const int placed =
       pf_map_paste_ex(map_, clipboard_, x, y, fit_pasted_edges ? 1 : 0);
   if (placed < 0) {
@@ -991,6 +1013,11 @@ void Editor::PlaceOrigin(int x, int y, int type, int& ox, int& oy) const {
   }
 }
 
+std::string Editor::PlaceStepName() const {
+  const char* unit = pf_unit_name(placing_type);
+  return unit && *unit ? std::string("Place ") + unit : std::string("Place Unit");
+}
+
 int Editor::PlaceUnit(int x, int y) {
   int fw = 1, fh = 1;
   pf_map_unit_footprint(map_, placing_type, &fw, &fh);
@@ -1003,7 +1030,7 @@ int Editor::PlaceUnit(int x, int y) {
     // cleared, because a placement drag has already switched grouping on for the
     // whole run and clearing it here would cost an undo step per tile.
     const bool was_grouping = grouping_;
-    Checkpoint();
+    Checkpoint(PlaceStepName().c_str());
     grouping_ = true;
     first = PlaceOneUnit(x, y);
     for (size_t i = 2; i + 1 < spots.size(); i += 2) {
@@ -1048,7 +1075,7 @@ int Editor::PlaceOneUnit(int x, int y) {
   const std::string refusal = PlacementRefusal(x, y, placing_type);
   if (!refusal.empty()) { last_refusal = refusal; return -1; }
   last_refusal.clear();
-  Checkpoint();
+  Checkpoint(PlaceStepName().c_str());
   // A resource placed with nothing in it is useless, so it starts at whatever
   // the shipped maps most often carry. Which amount, and which of gold and oil
   // this even is, is the core's to say.
@@ -1075,7 +1102,10 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
     if (!refusal.empty()) { last_refusal = refusal; return false; }
   }
   last_refusal.clear();
-  if (checkpoint) Checkpoint();
+  if (checkpoint) {
+    Checkpoint(moving.size() == 1 ? "Move Unit"
+                                  : ("Move " + std::to_string(moving.size()) + " Units").c_str());
+  }
   for (int i : moving) {
     pf_unit u{};
     if (pf_map_unit(map_, i, &u) == PF_OK) {
@@ -1088,7 +1118,7 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
 
 bool Editor::DeleteSelected() {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint();
+  Checkpoint(selected_.size() == 1 ? "Delete Unit" : "Delete Units");
   // Removing a unit renumbers everything after it, so delete from the back.
   int removed = 0;
   for (auto it = selected_.rbegin(); it != selected_.rend(); ++it) {
@@ -1102,7 +1132,7 @@ bool Editor::DeleteSelected() {
 bool Editor::EraseAt(int x, int y) {
   const int index = map_ ? pf_map_unit_at(map_, x, y) : -1;
   if (index < 0) return false;
-  Checkpoint();
+  Checkpoint("Erase Unit");
   if (pf_map_remove_unit(map_, index) != PF_OK) return false;
   selected_.erase(index);
   Bump();
@@ -1127,7 +1157,7 @@ int Editor::RemoveMisplacedUnits(int checks) {
   // inside a group Checkpoint is a no-op, and the undo would then pop a step
   // belonging to whatever the group is doing.
   if (pf_map_misplaced_units(map_, checks, nullptr, 0) <= 0) return 0;
-  Checkpoint();
+  Checkpoint("Remove Misplaced Units");
   const int removed = pf_map_remove_misplaced_units(map_, checks);
   // Every index after a removed unit has moved, so no held selection survives.
   ClearSelection();
@@ -1194,7 +1224,7 @@ int Editor::SetUnitOwnerAndValue(int index, int owner, int value) {
   pf_unit unit{};
   if (pf_map_unit(map_, index, &unit) != PF_OK) return -1;
   if (unit.owner == owner && unit.value == value) return index;
-  Checkpoint();
+  Checkpoint("Change Unit");
   const int becomes = TypeForOwner(unit.type, owner, unit.x, unit.y);
   if (becomes == unit.type) {
     if (unit.owner != owner) pf_map_set_unit_owner(map_, index, owner);
@@ -1214,7 +1244,7 @@ int Editor::SetUnitOwnerAndValue(int index, int owner, int value) {
 
 bool Editor::SetSelectedOwner(int owner) {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint();
+  Checkpoint("Change Owner");
   bool changed = false;
   bool converted = false;
   // Where each selected unit stands, read as it is visited and before it is
@@ -1253,7 +1283,7 @@ bool Editor::SetSelectedOwner(int owner) {
 
 bool Editor::SetSelectedActivity(int active) {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint();
+  Checkpoint(active ? "Set Active" : "Set Passive");
   const uint16_t want = uint16_t(active ? 1 : 0);
   bool changed = false;
   for (int index : selected_) {
@@ -1354,7 +1384,7 @@ void Editor::SelectAllTerrain() {
 int Editor::FillTerrainSelection() {
   const TileRect rect = terrain_selection_;
   if (!map_ || rect.empty()) return 0;
-  Checkpoint();
+  Checkpoint("Fill");
   grouping_ = true;
   painted_ = {};
   int painted = 0;
@@ -1437,7 +1467,7 @@ int Editor::ReplaceTerrain(int from, int to) {
   }
   if (targets.empty()) return 0;
 
-  Checkpoint();
+  Checkpoint("Replace Terrain");
   grouping_ = true;
   painted_ = {};
   // Several passes: painting one tile refits its neighbours, which can put a
@@ -1488,7 +1518,7 @@ Editor::BulkResult Editor::DecorateTerrain(int terrain, double density,
   }
   if (targets.empty()) return result;
 
-  Checkpoint();
+  Checkpoint("Decorate Terrain");
   grouping_ = true;
   painted_ = {};
   // What the map already could not stand is grandfathered, exactly as a brush
@@ -1551,7 +1581,7 @@ Editor::BulkResult Editor::ReplaceUnitType(int from, int to, bool selected_only)
   }
   if (legal.empty()) return result;
 
-  Checkpoint();
+  Checkpoint("Replace Units");
   // Back to front: removing a unit renumbers the ones after it.
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
     pf_map_remove_unit(map_, it->index);
@@ -1593,7 +1623,7 @@ Editor::BulkResult Editor::SwitchPlayerRace(int owner, int race) {
   const bool side_already = pf_map_race(map_, owner) == race;
   if (legal.empty() && side_already) return result;
 
-  Checkpoint();
+  Checkpoint("Switch Race");
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
     pf_map_remove_unit(map_, it->index);
     if (pf_map_add_unit(map_, it->unit.x, it->unit.y, it->other, it->unit.owner,
@@ -1653,7 +1683,7 @@ int Editor::ResetMovement() {
   if (!map_ || box.empty()) return 0;
   // Decide first: a reset that changes nothing must not cost an undo step.
   if (MovementOverrides() == 0) return 0;
-  Checkpoint();
+  Checkpoint("Reset Movement");
   // The core takes a rectangle, and the selection may not be one. A row at a
   // time, one call per unbroken run of selected tiles: the runs are exactly the
   // rectangles the selection is made of, so nothing outside it is touched and

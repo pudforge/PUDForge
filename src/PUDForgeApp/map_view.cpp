@@ -1,4 +1,5 @@
 #include "map_view.h"
+#include "radial.h"
 #include "unit_icons.h"
 
 #include <SDL3/SDL_timer.h>
@@ -343,6 +344,17 @@ void MapView::drawOverlays(draw::Canvas& c) {
         c.fill(r, kit::theme().accent, 40);
         c.frame(r, kWhite, 1, draw::LineStyle::Dash);
     }
+    // The unit itself, half seen, in the colours of the player it will belong to: a frame alone says where, not what,
+    // and a misread palette cell or a fragment that held more than meant is only noticed after the click.
+    auto ghost = [&](const Rect& r, int type, int owner) {
+        auto spr = unitSprite(type, paletteOwner(type, owner));
+        if (!spr || spr->width() <= 0) return;
+        const int px = pf_view_tile_px(view_);
+        const int w = spr->width() * px / 32, h = spr->height() * px / 32;
+        const int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
+        c.bitmap(*spr, {0, 0, spr->width(), spr->height()}, {cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h}, px < 32,
+                 150);
+    };
     if (hoverX_ >= 0 && drag_ != Drag::Pan) {
         if (e->pasting()) {
             const pfwin::TileRect frag = e->ClipboardBounds();
@@ -354,7 +366,9 @@ void MapView::drawOverlays(draw::Canvas& c) {
                 int fw = 1, fh = 1;
                 pf_map_unit_footprint(m, u.type, &fw, &fh);
                 const bool ok = all && e->PasteWouldPlace(hoverX_ + u.x, hoverY_ + u.y, u.type);
-                c.frame(tileRect(hoverX_ + u.x, hoverY_ + u.y, fw, fh), ok ? kAllowed : kRefused, 1);
+                const Rect at = tileRect(hoverX_ + u.x, hoverY_ + u.y, fw, fh);
+                ghost(at, u.type, u.owner);
+                c.frame(at, ok ? kAllowed : kRefused, 1);
                 all = all && ok;
             }
             const Rect r = tileRect(hoverX_, hoverY_, frag.w, frag.h);
@@ -368,16 +382,7 @@ void MapView::drawOverlays(draw::Canvas& c) {
             pf_map_unit_footprint(m, e->placing_type, &fw, &fh);
             const bool ok = e->PlacementRefusal(ox, oy, e->placing_type).empty();
             const Rect r = tileRect(ox, oy, fw, fh);
-            // The unit itself, half seen, in the colours of the player it will belong to: the frame alone says where,
-            // not what, and a misread palette cell is only noticed after the click.
-            if (auto spr = unitSprite(e->placing_type, paletteOwner(e->placing_type, e->placing_owner));
-                spr && spr->width() > 0) {
-                const int px = pf_view_tile_px(view_);
-                const int w = spr->width() * px / 32, h = spr->height() * px / 32;
-                const int cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2;
-                c.bitmap(*spr, {0, 0, spr->width(), spr->height()}, {cx - w / 2, cy - h / 2, cx - w / 2 + w, cy - h / 2 + h},
-                         px < 32, 150);
-            }
+            ghost(r, e->placing_type, e->placing_owner);
             c.fill(r, ok ? kAllowed : kRefused, ok ? 24 : 60);
             c.frame(r, ok ? kAllowed : kRefused, 2);
         }
@@ -389,7 +394,9 @@ void MapView::drawOverlays(draw::Canvas& c) {
             if (pf_map_unit(m, index, &u) != PF_OK) continue;
             int fw = 1, fh = 1;
             pf_map_unit_footprint(m, u.type, &fw, &fh);
-            c.frame(tileRect(u.x + movePendingX_, u.y + movePendingY_, fw, fh), kRefused, 2);
+            const Rect at = tileRect(u.x + movePendingX_, u.y + movePendingY_, fw, fh);
+            ghost(at, u.type, u.owner);
+            c.frame(at, kRefused, 2);
         }
     drawReach(c);
     // The axes a mirrored edit reflects across: with symmetry on, an edit lands where the pointer is not.
@@ -447,6 +454,7 @@ bool MapView::mouse(const draw::MouseEvent& e) {
                 return true;
             }
         }
+        if (spaceDown_) terrainRingSpaceUsed();  // radial.cpp: that Space was the hand, not a tap
         // The middle button pans, and so does the left with Space held (the drawing programs' hand).
         if (e.button == 2 || (e.button == 0 && spaceDown_)) {
             drag_ = Drag::Pan;
@@ -871,6 +879,7 @@ bool MapView::key(const draw::KeyEvent& k) {
     if (!doc_) return false;
     if (k.key == draw::Key::Space) {
         if (k.down != spaceDown_) spaceDown_ = k.down;
+        terrainRingSpace(k);  // radial.cpp: a tap opens the terrain ring, a hold is the hand
         return !k.down || !(k.mods & (draw::kCtrl | draw::kAlt));
     }
     if (!k.down) {

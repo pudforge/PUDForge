@@ -22,6 +22,7 @@ using draw::Rect;
 namespace {
 
 constexpr int kCellPreferred = 56;  // at 100 %: four across in the panel's usual width, big enough to tell a Knight from a Paladin
+constexpr int kCellScaled = 44;     // a 38-pixel portrait at its own size, inside the selected cell's band
 constexpr int kFewest = 3, kMost = 6;
 constexpr int kGap = 3;
 constexpr int kHeadingH = 22;
@@ -36,7 +37,8 @@ public:
     };
 
     std::function<void(int)> onPick;
-    std::function<void(int, draw::Point)> onMenu;
+    std::function<void(int, draw::Point)> onMenu;  // type: -1 when not over a cell
+    bool scaled = false;                            // paletteScaled: the cell holds, the width decides the count
 
     void setEntries(std::vector<Entry> e) {
         entries_ = std::move(e);
@@ -58,8 +60,9 @@ public:
         const int w = width();
         const int gap = kit::px(kGap), pad = kit::px(4);
         const int inner = std::max(1, w - 2 * pad);
-        const int per = std::clamp((inner + gap) / (kit::px(kCellPreferred) + gap), kFewest, kMost);
-        const int cell = std::max(8, (inner - gap * (per - 1)) / per);
+        const int per = scaled ? std::max(1, (inner + gap) / (kit::px(kCellScaled) + gap))
+                               : std::clamp((inner + gap) / (kit::px(kCellPreferred) + gap), kFewest, kMost);
+        const int cell = scaled ? kit::px(kCellScaled) : std::max(8, (inner - gap * (per - 1)) / per);
         int y = 0, col = 0;
         for (Entry& e : entries_) {
             if (!e.heading.empty()) {
@@ -126,8 +129,8 @@ public:
         }
         if (m.kind == draw::MouseKind::Down && m.button == 1) {
             const int h = hit(m.pt);
-            if (h < 0 || !onMenu) return false;
-            onMenu(entries_[size_t(h)].type, m.pt);
+            if (!onMenu) return false;
+            onMenu(h < 0 ? -1 : entries_[size_t(h)].type, m.pt);
             return true;
         }
         return false;
@@ -181,12 +184,15 @@ public:
         grid_.onMenu = [this](int type, draw::Point at) {
             // The unit is named in the item: the pointer is the only thing that says which cell this is about, and it
             // is about to be over a menu instead.
-            const char* name = pf_unit_name(type);
-            std::vector<kit::MenuItem> items(1);
-            items[0].label = format(L"%ls Unit Properties", name ? widen(name).c_str() : L"");
-            items[0].enabled = app().commands.find("map.units") != nullptr;
-            items[0].run = [type] { app().later([type] { showMapWindow(kPageUnits, type); }); };
-            kit::Menu::popup(grid_, at, items, kit::Menu::measure(items));
+            std::vector<kit::MenuItem> items;
+            if (type >= 0) {
+                const char* name = pf_unit_name(type);
+                items.resize(1);
+                items[0].label = format(L"%ls Unit Properties", name ? widen(name).c_str() : L"");
+                items[0].enabled = app().commands.find("map.units") != nullptr;
+                items[0].run = [type] { app().later([type] { showMapWindow(kPageUnits, type); }); };
+            }
+            paletteMenu(grid_, at, id(), [this] { sizeGrid(); grid_.invalidate(); }, std::move(items));
         };
         players_.setTip(L"Player Properties");
         // On the sheet where the rest of the chosen player lives.
@@ -207,6 +213,12 @@ public:
     int icon() const override { return int(UiIcon::Units); }
 
     void resized() override { layout(); }
+    // The sizing menu from the margin round the palette too, as from the palette's own background.
+    bool mouse(const draw::MouseEvent& m) override {
+        if (m.kind != draw::MouseKind::Down || m.button != 1 || !app().doc()) return false;
+        paletteMenu(*this, m.pt, id(), [this] { sizeGrid(); grid_.invalidate(); });
+        return true;
+    }
     void layout() {
         const int pad = kit::px(8), row = kit::px(kit::kFieldH), w = std::max(0, width() - 2 * pad);
         int y = pad;
@@ -224,6 +236,7 @@ public:
         sizeGrid();
     }
     void sizeGrid() {
+        grid_.scaled = paletteScaled(id());
         const int w = scroll_.viewportWidth() > 0 ? scroll_.viewportWidth() : scroll_.width();
         grid_.setSize(w, grid_.height());
         grid_.setSize(w, grid_.place());

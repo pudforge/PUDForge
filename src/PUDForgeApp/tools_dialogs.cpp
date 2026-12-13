@@ -497,7 +497,7 @@ void offerStartLocations(Document& d) {
                    units, starts),
             {{L"Place Them", 1, true}, {L"Save As It Is", 0, false, true}}) != 1)
         return;
-    pf_map_checkpoint(d.map);
+    pf_map_checkpoint(d.map), pf_map_set_step_name(d.map, "Place Start Locations");
     const int placed = pf_map_place_start_locations(d.map, PF_MIRROR_NONE);
     // An operation that did nothing must not take an undo step.
     if (placed <= 0) pf_map_undo(d.map);

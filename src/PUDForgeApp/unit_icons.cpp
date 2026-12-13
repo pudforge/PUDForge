@@ -90,6 +90,9 @@ std::shared_ptr<ui::draw::Bitmap> unitSprite(int type, int owner, int tileset) {
 
 UnitIcon unitIcon(int type, int owner, int tileset) {
     if (type < 0 || type >= PF_UNIT_COUNT) return {};
+    // Options > Unit art: the units as the map draws them, for the mapper who knows them by sight rather than by button.
+    if (app().number("View/UnitArt", 0) == 1)
+        if (auto sprite = unitSprite(type, owner, tileset)) return {sprite, false};
     const Key k{type, ownerOr(owner), tilesetOr(tileset), false};
     if (UnitIcon* hit = cached(k)) return *hit;
     UnitIcon icon;

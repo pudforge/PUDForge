@@ -46,8 +46,8 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Settings JSON; recent files (10)
 - [x] Headless snapshot; `--run <command>` draws the dialogs it opens too
 - [x] Keyboard Shortcuts dialog (filter, record, a taken key moves, reset)
-- [ ] Undo history panel (needs step names from the core)
-- [ ] Pie palette and quick pick (Space, Q)
+- [x] Undo history panel; every step has a name (core `pf_map_history_*`); Edit > Undo names the step
+- [x] Terrain ring (tap Space; Space+drag still pans) and Find a Unit (Q)
 
 ### Map view
 - [x] Chunked compose, pan (middle button, Space+drag, arrows, wheel, trackpad), zoom (Ctrl+wheel, pinch, keys, ladder)
@@ -56,15 +56,15 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Place (with drag runs), erase, eyedropper (Ctrl+click), paste armed with R/F/M and 1-8
 - [x] Brush outline, placement and paste ghosts as outlines, symmetry axes
 - [x] The unit's sprite in the placement ghost
-- [ ] Sprites in the paste and refused-move ghosts
+- [x] Sprites in the paste and refused-move ghosts
 - [x] Sight and range rings; animated water
-- [ ] Unit sounds
+- [x] Unit sounds (an Options change does not cut a clip already playing)
 - [x] Double-click opens the unit's properties
 
 ### Panels
 - [x] Minimap (click and drag to move the view, wheel to zoom), Log
 - [x] Terrain: brushes, custom tile picker, detail, shape, sizes, mirrors, shade, Replace, Decorate
-- [ ] Terrain palette's own right-click menu (columns)
+- [x] Palette right-click menu: fit to the panel, or scale the tiles (terrain, movement, units)
 - [x] Units: player, palette by race, inspector; Units menu, Select > By Kind, 1-8 give or pick the player
 - [x] Movement
 

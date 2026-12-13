@@ -82,6 +82,7 @@ public:
     std::function<void(draw::Canvas&, Rect, int id)> drawCell;
     std::function<void(int id)> onPick;
     std::function<void(int id)> onActivate;  // a double click, or Enter
+    std::function<void(draw::Point)> onMenu;  // the right button, anywhere on the grid
 
     void setColumns(int lo, int hi, int cell100) { lo_ = lo, hi_ = hi, cell100_ = cell100, fixed_ = false, fit(); }
     void setFixedCell(int cell100) { cell100_ = cell100, fixed_ = true, fit(); }
@@ -159,6 +160,10 @@ public:
             return true;
         case MouseKind::Down:
         case MouseKind::DoubleClick: {
+            if (e.button == 1 && e.kind == MouseKind::Down && onMenu) {
+                onMenu(e.pt);
+                return true;
+            }
             if (e.button != 0) return false;
             const int i = indexAt(e.pt);
             if (i < 0) return true;
@@ -551,6 +556,7 @@ public:
         grid_.setColumns(3, 5, 64);
         grid_.drawCell = [this](draw::Canvas& c, Rect r, int id) { drawCell(c, r, id); };
         grid_.onPick = [this](int id) { picked(id); };
+        grid_.onMenu = [this](draw::Point at) { sizingMenu(grid_, at); };
         scroll_.setContent(&grid_);
         add(scroll_, {});
         add(name_, {});
@@ -598,7 +604,15 @@ public:
         if (full) refresh();
     }
     void editorChanged() override { refresh(); }
+    // The palette's own menu, from the margin and rows around it too: that is what somebody grabs when they mean
+    // "this whole thing".
+    bool mouse(const draw::MouseEvent& m) override {
+        if (m.kind != draw::MouseKind::Down || m.button != 1 || !app().doc()) return false;
+        sizingMenu(*this, m.pt);
+        return true;
+    }
     void refresh() override {
+        applySizing();
         Editor* e = app().ed();
         for (View* v : children()) v->setVisible(e != nullptr);
         if (e) {
@@ -675,6 +689,20 @@ protected:
         y += h + kit::px(6);
     }
     static int rowStep() { return kit::px(26) + kit::px(6); }
+
+    void sizingMenu(draw::View& from, draw::Point at) {
+        paletteMenu(from, at, id(), [this] { refresh(); });
+    }
+    // Scaled, the tile picker's cell: a 32-pixel tile with room for the selected cell's band.
+    void applySizing() {
+        const bool scaled = paletteScaled(id());
+        if (scaled == scaled_) return;
+        scaled_ = scaled;
+        if (scaled) grid_.setFixedCell(40);
+        else grid_.setColumns(3, 5, 64);
+        place();
+    }
+    bool scaled_ = false;
 
     void place() {
         const int pad = kit::px(8), w = width() - 2 * pad;
@@ -949,6 +977,29 @@ protected:
 };
 
 }  // namespace
+
+bool paletteScaled(const std::string& panelId) { return app().number("Palette/" + panelId, 0) != 0; }
+
+void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, std::function<void()> changed,
+                 std::vector<kit::MenuItem> lead) {
+    // One question, which of the count and the cell size the panel's width may move, and its two answers. Docking
+    // side, the old menu's other half, is the dock's own business now.
+    std::vector<kit::MenuItem> items = std::move(lead);
+    if (!items.empty()) items.push_back({}), items.back().separator = true;
+    const bool scaled = paletteScaled(panelId);
+    for (int scale = 0; scale < 2; ++scale) {
+        kit::MenuItem it;
+        it.label = scale ? L"Scale the Tiles Automatically" : L"Fit to the Panel";
+        it.radio = true;
+        it.checked = scaled == (scale != 0);
+        it.run = [panelId, scale, changed] {
+            app().setNumber("Palette/" + panelId, scale);
+            if (changed) changed();
+        };
+        items.push_back(std::move(it));
+    }
+    kit::Menu::popup(from, at, items, kit::Menu::measure(items));
+}
 
 std::shared_ptr<draw::Bitmap> terrainPicture(const pf_tileset_art* art, int terrain, int tileset) {
     if (auto pic = tilePicture(art, pf_solid_tile(terrain, 0))) return pic;

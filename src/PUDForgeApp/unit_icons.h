@@ -22,7 +22,8 @@ struct UnitIcon {
     bool portrait = false;
 };
 
-// The palette's picture of a type for an owner on a tileset (-1: the active map's, else forest).
+// The palette's picture of a type for an owner on a tileset (-1: the active map's, else forest). The sprite throughout
+// when View/UnitArt is 1.
 UnitIcon unitIcon(int type, int owner, int tileset = -1);
 // The unit's own sprite, frame 0 (facing south, or a finished building), on the sprite's whole canvas. Null: none.
 std::shared_ptr<ui::draw::Bitmap> unitSprite(int type, int owner, int tileset = -1);

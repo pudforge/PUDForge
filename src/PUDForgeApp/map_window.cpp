@@ -161,7 +161,7 @@ bool importSection(pf_map* map, int expect) {
         message(L"Import", refused, true);
         return false;
     }
-    if (Editor* e = app().ed()) e->Checkpoint();
+    if (Editor* e = app().ed()) e->Checkpoint("Import Component");
     const bool ok = pf_map_import_component(map, bytes.data(), bytes.size()) == PF_OK;
     if (!ok) pf_map_undo(map);
     message(L"Import", ok ? format(L"Imported %ls", nameOfPath(path).c_str()) : refused, !ok);
@@ -355,7 +355,7 @@ public:
         const std::wstring typed = desc_.text();
         const char* was = pf_map_description(map);
         if (typed != (was ? widen(was) : L"") || tileset_ != pf_map_tileset(map)) {
-            ed.Checkpoint();
+            ed.Checkpoint("Map Properties");
             // The field turns unstorable characters down as they are typed, so this only fails by a route round that,
             // and then the old description is kept rather than a mangled one written.
             const bool named = pf_map_set_description(map, narrow(typed).c_str()) == PF_OK;
@@ -373,7 +373,7 @@ public:
         if (size_ != pf_map_width(map)) {
             int ox = 0, oy = 0;
             offset(ox, oy);
-            ed.Checkpoint();
+            ed.Checkpoint("Resize Map");
             pf_status st = PF_OK;
             const int dropped = pf_map_resize(map, size_, size_, ox, oy, &st);
             if (dropped < 0) {
@@ -698,7 +698,7 @@ public:
         int touched = 0;
         for (const auto& r : table_.rows) touched += differs(*r) ? 1 : 0;
         if (touched == 0) return 0;
-        ed.Checkpoint();
+        ed.Checkpoint("Players");
         for (const auto& r : table_.rows) {
             const PlayerRow p = read(*r);
             const int s = r->slot;

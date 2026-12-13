@@ -95,6 +95,10 @@ struct pf_map {
   /// get wrong than journalling individual edits and cannot miss a field.
   std::vector<std::vector<uint8_t>> undo_stack;
   std::vector<std::vector<uint8_t>> redo_stack;
+  /// What each step was called, kept beside the snapshot that undoes it so the
+  /// two can never drift: every push, pop and trim touches both.
+  std::vector<std::string> undo_names;
+  std::vector<std::string> redo_names;
   static constexpr size_t kMaxUndo = 64;
 
   /// Swap in a snapshot, dropping the caches derived from the old map.
@@ -3396,10 +3400,13 @@ int pf_map_remove_misplaced_units(pf_map* map, int what) {
 pf_status pf_map_checkpoint(pf_map* map) {
   if (!map) return PF_ERR_INVALID_ARG;
   map->undo_stack.push_back(map->map->serialize());
+  map->undo_names.emplace_back();
   if (map->undo_stack.size() > pf_map::kMaxUndo) {
     map->undo_stack.erase(map->undo_stack.begin());
+    map->undo_names.erase(map->undo_names.begin());
   }
   map->redo_stack.clear();  // a new edit forks the history
+  map->redo_names.clear();
   return PF_OK;
 }
 
@@ -3417,8 +3424,11 @@ pf_status pf_map_undo(pf_map* map) {
   std::vector<uint8_t> current = map->map->serialize();
   std::vector<uint8_t> previous = std::move(map->undo_stack.back());
   map->undo_stack.pop_back();
+  std::string name = std::move(map->undo_names.back());
+  map->undo_names.pop_back();
   if (!map->restore(previous)) return PF_ERR_MALFORMED;
   map->redo_stack.push_back(std::move(current));
+  map->redo_names.push_back(std::move(name));
   return PF_OK;
 }
 
@@ -3428,8 +3438,11 @@ pf_status pf_map_redo(pf_map* map) {
   std::vector<uint8_t> current = map->map->serialize();
   std::vector<uint8_t> next = std::move(map->redo_stack.back());
   map->redo_stack.pop_back();
+  std::string name = std::move(map->redo_names.back());
+  map->redo_names.pop_back();
   if (!map->restore(next)) return PF_ERR_MALFORMED;
   map->undo_stack.push_back(std::move(current));
+  map->undo_names.push_back(std::move(name));
   return PF_OK;
 }
 
@@ -3437,6 +3450,54 @@ void pf_map_clear_history(pf_map* map) {
   if (!map) return;
   map->undo_stack.clear();
   map->redo_stack.clear();
+  map->undo_names.clear();
+  map->redo_names.clear();
+}
+
+pf_status pf_map_set_step_name(pf_map* map, const char* name) {
+  if (!map) return PF_ERR_INVALID_ARG;
+  if (map->undo_names.empty()) return PF_ERR_OUT_OF_RANGE;
+  map->undo_names.back() = name ? name : "";
+  return PF_OK;
+}
+
+int pf_map_history_count(const pf_map* map) {
+  return map ? int(map->undo_stack.size() + map->redo_stack.size()) : 0;
+}
+
+int pf_map_history_position(const pf_map* map) {
+  return map ? int(map->undo_stack.size()) : 0;
+}
+
+int pf_map_history_name(const pf_map* map, int step, char* out, int cap) {
+  if (out && cap > 0) out[0] = 0;
+  if (!map || step < 0 || step >= pf_map_history_count(map)) return -1;
+  const size_t applied = map->undo_names.size();
+  // The redo stack is popped from the back, so the next step to redo is last.
+  const std::string& name =
+      size_t(step) < applied ? map->undo_names[size_t(step)]
+                             : map->redo_names[map->redo_names.size() - 1 - (size_t(step) - applied)];
+  if (out && cap > 0) {
+    const size_t n = name.size() < size_t(cap - 1) ? name.size() : size_t(cap - 1);
+    std::memcpy(out, name.data(), n);
+    out[n] = 0;
+  }
+  return int(name.size());
+}
+
+pf_status pf_map_history_goto(pf_map* map, int position) {
+  if (!map) return PF_ERR_INVALID_ARG;
+  if (position < 0 || position > pf_map_history_count(map)) return PF_ERR_OUT_OF_RANGE;
+  // One snapshot restore per step rather than a jump straight to the target:
+  // only adjacent snapshots are stored, and walking keeps every step's name
+  // and redo state exactly as single undos would have left them.
+  while (pf_map_history_position(map) > position) {
+    if (pf_status s = pf_map_undo(map); s != PF_OK) return s;
+  }
+  while (pf_map_history_position(map) < position) {
+    if (pf_status s = pf_map_redo(map); s != PF_OK) return s;
+  }
+  return PF_OK;
 }
 
 // -------------------------------------------------------------- painting

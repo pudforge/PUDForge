@@ -283,7 +283,16 @@ class Editor {
   /// Snapshot before a change, unless one has already been taken for the action
   /// in progress — a mirrored placement is several calls and must still be one
   /// step in the history.
-  void Checkpoint();
+  ///
+  /// `name` is what the History panel and the Undo menu item call the step, so
+  /// it is short user-facing English ("Paint Terrain", "Move 3 Units").
+  void Checkpoint(const char* name);
+  /// Undo or redo until `position` steps are applied, as one action.
+  bool GoToHistory(int position);
+  /// A step's name; an unnamed one reads "Edit" rather than nothing.
+  std::string HistoryName(int step) const;
+  int HistoryCount() const { return map_ ? pf_map_history_count(map_) : 0; }
+  int HistoryPosition() const { return map_ ? pf_map_history_position(map_) : 0; }
   bool CanUndo() const { return map_ && pf_map_can_undo(map_) != 0; }
   bool CanRedo() const { return map_ && pf_map_can_redo(map_) != 0; }
   bool Undo();
@@ -790,6 +799,8 @@ class Editor {
   /// Drop units this stroke stranded — failing now but not at BeginStroke.
   int RemoveStrandedUnits();
   int PlaceOneUnit(int x, int y);
+  /// "Place Footman": what a placement is called in the history.
+  std::string PlaceStepName() const;
   bool allow_illegal_placement_ = false;
   bool allow_stacked_units_ = false;
   void AfterHistoryStep();
