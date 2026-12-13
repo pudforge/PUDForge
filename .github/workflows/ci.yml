@@ -61,7 +61,7 @@ jobs:
         id: version
         shell: pwsh
         run: |
-          $file = 'src/PUDForgeWin/version.h'
+          $file = 'src/PUDForgeEditor/version.h'
           $match = Select-String -Path $file -Pattern '#define PF_APP_VERSION_STR\s+"([^"]+)"'
           if (-not $match) { throw "no PF_APP_VERSION_STR in $file" }
           $version = $match.Matches[0].Groups[1].Value

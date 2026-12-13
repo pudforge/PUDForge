@@ -40,7 +40,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$versionFile = Join-Path $root 'src/PUDForgeWin/version.h'
+$versionFile = Join-Path $root 'src/PUDForgeEditor/version.h'
 $changelog = Join-Path $root 'CHANGELOG.md'
 
 function Step($text) { Write-Host "`n== $text" -ForegroundColor Cyan }
@@ -196,5 +196,5 @@ Write-Host @"
      gh run watch --repo pudforge/PUDForge
      gh release view v$version --repo pudforge/PUDForge
 
-   To back out before the push: git checkout -- src/PUDForgeWin/version.h CHANGELOG.md
+   To back out before the push: git checkout -- src/PUDForgeEditor/version.h CHANGELOG.md
 "@

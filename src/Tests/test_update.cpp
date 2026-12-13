@@ -1,10 +1,10 @@
-// Reading the releases feed. The sample is the shape GitHub's API answers
+﻿// Reading the releases feed. The sample is the shape GitHub's API answers
 // with, trimmed: the members the parser keys on are in the order the real
 // reply has them, because the parser relies on that order for `html_url`.
 
 #include "harness.hpp"
 
-#include "../PUDForgeWin/UpdateFeed.hpp"
+#include "../PUDForgeEditor/UpdateFeed.hpp"
 
 TEST_GROUP("update")
 

@@ -1,7 +1,7 @@
 # Releasing
 
 **The push is the publish.** There is no separate release step to run and no
-tag to create by hand: CI reads `src/PUDForgeWin/version.h` on every push to
+tag to create by hand: CI reads `src/PUDForgeEditor/version.h` on every push to
 `master`, and the first time it sees a version it has no tag for it builds,
 runs the whole suite, then creates `v<version>` and a GitHub release with
 `PUDForge.exe` attached. A commit that bumps the version ships; a commit that

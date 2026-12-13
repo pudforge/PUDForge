@@ -1,4 +1,4 @@
-// The Windows client's editor state — tools, strokes, selection, refusals.
+﻿// The Windows client's editor state â€” tools, strokes, selection, refusals.
 //
 // pfwin::Editor is the one part of PUDForgeWin with no Win32 in it,
 // which is what lets the client's behaviour be tested on a machine with no
@@ -8,7 +8,7 @@
 
 #include "harness.hpp"
 
-#include "../PUDForgeWin/Editor.hpp"
+#include "../PUDForgeEditor/Editor.hpp"
 
 TEST_GROUP("editor")
 
@@ -521,7 +521,7 @@ TEST(a_placement_run_counts_what_would_not_fit) {
   pf_map* map = blank();
   Editor ed(map);
   // Water down one half of the map, so a run across it is refused there and
-  // lands on the other side — which is what a drag across a coastline is.
+  // lands on the other side â€” which is what a drag across a coastline is.
   for (int y = 0; y < 64; y++) {
     for (int x = 32; x < 64; x++) {
       pf_map_paint_terrain_raw(map, x, y, PF_TERRAIN_WATER_LIGHT, 1);
@@ -551,7 +551,7 @@ TEST(leaving_placement_falls_back_to_selecting) {
   CHECK(ed.mode() == Mode::kUnit);
   CHECK(ed.tool() == Tool::kSelect);
 
-  // Nothing left to leave, so the caller knows not to say anything — and the
+  // Nothing left to leave, so the caller knows not to say anything â€” and the
   // right button is free to raise the context menu instead.
   CHECK(!ed.LeavePlacement());
   ed.SetTool(Tool::kErase);
@@ -577,7 +577,7 @@ TEST(leaving_placement_mid_drag_closes_the_run) {
   CHECK_EQ(pf_map_unit_count(map), 4);
 
   // The four the drag laid are still one undo step, and the next placement
-  // does not join it — which is what a run left open would have done.
+  // does not join it â€” which is what a run left open would have done.
   ed.SetTool(Tool::kPlace);
   CHECK(ed.PlaceUnit(20, 20) >= 0);
   CHECK(ed.Undo());
@@ -671,7 +671,7 @@ TEST(keep_stranded_units_option_holds_them) {
 /**
  * A stroke may only remove what it stranded, never what it found stranded.
  *
- * Real maps carry units our placement rule refuses — twin-isles has six,
+ * Real maps carry units our placement rule refuses â€” twin-isles has six,
  * including both its gold mines. The first time the Windows client ran, one
  * five-tile stroke deleted every base on the map, both islands, because the
  * end-of-stroke sweep checked all units instead of the stroke's own damage.
@@ -811,7 +811,7 @@ TEST(erase_and_owner_reassignment) {
 }
 
 TEST(the_palette_follows_the_chosen_players_race) {
-  // With the race filter on — which is the default — the units palette shows
+  // With the race filter on â€” which is the default â€” the units palette shows
   // the chosen player's own race, plus what belongs to nobody in particular.
   pf_map* map = blank();
   Editor ed(map);
@@ -876,7 +876,7 @@ TEST(the_palette_follows_the_chosen_players_race) {
 
 TEST(handing_a_unit_to_the_other_race_converts_it) {
   // "Change this footman to player 2, who is an orc" means a grunt. Leaving it
-  // a footman builds a base the game will not let that player use — and across
+  // a footman builds a base the game will not let that player use â€” and across
   // 556 shipped maps, not one ordinary unit sits under a player of the other
   // race.
   pf_map* map = blank();
@@ -1192,8 +1192,8 @@ TEST(copying_two_separate_squares_leaves_the_ground_between_them) {
 }
 
 TEST(paste_obeys_the_same_placement_rules_as_placing_by_hand) {
-  // Stacking and the edge rule used to be worked out in this class, so paste —
-  // which happens inside the core and never comes through here — could not see
+  // Stacking and the edge rule used to be worked out in this class, so paste â€”
+  // which happens inside the core and never comes through here â€” could not see
   // them, and a fragment dropped over a base put units on top of the units
   // already there. One check now answers for both.
   pf_map* map = blank();
@@ -1234,7 +1234,7 @@ TEST(a_paste_that_does_not_fit_changes_nothing) {
   CHECK_EQ(ed.PasteAt(60, 60), -1);
   CHECK(!ed.last_refusal.empty());
   CHECK_EQ(ed.revision(), revision);
-  // Refusing must not cost the fragment either — the next paste should work.
+  // Refusing must not cost the fragment either â€” the next paste should work.
   CHECK(ed.HasClipboard());
   CHECK(ed.PasteAt(20, 20) >= 0);
   pf_map_free(map);
@@ -1314,7 +1314,7 @@ TEST(a_terrain_selection_is_a_region_that_drags_add_to_and_take_from) {
   CHECK(!ed.TerrainSelected(16, 10));
 
   // Added: the box grows to hold both, and the count is the union rather than
-  // the box's area — the corner where the two do not meet is not selected.
+  // the box's area â€” the corner where the two do not meet is not selected.
   ed.SelectTerrain(16, 16, 4, 4, Editor::Pick::kAdd);
   CHECK_EQ(ed.terrain_selected_count(), 36 + 16);
   CHECK_EQ(ed.terrain_selection().w, 10);
@@ -1377,7 +1377,7 @@ TEST(filling_a_rectangle_changes_no_decoration_around_it) {
   // Fill paints tile by tile so the corner model can fit the seam, and that
   // fitting legitimately reaches past the rectangle: dropping water into grass
   // forces a ring of coast, and the legaliser walks the terrain tree outwards
-  // from there. What it must never do is *re-roll* a tile — change which
+  // from there. What it must never do is *re-roll* a tile â€” change which
   // variation of the same four corners is on the map. Callers legalise a
   // margin eleven tiles wide, so a fill that re-picked every tile it legalised
   // would reshuffle the decoration of a whole neighbourhood, put all of it in
@@ -1419,7 +1419,7 @@ TEST(filling_a_rectangle_changes_no_decoration_around_it) {
 
 TEST(painting_the_same_spot_twice_changes_nothing_the_second_time) {
   // The other half of the same property, and the one a person notices: paint,
-  // paint again, and the map is untouched — no new undo step's worth of
+  // paint again, and the map is untouched â€” no new undo step's worth of
   // difference, no shimmer under the brush.
   pf_map* map = blank();
   Editor ed(map);
@@ -1604,7 +1604,7 @@ TEST(the_brush_size_steps_by_rung_and_stops_at_the_ends) {
 TEST(mixing_shades_follows_the_stroke_rather_than_its_bounding_box) {
   // Mixing belongs to the brush. A stroke drawn diagonally has a bounding box
   // several times its own area, and shading that box is how a stroke of dirt
-  // came back having re-shaded the ground all around it — everything the
+  // came back having re-shaded the ground all around it â€” everything the
   // pointer had passed *near*, not what it had painted.
   pf_map* map = blank();
   Editor ed(map);
@@ -1662,7 +1662,7 @@ TEST(replace_terrain_acts_on_the_scope_and_costs_nothing_when_it_matches_nothing
   };
 
   // A blank forest map is all light ground, so replacing something it has
-  // none of must not even take a checkpoint — pressing Replace on the wrong
+  // none of must not even take a checkpoint â€” pressing Replace on the wrong
   // terrain should not eat the step you were about to undo back to.
   const int before_ground = count(PF_TERRAIN_GROUND_LIGHT);
   CHECK(before_ground > 0);
@@ -1731,7 +1731,7 @@ TEST(decorate_is_deterministic_and_bounded_by_the_scope) {
 
 /**
  * Decorate scatters trees and rock, which nothing walks on, so it strands units
- * exactly as a brush stroke does — and until it swept up after itself, it left
+ * exactly as a brush stroke does â€” and until it swept up after itself, it left
  * them standing inside the trees it had just dropped on them.
  *
  * The same rule as a stroke, for the same reason: only what this scatter
@@ -1774,7 +1774,7 @@ TEST(decorating_leaves_units_it_did_not_strand) {
   ed.placing_type = 0;
 
   // Strand one deliberately with removal off, so the map holds a pre-existing
-  // illegal unit the way a loaded map does — twin-isles ships with six.
+  // illegal unit the way a loaded map does â€” twin-isles ships with six.
   ed.keep_stranded_units = true;
   CHECK(ed.PlaceUnit(10, 10) >= 0);
   ed.brush_index = brush_for(PF_TERRAIN_WATER_LIGHT);
@@ -1819,7 +1819,7 @@ TEST(keeping_stranded_units_holds_them_through_a_scatter) {
  * who really do build maps with these.
  */
 TEST(unused_units_are_offered_only_when_asked_for) {
-  // Ordinary units are listed either way — the option adds, it never removes.
+  // Ordinary units are listed either way â€” the option adds, it never removes.
   for (int unit : {0x00, 0x02, 0x06, 0x5c}) {   // footman, peasant, knight, mine
     CHECK(Editor::ListsUnit(unit, false));
     CHECK(Editor::ListsUnit(unit, true));
@@ -1958,7 +1958,7 @@ TEST(movement_overrides_are_counted_and_put_back) {
 
 TEST(bulk_edited_maps_stay_loadable) {
   // Every bulk edit goes through the same core calls painting does, so this
-  // should hold by construction — which is exactly why it is worth asserting.
+  // should hold by construction â€” which is exactly why it is worth asserting.
   // A map that stops parsing after a whole-map repaint is the kind of thing
   // nobody finds until they try to play it.
   pf_map* map = blank();
@@ -2010,7 +2010,7 @@ TEST(the_unit_eyedropper_adopts_type_and_owner) {
   ed.placing_type = 0x00;                     // Footman
   CHECK(ed.PlaceUnit(10, 10) >= 0);
 
-  // Something else selected, and pointing at the footman brings it back —
+  // Something else selected, and pointing at the footman brings it back â€”
   // which is the whole point: finding a unit again in a palette of a hundred
   // and ten is slower than pointing at one.
   ed.placing_owner = 0;
@@ -2029,8 +2029,8 @@ TEST(the_unit_eyedropper_adopts_type_and_owner) {
   CHECK_EQ(ed.PickUnitType(40, 40), -1);
   CHECK_EQ(ed.placing_type, 0x02);
 
-  // A unit standing in one of the seven slots the game does not support — a
-  // hand-edited map, since no corpus map has one — gives up its type but not
+  // A unit standing in one of the seven slots the game does not support â€” a
+  // hand-edited map, since no corpus map has one â€” gives up its type but not
   // its owner. Adopting it would arm a player nothing in the client can show or
   // get back to, so the pick keeps the one that was already armed.
   CHECK(!pf_player_is_supported(9));
@@ -2161,7 +2161,7 @@ TEST(a_scatter_brush_stays_inside_its_own_footprint) {
  * Written after four of them did not: the three placement escape hatches and
  * "mark special units" were read out of the Options dialog and never written
  * anywhere, so every session opened with the rules back on. They were missing
- * from the window's settings code, which no test can drive — hence the table,
+ * from the window's settings code, which no test can drive â€” hence the table,
  * which one can.
  */
 TEST(saved_options_round_trip) {
@@ -2194,7 +2194,7 @@ TEST(saved_options_round_trip) {
   }
 
   // Move every one of them off its default. Which value does not matter, only
-  // that `get` reports something other than the fallback afterwards — a bool
+  // that `get` reports something other than the fallback afterwards â€” a bool
   // takes 0 or 1 and a policy takes the next value along.
   std::map<std::string, int> stored;
   for (const Editor::Option& option : options) {
@@ -2228,7 +2228,7 @@ TEST(saved_options_round_trip) {
  * The client offers to delete the units the game could not place, which is
  * only sensible for the rules the person is actually keeping: somebody who has
  * turned stacking on is not to be asked whether to delete the units they
- * stacked on purpose. Off the map is asked about either way — a unit outside
+ * stacked on purpose. Off the map is asked about either way â€” a unit outside
  * its own map is broken however the options are set.
  */
 TEST(misplacement_checks_follow_the_placement_options) {
@@ -2322,8 +2322,8 @@ TEST(converting_can_be_narrowed_to_the_selection) {
 /**
  * Two ships cannot be put on top of each other.
  *
- * The whole path the canvas uses — PlaceOrigin to turn the pointer into an
- * origin, then PlaceUnit — rather than the core call underneath it, because
+ * The whole path the canvas uses â€” PlaceOrigin to turn the pointer into an
+ * origin, then PlaceUnit â€” rather than the core call underneath it, because
  * that is where a report of stacked ships comes from.
  *
  * Two rules meet here. A ship covers 2x2, and it goes on a 2x2 grid, so every
@@ -2377,8 +2377,8 @@ TEST(a_ship_cannot_be_placed_on_another_ship) {
   CHECK(sits_at(2, 20, 22));
   CHECK_EQ(pf_map_unit_count(map), 3);
 
-  // A unit put on an odd tile by something other than the pointer — a paste, a
-  // map from another editor — is still caught by the overlap rule.
+  // A unit put on an odd tile by something other than the pointer â€” a paste, a
+  // map from another editor â€” is still caught by the overlap rule.
   pf_map_set_allow_illegal_placement(map, 1);
   CHECK(pf_map_add_unit(map, 25, 25, 0x1e, 0, 0) >= 0);
   pf_map_set_allow_illegal_placement(map, 0);
@@ -2445,7 +2445,7 @@ TEST(nothing_can_move_a_ship_onto_an_odd_tile) {
  *
  * The movement layer is very nearly a function of the tile, and painting
  * terrain keeps it that way. This is the tool for the handful of tiles that
- * are meant to disagree — a bridge made walkable, a shallow closed off — so it
+ * are meant to disagree â€” a bridge made walkable, a shallow closed off â€” so it
  * writes the layer and leaves the artwork alone.
  */
 TEST(the_movement_brush_paints_over_what_is_drawn) {
@@ -2573,7 +2573,7 @@ TEST(painting_terrain_leaves_authored_movement_alone) {
  *
  * Alt+wheel and the two size keys were terrain-only, which left the movement
  * brush at whatever size it happened to be. It is the same brush, so it takes
- * the same shortcuts — except the bottom rung, which marks a corner rather
+ * the same shortcuts â€” except the bottom rung, which marks a corner rather
  * than a tile where this layer holds one value per tile.
  */
 TEST(the_brush_ladder_skips_the_corner_rung_in_movement_mode) {

@@ -1,0 +1,402 @@
+// The program's commands: each user action once, with its label, its menu and its default keys. The menus, the tool
+// bar, the context menus and the keyboard all run them by id (pfe::Commands, pfe::Keymap).
+
+#include "app_commands.h"
+
+#include <algorithm>
+
+#include "dialogs.h"
+#include "main_window.h"
+#include "text.h"
+
+namespace pfapp {
+namespace kit = ui::kit;
+
+namespace {
+
+bool haveDoc() { return app().doc() != nullptr; }
+Editor& E() { return *app().ed(); }
+MapView& view() { return app().main->mapView(); }
+
+// A command and its default keys (the keymap's: the user can change them).
+struct Def {
+    pfe::Command cmd;
+    std::vector<std::string> keys;
+    pfe::KeyScope scope = pfe::KeyScope::Everywhere;
+};
+std::vector<Def>& defs() {
+    static std::vector<Def> d;
+    return d;
+}
+
+}  // namespace
+
+bool haveDocument() { return app().doc() != nullptr; }
+
+namespace {
+std::vector<void (*)()>& registrars() {
+    static std::vector<void (*)()> r;
+    return r;
+}
+}  // namespace
+
+MoreCommands::MoreCommands(void (*add)()) { registrars().push_back(add); }
+
+void registerMoreCommands() {
+    for (auto add : registrars()) add();
+}
+
+void defineCommand(std::string id, std::string label, std::string menu, std::vector<std::string> keys, std::function<void()> run,
+                   std::function<bool()> enabled, std::function<bool()> checked, bool radio, pfe::KeyScope scope) {
+    Def d;
+    d.cmd.id = std::move(id);
+    d.cmd.label = std::move(label);
+    d.cmd.menu = std::move(menu);
+    d.cmd.run = std::move(run);
+    d.cmd.enabled = std::move(enabled);
+    d.cmd.checked = std::move(checked);
+    d.cmd.radio = radio;
+    d.keys = std::move(keys);
+    d.scope = scope;
+    defs().push_back(std::move(d));
+}
+
+namespace {
+void def(std::string id, std::string label, std::string menu, std::vector<std::string> keys, std::function<void()> run,
+         std::function<bool()> enabled = haveDocument, std::function<bool()> checked = {}, bool radio = false,
+         pfe::KeyScope scope = pfe::KeyScope::Everywhere) {
+    defineCommand(std::move(id), std::move(label), std::move(menu), std::move(keys), std::move(run), std::move(enabled), std::move(checked), radio,
+                  scope);
+}
+
+void edited() { app().mapEdited(); }
+void changed() { app().editorChanged(); }
+
+void setMode(Mode m) {
+    E().SetMode(m);
+    changed();
+}
+void setTool(Tool t) {
+    E().SetTool(t);
+    changed();
+}
+
+void copyOrCut(bool cut, Editor::Grab what) {
+    Editor& e = E();
+    const int captured = cut ? e.Cut() : e.Copy(what);
+    if (captured < 0) return app().status(widen(e.last_refusal), 1);
+    const pfwin::TileRect f = e.ClipboardBounds();
+    if (cut) {
+        app().status(format(L"Cut %ls.", plural(captured, L"unit", L"units").c_str()));
+        edited();
+    } else if (e.ClipboardHasTerrain()) {
+        app().status(format(L"Copied %d x %d tiles. Paste with Ctrl+V.", f.w, f.h));
+    } else {
+        app().status(format(L"Copied %ls. Paste with Ctrl+V.", plural(captured, L"unit", L"units").c_str()));
+    }
+    changed();
+}
+
+void openMap() {
+    const std::string last = app().text("File/Folder");
+    const std::string path = openFileDialog(kPudFilters, last);
+    if (path.empty()) return;
+    const size_t slash = path.find_last_of("\\/");
+    if (slash != std::string::npos) app().setText("File/Folder", path.substr(0, slash));
+    app().openPath(path);
+}
+
+void saveAs() {
+    Document* d = app().doc();
+    if (!d) return;
+    const std::string path = saveFileDialog(d->name.find('.') == std::string::npos ? d->name + ".pud" : d->name);
+    if (!path.empty()) app().save(*d, path);
+}
+
+void save() {
+    Document* d = app().doc();
+    if (!d) return;
+    if (d->path.empty()) return saveAs();
+    app().save(*d, d->path);
+}
+
+void undo(bool redo) {
+    Editor& e = E();
+    if (redo ? e.Redo() : e.Undo()) {
+        app().status(redo ? L"Redone." : L"Undone.");
+        edited();
+        changed();
+    }
+}
+
+void zoomTo(int percent) { view().zoomTo(percent), app().viewChanged(); }
+
+}  // namespace
+
+void registerCommands() {
+    defs().clear();
+    auto always = [] { return true; };
+    // ---- File
+    def("file.new", "&New Map", "File", {"Ctrl+N"}, [] { showNewMap(); }, always);
+    def("file.generate", "&Generate a Map...", "File", {"Ctrl+G"}, [] { showGenerate(); }, always);
+    def("file.open", "&Open...", "File", {"Ctrl+O"}, openMap, always);
+    def("file.archive", "Open from an &Archive...", "File", {}, [] { showOpenFromArchive(); }, [] { return app().data.ready(); });
+    def("file.save", "&Save", "File", {"Ctrl+S"}, save);
+    def("file.saveAs", "Save &As...", "File", {"Ctrl+Shift+S"}, saveAs);
+    def("file.close", "&Close", "File", {"Ctrl+W"}, [] { app().closeDocument(app().active); });
+    def("file.exit", "E&xit", "File", {"Alt+F4"}, [] { app().requestQuit(); }, always);
+
+    // ---- Edit
+    def("edit.undo", "&Undo", "Edit", {"Ctrl+Z"}, [] { undo(false); }, [] { return haveDoc() && E().CanUndo(); });
+    def("edit.redo", "&Redo", "Edit", {"Ctrl+Y", "Ctrl+Shift+Z"}, [] { undo(true); }, [] { return haveDoc() && E().CanRedo(); });
+    def("edit.cut", "Cu&t", "Edit", {"Ctrl+X"}, [] { copyOrCut(true, Editor::Grab::kUnits); }, [] { return haveDoc() && E().HasSelection(); });
+    def("edit.copy", "&Copy", "Edit", {"Ctrl+C"}, [] { copyOrCut(false, Editor::Grab::kByMode); });
+    def("edit.copyTerrain", "Copy the T&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });
+    def("edit.copyUnits", "Copy the U&nits", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kUnits); });
+    def("edit.paste", "&Paste", "Edit", {"Ctrl+V"}, [] {
+            // Armed, not pasted: only the pointer knows where it lands, so the map shows it under the cursor.
+            E().BeginPaste();
+            app().status(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 pick the player, Esc cancels.");
+            changed();
+        },
+        [] { return haveDoc() && E().HasClipboard(); });
+    def("edit.flipClip", "&Flip Left to Right", "Edit/Turn the Paste", {"Ctrl+H"}, [] { E().FlipClipboard(), changed(); },
+        [] { return haveDoc() && E().HasClipboard(); });
+    def("edit.mirrorClip", "&Mirror Top to Bottom", "Edit/Turn the Paste", {"Ctrl+J"}, [] { E().MirrorClipboard(), changed(); },
+        [] { return haveDoc() && E().HasClipboard(); });
+    def("edit.rotateClip", "&Rotate a Quarter Turn", "Edit/Turn the Paste", {"Ctrl+R"}, [] { E().RotateClipboard(1), changed(); },
+        [] { return haveDoc() && E().HasClipboard(); });
+    def("edit.fitPaste", "Blend a Paste into Its S&urroundings", "Edit", {}, [] { E().fit_pasted_edges = !E().fit_pasted_edges, changed(); },
+        haveDoc, [] { return haveDoc() && E().fit_pasted_edges; });
+    def("edit.fill", "F&ill the Terrain Selection", "Edit", {}, [] {
+            const int n = E().FillTerrainSelection();
+            app().status(n > 0 ? format(L"Filled %d tiles.", n) : std::wstring(L"Nothing changed."), n == 0);
+            if (n > 0) edited();
+        },
+        [] { return haveDoc() && !E().terrain_selection().empty(); });
+    for (int p = 0; p < 8; ++p)
+        def("edit.assign." + std::to_string(p), "Player " + std::to_string(p + 1), "Edit/&Assign to Player", {}, [p] {
+                if (E().SetSelectedOwner(p)) edited();
+                else app().status(widen(E().last_refusal), 1);
+            },
+            [] { return haveDoc() && E().HasSelection(); });
+    def("edit.activate", "Set Acti&ve", "Edit", {"Ctrl+Shift+A"}, [] { if (E().SetSelectedActivity(1)) edited(); },
+        [] { return haveDoc() && E().HasSelection(); });
+    def("edit.deactivate", "Set &Passive", "Edit", {"Ctrl+Shift+D"}, [] { if (E().SetSelectedActivity(0)) edited(); },
+        [] { return haveDoc() && E().HasSelection(); });
+    def("edit.selectTiles", "Select &Tiles", "Edit", {"Ctrl+T"}, [] { setTool(Tool::kRect); }, haveDoc,
+        [] { return haveDoc() && E().tool() == Tool::kRect; });
+    def("edit.selectUnits", "Se&lect Units", "Edit", {"Ctrl+U"}, [] { setTool(Tool::kSelect); }, haveDoc,
+        [] { return haveDoc() && E().tool() == Tool::kSelect; });
+    def("edit.duplicate", "D&uplicate the Selected Unit", "Edit", {"Ctrl+D"}, [] {
+            if (E().PickUnitTypeOf(E().SelectedUnit()) >= 0) {
+                E().SetMode(Mode::kUnit);
+                E().SetTool(Tool::kPlace);
+                if (const char* n = pf_unit_name(E().placing_type)) app().status(widen(n));
+            }
+            changed();
+        },
+        [] { return haveDoc() && E().HasSelection(); });
+    def("edit.delete", "&Delete Selected Units", "Edit", {"Del"}, [] { if (E().DeleteSelected()) edited(); },
+        [] { return haveDoc() && E().HasSelection(); });
+
+    // ---- View
+    def("mode.terrain", "&Terrain", "View/Mode", {"T"}, [] { setMode(Mode::kTerrain); }, haveDoc,
+        [] { return haveDoc() && E().mode() == Mode::kTerrain; }, true, pfe::KeyScope::Map);
+    def("mode.units", "&Units", "View/Mode", {"U"}, [] { setMode(Mode::kUnit); }, haveDoc, [] { return haveDoc() && E().mode() == Mode::kUnit; },
+        true, pfe::KeyScope::Map);
+    def("mode.movement", "&Movement", "View/Mode", {"M"}, [] { setMode(Mode::kMovement); }, haveDoc,
+        [] { return haveDoc() && E().mode() == Mode::kMovement; }, true, pfe::KeyScope::Map);
+    def("tool.paint", "Paint", "", {"B"}, [] { setTool(Tool::kPaint); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kPaint; }, true,
+        pfe::KeyScope::Map);
+    def("tool.rect", "Select tiles", "", {}, [] { setTool(Tool::kRect); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kRect; }, true);
+    def("tool.select", "Select units", "", {}, [] { setTool(Tool::kSelect); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kSelect; }, true);
+    def("tool.place", "Place units", "", {"P"}, [] { setTool(Tool::kPlace); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kPlace; },
+        true, pfe::KeyScope::Map);
+    def("tool.erase", "Erase units", "", {}, [] { setTool(Tool::kErase); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kErase; }, true);
+    struct Filter {
+        const char* id;
+        const char* label;
+        int value;
+    };
+    static const Filter kFilters[] = {{"all", "&All", PF_UNITS_ALL}, {"none", "&None", PF_UNITS_NONE}, {"ground", "&Ground", PF_UNITS_GROUND},
+                                      {"air", "&Flying", PF_UNITS_AIR}, {"buildings", "&Buildings", PF_UNITS_BUILDINGS}};
+    for (const Filter& f : kFilters) {
+        const int v = f.value;
+        def(std::string("view.units.") + f.id, f.label, "View/Show &Units", {}, [v] { E().unit_filter = v, changed(); }, haveDoc,
+            [v] { return haveDoc() && E().unit_filter == v; }, true);
+    }
+    static const Filter kLayers[] = {{"none", "&None", PF_OVERLAY_NONE}, {"regions", "&Regions", PF_OVERLAY_REGIONS}, {"tiles", "&Tile IDs", PF_OVERLAY_TILES}};
+    for (const Filter& f : kLayers) {
+        const int v = f.value;
+        def(std::string("view.layer.") + f.id, f.label, "View/&Layer", {}, [v] { E().overlay = v, changed(); }, haveDoc,
+            [v] { return haveDoc() && E().overlay == v; }, true);
+    }
+    def("view.grid", "Tile &Grid", "View", {"G"}, [] { E().show_grid = !E().show_grid, changed(); }, haveDoc,
+        [] { return haveDoc() && E().show_grid; }, false, pfe::KeyScope::Map);
+    def("view.special", "Mark &Resources and Start Locations", "View", {}, [] { E().mark_special_units = !E().mark_special_units, changed(); },
+        haveDoc, [] { return haveDoc() && E().mark_special_units; });
+    def("view.activity", "&Active and Passive", "View", {"A"}, [] { E().show_activity = !E().show_activity, changed(); }, haveDoc,
+        [] { return haveDoc() && E().show_activity; }, false, pfe::KeyScope::Map);
+    def("view.fit", "&Fit the Map", "View/&Zoom", {"0"}, [] { view().fit(), app().viewChanged(); }, haveDoc, {}, false, pfe::KeyScope::Map);
+    def("view.zoomSel", "Zoom to the &Selection", "View/&Zoom", {}, [] {
+            const pfwin::TileRect r = E().SelectionBounds();
+            if (r.w > 0) view().fitRect(r.x, r.y, r.w, r.h), app().viewChanged();
+        },
+        [] { return haveDoc() && E().SelectionBounds().w > 0; });
+    def("view.zoomIn", "Zoom &In", "View/&Zoom", {"+", "=", "Ctrl+="}, [] { view().zoomStep(1), app().viewChanged(); }, haveDoc, {}, false,
+        pfe::KeyScope::Map);
+    def("view.zoomOut", "Zoom &Out", "View/&Zoom", {"-", "Ctrl+-"}, [] { view().zoomStep(-1), app().viewChanged(); }, haveDoc, {}, false,
+        pfe::KeyScope::Map);
+    for (int z : {50, 100, 200, 400})
+        def("view.zoom" + std::to_string(z), std::to_string(z) + "%", "View/&Zoom", {}, [z] { zoomTo(z); }, haveDoc,
+            [z] { return haveDoc() && view().zoomPercent() == z; }, true);
+    def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
+        [] { return app().main->barsShown(); });
+    def("view.resetLayout", "&Reset the Panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
+
+    // ---- Symmetry
+    struct Mirror {
+        const char* id;
+        const char* label;
+        int flag;
+    };
+    static const Mirror kMirrors[] = {{"sym.lr", "Mirror &Left and Right", PF_MIRROR_LEFT_RIGHT},
+                                      {"sym.tb", "Mirror &Top and Bottom", PF_MIRROR_TOP_BOTTOM},
+                                      {"sym.d1", "Mirror Across the &Diagonal", PF_MIRROR_DIAG_NW_SE},
+                                      {"sym.d2", "Mirror Across the &Other Diagonal", PF_MIRROR_DIAG_SW_NE}};
+    for (const Mirror& m : kMirrors) {
+        const int f = m.flag;
+        def(m.id, m.label, "Edit/&Symmetry", {}, [f] { E().ToggleMirror(f), changed(); }, haveDoc, [f] { return haveDoc() && (E().mirrors & f); });
+    }
+    def("sym.none", "&None", "Edit/&Symmetry", {}, [] { E().ToggleMirror(PF_MIRROR_NONE), changed(); }, haveDoc,
+        [] { return haveDoc() && E().mirrors == PF_MIRROR_NONE; });
+
+    // ---- Select
+    def("edit.selectAll", "&All Units", "Select", {"Ctrl+A"}, [] {
+            if (E().mode() == Mode::kTerrain) E().SelectAllTerrain();
+            else {
+                E().SetMode(Mode::kUnit);
+                E().SetTool(Tool::kSelect);
+                E().SelectAll();
+            }
+            changed();
+        });
+    def("edit.selectNone", "&None", "Select", {"Esc"}, [] {
+            // Esc puts the tool in hand down first: it is the loudest thing the key can be asked about.
+            if (view().leaveActiveTool()) return;
+            if (E().HasSelection()) E().ClearSelection();
+            else E().ClearTerrainSelection();
+            changed();
+        });
+    def("edit.invert", "&Invert Selection", "Select", {}, [] { E().InvertSelection(), changed(); });
+    def("edit.sameType", "Same &Type as Selection", "Select", {}, [] { E().SelectSameType(), changed(); },
+        [] { return haveDoc() && E().HasSelection(); });
+    def("edit.sameOwner", "Same &Player as Selection", "Select", {}, [] { E().SelectSameOwner(), changed(); },
+        [] { return haveDoc() && E().HasSelection(); });
+    for (int p = 0; p < 8; ++p)
+        def("select.owner." + std::to_string(p), "Player " + std::to_string(p + 1), "Select/By &Player", {}, [p] {
+                E().SetMode(Mode::kUnit), E().SetTool(Tool::kSelect);
+                E().SelectOwner(p, false);
+                changed();
+            });
+
+    // ---- Help
+    def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
+
+    registerMoreCommands();
+
+    for (const Def& d : defs()) app().commands.add(d.cmd);
+    std::vector<pfe::KeyCommand> keys;
+    for (const Def& d : defs()) {
+        pfe::KeyCommand k;
+        k.id = d.cmd.id;
+        k.scope = d.scope;
+        for (const std::string& t : d.keys)
+            if (auto s = pfe::parseKeys(t)) k.defaults.push_back(*s);
+        keys.push_back(k);
+    }
+    app().keymap.setCommands(keys);
+    // The user's own keys (Tools > Keyboard Shortcuts).
+    std::map<std::string, std::vector<std::string>> changes;
+    for (const std::string& name : app().settings().names("Keys/"))
+        if (auto l = app().settings().list(name)) changes[name.substr(5)] = *l;
+    app().keymap.loadOverrides(changes);
+}
+
+std::vector<kit::MenuGroup> buildMenus() {
+    // The menus in the order of the bar; each command is in its menu in the order it was added.
+    static const char* const kBar[] = {"File", "Edit", "View", "Map", "Units", "Select", "Tools", "Help"};
+    std::vector<kit::MenuGroup> out;
+    auto sep = [] {
+        kit::MenuItem s;
+        s.separator = true;
+        return s;
+    };
+    std::function<std::vector<kit::MenuItem>(const std::string&)> itemsOf = [&](const std::string& menu) {
+        std::vector<kit::MenuItem> items;
+        std::vector<std::string> subs;
+        std::string lastGroup;
+        for (const pfe::Command& c : app().commands.all()) {
+            if (c.menu == menu) items.push_back(app().item(c.id));
+            else if (c.menu.size() > menu.size() + 1 && c.menu.compare(0, menu.size() + 1, menu + "/") == 0) {
+                const std::string sub = c.menu.substr(0, c.menu.find('/', menu.size() + 1));
+                if (std::find(subs.begin(), subs.end(), sub) == subs.end()) {
+                    subs.push_back(sub);
+                    kit::MenuItem m;
+                    m.label = widen(sub.substr(menu.size() + 1));
+                    m.label.erase(std::remove(m.label.begin(), m.label.end(), L'&'), m.label.end());
+                    m.sub = itemsOf(sub);
+                    m.enabled = std::any_of(m.sub.begin(), m.sub.end(), [](const kit::MenuItem& i) { return i.enabled || !i.sub.empty(); });
+                    items.push_back(std::move(m));
+                }
+            }
+        }
+        return items;
+    };
+    for (const char* name : kBar) {
+        kit::MenuGroup g;
+        g.label = widen(name);
+        g.items = itemsOf(name);
+        if (std::string(name) == "File") {
+            // The recent files before Exit.
+            kit::MenuItem recent;
+            recent.label = L"Recent Files";
+            for (const std::string& p : app().recent()) {
+                kit::MenuItem r;
+                r.label = widen(p);
+                r.run = [p] { app().later([p] { app().openPath(p); }); };
+                recent.sub.push_back(r);
+            }
+            recent.enabled = !recent.sub.empty();
+            auto exitAt = std::find_if(g.items.begin(), g.items.end(), [](const kit::MenuItem& i) { return i.label == L"Exit"; });
+            exitAt = g.items.insert(exitAt, sep());
+            exitAt = g.items.insert(exitAt, recent);
+            g.items.insert(exitAt, sep());
+        }
+        if (std::string(name) == "View") {
+            // The panels, each with a check while it is shown.
+            for (kit::MenuItem& m : g.items)
+                if (m.label == L"Panels") {
+                    std::vector<kit::MenuItem> ps;
+                    for (auto& p : app().main->panels()) {
+                        kit::MenuItem i;
+                        i.label = p->title();
+                        const std::string id = p->id();
+                        i.checked = !app().main->layoutModel().isHidden(id) &&
+                                    (app().main->layoutModel().isDocked(id) || app().main->layoutModel().isFloating(id));
+                        i.run = [id] { app().main->togglePanel(id); };
+                        ps.push_back(i);
+                    }
+                    ps.push_back(sep());
+                    for (auto& i : m.sub) ps.push_back(i);
+                    m.sub = ps;
+                    m.enabled = true;
+                }
+        }
+        if (!g.items.empty()) out.push_back(std::move(g));
+    }
+    return out;
+}
+
+}  // namespace pfapp

@@ -1,0 +1,137 @@
+// The small panels: the minimap and the log.
+
+#include <algorithm>
+
+#include "list_view.h"
+#include "main_window.h"
+#include "panel.h"
+#include "text.h"
+#include "theme.h"
+
+namespace pfapp {
+namespace kit = ui::kit;
+using draw::Rect;
+
+namespace {
+
+// The whole map at a pixel a tile, the view's frame over it; a click or a drag moves the view there.
+class MinimapPanel : public Panel {
+public:
+    std::string id() const override { return "minimap"; }
+    std::wstring title() const override { return L"Minimap"; }
+    int preferredHeight() const override { return 240; }
+    void documentChanged() override { dirty_ = true, invalidate(); }
+    void mapChanged(bool) override { dirty_ = true, invalidate(); }
+    void editorChanged() override {}
+    void viewChanged() override { invalidate(); }
+
+    Rect mapRect() const {
+        Document* d = app().doc();
+        if (!d) return {};
+        const int mw = pf_map_width(d->map), mh = pf_map_height(d->map);
+        const int pad = kit::px(8);
+        const int side = std::max(1, std::min(width() - 2 * pad, height() - 2 * pad));
+        const int w = side * mw / std::max(mw, mh), h = side * mh / std::max(mw, mh);
+        const int x = (width() - w) / 2, y = (height() - h) / 2;
+        return {x, y, x + w, y + h};
+    }
+
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        c.fill({0, 0, width(), height()}, t.panel);
+        Document* d = app().doc();
+        if (!d) {
+            c.text({0, 0, width(), height()}, L"No map", t.faint, draw::kCenter | draw::kMiddle);
+            return;
+        }
+        const int mw = pf_map_width(d->map), mh = pf_map_height(d->map);
+        if (dirty_ || bmp_.width() != mw || bmp_.height() != mh) {
+            bmp_.resize(mw, mh);
+            pf_map_compose_minimap(d->map, app().art(), bmp_.pixels(), size_t(mw) * size_t(mh));
+            for (int i = 0; i < mw * mh; ++i) bmp_.pixels()[i] |= 0xFF000000u;
+            bmp_.opaque = true;
+            bmp_.changed();
+            dirty_ = false;
+        }
+        const Rect r = mapRect();
+        c.nearest(true);
+        c.bitmap(bmp_, {0, 0, mw, mh}, r);
+        c.nearest(false);
+        c.frame({r.left - 1, r.top - 1, r.right + 1, r.bottom + 1}, t.border);
+        // The view's frame, clipped to the map.
+        const MapView::Viewport v = app().main->mapView().viewport();
+        auto sx = [&](double tx) { return r.left + int(tx * r.width() / mw); };
+        auto sy = [&](double ty) { return r.top + int(ty * r.height() / mh); };
+        Rect f{sx(std::max(0.0, v.x)), sy(std::max(0.0, v.y)), sx(std::min(double(mw), v.x + v.w)), sy(std::min(double(mh), v.y + v.h))};
+        c.frame(f, draw::rgb(255, 255, 255), 1);
+    }
+
+    bool mouse(const draw::MouseEvent& e) override {
+        Document* d = app().doc();
+        if (!d) return false;
+        if (e.kind == draw::MouseKind::Down && e.button == 0) {
+            dragging_ = true;
+            host()->capture(*this, true);
+        } else if (e.kind == draw::MouseKind::Up) {
+            dragging_ = false;
+            host()->capture(*this, false);
+            return true;
+        } else if (e.kind == draw::MouseKind::Wheel) {
+            app().main->mapView().zoomStep(e.wheel > 0 ? 1 : -1);
+            app().viewChanged();
+            return true;
+        }
+        if ((e.kind == draw::MouseKind::Down || e.kind == draw::MouseKind::Move) && dragging_) {
+            const Rect r = mapRect();
+            if (r.empty()) return true;
+            const int tx = std::clamp((e.pt.x - r.left) * pf_map_width(d->map) / r.width(), 0, pf_map_width(d->map) - 1);
+            const int ty = std::clamp((e.pt.y - r.top) * pf_map_height(d->map) / r.height(), 0, pf_map_height(d->map) - 1);
+            app().main->mapView().centreOn(tx, ty);
+            app().viewChanged();
+            return true;
+        }
+        return e.kind == draw::MouseKind::Down;
+    }
+    draw::Cursor cursor(draw::Point) override { return app().doc() ? draw::Cursor::Hand : draw::Cursor::Arrow; }
+    void captureLost() override { dragging_ = false; }
+
+private:
+    draw::Bitmap bmp_;
+    bool dirty_ = true, dragging_ = false;
+};
+
+// What the program did, newest last: what a report would want to know.
+class LogPanel : public Panel {
+public:
+    LogPanel() {
+        add(list_, {});
+        list_.label = [](int i) { return app().logLines()[size_t(i)].text; };
+        list_.setEmptyHint(L"Nothing has happened yet.");
+    }
+    std::string id() const override { return "log"; }
+    std::wstring title() const override { return L"Log"; }
+    void resized() override { list_.setFrame({0, 0, width(), height()}); }
+    void refresh() override {
+        const int n = int(app().logLines().size());
+        if (n != list_.count()) {
+            list_.setCount(n);
+            if (n) list_.ensureVisible(n - 1);
+        }
+        invalidate();
+    }
+    void mapChanged(bool) override { refresh(); }
+    void paint(draw::Canvas&) override {
+        if (int(app().logLines().size()) != list_.count()) refresh();
+    }
+
+private:
+    kit::ListView list_;
+};
+
+}  // namespace
+
+std::unique_ptr<Panel> makeMinimapPanel() { return std::make_unique<MinimapPanel>(); }
+std::unique_ptr<Panel> makeLogPanel() { return std::make_unique<LogPanel>(); }
+std::unique_ptr<Panel> makeHistoryPanel() { return nullptr; }  // (M6: the undo history needs step names from the core)
+
+}  // namespace pfapp

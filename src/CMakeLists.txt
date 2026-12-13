@@ -1,4 +1,4 @@
-# Build for the shared core, its tests and the Windows client.
+﻿# Build for the shared core, its tests and the Windows client.
 #
 # The core is platform-independent C++17 and builds anywhere; the client is
 # guarded on WIN32 and builds with MSVC, or cross-compiled with
@@ -7,7 +7,7 @@
 #   cmake -S src -B build && cmake --build build && ./build/pf_tests
 
 cmake_minimum_required(VERSION 3.16)
-project(pudforge LANGUAGES CXX)
+project(pudforge LANGUAGES C CXX)
 
 if(MSVC)
   # fopen is portable and used correctly; MSVC's "unsafe" advice would
@@ -16,7 +16,7 @@ if(MSVC)
   # /MT rather than /MD: the difference between "unzip and run" and "install
   # the Visual C++ redistributable first", and the second one loses people.
   # It has to be set before any target is declared rather than on the client
-  # alone — the runtime is recorded in every object file, and linking a /MD
+  # alone â€” the runtime is recorded in every object file, and linking a /MD
   # core into a /MT executable is a hard LNK2038 rather than a warning.
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
@@ -28,9 +28,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
   # /utf-8: the sources are UTF-8 and have no BOM, and MSVC reads a BOM-less
   # file as the system ANSI code page. GCC assumes UTF-8, so this only ever
-  # breaks here — and it breaks silently, in the output rather than the build.
-  # The terrain panel's shape and mirror glyphs (L"●", L"↔") reached the screen
-  # as "â—" and "â†”" until this line existed. It sets the execution charset
+  # breaks here â€” and it breaks silently, in the output rather than the build.
+  # The terrain panel's shape and mirror glyphs (L"â—", L"â†”") reached the screen
+  # as "Ã¢â€”" and "Ã¢â€ â€" until this line existed. It sets the execution charset
   # too, which is what the core already assumes: every narrow literal it hands
   # across the C ABI is UTF-8 and every client calls FromUtf8 on it.
   add_compile_options(/W4 /permissive- /utf-8)
@@ -96,11 +96,10 @@ add_executable(pf_tests
   Tests/test_api.cpp
   Tests/test_editor.cpp
   Tests/test_update.cpp
-  # The Windows client's editor state is deliberately Win32-free, which is
-  # what lets the client's behaviour be tested on machines with no MSVC.
-  PUDForgeWin/Editor.cpp
-  # And the reading of the releases feed, for the same reason.
-  PUDForgeWin/UpdateFeed.cpp
+  # The editor's state is window-free, which is what lets its behaviour be
+  # tested with no window at all; the releases feed likewise.
+  PUDForgeEditor/Editor.cpp
+  PUDForgeEditor/UpdateFeed.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
@@ -112,8 +111,8 @@ foreach(group format terrain units art api editor update)
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
 
-# The corpus group is 85 % of the suite's runtime — it walks every shipped map
-# several times over — so as one job it sets the floor for a parallel run no
+# The corpus group is 85 % of the suite's runtime â€” it walks every shipped map
+# several times over â€” so as one job it sets the floor for a parallel run no
 # matter how many cores are free. Split into shards it runs alongside itself.
 # The count is one number so shards always tile the group exactly.
 set(PF_CORPUS_SHARDS 3)
@@ -130,9 +129,10 @@ endforeach()
 # the wasm build are cross-platform and this is the only Windows-only target.
 #
 # Builds two ways: MSVC on Windows, or cross-compiled from anywhere with
-# cmake/mingw-w64.cmake — which is how it was first compiled, run and debugged,
+# cmake/mingw-w64.cmake â€” which is how it was first compiled, run and debugged,
 # under Wine, before ever touching a Windows machine. That file says how.
-if (WIN32)
+option(PF_BUILD_CLASSIC "Build the retired Win32 client (PUDForgeWin)" OFF)
+if (WIN32 AND PF_BUILD_CLASSIC)
   # ---------------------------------------------------------- artwork
   #
   # Three things the resources embed are generated: the app icon
@@ -145,7 +145,7 @@ if (WIN32)
   # Rebuilt whenever the PNG is newer, so drawing an icon and pressing build
   # is the whole of the work. Before this the conversion was a script somebody
   # had to remember, which meant the exe could ship yesterday's drawing while
-  # the PNG in the tree showed today's — a stale artefact that looks exactly
+  # the PNG in the tree showed today's â€” a stale artefact that looks exactly
   # like a bug in the loader.
   #
   # Converted rather than embedded raw because rc.exe understands .ico and
@@ -237,7 +237,7 @@ if (WIN32)
   PUDForgeWin/Strings.cpp
     PUDForgeWin/MapWindow.cpp
     PUDForgeWin/GameData.cpp
-    PUDForgeWin/Editor.cpp
+    PUDForgeEditor/Editor.cpp
     PUDForgeWin/Form.cpp
     PUDForgeWin/Icons.cpp
     PUDForgeWin/Log.cpp
@@ -249,13 +249,14 @@ if (WIN32)
     PUDForgeWin/Toolbar.cpp
     PUDForgeWin/UiIcons.cpp
     PUDForgeWin/Sounds.cpp
-    PUDForgeWin/UpdateFeed.cpp
+    PUDForgeEditor/UpdateFeed.cpp
     PUDForgeWin/Update.cpp
     PUDForgeWin/Report.cpp
     PUDForgeWin/Crash.cpp
     PUDForgeWin/PUDForge.rc)
   target_include_directories(PUDForgeWin PRIVATE
     PUDForgeCore
+    PUDForgeEditor
     PUDForgeCore/include)
   # The client is a Unicode application and says so, rather than relying on the
   # toolchain to assume it. Visual Studio defines these for new projects and
@@ -266,11 +267,11 @@ if (WIN32)
   # NOMINMAX for the same reason: windows.h defines min and max as macros, so
   # every std::max( in the client parses as a macro call with a stray '::' in
   # front of it. MinGW's headers leave them out, so this only ever breaks on
-  # MSVC — and it breaks in every file that reaches for <algorithm>.
+  # MSVC â€” and it breaks in every file that reaches for <algorithm>.
   target_compile_definitions(PUDForgeWin PRIVATE UNICODE _UNICODE NOMINMAX)
   # The resource scripts are UTF-8 and both resource compilers assume the
   # system codepage unless told. Without this an em dash in Strings.rc reaches
-  # the screen as three characters — which is what the palette headings and the
+  # the screen as three characters â€” which is what the palette headings and the
   # title bar did the moment their text moved out of the .cpp files, where the
   # C++ compiler had been reading them as UTF-8 all along.
   if (MSVC)
@@ -303,7 +304,7 @@ if (WIN32)
     # PUDForge.rc embeds the manifest itself, as resource 1, which is the only
     # way MinGW can do it. MSVC's linker generates one as well and then refuses
     # to merge two: CVT1100, duplicate resource. Keep the one that is checked
-    # in — it is the same file both toolchains read — and turn the other off.
+    # in â€” it is the same file both toolchains read â€” and turn the other off.
     target_link_options(PUDForgeWin PRIVATE /MANIFEST:NO)
   endif()
   if (MINGW)
@@ -327,4 +328,96 @@ if (WIN32)
             $<TARGET_FILE_DIR:PUDForgeWin>/PUDForgeTest.exe
     DEPENDS PUDForgeWin
     COMMENT "Copying PUDForge.exe to PUDForgeTest.exe")
+endif()
+
+# ---------------------------------------------------------------- the editor
+#
+# The cross-platform editor, built on the control kit StarDraft's editor uses:
+# kit/ is a retained-mode widget set drawn on an abstract Canvas, kit_sdl/
+# shows those views in SDL3 windows through Dear ImGui's SDL_GPU backend (ImGui
+# only rasterises; none of its widgets are used). PUDForgeEditor/ holds what is
+# testable without a window: the editing state, settings, commands and keymap.
+option(PF_BUILD_APP "Build the SDL3 editor (PUDForge)" ON)
+
+add_library(pudforge_editor STATIC
+  PUDForgeEditor/Editor.cpp
+  PUDForgeEditor/UpdateFeed.cpp
+  PUDForgeEditor/settings.cpp
+  PUDForgeEditor/commands.cpp
+  PUDForgeEditor/dock_layout.cpp)
+target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
+target_link_libraries(pudforge_editor PUBLIC pudforge)
+target_compile_features(pudforge_editor PUBLIC cxx_std_20)
+
+file(GLOB pf_kit_sources CONFIGURE_DEPENDS kit/*.cpp)
+add_library(pf_kit STATIC ${pf_kit_sources})
+target_include_directories(pf_kit PUBLIC kit)
+# The kit and everything over it are C++20 (defaulted comparisons, designated
+# initialisers); the core and its tests stay C++17.
+target_compile_features(pf_kit PUBLIC cxx_std_20)
+if (MSVC)
+  # The kit came over warning-clean at StarDraft's /W4 without /permissive-.
+  target_compile_options(pf_kit PUBLIC /wd4244)
+endif()
+
+file(GLOB pf_kit_tests CONFIGURE_DEPENDS kit/tests/*.cpp)
+add_executable(kit_test ${pf_kit_tests})
+target_include_directories(kit_test PRIVATE kit/tests)
+target_link_libraries(kit_test PRIVATE pf_kit)
+add_test(NAME kit COMMAND kit_test)
+
+if (PF_BUILD_APP)
+  include(FetchContent)
+  set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+  set(SDL_STATIC ON CACHE BOOL "" FORCE)
+  set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+  FetchContent_Declare(SDL3
+    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+    GIT_TAG release-3.4.18
+    GIT_SHALLOW TRUE)
+  FetchContent_Declare(imgui
+    GIT_REPOSITORY https://github.com/ocornut/imgui.git
+    GIT_TAG v1.92.9b
+    GIT_SHALLOW TRUE)
+  FetchContent_Declare(stb
+    GIT_REPOSITORY https://github.com/nothings/stb.git
+    GIT_TAG 2c980bb59875b0d32144a71867fbdebb2f77cd20)
+  FetchContent_MakeAvailable(SDL3 imgui stb)
+
+  add_library(imgui STATIC
+    ${imgui_SOURCE_DIR}/imgui.cpp ${imgui_SOURCE_DIR}/imgui_draw.cpp
+    ${imgui_SOURCE_DIR}/imgui_tables.cpp ${imgui_SOURCE_DIR}/imgui_widgets.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdl3.cpp
+    ${imgui_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp)
+  target_include_directories(imgui PUBLIC ${imgui_SOURCE_DIR} ${imgui_SOURCE_DIR}/backends)
+  target_compile_definitions(imgui PUBLIC IMGUI_USE_WCHAR32)
+  target_link_libraries(imgui PUBLIC SDL3::SDL3-static)
+  if (MSVC)
+    target_compile_options(imgui PRIVATE /W0)
+  endif()
+
+  add_library(pf_kit_sdl STATIC kit_sdl/canvas_imgui.cpp kit_sdl/sdl_host.cpp)
+  target_include_directories(pf_kit_sdl PUBLIC kit_sdl PRIVATE ${stb_SOURCE_DIR})
+  target_link_libraries(pf_kit_sdl PUBLIC pf_kit imgui SDL3::SDL3-static)
+  if (MSVC)
+    target_compile_options(pf_kit_sdl PRIVATE /W3)
+  endif()
+
+  file(GLOB pf_app_sources CONFIGURE_DEPENDS PUDForgeApp/*.cpp)
+  add_executable(PUDForgeApp WIN32 MACOSX_BUNDLE ${pf_app_sources})
+  target_include_directories(PUDForgeApp PRIVATE PUDForgeApp PUDForgeApp/res PUDForgeCore ${stb_SOURCE_DIR})
+  target_link_libraries(PUDForgeApp PRIVATE pudforge_editor pf_kit_sdl)
+  set_target_properties(PUDForgeApp PROPERTIES OUTPUT_NAME PUDForge)
+  if (MSVC)
+    # The program writes what it does to stdout in its test modes, and a
+    # console subsystem is what lets a shell see that and the exit code. The
+    # console that a double-click would open is detached at startup instead.
+    target_link_options(PUDForgeApp PRIVATE /SUBSYSTEM:CONSOLE)
+    target_compile_definitions(PUDForgeApp PRIVATE NOMINMAX)
+  endif()
+  # The icon atlases go beside the program (res/).
+  file(GLOB pf_atlases ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/atlas-*.png)
+  add_custom_command(TARGET PUDForgeApp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:PUDForgeApp>/res
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} $<TARGET_FILE_DIR:PUDForgeApp>/res)
 endif()
