@@ -8,6 +8,9 @@
 
 cmake_minimum_required(VERSION 3.16)
 project(pudforge LANGUAGES C CXX)
+if (APPLE)
+  enable_language(OBJCXX)  # (mac_shell.mm: here, before any target, or the language's rules are missing where it is used)
+endif()
 
 if(MSVC)
   # fopen is portable and used correctly; MSVC's "unsafe" advice would
@@ -509,7 +512,6 @@ if (PF_BUILD_APP)
     target_link_libraries(PUDForgeApp PRIVATE "-framework CoreFoundation")  # (system_look.cpp: the accent color)
     # The macOS shell (native_shell.h): the system's menu bar, context menus and the title bar's document, in
     # Objective-C++ (mac_shell.mm, without ARC).
-    enable_language(OBJCXX)
     target_sources(PUDForgeApp PRIVATE PUDForgeApp/mac_shell.mm)
     target_link_libraries(PUDForgeApp PRIVATE "-framework Cocoa")
     set_source_files_properties(PUDForgeApp/res/pudforge.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
