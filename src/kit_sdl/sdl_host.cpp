@@ -16,6 +16,23 @@
 #include "imgui_impl_sdlgpu3.h"
 #include "theme.h"
 
+#if defined(__APPLE__)
+#include <objc/message.h>
+#include <objc/runtime.h>
+#endif
+
+// System headers stay above the namespace: inside it, windows.h's inline helpers land in ui::kit_sdl and MinGW's
+// overloads of them stop matching.
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 namespace ui::kit_sdl {
 
 bool gDrawingFrame = false;  // (drawingFrame)
@@ -139,17 +156,6 @@ draw::Key keyOf(SDL_Keycode k) {
     default: return Key::None;
     }
 }
-
-#if defined(__APPLE__)
-#include <objc/message.h>
-#include <objc/runtime.h>
-#endif
-
-#ifdef _WIN32
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
-#endif
 
 namespace {
 // Windows: the window's title bar dark or light as the kit's theme (DWMWA_USE_IMMERSIVE_DARK_MODE, 20 since Windows 10

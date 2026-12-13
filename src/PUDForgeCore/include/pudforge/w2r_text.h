@@ -1,5 +1,5 @@
 /*
- * PUDForge core: the game's text, written back. `Rez/*.tbl` string tables
+ * PUDForge core: the game's text, written back. `Rez/<name>.tbl` string tables
  * (read with pf_strings_open_memory) and the remaster's language files,
  * `Data/Strings/<locale>.json`.
  *
