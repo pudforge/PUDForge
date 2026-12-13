@@ -37,11 +37,11 @@ PF_API int pf_w2r_mission_speech_path(int campaign, int mission, int page, char 
 /** The slot in the executable's 52-entry table, which interleaves the races. */
 PF_API int pf_w2r_mission_exe_slot(int campaign, int mission);
 
-typedef enum pf_w2r_mission_key {
+typedef enum pf_w2r_mission_key_kind {
   PF_W2R_KEY_NAME = 0,
   PF_W2R_KEY_OBJECTIVES = 1,
   PF_W2R_KEY_SUMMARY = 2     /* the recap on the mission list, not the briefing */
-} pf_w2r_mission_key;
+} pf_w2r_mission_key_kind;  /* (not pf_w2r_mission_key: C has one namespace for that and the function) */
 
 PF_API int pf_w2r_mission_key(int campaign, int mission, int which, char *out, int cap);
 /** A briefing page's text key, "human_1_2". */
