@@ -129,6 +129,14 @@ public:
         std::vector<Rect> r;
         return arrange(w, r);
     }
+    // The height down to the end of the first row of tiles (and the heading above it, if any).
+    int firstRowHeight(int w) const {
+        std::vector<Rect> r;
+        const int all = arrange(w, r);
+        for (size_t i = 0; i < r.size() && i < entries_.size(); ++i)
+            if (!entries_[i].heading) return std::min(all, r[i].bottom + kit::px(2));
+        return all;
+    }
 
     void resized() override { fit(); }
 
@@ -881,8 +889,10 @@ protected:
         // gap in the middle; a short panel gives up palette (which scrolls) before it gives up a row.
         const int natural = grid_.heightFor(w);
         const int room = height() - 2 * pad - below;
-        // At least two rows of tiles: one and a half rows hid the terrain being looked for.
-        const int ph = natural <= room ? natural : std::max(std::min(natural, kit::px(140)), room);
+        // Two rows of tiles when there is room for them; on a short panel one whole row (the palette scrolls), so the
+        // tool rows below stay in view. Never a part of a row: one and a half rows hid the terrain being looked for.
+        const int oneRow = grid_.firstRowHeight(w);
+        const int ph = natural <= room ? natural : room >= kit::px(140) ? room : std::min(natural, oneRow);
         scroll_.setFrame({pad, pad, pad + w, pad + ph});
         scroll_.refresh();
         int y = pad + ph + kit::px(4);
