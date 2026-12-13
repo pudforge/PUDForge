@@ -243,9 +243,10 @@ Path=D:\Games\Warcraft II</pre>
 <p>The log keeps every message of the session with its time, newest last. A message that is the same as the one before it is counted (×2, ×3) instead of added again; an error is always added. The log opens by itself when an error comes, and its tab shows how many errors there are. Right-click the log to copy all of it or to clear it.</p>
 <h2 id="modes">Modes</h2>
 <p>The editor has two modes: terrain and units. <strong>T</strong> selects terrain mode and <strong>U</strong> selects unit mode. The panels follow the mode, and a click on a mode's panel tab (Terrain, Units, Movement) selects that mode. The tab of the mode in use is highlighted.</p>
-<p>A mode always has an active tool. Selecting a terrain arms the paint tool with it; selecting a unit arms the placement tool with it. Each mode's tools are in its panel: the Terrain panel has the Draw row (the brush and the shapes) and the Select row (Select Tiles, Lasso, Magic Wand); the Units panel has Select, Place and Erase at its top. The toolbar has only the commands for the whole program.</p>
+<p>A mode always has an active tool. Selecting a terrain arms the paint tool with it; selecting a unit arms the placement tool with it. Each mode's tools are in its panel: the Terrain panel has a row of tool buttons (Select, Brush, Spray, Fill and the shapes); the Units panel has Select, Place and Erase at its top. The toolbar has only the commands for the whole program.</p>
+<p>Tools that do the same job share a button, which shows the tool in use or the one used last. A small triangle in its corner marks a shared button. A click selects the tool it shows and opens a row of the others under it; a click on the triangle, or a right click, opens only the row. A button with an arrow holds a setting: a click opens its choices.</p>
 <h2 id="terrain-mode">Terrain mode</h2>
-<p>The terrain panel holds a palette of terrains above five rows of brush settings.</p>
+<p>The terrain panel holds a palette of terrains above three rows: the tools, the brush's shape and size, and the settings for each stroke (Detail, Shade and Mirror, then Replace and Decorate).</p>
 <table><thead><tr>
 <th>Setting</th>
 <th>Values</th>
@@ -259,8 +260,12 @@ Path=D:\Games\Warcraft II</pre>
 <td><em>Plain</em>, <em>Mixed</em> or <em>Detail</em>. How much of the painted ground carries rocks and flowers: none, about three tiles in ten, or all of it. Terrain the tileset draws only one way ignores the setting. Default <em>Plain</em>.</td>
 </tr>
 <tr>
+<td>Tools</td>
+<td>Select (Select Tiles, Lasso, Magic Wand, Measure), Brush, Spray (Spray, Jumble), Fill, and the shapes (line, rectangle, filled rectangle, ellipse, filled ellipse, contour, polygon). Spray continues to apply while the button is held.</td>
+</tr>
+<tr>
 <td>Shape</td>
-<td>Square, round, spray or fill. Spray continues to apply while the button is held.</td>
+<td>Square or round, in front of Size. The brush and the shapes lay it.</td>
 </tr>
 <tr>
 <td>Size</td>
@@ -298,7 +303,7 @@ Path=D:\Games\Warcraft II</pre>
 <td>Fill every tile of that terrain on the map, not only the contiguous region</td>
 </tr>
 </tbody></table>
-<p><strong>Replace…</strong> and <strong>Decorate…</strong> at the foot of the panel apply one operation to an area: repainting one terrain as another, or scattering a terrain through it. Both act on the selected tiles if there is a tile selection, and on the whole map otherwise. Both report how many tiles they will change before changing them.</p>
+<p><strong>Replace…</strong> and <strong>Decorate…</strong> at the right of the settings row apply one operation to an area: repainting one terrain as another, or scattering a terrain through it. Both act on the selected tiles if there is a tile selection, and on the whole map otherwise. Both report how many tiles they will change before changing them.</p>
 <h2 id="unit-mode">Unit mode</h2>
 <p>The units panel holds a player selector above a palette of the units that player can own.</p>
 <p>The player selector lists the eight playable slots and the neutral slot. The game does not support the remaining slots, so they are not offered.</p>

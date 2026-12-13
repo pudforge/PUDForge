@@ -128,20 +128,28 @@ use is highlighted.
 
 A mode always has an active tool. Selecting a terrain arms the paint tool with
 it; selecting a unit arms the placement tool with it. Each mode's tools are in
-its panel: the Terrain panel has the Draw row (the brush and the shapes) and the
-Select row (Select Tiles, Lasso, Magic Wand); the Units panel has Select, Place
-and Erase at its top. The toolbar has only the commands for the whole program.
+its panel: the Terrain panel has a row of tool buttons (Select, Brush, Spray,
+Fill and the shapes); the Units panel has Select, Place and Erase at its top. The
+toolbar has only the commands for the whole program.
+
+Tools that do the same job share a button, which shows the tool in use or the one
+used last. A small triangle in its corner marks a shared button. A click selects
+the tool it shows and opens a row of the others under it; a click on the
+triangle, or a right click, opens only the row. A button with an arrow holds a
+setting: a click opens its choices.
 
 ## Terrain mode
 
-The terrain panel holds a palette of terrains above five rows of brush
-settings.
+The terrain panel holds a palette of terrains above three rows: the tools, the
+brush's shape and size, and the settings for each stroke (Detail, Shade and
+Mirror, then Replace and Decorate).
 
 | Setting | Values |
 |---|---|
 | Palette | One cell per terrain. The final cell is *Custom*: a single tile chosen from the whole tileset. |
 | Detail | *Plain*, *Mixed* or *Detail*. How much of the painted ground carries rocks and flowers: none, about three tiles in ten, or all of it. Terrain the tileset draws only one way ignores the setting. Default *Plain*. |
-| Shape | Square, round, spray or fill. Spray continues to apply while the button is held. |
+| Tools | Select (Select Tiles, Lasso, Magic Wand, Measure), Brush, Spray (Spray, Jumble), Fill, and the shapes (line, rectangle, filled rectangle, ellipse, filled ellipse, contour, polygon). Spray continues to apply while the button is held. |
+| Shape | Square or round, in front of Size. The brush and the shapes lay it. |
 | Size | ½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a centre tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile. |
 | Mirror | None, left to right, top to bottom, either diagonal, a half turn or quarter turns. They combine. Diagonals and quarter turns require a square map. See [Symmetry](#symmetry). |
 | Shade | *Light*, *Dark* or *Mix*. *Mix* varies the two shades while painting. |
@@ -161,7 +169,7 @@ the tiles that express the corners produced by the stroke.
 | `[` and `]`, or Alt+wheel | Change the brush size |
 | Shift+click with the fill shape | Fill every tile of that terrain on the map, not only the contiguous region |
 
-**Replace…** and **Decorate…** at the foot of the panel apply one operation to
+**Replace…** and **Decorate…** at the right of the settings row apply one operation to
 an area: repainting one terrain as another, or scattering a terrain through it.
 Both act on the selected tiles if there is a tile selection, and on the whole
 map otherwise. Both report how many tiles they will change before changing

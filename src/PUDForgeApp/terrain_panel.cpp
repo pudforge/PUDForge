@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 
 #include "app_commands.h"
@@ -22,6 +23,7 @@
 #include "text.h"
 #include "tips.h"
 #include "theme.h"
+#include "tool_strip.h"
 #include "ui_icons.h"
 #include "ui_text.h"
 
@@ -315,151 +317,6 @@ private:
     int selected_ = -1, hot_ = -1;
 };
 
-// ------------------------------------------------------------------ a row of choices
-
-// Segments of one box, each an icon, a word or a mirror's axis, with a tip. Radio rows and the mirror toggles both:
-// what a click means is the owner's business; the row only shows which are on.
-class Segments : public draw::View {
-public:
-    static constexpr int kTurnHalf = 16, kTurnQuarter = 32;  // Seg::mirror values past the pf_mirror flags
-    struct Seg {
-        int icon = -1;
-        std::wstring text;
-        int mirror = -1;  // a PF_MIRROR_* flag, or kTurnHalf/kTurnQuarter
-        std::wstring tip;
-        bool on = false;
-        bool shown = true;
-    };
-    std::vector<Seg> segs;
-    std::function<void(int)> onClick;
-
-    void setOn(int i, bool on) {
-        if (segs[size_t(i)].on != on) segs[size_t(i)].on = on, invalidate();
-    }
-    void setShown(int i, bool s) {
-        if (segs[size_t(i)].shown != s) segs[size_t(i)].shown = s, invalidate();
-    }
-
-    void paint(draw::Canvas& c) override {
-        const kit::Theme& t = kit::theme();
-        const std::vector<int> vis = visibleSegs();
-        const int n = int(vis.size()), rad = kit::px(kit::kRadius), over = rad + 2;
-        for (int k = 0; k < n; ++k) {
-            const Seg& s = segs[size_t(vis[size_t(k)])];
-            const Rect r = segRect(k, n);
-            const bool hot = vis[size_t(k)] == hot_;
-            draw::Color fill = s.on ? t.sel : t.ctl, line = s.on ? t.accentLine : t.border;
-            if (hot) fill = s.on ? t.selHot : t.ctlHot, line = s.on ? t.accent : t.borderHot;
-            if (hot && down_ == hot_) fill = s.on ? t.sel : t.ctlDown;
-            const bool jl = k > 0, jr = k < n - 1;
-            c.pushClip(r);
-            c.roundBox({r.left - (jl ? over : 0), r.top, r.right + (jr ? over : 0), r.bottom}, fill, line, float(rad));
-            if (jr) c.fill({r.right - 1, r.top + 1, r.right, r.bottom - 1}, t.border);
-            c.popClip();
-            // The on face is the pale sel in the light theme: its icon and text in the accent there, white on the dark one.
-            const draw::Color ink = s.on ? (t.light ? t.accent : draw::rgb(255, 255, 255)) : t.text;
-            if (s.icon >= 0) c.icon(r, s.icon, ink, kit::px(16));
-            else c.text({r.left + 2, r.top, r.right - 2, r.bottom}, s.text, s.on ? (t.light ? t.accent : t.onText) : t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
-            if (hasFocus() && vis[size_t(k)] == focus_) {
-                if (kit::keyboardFocus()) kit::paintFocusRing(c, r, rad);
-                else c.roundBox({r.left + 1, r.top + 1, r.right - 1, r.bottom - 1}, draw::kNone, t.accent, float(rad));
-            }
-        }
-    }
-
-    bool mouse(const draw::MouseEvent& e) override {
-        using draw::MouseKind;
-        switch (e.kind) {
-        case MouseKind::Move: {
-            const int h = segAt(e.pt);
-            if (h != hot_) hot_ = h, invalidate();
-            return true;
-        }
-        case MouseKind::Leave:
-            if (hot_ >= 0 && down_ < 0) hot_ = -1, invalidate();
-            return true;
-        case MouseKind::Down:
-        case MouseKind::DoubleClick:
-            if (e.button != 0) return false;
-            down_ = segAt(e.pt);
-            if (down_ >= 0) host()->capture(*this, true);
-            invalidate();
-            return true;
-        case MouseKind::Up: {
-            if (e.button != 0 || down_ < 0) return false;
-            const int was = down_;
-            down_ = -1;
-            host()->capture(*this, false);
-            hot_ = segAt(e.pt);
-            invalidate();
-            if (hot_ == was) {
-                focus_ = was;
-                if (onClick) onClick(was);
-            }
-            return true;
-        }
-        default:
-            return false;
-        }
-    }
-    bool key(const draw::KeyEvent& k) override {
-        if (!k.down) return false;
-        const std::vector<int> vis = visibleSegs();
-        if (vis.empty()) return false;
-        int at = int(std::find(vis.begin(), vis.end(), focus_) - vis.begin());
-        if (at >= int(vis.size())) at = 0;
-        if (k.key == draw::Key::Left || k.key == draw::Key::Right) {
-            at = std::clamp(at + (k.key == draw::Key::Left ? -1 : 1), 0, int(vis.size()) - 1);
-            focus_ = vis[size_t(at)];
-            invalidate();
-            return true;
-        }
-        if (k.key == draw::Key::Space || k.key == draw::Key::Enter) {
-            if (onClick) onClick(vis[size_t(at)]);
-            return true;
-        }
-        return false;
-    }
-    std::wstring tip(draw::Point p) override {
-        const int i = segAt(p);
-        return i >= 0 ? segs[size_t(i)].tip : std::wstring();
-    }
-    bool sameItem(draw::Point a, draw::Point b) const override { return segAt(a) == segAt(b); }
-    draw::Cursor cursor(draw::Point) override { return draw::Cursor::Hand; }
-    bool focusable() const override { return true; }
-    void focusChanged(bool has) override {
-        if (has) {
-            for (size_t i = 0; i < segs.size(); ++i)
-                if (segs[i].on && segs[i].shown) {
-                    focus_ = int(i);
-                    break;
-                }
-        }
-        invalidate();
-    }
-    void captureLost() override { down_ = -1, hot_ = -1, invalidate(); }
-
-private:
-    std::vector<int> visibleSegs() const {
-        std::vector<int> v;
-        for (size_t i = 0; i < segs.size(); ++i)
-            if (segs[i].shown) v.push_back(int(i));
-        return v;
-    }
-    Rect segRect(int k, int n) const {
-        const int x0 = width() * k / std::max(1, n), x1 = width() * (k + 1) / std::max(1, n);
-        return {x0, 0, x1, height()};
-    }
-    int segAt(draw::Point p) const {
-        if (p.y < 0 || p.y >= height() || p.x < 0 || p.x >= width()) return -1;
-        const std::vector<int> vis = visibleSegs();
-        for (int k = 0; k < int(vis.size()); ++k)
-            if (segRect(k, int(vis.size())).contains(p)) return vis[size_t(k)];
-        return -1;
-    }
-    int hot_ = -1, down_ = -1, focus_ = 0;
-};
-
 // ------------------------------------------------------------------ the custom tile picker
 
 // Every tile the artwork can draw, under the terrain it mostly shows: a thousand unlabelled squares is a wall, and the
@@ -667,8 +524,9 @@ private:
 
 // ------------------------------------------------------------------ the panels
 
-// What the two panels share: the palette at the top, its choice named under it, and the shape, size and mirror rows
-// the two brushes have in common. The rows say what a stroke lays, so touching one picks this panel's brush up too.
+// What the two panels share: the palette at the top, its choice named under it, then StarDraft's rows: the tools (one
+// button for each job, its siblings behind it), the brush's shape and size, and the options a stroke lays with. The
+// rows say what a stroke lays, so touching one picks this panel's brush up too.
 class BrushPanel : public Panel {
 public:
     BrushPanel() {
@@ -681,19 +539,16 @@ public:
         add(name_, {});
         name_.setFont({draw::Face::Ui, 0, true});
 
-        shape_.segs = {{int(UiIcon::ShapeSquare), {}, -1, L"Square brush"},
-                       {int(UiIcon::ShapeCircle), {}, -1, L"Round brush"},
-                       {int(UiIcon::Spray), {}, -1, L"Spray"},
-                       {int(UiIcon::Fill), {}, -1, L"Fill. Ctrl+click terrains in the palette to fill in patches of several"},
-                       {int(UiIcon::Shuffle), {}, -1, {}}};
-        shape_.onClick = [this](int i) {
-            if (Editor* e = app().ed()) {
-                e->brush_shape = i == 3 ? Editor::kShapeFill : i == 4 ? Editor::kShapeJumble : i;
-                arm(*e);
-                app().editorChanged();
-            }
-        };
-        addRow(shapeLabel_, pfe::tr(L"Shape"), shape_);
+        add(tools_, {});
+        // The brush's shape, in front of its size as StarDraft has it: it is the brush's, whichever tool lays it.
+        StripItem form;
+        form.kind = StripItem::Kind::Choice;
+        form.members = {{int(UiIcon::ShapeSquare), [] { return std::wstring(pfe::tr(L"Square brush")); }, [this] { return form_ == PF_BRUSH_SQUARE; },
+                         [this] { setForm(PF_BRUSH_SQUARE); }},
+                        {int(UiIcon::ShapeCircle), [] { return std::wstring(pfe::tr(L"Round brush")); }, [this] { return form_ == PF_BRUSH_CIRCLE; },
+                         [this] { setForm(PF_BRUSH_CIRCLE); }}};
+        formStrip_.items = {std::move(form)};
+        add(formStrip_, {});
 
         size_.setRange(0, pf_brush_size_count() - 1);
         size_.setTip(pfe::tr(L"Brush size. Also Alt+wheel, or [ and ]"));
@@ -705,7 +560,10 @@ public:
                 app().editorChanged();
             }
         };
-        addRow(sizeLabel_, pfe::tr(L"Size"), size_);
+        sizeLabel_.setText(pfe::tr(L"Size"));
+        sizeLabel_.setTone(kit::LabelTone::Dim);
+        add(sizeLabel_, {});
+        add(size_, {});
         add(sizeValue_, {});
 
         // The height (StarDraft's TER-20): linked, the brush is as high as it is wide.
@@ -731,6 +589,7 @@ public:
         };
         // In the Size row, after the link: a row of its own squeezed the palette.
         add(height_, {});
+        add(options_, {});
     }
     ~BrushPanel() override { scroll_.setContent(nullptr); }
 
@@ -739,6 +598,8 @@ public:
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         if (!app().doc()) c.text({0, 0, width(), height()}, L"None", t.faint, draw::kCenter | draw::kMiddle);
+        // A hairline between the palette and the rows under it: two parts, as StarDraft's panels have them.
+        if (app().doc() && sepY_ > 0) c.fill({kit::px(8), sepY_, width() - kit::px(8), sepY_ + 1}, t.border);
     }
     void documentChanged() override {
         rebuild();
@@ -762,6 +623,7 @@ public:
         if (e) {
             if (stale() || grid_.entries().empty()) rebuild();
             if (e->BrushLinked() != placedLinked_) place();
+            if (e->brush_shape == PF_BRUSH_SQUARE || e->brush_shape == PF_BRUSH_CIRCLE) form_ = e->brush_shape;
             sync(*e);
             int rung = 0;
             for (int i = 0; i < pf_brush_size_count(); ++i)
@@ -769,28 +631,26 @@ public:
             size_.setValue(rung);
             // The bottom rung is a corner, smaller than a tile: "0" would read as a brush that paints nothing.
             sizeValue_.setText(e->BrushIsCorner() ? L"½" : std::to_wstring(e->brush_size));
-            for (int i = 0; i < 5; ++i)
-                shape_.setOn(i, i == 3 ? e->brush_shape == Editor::kShapeFill : i == 4 ? e->brush_shape == Editor::kShapeJumble : e->brush_shape == i);
-            shape_.segs[4].tip = commandTip("brush.jumble") + pfe::tr(L": mix the terrains already under the brush");
-            // Size means nothing to the bucket.
-            size_.setEnabled(e->brush_shape != Editor::kShapeFill);
+            // Size means nothing to the bucket, nor the brush's shape to the spray.
+            const bool fill = e->brush_shape == Editor::kShapeFill && e->tool() == brushTool();
+            size_.setEnabled(!fill);
+            formStrip_.items[0].enabled = !fill;
             link_.setOn(e->BrushLinked());
-            link_.setEnabled(e->brush_shape != Editor::kShapeFill);
+            link_.setEnabled(!fill);
             int hrung = 1;
             for (int i = 1; i < pf_brush_size_count(); ++i)
                 if (pf_brush_size(i) <= e->BrushHeight()) hrung = i;
             height_.setValue(hrung);
-            height_.setEnabled(!e->BrushLinked() && e->brush_shape != Editor::kShapeFill);
+            height_.setEnabled(!e->BrushLinked() && !fill);
             if (!e->BrushLinked() && !e->BrushIsCorner())
                 sizeValue_.setText(std::to_wstring(e->brush_size) + L"\u00d7" + std::to_wstring(e->BrushHeight()));
-            static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
-            for (int i = 1; i < 5; ++i) mirror_.setOn(i, (e->mirrors & kFlags[i]) != 0);
-            mirror_.setOn(0, e->SymmetryGroupOps().size() <= 1);
-            mirror_.setOn(5, e->symmetry_turns() == 2);
-            mirror_.setOn(6, e->symmetry_turns() == 4);
             // The height's slider only while it is not linked; the movement brush has none.
             if (!hasHeight() || e->BrushLinked()) height_.setVisible(false);
             if (!hasHeight()) link_.setVisible(false);
+            tools_.sync();
+            formStrip_.sync();
+            options_.sync();
+            cover();
         }
         invalidate();
     }
@@ -806,13 +666,18 @@ protected:
     virtual void sync(Editor& e) = 0;
     virtual void drawCell(draw::Canvas& c, Rect r, int id) = 0;
     virtual void picked(int id) = 0;
-    // The rows between Size and Mirror, and the ones under Mirror; each lays its own out from `y`.
-    virtual void placeMiddle(int&, int, int) {}
-    virtual int middleRows() const { return 0; }
-    virtual void placeFoot(int&, int, int) {}
-    virtual int footRows() const { return 0; }
-    // Where the rows from Shape to the Mirror row are, once they are laid out.
-    virtual void rowsArea(Rect) {}
+    // What takes the Size row's place, and how high it is at width `w` (0: nothing; the Size row shows).
+    virtual int coverHeight(int) const { return 0; }
+    virtual void cover() {}
+    // Where the Size row is, once it is laid out (the cover's place).
+    Rect sizeArea_{};
+    void showSizeRow(bool on) {
+        const Editor* e = app().ed();
+        on = on && e;
+        for (draw::View* v : std::initializer_list<draw::View*>{&formStrip_, &sizeLabel_, &size_, &sizeValue_}) v->setVisible(on);
+        link_.setVisible(on && hasHeight());
+        height_.setVisible(on && hasHeight() && !e->BrushLinked());
+    }
     // Whether the brush can be higher than it is wide (TER-20): the terrain brush can, the movement brush cannot.
     virtual bool hasHeight() const { return true; }
 
@@ -823,45 +688,104 @@ protected:
         if (e.tool() != brushTool() && !(brushTool() == Tool::kPaint && e.tool() == Tool::kShape)) e.SetTool(brushTool());
     }
 
-    // The mirror row last of the shared rows, so the tab order follows the order on screen.
-    void addMirrorRow() {
-        mirror_.segs = {{int(UiIcon::MirrorNone), {}, PF_MIRROR_NONE, L"No mirroring"},
-                        {int(UiIcon::MirrorLeftRight), {}, PF_MIRROR_LEFT_RIGHT, L"Mirror left to right"},
-                        {int(UiIcon::MirrorTopBottom), {}, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
-                        {int(UiIcon::MirrorDiagonal), {}, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
-                        {int(UiIcon::MirrorDiagonal2), {}, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
-                        {int(UiIcon::TurnHalf), {}, Segments::kTurnHalf, L"Turn half way round the centre: two copies"},
-                        {int(UiIcon::TurnQuarter), {}, Segments::kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
-        // Toggles after the first: the axes and the turns combine, and "none" clears them.
-        mirror_.onClick = [this](int i) {
-            static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
-            if (Editor* e = app().ed()) {
-                if (i >= 5) {
-                    const int turns = i == 5 ? 2 : 4;
-                    e->SetSymmetryTurns(e->symmetry_turns() == turns ? 1 : turns);
-                } else {
-                    e->ToggleMirror(kFlags[i]);
-                }
-                arm(*e);
-                symmetryChanged();
-            }
-        };
-        addRow(mirrorLabel_, pfe::tr(L"Mirror"), mirror_);
+    // A brush tool of the strip: the brush (square or round, the Size row's), the spray, the bucket, the jumble.
+    bool shapeOn(int shape) const {
+        const Editor* e = app().ed();
+        if (!e || e->tool() != brushTool()) return false;
+        if (shape == PF_BRUSH_SQUARE) return e->brush_shape == PF_BRUSH_SQUARE || e->brush_shape == PF_BRUSH_CIRCLE;
+        return e->brush_shape == shape;
+    }
+    void pickShape(int shape) {
+        if (Editor* e = app().ed()) {
+            e->brush_shape = shape == PF_BRUSH_SQUARE ? form_ : shape;
+            e->SetTool(brushTool());
+            app().editorChanged();
+        }
+    }
+    // Square or round: the brush's, and a shape tool's stroke's; the spray and the bucket keep theirs until the brush
+    // is picked again.
+    void setForm(int form) {
+        form_ = form;
+        if (Editor* e = app().ed()) {
+            if (e->brush_shape == PF_BRUSH_SQUARE || e->brush_shape == PF_BRUSH_CIRCLE || e->tool() == Tool::kShape) e->brush_shape = form;
+            app().editorChanged();
+        }
+    }
+    StripItem brushItem(std::function<std::wstring()> tip) {
+        StripItem it;
+        it.members = {{int(UiIcon::Brush), std::move(tip), [this] { return shapeOn(PF_BRUSH_SQUARE); }, [this] { pickShape(PF_BRUSH_SQUARE); }}};
+        return it;
+    }
+    StripTool sprayTool() {
+        return {int(UiIcon::Spray), [] { return std::wstring(pfe::tr(L"Spray")); }, [this] { return shapeOn(PF_BRUSH_SCATTER); }, [this] { pickShape(PF_BRUSH_SCATTER); }};
+    }
+    // A command's tool: on as the command is checked, with its name and key as the tip.
+    static StripTool commandTool(int icon, const char* id, const wchar_t* what = nullptr) {
+        const std::string c = id;
+        return {icon,
+                [c, what] { return commandTip(c) + (what ? std::wstring(L": ") + pfe::tr(what) : std::wstring()); },
+                [c] {
+                    const pfe::Command* cmd = app().commands.find(c);
+                    return cmd && cmd->isChecked();
+                },
+                [c] { app().run(c); }};
     }
 
-    void addRow(kit::Label& label, const wchar_t* text, draw::View& field) {
-        label.setText(text);
-        label.setTone(kit::LabelTone::Dim);
-        add(label, {});
-        add(field, {});
+    // The mirrors and the turns as one button (StarDraft's symmetry button): they combine, so its row stays open.
+    StripItem mirrorItem() {
+        struct M {
+            UiIcon icon;
+            int flag;
+            const wchar_t* tip;
+        };
+        static const M kMirrors[] = {{UiIcon::MirrorNone, PF_MIRROR_NONE, L"No mirroring"},
+                                     {UiIcon::MirrorLeftRight, PF_MIRROR_LEFT_RIGHT, L"Mirror left to right"},
+                                     {UiIcon::MirrorTopBottom, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
+                                     {UiIcon::MirrorDiagonal, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
+                                     {UiIcon::MirrorDiagonal2, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
+                                     {UiIcon::TurnHalf, kTurnHalf, L"Turn half way round the centre: two copies"},
+                                     {UiIcon::TurnQuarter, kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
+        StripItem it;
+        it.kind = StripItem::Kind::Toggles;
+        for (const M& m : kMirrors) {
+            const int flag = m.flag;
+            const wchar_t* tip = m.tip;
+            StripTool t{int(m.icon), [tip] { return std::wstring(pfe::tr(tip)); }, [flag] { return mirrorOn(flag); }, [this, flag] { toggleMirror(flag); }};
+            t.lineAfter = flag == PF_MIRROR_NONE;
+            t.noLight = flag == PF_MIRROR_NONE;
+            it.members.push_back(std::move(t));
+        }
+        // The tip names what is on: the button shows only the first of them.
+        it.tip = [] {
+            std::wstring s;
+            for (const M& m : kMirrors)
+                if (m.flag != PF_MIRROR_NONE && mirrorOn(m.flag)) s += (s.empty() ? L"" : L"; ") + std::wstring(pfe::tr(m.tip));
+            return std::wstring(pfe::tr(L"Symmetry")) + L": " + (s.empty() ? std::wstring(pfe::tr(L"No mirroring")) : s);
+        };
+        return it;
     }
-    void placeRow(kit::Label& label, draw::View& field, int& y, int x, int w) {
-        const int lw = kit::px(54), h = kit::px(26);
-        label.setFrame({x, y, x + lw, y + h});
-        field.setFrame({x + lw, y, x + w, y + h});
-        y += h + kit::px(6);
+    static constexpr int kTurnHalf = 0x1000, kTurnQuarter = 0x2000;  // past the pf_mirror flags
+    static bool mirrorOn(int flag) {
+        const Editor* e = app().ed();
+        if (!e) return false;
+        if (flag == PF_MIRROR_NONE) return e->SymmetryGroupOps().size() <= 1;
+        if (flag == kTurnHalf) return e->symmetry_turns() == 2;
+        if (flag == kTurnQuarter) return e->symmetry_turns() == 4;
+        return (e->mirrors & flag) != 0;
     }
-    static int rowStep() { return kit::px(26) + kit::px(6); }
+    // The turns and the axes combine, and "none" clears them.
+    void toggleMirror(int flag) {
+        Editor* e = app().ed();
+        if (!e) return;
+        if (flag == kTurnHalf || flag == kTurnQuarter) {
+            const int turns = flag == kTurnHalf ? 2 : 4;
+            e->SetSymmetryTurns(e->symmetry_turns() == turns ? 1 : turns);
+        } else {
+            e->ToggleMirror(flag);
+        }
+        arm(*e);
+        symmetryChanged();
+    }
 
     void sizingMenu(draw::View& from, draw::Point at) {
         paletteMenu(from, at, id(), [this] { refresh(); }, leadMenu());
@@ -879,12 +803,18 @@ protected:
     }
     bool scaled_ = false;
 
+    static int rowH() { return kit::px(26); }
+    static int rowGap() { return kit::px(8); }
+    int rowsHeight(int w) const {
+        const int c = coverHeight(w);
+        return tools_.heightFor(w) + rowGap() + (c > 0 ? c : rowH()) + rowGap() + (options_.items.empty() ? 0 : options_.heightFor(w) + rowGap());
+    }
+
     void place() {
         const int pad = kit::px(8), w = width() - 2 * pad;
         if (w <= 0) return;
         const int nameH = kit::px(22);
-        const int rows = 3 + middleRows() + footRows();
-        const int below = kit::px(4) + nameH + kit::px(8) + rows * rowStep();
+        const int below = kit::px(4) + nameH + kit::px(8) + rowsHeight(w);
         // The palette takes what its rows need and the rest follows it, rather than being pinned to the bottom with a
         // gap in the middle; a short panel gives up palette (which scrolls) before it gives up a row.
         const int natural = grid_.heightFor(w);
@@ -897,40 +827,48 @@ protected:
         scroll_.refresh();
         int y = pad + ph + kit::px(4);
         name_.setFrame({pad, y, pad + w, y + nameH});
-        y += nameH + kit::px(8);
-        const int rowsTop = y;
-        placeRow(shapeLabel_, shape_, y, pad, w);
-        // Size: the width's slider, the link, and while unlinked the height's slider beside it (W x H in the value).
+        y += nameH + kit::px(4);
+        sepY_ = y;
+        y += kit::px(8);
+        tools_.setFrame({pad, y, pad + w, y + tools_.heightFor(w)});
+        y += tools_.heightFor(w) + rowGap();
+        // The shape, Size, the width's slider, the link, and while unlinked the height's slider beside it (W x H).
         Editor* ed = app().ed();
         placedLinked_ = !ed || ed->BrushLinked();
+        const int h = rowH();
+        const int formW = formStrip_.heightFor(w) > 0 ? formStrip_.itemRect(0).width() : 0;
+        formStrip_.setFrame({pad, y + (h - kit::px(30)) / 2, pad + formW, y + (h - kit::px(30)) / 2 + kit::px(30)});
+        const int labelL = pad + formW + kit::px(8), labelW = kit::px(32);
+        sizeLabel_.setFrame({labelL, y, labelL + labelW, y + h});
         const int valueW = hasHeight() && !placedLinked_ ? kit::px(40) : kit::px(26);
         const int linkW = hasHeight() ? kit::px(26) + kit::px(4) : 0;
-        const int fieldL = pad + kit::px(54), fieldR = pad + w - valueW;
-        sizeLabel_.setFrame({pad, y, fieldL, y + kit::px(26)});
+        const int fieldL = labelL + labelW, fieldR = pad + w - valueW;
         if (hasHeight() && !placedLinked_) {
             const int half = (fieldR - fieldL - linkW) / 2;
-            size_.setFrame({fieldL, y, fieldL + half, y + kit::px(26)});
-            link_.setFrame({fieldL + half + kit::px(2), y, fieldL + half + linkW - kit::px(2), y + kit::px(26)});
-            height_.setFrame({fieldL + half + linkW, y, fieldR, y + kit::px(26)});
+            size_.setFrame({fieldL, y, fieldL + half, y + h});
+            link_.setFrame({fieldL + half + kit::px(2), y, fieldL + half + linkW - kit::px(2), y + h});
+            height_.setFrame({fieldL + half + linkW, y, fieldR, y + h});
         } else {
-            size_.setFrame({fieldL, y, fieldR - linkW, y + kit::px(26)});
-            link_.setFrame({fieldR - linkW + kit::px(4), y, fieldR, y + kit::px(26)});
+            size_.setFrame({fieldL, y, fieldR - linkW, y + h});
+            link_.setFrame({fieldR - linkW + kit::px(4), y, fieldR, y + h});
         }
-        sizeValue_.setFrame({fieldR + kit::px(4), y, pad + w, y + kit::px(26)});
-        y += rowStep();
-        placeMiddle(y, pad, w);
-        rowsArea({pad, rowsTop, pad + w, y - kit::px(6)});
-        placeRow(mirrorLabel_, mirror_, y, pad, w);
-        placeFoot(y, pad, w);
+        sizeValue_.setFrame({fieldR + kit::px(4), y, pad + w, y + h});
+        const int c = coverHeight(w);
+        sizeArea_ = {pad, y, pad + w, y + (c > 0 ? c : h)};
+        y += (c > 0 ? c : h) + rowGap();
+        options_.setFrame({pad, y, pad + w, y + options_.heightFor(w)});
+        cover();
+        invalidate();
     }
-
 
     kit::ScrollView scroll_;
     Grid grid_;
     kit::Label name_;
-    kit::Label shapeLabel_, sizeLabel_, mirrorLabel_, sizeValue_;
+    kit::Label sizeLabel_, sizeValue_;
     bool placedLinked_ = true;  // the Size row was laid out for a linked brush
-    Segments shape_, mirror_;
+    int form_ = PF_BRUSH_SQUARE;  // square or round: what the brush tool lays (the spray and the bucket have none)
+    int sepY_ = 0;
+    ToolStrip tools_, formStrip_, options_;
     kit::Slider size_, height_;
     kit::IconButton link_;
 };
@@ -940,54 +878,90 @@ protected:
 class TerrainPanel : public BrushPanel {
 public:
     TerrainPanel() {
-        // The brush or a shape tool (shape_tools.cpp): what a drag on the map does with the terrain.
-        draw_.segs = {{int(UiIcon::Brush), {}, -1, {}},   {int(UiIcon::Line), {}, -1, {}},    {int(UiIcon::Rect), {}, -1, {}},
-                      {int(UiIcon::RectFill), {}, -1, {}}, {int(UiIcon::Ellipse), {}, -1, {}}, {int(UiIcon::EllipseFill), {}, -1, {}},
-                      {int(UiIcon::Contour), {}, -1, {}},  {int(UiIcon::Polygon), {}, -1, {}}};
-        draw_.onClick = [](int i) { app().run(kDrawCommands[i]); };
-        addRow(drawLabel_, pfe::tr(L"Draw"), draw_);
-        // The tile selection's tools: they were the top bar's, and are this mode's own (StarDraft's VIEW-3).
-        select_.segs = {{int(UiIcon::SelectTiles), {}, -1, {}}, {int(UiIcon::Lasso), {}, -1, {}}, {int(UiIcon::Wand), {}, -1, {}}};
-        select_.onClick = [](int i) { app().run(kSelectCommands[i]); };
-        addRow(selectLabel_, pfe::tr(L"Select"), select_);
-        detail_.segs = {{int(UiIcon::DetailPlain), {}, -1, L"Plain: plain terrain tiles"},
-                        {int(UiIcon::DetailMixed), {}, -1, L"Mixed: mixed plain and detailed terrain tiles"},
-                        {int(UiIcon::DetailFull), {}, -1, L"Detail: detailed terrain tiles"}};
-        detail_.onClick = [this](int i) {
-            static const int kPolicy[] = {PF_VARIATION_PLAIN, PF_VARIATION_ANY, PF_VARIATION_DECORATED};
-            if (Editor* e = app().ed()) {
-                e->SetVariationPolicy(kPolicy[i]);
-                arm(*e);
-                app().editorChanged();
-            }
-        };
-        addRow(detailLabel_, pfe::tr(L"Detail"), detail_);
+        // StarDraft's Terrain strip (palette_tools.inc: stripTools): one button for each job, the tools that do it
+        // behind it. The tile selection's tools were the top bar's, and are this mode's own (StarDraft's VIEW-3); the
+        // ruler goes with them, as StarDraft's selectGroup has it (the area measures stay in Tools > Measure).
+        StripItem select;
+        select.members = {commandTool(int(UiIcon::SelectTiles), "tool.rect"), commandTool(int(UiIcon::Lasso), "tool.lasso"),
+                          commandTool(int(UiIcon::Wand), "tool.wand"), commandTool(int(UiIcon::Ruler), "tool.measure")};
+        StripItem spray;
+        spray.members = {sprayTool(),
+                         {int(UiIcon::Shuffle), [] { return commandTip("brush.jumble") + pfe::tr(L": mix the terrains already under the brush"); },
+                          [this] { return shapeOn(Editor::kShapeJumble); }, [] { app().run("brush.jumble"); }}};
+        StripItem fill;
+        fill.members = {{int(UiIcon::Fill), [] { return std::wstring(pfe::tr(L"Fill. Ctrl+click terrains in the palette to fill in patches of several")); },
+                         [this] { return shapeOn(Editor::kShapeFill); }, [this] { pickShape(Editor::kShapeFill); }}};
+        // The shape tools (shape_tools.cpp) lay the brush along a line or an outline, or fill it.
+        StripItem shapes;
+        for (size_t i = 0; i < std::size(kShapeTools); ++i) shapes.members.push_back(commandTool(int(kShapeTools[i].icon), kShapeTools[i].command));
+        tools_.items = {std::move(select), brushItem([] { return commandTip("tool.paint"); }), std::move(spray), std::move(fill), std::move(shapes)};
+
+        // What a stroke lays: the detail, the shade and the symmetry, as choices; then the whole-map edits, which do
+        // the brushes' job across the map.
+        static const struct {
+            UiIcon icon;
+            int policy;
+            const wchar_t* tip;
+        } kDetail[] = {{UiIcon::DetailPlain, PF_VARIATION_PLAIN, L"Plain: plain terrain tiles"},
+                       {UiIcon::DetailMixed, PF_VARIATION_ANY, L"Mixed: mixed plain and detailed terrain tiles"},
+                       {UiIcon::DetailFull, PF_VARIATION_DECORATED, L"Detail: detailed terrain tiles"}};
+        StripItem detail;
+        detail.kind = StripItem::Kind::Choice;
+        for (const auto& d : kDetail) {
+            const int policy = d.policy;
+            const wchar_t* tip = d.tip;
+            detail.members.push_back({int(d.icon), [tip] { return std::wstring(pfe::tr(tip)); },
+                                      [policy] { return app().ed() && app().ed()->variation_policy() == policy; },
+                                      [this, policy] {
+                                          if (Editor* e = app().ed()) {
+                                              e->SetVariationPolicy(policy);
+                                              arm(*e);
+                                              app().editorChanged();
+                                          }
+                                      }});
+        }
         // Three answers to one question: a tick for Mix beside two radios said a stroke could be dark and mixed.
-        shade_.segs = {{int(UiIcon::ShadeLight), {}, -1, L"Light: paint the light shade"},
-                       {int(UiIcon::ShadeDark), {}, -1, L"Dark: paint the dark shade"},
-                       {int(UiIcon::ShadeMix), {}, -1, L"Mix: mix the light and dark shade of the terrain being painted"}};
-        shade_.onClick = [this](int i) {
-            if (Editor* e = app().ed()) {
-                // Mix leaves paint_dark alone, so turning Mix off goes back to the shade that was being laid.
-                e->mix_shades = i == 2;
-                if (!e->mix_shades) e->paint_dark = i == 1;
-                arm(*e);
-                app().editorChanged();
-            }
-        };
-        add(shade_, {});  // beside Detail, in its row: a row of its own squeezed the palette
-        addMirrorRow();
-        // The whole-map terrain edits, beside the brushes that do the same job a tile at a time.
-        replace_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Replace)));
-        replace_.setStyle(kit::IconStyle::Face);
-        replace_.setTip(pfe::tr(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map"));
-        replace_.onClick = [] { app().run("tools.replaceTerrain"); };
-        decorate_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Jumble)));  // (the Wand is the Magic Wand's)
-        decorate_.setStyle(kit::IconStyle::Face);
-        decorate_.setTip(pfe::tr(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map"));
-        decorate_.onClick = [] { app().run("tools.decorateTerrain"); };
-        add(replace_, {});
-        add(decorate_, {});
+        static const struct {
+            UiIcon icon;
+            const wchar_t* tip;
+        } kShade[] = {{UiIcon::ShadeLight, L"Light: paint the light shade"},
+                      {UiIcon::ShadeDark, L"Dark: paint the dark shade"},
+                      {UiIcon::ShadeMix, L"Mix: mix the light and dark shade of the terrain being painted"}};
+        StripItem shade;
+        shade.kind = StripItem::Kind::Choice;
+        for (int i = 0; i < 3; ++i) {
+            const wchar_t* tip = kShade[i].tip;
+            shade.members.push_back({int(kShade[i].icon), [tip] { return std::wstring(pfe::tr(tip)); },
+                                     [i] {
+                                         const Editor* e = app().ed();
+                                         if (!e) return false;
+                                         // DarkWanted, not paint_dark: Alt held borrows the other shade, and the button
+                                         // shows what the next stroke lays.
+                                         return i == 2 ? e->mix_shades : !e->mix_shades && e->DarkWanted() == (i == 1);
+                                     },
+                                     [this, i] {
+                                         if (Editor* e = app().ed()) {
+                                             // Mix leaves paint_dark alone, so turning Mix off goes back to the shade
+                                             // that was being laid.
+                                             e->mix_shades = i == 2;
+                                             if (!e->mix_shades) e->paint_dark = i == 1;
+                                             arm(*e);
+                                             app().editorChanged();
+                                         }
+                                     }});
+        }
+        StripItem replace;
+        replace.right = true;
+        replace.members = {{int(UiIcon::Replace),
+                            [] { return std::wstring(pfe::tr(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map")); },
+                            nullptr, [] { app().run("tools.replaceTerrain"); }}};
+        StripItem decorate;
+        decorate.right = true;
+        decorate.members = {{int(UiIcon::Jumble),  // (the Wand is the Magic Wand's)
+                             [] { return std::wstring(pfe::tr(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map")); },
+                             nullptr, [] { app().run("tools.decorateTerrain"); }}};
+        options_.items = {std::move(detail), std::move(shade), mirrorItem(), std::move(replace), std::move(decorate)};
+
         // Alt+click a terrain: paint only over it (TER-29); Ctrl+click: fill in patches with it too (TER-26).
         grid_.onModClick = [this](int id, unsigned mods) { return modClick(id, mods); };
         stripLabel_.setText(pfe::tr(L"Variations"));
@@ -1003,27 +977,6 @@ public:
 protected:
     Tool brushTool() const override { return Tool::kPaint; }
     Mode ownMode() const override { return Mode::kTerrain; }
-    int middleRows() const override { return 3; }
-    int footRows() const override { return 1; }
-    void placeMiddle(int& y, int x, int w) override {
-        placeRow(drawLabel_, draw_, y, x, w);
-        placeRow(selectLabel_, select_, y, x, w);
-        // Detail and Shade share a row: three icons each, the tooltips say which.
-        const int lw = kit::px(54), h = kit::px(26), gap = kit::px(8), half = (w - lw - gap) / 2;
-        detailLabel_.setFrame({x, y, x + lw, y + h});
-        detail_.setFrame({x + lw, y, x + lw + half, y + h});
-        shade_.setFrame({x + lw + half + gap, y, x + w, y + h});
-        y += rowStep();
-    }
-    void placeFoot(int& y, int x, int) override {
-        const int h = kit::px(kit::kButtonH), gap = kit::px(6);
-        y += kit::px(2);
-        // Square icon buttons under the rows' fields (the width of a row's label in from the edge).
-        const int at = x + kit::px(54), side = kit::px(34);
-        replace_.setFrame({at, y, at + side, y + h});
-        decorate_.setFrame({at + side + gap, y, at + 2 * side + gap, y + h});
-        y += h;
-    }
 
     bool stripShown() const { return !strip_.tiles.empty(); }
 
@@ -1087,33 +1040,30 @@ protected:
         std::vector<int> tiles;
         for (int group : e.SelectionGroups())
             for (int t : e.TileVariations(group << 4)) tiles.push_back(t);
-        // Only while a selection tool is in hand: then the brush's rows say nothing, and the strip takes their place.
+        // Only while a selection tool is in hand: then the brush's size says nothing, and the strip takes its place.
         if (tiles.size() < 2 || !Editor::IsTerrainSelectTool(e.tool())) tiles.clear();
         if (tiles != strip_.tiles || art_ != strip_.art) {
+            const bool relayout = tiles.size() != strip_.tiles.size();
             strip_.tiles = std::move(tiles);
             strip_.art = art_;
             strip_.pics.clear();
             strip_.invalidate();
+            if (relayout) place();  // (the strip's height is the palette's to give)
         }
         cover();
     }
 
-    void rowsArea(Rect r) override {
-        rowsArea_ = r;
-        cover();
-    }
-    // The strip over the brush's rows, or the rows.
-    void cover() {
+    int coverHeight(int w) const override { return stripShown() ? kit::px(24) + strip_.heightFor(w) : 0; }
+    // The strip in the Size row's place, or the Size row.
+    void cover() override {
         const bool on = stripShown();
-        for (draw::View* v : std::initializer_list<draw::View*>{&shapeLabel_, &shape_, &sizeLabel_, &size_, &sizeValue_, &link_, &height_, &drawLabel_,
-                                                               &draw_, &selectLabel_, &select_, &detailLabel_, &detail_, &shade_})
-            v->setVisible(!on);
+        showSizeRow(!on);
         stripLabel_.setVisible(on);
         strip_.setVisible(on);
         if (!on) return;
-        const Rect r = rowsArea_;
+        const Rect r = sizeArea_;
         stripLabel_.setFrame({r.left, r.top, r.right, r.top + kit::px(20)});
-        strip_.setFrame({r.left, r.top + kit::px(24), r.right, std::min(r.bottom, r.top + kit::px(24) + strip_.heightFor(r.width()))});
+        strip_.setFrame({r.left, r.top + kit::px(24), r.right, r.bottom});
     }
 
     bool stale() const override {
@@ -1148,27 +1098,9 @@ protected:
     void sync(Editor& e) override {
         grid_.setSelected(e.brush_index);
         name_.setText(widen(e.BrushName()));
-        // DarkWanted, not paint_dark: Alt held borrows the other shade, and the row shows what the next stroke lays.
-        const bool mix = e.mix_shades, dark = e.DarkWanted();
-        shade_.setOn(0, !mix && !dark);
-        shade_.setOn(1, !mix && dark);
-        shade_.setOn(2, mix);
-        const int policy = e.variation_policy();
-        detail_.setOn(0, policy == PF_VARIATION_PLAIN);
-        detail_.setOn(1, policy == PF_VARIATION_ANY);
-        detail_.setOn(2, policy == PF_VARIATION_DECORATED);
         syncStrip(e);
-        for (int i = 0; i < 8; ++i) {
-            const pfe::Command* c = app().commands.find(kDrawCommands[i]);
-            draw_.setOn(i, c && c->isChecked());
-            draw_.segs[size_t(i)].tip = commandTip(kDrawCommands[i]);
-        }
-        for (int i = 0; i < 3; ++i) {
-            const pfe::Command* c = app().commands.find(kSelectCommands[i]);
-            select_.setOn(i, c && c->isChecked());
-            select_.segs[size_t(i)].tip = commandTip(kSelectCommands[i]);
-        }
-        // The cells draw the shade in hand.
+        // The cells draw the shade in hand (DarkWanted: Alt held borrows the other shade).
+        const bool dark = e.DarkWanted();
         if (dark != shownDark_) shownDark_ = dark, grid_.invalidate();
     }
 
@@ -1242,14 +1174,15 @@ protected:
     }
 
 private:
-    static constexpr const char* kDrawCommands[8] = {"tool.paint", "tool.line", "tool.rectangle", "tool.rectangleFilled", "tool.ellipse", "tool.ellipseFilled",
-                                                     "tool.contour", "tool.polygon"};
-    static constexpr const char* kSelectCommands[3] = {"tool.rect", "tool.lasso", "tool.wand"};
-    kit::Label detailLabel_, drawLabel_, selectLabel_, stripLabel_;
+    struct ShapeTool {
+        UiIcon icon;
+        const char* command;
+    };
+    static constexpr ShapeTool kShapeTools[] = {{UiIcon::Line, "tool.line"},       {UiIcon::Rect, "tool.rectangle"}, {UiIcon::RectFill, "tool.rectangleFilled"},
+                                                {UiIcon::Ellipse, "tool.ellipse"}, {UiIcon::EllipseFill, "tool.ellipseFilled"},
+                                                {UiIcon::Contour, "tool.contour"}, {UiIcon::Polygon, "tool.polygon"}};
+    kit::Label stripLabel_;
     VariationStrip strip_;
-    Rect rowsArea_{};  // where the brush's rows are, which the strip covers
-    Segments detail_, shade_, draw_, select_;
-    kit::IconButton replace_, decorate_;
     const pf_tileset_art* art_ = nullptr;
     int tileset_ = -1, customTile_ = -1, hdGeneration_ = -1;
     bool shownDark_ = false;
@@ -1262,10 +1195,11 @@ private:
 class MovementPanel : public BrushPanel {
 public:
     MovementPanel() {
-        // The bucket floods what the terrain says, which a layer that is not drawn has nothing to do with.
-        shape_.setShown(3, false);
-        shape_.setShown(4, false);  // (Jumble mixes terrains, which this layer has none of)
-        addMirrorRow();
+        // The bucket floods what the terrain says, which a layer that is not drawn has nothing to do with; Jumble mixes
+        // terrains, which this layer has none of.
+        tools_.items = {brushItem([] { return std::wstring(pfe::tr(L"Paint the movement class selected in the palette")); }), StripItem{}};
+        tools_.items[1].members = {sprayTool()};
+        options_.items = {mirrorItem()};
     }
 
     std::string id() const override { return "movement"; }

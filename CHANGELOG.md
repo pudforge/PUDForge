@@ -82,6 +82,8 @@ section therefore covers all the commits after the previous tag.
 - The mode tabs are on the panels. Each mode's tools are in its panel, not
   in the tool bar.
 - Settings are in Tools, Options, not in the menus.
+- Similar tools share one button in the Terrain and Movement panels. Click
+  its corner to see the others.
 - A release has a Windows zip, a macOS app and a Linux AppImage and tar.
 
 **Fixed**
