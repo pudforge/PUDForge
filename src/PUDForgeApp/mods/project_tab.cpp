@@ -237,12 +237,21 @@ draw::View* projectWorkspace(Document& d, pfe::Workspace ws) {
     case pfe::Workspace::Files:
         if (!t.filesPage) t.filesPage = makeFilesWorkspace(d);
         return t.filesPage.get();
+    case pfe::Workspace::Campaign:
+        if (!t.campaignPage) t.campaignPage = makeCampaignWorkspace(d);
+        return t.campaignPage.get();
     case pfe::Workspace::Map:
         if (!t.mapPage)
             t.mapPage = std::make_unique<NotePage>(UiIcon::Map, pfe::tr(L"No map open"),
                                                    pfe::tr(L"The project's maps will open here. Until then, open a .pud from Files: it "
                                                            L"opens in a map tab of its own."));
         return t.mapPage.get();
+    case pfe::Workspace::Units:
+    case pfe::Workspace::Upgrades:
+    case pfe::Workspace::AiScripts:
+    case pfe::Workspace::Icons:
+    case pfe::Workspace::Sprites:
+    case pfe::Workspace::Media: return projectDataPage(d, ws);
     default: {
         auto& page = t.comingPages[int(ws)];
         if (!page)
@@ -255,10 +264,13 @@ draw::View* projectWorkspace(Document& d, pfe::Workspace ws) {
 }
 
 bool projectWorkspaceEdited(Document& d, pfe::Workspace ws) {
+    if (projectDataPageEdited(d, ws)) return true;
     return d.project && ws == pfe::Workspace::Project && d.project->projectPage && d.project->projectPage->edited();
 }
 
-bool projectDirty(const Document& d) { return d.project && d.project->projectPage && d.project->projectPage->edited(); }
+bool projectDirty(const Document& d) {
+    return d.project && ((d.project->projectPage && d.project->projectPage->edited()) || projectDataEdited(d));
+}
 
 bool confirmProjectDiscard(Document& d) {
     if (!d.project) return true;
@@ -267,11 +279,17 @@ bool confirmProjectDiscard(Document& d) {
         return false;
     }
     if (!projectDirty(d)) return true;
+    const bool details = d.project->projectPage && d.project->projectPage->edited();
     const int r = ask(pfe::tr(L"Unapplied changes"),
-                      format(pfe::tr(L"The details of %ls have changes that are not applied.\n\nApply them to the project?"), widen(d.name).c_str()),
+                      format(details && !projectDataEdited(d) ? pfe::tr(L"The details of %ls have changes that are not applied.\n\nApply them to the project?")
+                                                              : pfe::tr(L"%ls has changes that are not applied.\n\nApply them to the project?"),
+                             widen(d.name).c_str()),
                       {{pfe::tr(L"&Apply"), 1, true}, {pfe::tr(L"Do&n't apply"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
-    if (r == 1) d.project->projectPage->apply();
+    if (r == 1) {
+        if (details) d.project->projectPage->apply();
+        applyProjectData(d);
+    }
     return !(r == 1 && projectDirty(d));  // (a value Apply refused: stay)
 }
 

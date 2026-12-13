@@ -42,16 +42,8 @@ const std::vector<Rail>& rails() {
 }  // namespace
 
 bool workspaceBuilt(DocKind kind, Workspace ws) {
-    switch (ws) {
-    case Workspace::AiScripts: return kind != DocKind::ModProject;
-    case Workspace::Campaign:
-    case Workspace::Units:
-    case Workspace::Upgrades:
-    case Workspace::Icons:
-    case Workspace::Sprites:
-    case Workspace::Media: return false;
-    default: return true;
-    }
+    (void)kind, (void)ws;  // (every workspace is built: phase 7 was the last; a later one starts gray here)
+    return true;
 }
 
 std::vector<RailItem> railItems(DocKind kind, bool covered) {

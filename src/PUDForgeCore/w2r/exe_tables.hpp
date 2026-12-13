@@ -26,8 +26,9 @@ constexpr int kCampaignSlots = 52;   ///< 14 Human and 14 Orc interleaved, then 
 constexpr uint32_t kObjectiveTable = 0x008C1BB8;
 constexpr uint32_t kThresholdTable = 0x008C1C20;
 constexpr uint32_t kTechUnitsTable = 0x008C1AE8;
-constexpr uint32_t kTechUpgradesTable = 0x008C1C88;
-constexpr uint32_t kTechSpellsTable = 0x008C1D58;
+// RuneFoundry had these two the other way round; overrides/w2r_alow_fanout.cpp.
+constexpr uint32_t kTechUpgradesTable = 0x008C1D58;
+constexpr uint32_t kTechSpellsTable = 0x008C1C88;
 
 /// Bit 8, which the check at 0x004F4316 tests: every other player wiped out.
 constexpr uint16_t kDestroyAllEnemies = 0x0100;
@@ -53,6 +54,25 @@ bool exe_thresholds(const uint8_t* image, size_t size, std::vector<uint16_t>& ou
 enum class TechTable { kUnits, kUpgrades, kSpells };
 bool exe_tech(const uint8_t* image, size_t size, TechTable table, std::vector<uint32_t>& out,
               std::string& error);
+
+// An ALOW section as the game reads it: six blocks of 16 players, in the PUD
+// format's order. Which block a tech table fills, and the seeds of the others,
+// are overrides/w2r_alow_fanout.cpp's.
+constexpr int kAlowArrayBlocks = 6;
+constexpr int kAlowArrayPlayers = 16;
+constexpr int kAlowArrayValues = kAlowArrayBlocks * kAlowArrayPlayers;
+extern const int kTechAlowBlock[3];                    ///< by TechTable
+extern const int64_t kAlowFanoutSeed[kAlowArrayBlocks];  ///< -1: a table's block
+
+/// The section the game's own fanout would leave for a mission with these
+/// masks, with the players in `openPlayers` (bit p: player p) given every
+/// unit, upgrade and spell (RuneFoundry's CampaignTech.AllowArrays). With every
+/// player open it is what the game uses for any game that is no campaign.
+void campaign_alow(uint32_t units, uint32_t upgrades, uint32_t spells, uint32_t openPlayers,
+                   uint32_t out[kAlowArrayValues]);
+/// Whether a section opens all three masks for every player in `players`
+/// (none: false).
+bool alow_opens_everything(const uint32_t arrays[kAlowArrayValues], uint32_t players);
 
 /// How many units must arrive, and how many of those must be Heroes. The
 /// Heroes count within the total: H among T leave the counter at (H<<12)|T.

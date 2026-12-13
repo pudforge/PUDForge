@@ -26,6 +26,7 @@
 #include "ui_text.h"
 #include "unit_icons.h"
 #include "work_pill.h"
+#include "workspace_view.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -433,7 +434,16 @@ void showGameData() { chooseGameData(false); }
 void addToolsCommands() {
     auto always = [] { return true; };
     defineCommand("tools.convert", "&Convert Units...", "Tools", {}, showConvertUnits, haveDoc);
-    defineCommand("tools.ai", "AI &Scripts", "Tools", {}, [] { showAiScripts(); }, [] { return app().data.ready(); });
+    // In a mod project tab, the project's own ai.bin: its AI Scripts workspace, not the game's.
+    defineCommand("tools.ai", "AI &Scripts", "Tools", {}, [] {
+            Document* d = app().activeDoc();
+            if (d && d->project) showWorkspace(pfe::Workspace::AiScripts);
+            else showAiScripts();
+        },
+        [] {
+            Document* d = app().activeDoc();
+            return (d && d->project) || app().data.ready();
+        });
     defineCommand("tools.png", "&Export to a PNG...", "Tools", {}, showExportPng, haveDoc);
     defineCommand("tools.log", "&Log", "Tools", {"Ctrl+L"}, [] {
         if (app().main) app().main->showPanel("log");

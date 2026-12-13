@@ -4,11 +4,14 @@
 // (game_install.cpp) and starting the game (game_launch_win.cpp). What is installed and how is window-free, in
 // PUDForgeEditor/mods/install_apply.*; this is the program around it.
 
+#include <cstdint>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 
 #include "mods/game_launch.h"
+#include "mods/game_memory.h"
 #include "mods/install_apply.h"
 #include "mods/vault.h"
 
@@ -45,5 +48,27 @@ pfe::mods::ApplyResult applyElevated(const pfe::mods::GameFolder& game, const pf
 bool launchGame(const pfe::mods::GameFolder& game, const std::string& scenario, std::string& why);
 // The game's process is running.
 bool gameRunning();
+
+// --- the running game's memory (phase 7: game_process_win.cpp, game_watch.cpp, consent_dialog.cpp, save_and_test.cpp)
+struct GameProcessInfo {
+    int pid = 0;
+    int64_t startedUtcMs = 0;
+    std::filesystem::path executable;
+};
+// The running Warcraft II.exe, read-only but for MemoryWrites (PUDForgeEditor/mods/game_memory.h); null when it is not
+// running or cannot be opened (and on other systems).
+std::unique_ptr<pfe::mods::GameProcess> openGameProcess(GameProcessInfo& info);
+// After a launch with `modId` playing: applies its campaign objectives and targets and watches its own rules, when
+// the build is the exact one known and the player allowed it (asked here, never taken from RuneFoundry). Nothing for
+// a mod with nothing for the running game.
+void startGameWatch(const pfe::mods::GameFolder& game, const std::string& modId);
+void stopGameWatch();
+// One line for the Mods window: what the watcher is doing; empty when nothing is watched.
+std::wstring gameWatchLine();
+// PUDForge's own question before it changes the running game (3.10): the setting when the player chose to be
+// remembered, else the dialog. `watches`: the mod has rules of its own, which the dialog then explains.
+pfe::mods::Consent askCampaignConsent(bool watches);
+// Save and Test (Ctrl+F5): the package built, then added to the library, applied and started, at `scenario`.
+void startModTest(const std::filesystem::path& package, const std::string& scenario);
 
 }  // namespace pfapp

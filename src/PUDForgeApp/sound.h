@@ -26,6 +26,11 @@ std::string unitSoundPath(int type, int kind);
 // The volume of every sound, 0 to 1 (the setting Sound/Volume, 0 to 100 %; Options > Sounds).
 float soundVolume();
 void setSoundVolume(int percent);
+// A whole WAV file's bytes (a mod's music or sound cue, Media's Play), on a stream of its own that the next one or
+// stopWav cuts off. False: not a WAV SDL reads, or no audio device.
+bool playWavBytes(const std::string& bytes);
+void stopWav();
+bool wavPlaying();
 // Snapshots and tests play nothing.
 void setSoundsSilent(bool silent);
 bool soundsSilent();

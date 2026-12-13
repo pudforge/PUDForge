@@ -194,4 +194,31 @@ void playUnitSound(int type, int kind) {
     SDL_PutAudioStreamData(p.stream, c.pcm.data(), int(c.pcm.size()));
 }
 
+namespace {
+SDL_AudioStream* gWav = nullptr;  // (never destroyed: see Player)
+}
+
+bool playWavBytes(const std::string& bytes) {
+    stopWav();
+    if (gSilent || bytes.empty()) return false;
+    SDL_AudioSpec spec{};
+    Uint8* buf = nullptr;
+    Uint32 len = 0;
+    if (!SDL_LoadWAV_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true, &spec, &buf, &len)) return false;
+    if (!gWav) {
+        gWav = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
+        if (gWav) SDL_ResumeAudioStreamDevice(gWav);
+    }
+    const bool ok = gWav && SDL_SetAudioStreamFormat(gWav, &spec, nullptr) && SDL_SetAudioStreamGain(gWav, soundVolume()) &&
+                    SDL_PutAudioStreamData(gWav, buf, int(len));
+    SDL_free(buf);
+    return ok;
+}
+
+void stopWav() {
+    if (gWav) SDL_ClearAudioStream(gWav);
+}
+
+bool wavPlaying() { return gWav && SDL_GetAudioStreamQueued(gWav) > 0; }
+
 }  // namespace pfapp

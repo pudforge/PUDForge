@@ -42,6 +42,13 @@ struct ProjectTab {
     std::unique_ptr<WorkspacePage> projectPage;
     std::unique_ptr<draw::View> filesPage, mapPage;
     std::map<int, std::unique_ptr<draw::View>> comingPages;
+    std::unique_ptr<WorkspacePage> campaignPage;
+    // The mission Save and Test starts at ("human03"), the one the Campaign workspace shows; empty: the main menu.
+    std::string testScenario;
+    // Units, Upgrades, AI Scripts, Icons, Sprites and Media (mod_workspaces.h), by workspace.
+    std::map<int, std::unique_ptr<draw::View>> dataPages;
+    // Counts the changes to the project's files (a step, an undo), so a page reads them again when it next shows.
+    int revision = 0;
     // The last build (the Project workspace shows it).
     std::string lastBuild;                  // the .w2mod written; empty: none yet
     std::vector<std::string> lastProblems;  // what refused it, one line each
@@ -73,6 +80,19 @@ bool projectWorkspaceEdited(Document& d, pfe::Workspace ws);
 bool projectDirty(const Document& d);
 // Closing the tab or the program with changes not written: write them, or not, or stay. False: stay.
 bool confirmProjectDiscard(Document& d);
+// Phase 6's pages (mod_workspaces.cpp): the page of a data or art workspace, whether it holds changes not applied,
+// and whether any of them does.
+draw::View* projectDataPage(Document& d, pfe::Workspace ws);
+bool projectDataPageEdited(Document& d, pfe::Workspace ws);
+bool projectDataEdited(const Document& d);
+// Applies every data page's changes; false when one was refused (it stays edited).
+bool applyProjectData(Document& d);
+// Edit > Undo and Redo in a project tab outside the Map workspace (3.6): the shown page's changes not applied, else
+// the newest step of the project's history.
+bool projectEditActive();
+bool projectCanStep(bool redo);
+void projectStep(bool redo);
+
 // The tab's name: "Mod name (mod project)" (SHL-43).
 std::string projectTabName(const pfe::mods::ModProject& p);
 // The details changed (Apply): the tab's name and the title follow.
@@ -89,6 +109,10 @@ void showFilePreview(draw::View& preview, const std::string& gamePath);
 
 // Build .w2mod (Ctrl+B): the save question for the details, the steps on a thread, the problems in the Log.
 void buildProject(Document& d);
+// The same steps into `dest` (empty: asks where), then `then` with the file written.
+void buildProjectTo(Document& d, std::string dest, std::function<void(const std::string&)> then);
+// The Campaign workspace (campaign_workspace.cpp): the missions, their briefings, objectives and rules.
+std::unique_ptr<WorkspacePage> makeCampaignWorkspace(Document& d);
 
 // File > New Mod Project: the New page over the start page (SHL-73 to SHL-75); `start` 0 empty, 1 a RuneFoundry
 // project, 2 a .w2mod.

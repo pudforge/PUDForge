@@ -141,12 +141,9 @@ TEST(a_mod_project_rail_has_its_workspaces_in_order_and_help_last) {
 }
 
 TEST(the_workspaces_of_later_phases_are_there_but_not_built) {
-  CHECK(pfe::workspaceBuilt(pfe::DocKind::ModProject, pfe::Workspace::Project));
-  CHECK(pfe::workspaceBuilt(pfe::DocKind::ModProject, pfe::Workspace::Files));
-  CHECK(pfe::workspaceBuilt(pfe::DocKind::ModProject, pfe::Workspace::Map));
-  for (pfe::Workspace ws : {pfe::Workspace::Campaign, pfe::Workspace::Units, pfe::Workspace::Upgrades, pfe::Workspace::Icons, pfe::Workspace::Sprites,
-                            pfe::Workspace::Media, pfe::Workspace::AiScripts})
-    CHECK(!pfe::workspaceBuilt(pfe::DocKind::ModProject, ws));
+  for (pfe::Workspace ws : {pfe::Workspace::Project, pfe::Workspace::Files, pfe::Workspace::Map, pfe::Workspace::Campaign, pfe::Workspace::Units,
+                            pfe::Workspace::Upgrades, pfe::Workspace::Icons, pfe::Workspace::Sprites, pfe::Workspace::Media, pfe::Workspace::AiScripts})
+    CHECK(pfe::workspaceBuilt(pfe::DocKind::ModProject, ws));
   CHECK(pfe::workspaceBuilt(pfe::DocKind::Map, pfe::Workspace::AiScripts));
   // Each project workspace remembers that it is the one shown, as a map's do.
   pfe::Workspaces w;

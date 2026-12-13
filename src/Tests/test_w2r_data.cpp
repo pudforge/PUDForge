@@ -7,6 +7,7 @@
 // they prefer the stock copy its vault keeps under %ProgramData%, since the
 // game folder holds whatever mod is applied.
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <map>
@@ -19,6 +20,7 @@
 #include "w2r/dat.hpp"
 #include "w2r/exe_tables.hpp"
 #include "w2r/strings.hpp"
+#include "mods/mod_package.h"
 
 TEST_GROUP("mods")
 
@@ -1245,6 +1247,116 @@ TEST(exe_the_campaign_tech_tables_hold_the_mission_restrictions) {   // RF 153
   }
   CHECK((allowed == std::set<std::string>{"Footman / Grunt", "Peasant / Peon", "Farm", "Barracks",
                                           "Town Hall / Great Hall"}));
+  // Upgrades and spells are the tables RuneFoundry had the other way round (overrides/w2r_alow_fanout.cpp):
+  // Human 4, the first naval mission, researches arrows and its ships; Human 8 is the first with spells.
+  std::set<std::string> researched, cast;
+  for (int bit = 0; bit < 32; bit++) {
+    if (upgrades[6] & (1u << bit)) researched.insert(pf_alow_bit_name(4, bit));
+    if ((spells[14] & (1u << bit)) && pf_alow_bit_name(2, bit)) cast.insert(pf_alow_bit_name(2, bit));
+  }
+  CHECK((researched == std::set<std::string>{"Arrow 1 / Throwing Axe 1", "Arrow 2 / Throwing Axe 2", "Ship Cannon 1", "Ship Armor 1"}));
+  CHECK((cast == std::set<std::string>{"Holy Vision", "Healing"}));
+  for (int slot = 0; slot < 14; slot++) CHECK_EQ(spells[size_t(slot)], 0u);
+  // Over the Tides of Darkness slots no unnamed upgrade bit is set; the expansion's open 0x3FFF whole.
+  uint32_t everyUpgrade = 0;
+  for (size_t slot = 0; slot < 28; slot++) everyUpgrade |= upgrades[slot];
+  CHECK_EQ(everyUpgrade & 0x0000CC00u, 0u);  // bits 10, 11, 14 and 15 name no upgrade
+}
+
+TEST(alow_the_fanout_fills_the_blocks_in_the_format_s_order) {
+  CHECK_EQ(pf_w2r_tech_alow_block(PF_W2R_TECH_UNITS), 0);
+  CHECK_EQ(pf_w2r_tech_alow_block(PF_W2R_TECH_SPELLS), 2);
+  CHECK_EQ(pf_w2r_tech_alow_block(PF_W2R_TECH_UPGRADES), 4);
+  CHECK_EQ(pf_w2r_tech_alow_block(7), -1);
+  for (int t = 0; t < 3; t++) CHECK(std::string(pf_alow_block_name(pf_w2r_tech_alow_block(t))).find("Allowed") != std::string::npos);
+  uint32_t a[PF_W2R_ALOW_VALUES];
+  pf_w2r_campaign_alow(0x04030003, 0, 0, 1u << 1, a);
+  for (int p = 0; p < 16; p++) {
+    const bool open = p == 1;
+    CHECK_EQ(a[0 * 16 + p], open ? 0xFFFFFFFFu : 0x04030003u);
+    CHECK_EQ(a[1 * 16 + p], 0x4020u);
+    CHECK_EQ(a[2 * 16 + p], open ? 0xFFFFFFFFu : 0u);
+    CHECK_EQ(a[3 * 16 + p], 0u);
+    CHECK_EQ(a[4 * 16 + p], open ? 0xFFFFFFFFu : 0u);
+    CHECK_EQ(a[5 * 16 + p], 0u);
+  }
+  CHECK(pf_w2r_alow_opens_everything(a, 1u << 1));
+  CHECK(!pf_w2r_alow_opens_everything(a, 1u << 0));
+  CHECK(!pf_w2r_alow_opens_everything(a, 0));
+  // Every player open is the open section a mod ships: what a game that is no campaign gets.
+  pf_w2r_campaign_alow(1, 2, 3, 0xFFFF, a);
+  for (int b = 0; b < 6; b++) CHECK_EQ(int64_t(a[b * 16 + 9]), pf_alow_default(b) == 0x4421 ? int64_t(0x4020) : pf_alow_default(b));
+}
+
+TEST(alow_a_shipped_map_always_carries_its_own_build_restrictions) {   // RF 154
+  std::vector<uint8_t> bare;
+  if (!stock_bytes("Campaign/Human/HUMAN01.PUD", bare)) { skip("no HUMAN01.PUD"); return; }
+  uint32_t arrays[PF_W2R_ALOW_VALUES];
+  CHECK(!pfe::mods::readAllow(bare, arrays));  // a campaign map ships without one
+  const std::vector<uint8_t> given = pfe::mods::ensureAllow(bare);
+  CHECK(pfe::mods::readAllow(given, arrays));
+  pf_status status = PF_OK;
+  pf_map* map = pf_map_open(given.data(), given.size(), &status);
+  CHECK(map != nullptr);
+  for (int p = 0; map && p < 16; p++) {
+    CHECK_EQ(pf_map_allow(map, 0, p), int64_t(0xFFFFFFFFu));  // every player may build
+    CHECK_EQ(pf_map_allow(map, 2, p), int64_t(0xFFFFFFFFu));  // cast
+    CHECK_EQ(pf_map_allow(map, 4, p), int64_t(0xFFFFFFFFu));  // and research
+    CHECK_EQ(pf_map_allow(map, 1, p), int64_t(0x4020));       // the seeds are the game's own
+    CHECK_EQ(pf_map_allow(map, 3, p), int64_t(0));
+    CHECK_EQ(pf_map_allow(map, 5, p), int64_t(0));
+  }
+  pf_map_free(map);
+  // An author's own restrictions are shipped untouched.
+  uint32_t authored[PF_W2R_ALOW_VALUES];
+  pf_w2r_campaign_alow(0x00000003, 0, 0, 1u << 1, authored);
+  const std::vector<uint8_t> byAuthor = pfe::mods::writeAllow(bare, authored);
+  CHECK(pfe::mods::ensureAllow(byAuthor) == byAuthor);
+  CHECK(pfe::mods::readAllow(byAuthor, arrays));
+  CHECK_EQ(arrays[0], 0x00000003u);
+  CHECK_EQ(arrays[1], 0xFFFFFFFFu);
+  CHECK(pfe::mods::ensureAllow(given) == given);  // writing one twice changes nothing
+}
+
+TEST(alow_a_section_lifts_a_missions_build_restrictions_in_the_map_itself) {   // RF 155
+  std::vector<uint8_t> stock;
+  if (!stock_bytes("Campaign/Human/HUMAN01.PUD", stock)) { skip("no HUMAN01.PUD"); return; }
+  uint32_t arrays[PF_W2R_ALOW_VALUES];
+  CHECK(!pfe::mods::readAllow(stock, arrays));
+  // Human 1 is played by player 2: read from OWNR, not assumed.
+  const std::vector<int> humans = pfe::mods::humanPlayers(stock);
+  CHECK_EQ(humans.size(), size_t(1));
+  if (humans.size() != 1) return;
+  CHECK_EQ(humans[0], 1);
+  uint32_t wanted[PF_W2R_ALOW_VALUES];
+  pf_w2r_campaign_alow(0x04030003, 0, 0, 1u << humans[0], wanted);
+  const std::vector<uint8_t> with = pfe::mods::writeAllow(stock, wanted);
+  CHECK_EQ(with.size(), stock.size() + 8 + 0x180);
+  CHECK(pfe::mods::readAllow(with, arrays));
+  CHECK(std::equal(arrays, arrays + PF_W2R_ALOW_VALUES, wanted));
+  // Straight after UDTA, and the map still reads as the game will read it.
+  pf_status status = PF_OK;
+  pf_map* map = pf_map_open(with.data(), with.size(), &status);
+  CHECK(map != nullptr);
+  if (map) {
+    CHECK_EQ(pf_map_allow(map, 0, 1), int64_t(0xFFFFFFFFu));  // the human may build anything
+    CHECK_EQ(pf_map_allow(map, 4, 1), int64_t(0xFFFFFFFFu));  // research anything
+    CHECK_EQ(pf_map_allow(map, 2, 1), int64_t(0xFFFFFFFFu));  // and cast anything
+    CHECK_EQ(pf_map_allow(map, 0, 0), int64_t(0x04030003u));  // the computer keeps the campaign's masks
+    CHECK_EQ(pf_map_allow(map, 4, 0), int64_t(0));
+    pf_map_free(map);
+  }
+  const std::string text(with.begin(), with.end());
+  const size_t udta = text.find("UDTA"), alow = text.find("ALOW");
+  CHECK(udta != std::string::npos && alow != std::string::npos);
+  if (udta != std::string::npos) {
+    const uint32_t len = uint32_t(with[udta + 4]) | uint32_t(with[udta + 5]) << 8 | uint32_t(with[udta + 6]) << 16;
+    CHECK_EQ(alow, udta + 8 + len);
+  }
+  CHECK(pf_w2r_alow_opens_everything(arrays, 1u << 1));
+  CHECK(!pf_w2r_alow_opens_everything(arrays, 1u << 0));
+  CHECK(pfe::mods::removeAllow(with) == stock);  // taking it out gives the map back exactly
+  CHECK_EQ(pfe::mods::writeAllow(with, wanted).size(), with.size());  // writing twice replaces
 }
 
 TEST(exe_only_the_build_the_notes_describe_is_recognised) {   // RF 81

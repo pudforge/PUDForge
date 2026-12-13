@@ -690,13 +690,28 @@ TEST(a_w2mod_made_by_runefoundry_065_opens_and_verifies) {
   CHECK(package.readPreview(preview) && preview.size() == 7);
   // Its manifest, read and written again, is the text it holds.
   CHECK_TEXT(package.manifest.toJson(), fixture("rf065-mod.json"));
-  // RuneFoundry gave the map its open ALOW section; ensureAllow makes the same bytes.
+  // RuneFoundry gave the map its open ALOW section where ensureAllow puts one, but with its blocks one off
+  // (overrides/w2r_alow_fanout.cpp): the same file but for the section's 0x180 bytes, and a map carrying
+  // RuneFoundry's section gets the right one in its place.
   Sandbox box;
   CHECK(package.extractFile(package.manifest.files[2], box.root / "map.pud", error));
   const std::string extracted = readText(box.root / "map.pud");
   const std::vector<uint8_t> ours = ensureAllow(sampleMap());
-  CHECK(extracted == std::string(ours.begin(), ours.end()));
+  CHECK_EQ(extracted.size(), ours.size());
+  size_t first = 0, last = 0, differ = 0;
+  for (size_t i = 0; i < ours.size() && i < extracted.size(); i++)
+    if (uint8_t(extracted[i]) != ours[i]) last = i, first = differ++ ? first : i;
+  CHECK(differ > 0 && last - first < 0x180);
+  const size_t section = std::string(ours.begin(), ours.end()).find("ALOW") + 8;
+  CHECK(first >= section && last < section + 0x180);
+  CHECK(ensureAllow(std::vector<uint8_t>(extracted.begin(), extracted.end())) == ours);
   CHECK(ensureAllow(ours) == ours);  // a map with the section is shipped as it is
+  uint32_t open[PF_W2R_ALOW_VALUES];
+  pf_w2r_campaign_alow(0, 0, 0, 0xFFFF, open);
+  CHECK(std::memcmp(ours.data() + section, open, sizeof open) == 0);
+  CHECK_EQ(open[0], 0xFFFFFFFFu);        // units allowed, player 1
+  CHECK_EQ(open[16], 0x4020u);           // spells known
+  CHECK_EQ(open[3 * 16 + 5], 0u);        // nothing researching
   // A changed manifest hash is caught when extracting.
   ModFileEntry tampered = package.manifest.files[3];
   tampered.sha256[0] = tampered.sha256[0] == '0' ? '1' : '0';
@@ -734,7 +749,15 @@ TEST(a_package_built_here_has_the_manifest_runefoundry_065_writes) {
   ModPackage package;
   CHECK(ModPackage::open(out, package, error));
   CHECK(package.verifyPayload().empty());
-  CHECK_TEXT(dropLine(package.manifest.toJson(), "writtenBy"), fixture("rf065-mod.json"));
+  // Byte for byte but the map's hash: RuneFoundry shipped it with its open ALOW section one block off, and this one
+  // carries the section put right (overrides/w2r_alow_fanout.cpp).
+  std::string want = fixture("rf065-mod.json");
+  const std::string rfMap = "06f37acb7887cd7193febfef525a077b6438520ac5cb2719e17eeb508b393a90";
+  const size_t at = want.find(rfMap);
+  CHECK(at != std::string::npos);
+  for (const ModFileEntry& f : package.manifest.files)
+    if (at != std::string::npos && f.path.size() > 4 && f.path.compare(f.path.size() - 4, 4, ".pud") == 0) want.replace(at, rfMap.size(), f.sha256);
+  CHECK_TEXT(dropLine(package.manifest.toJson(), "writtenBy"), want);
   if (const char* keep = std::getenv("PF_MODS_KEEP_PACKAGE")) {  // for checking with .NET's reader by hand
     std::error_code ec;
     fs::copy_file(out, keep, fs::copy_options::overwrite_existing, ec);

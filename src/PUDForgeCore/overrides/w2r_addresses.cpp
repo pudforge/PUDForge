@@ -51,6 +51,10 @@ const W2rAddress kAddresses[] = {
     {"ConditionsLow", 0x004F40C0},
     {"ConditionsHigh", 0x004F5940},
     {"InertObjective", 0x003F},      // the id that selects InertTerminal
+    // The campaign tables a launch writes into (exe_tables.hpp): word[52] each,
+    // read into ObjectiveState and the threshold when a mission loads.
+    {"ObjectiveTable", 0x008C1BB8},
+    {"ThresholdTable", 0x008C1C20},
     // Scoreboards (notes 3.3).
     {"Gold", 0x00919128},            // dword[16]
     {"Lumber", 0x009190E8},          // dword[16]

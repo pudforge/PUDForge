@@ -80,26 +80,89 @@ bool isMapPath(std::string_view relativePath) {
     return relativePath.size() >= 4 && equalsIgnoreCase(relativePath.substr(relativePath.size() - 4), ".pud");
 }
 
+// RuneFoundry 0.6.5's open section, every player alike: it read the game's arrays one block off, so this tells the
+// game nobody may build anything, every spell is known and every upgrade is being researched (overrides/
+// w2r_alow_fanout.cpp). No author means that, so a map carrying exactly it is treated as a map with no section.
+bool isRuneFoundryOpenSection(const std::vector<uint8_t>& pud, long long at) {
+    const uint32_t rf[kAllowArrays] = {0, 0xFFFFFFFFu, 0x4020, 0xFFFFFFFFu, 0, 0xFFFFFFFFu};
+    for (int a = 0; a < kAllowArrays; a++)
+        for (int player = 0; player < kAllowPlayers; player++) {
+            const uint8_t* p = pud.data() + at + (a * kAllowPlayers + player) * 4;
+            if ((uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24) != rf[a]) return false;
+        }
+    return true;
+}
+
 std::vector<uint8_t> ensureAllow(const std::vector<uint8_t>& pud) {
     auto [at, length] = findChunk(pud, "ALOW");
-    if (at >= 0 && length == kAllowSize) return pud;
+    if (at >= 0 && length == kAllowSize && !isRuneFoundryOpenSection(pud, at)) return pud;
 
     std::vector<uint8_t> map = pud;
-    if (at >= 0) map.erase(map.begin() + (at - 8), map.begin() + (at + length));  // a section of the wrong size: the game ignores it
+    // A section of the wrong size, which the game ignores, or RuneFoundry's: replaced in its place.
+    size_t insertAt = 0;
+    if (at >= 0) {
+        map.erase(map.begin() + (at - 8), map.begin() + (at + length));
+        insertAt = size_t(at - 8);
+    } else {
+        // Straight after UDTA, where the format keeps it; at the end without one.
+        const auto [udta, udtaLength] = findChunk(map, "UDTA");
+        insertAt = udta < 0 ? map.size() : size_t(udta + udtaLength);
+    }
 
-    // Everything allowed; the state arrays hold the seeds the game's fan-out writes for a game that is no campaign.
+    // What the game's own fanout seeds a game that is no campaign with: everything allowed, the other blocks as it
+    // leaves them.
+    uint32_t open[PF_W2R_ALOW_VALUES];
+    pf_w2r_campaign_alow(0, 0, 0, 0xFFFFu, open);
     std::vector<uint8_t> chunk(8 + kAllowSize, 0);
     std::memcpy(chunk.data(), "ALOW", 4);
     putLe32(chunk.data() + 4, kAllowSize);
-    const uint32_t open[kAllowArrays] = {0, 0xFFFFFFFFu, 0x4020, 0xFFFFFFFFu, 0, 0xFFFFFFFFu};
-    for (int a = 0; a < kAllowArrays; a++)
-        for (int player = 0; player < kAllowPlayers; player++) putLe32(chunk.data() + 8 + (a * kAllowPlayers + player) * 4, open[a]);
-
-    // Straight after UDTA, where the format keeps it; at the end without one.
-    const auto [udta, udtaLength] = findChunk(map, "UDTA");
-    const size_t insertAt = udta < 0 ? map.size() : size_t(udta + udtaLength);
+    for (int i = 0; i < PF_W2R_ALOW_VALUES; i++) putLe32(chunk.data() + 8 + i * 4, open[i]);
     map.insert(map.begin() + std::ptrdiff_t(insertAt), chunk.begin(), chunk.end());
     return map;
+}
+
+bool readAllow(const std::vector<uint8_t>& pud, uint32_t arrays[PF_W2R_ALOW_VALUES]) {
+    const auto [at, length] = findChunk(pud, "ALOW");
+    if (at < 0 || length != kAllowSize) return false;
+    for (int i = 0; i < PF_W2R_ALOW_VALUES; i++) {
+        const uint8_t* p = pud.data() + at + i * 4;
+        arrays[i] = uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+    }
+    return true;
+}
+
+std::vector<uint8_t> writeAllow(const std::vector<uint8_t>& pud, const uint32_t arrays[PF_W2R_ALOW_VALUES]) {
+    std::vector<uint8_t> map = pud;
+    auto [at, length] = findChunk(map, "ALOW");
+    if (at >= 0 && length == kAllowSize) {
+        for (int i = 0; i < PF_W2R_ALOW_VALUES; i++) putLe32(map.data() + at + i * 4, arrays[i]);
+        return map;
+    }
+    if (at >= 0) map = removeAllow(map);
+    const auto [udta, udtaLength] = findChunk(map, "UDTA");
+    const size_t insertAt = udta < 0 ? map.size() : size_t(udta + udtaLength);
+    std::vector<uint8_t> chunk(8 + kAllowSize, 0);
+    std::memcpy(chunk.data(), "ALOW", 4);
+    putLe32(chunk.data() + 4, kAllowSize);
+    for (int i = 0; i < PF_W2R_ALOW_VALUES; i++) putLe32(chunk.data() + 8 + i * 4, arrays[i]);
+    map.insert(map.begin() + std::ptrdiff_t(insertAt), chunk.begin(), chunk.end());
+    return map;
+}
+
+std::vector<uint8_t> removeAllow(const std::vector<uint8_t>& pud) {
+    const auto [at, length] = findChunk(pud, "ALOW");
+    if (at < 0) return pud;
+    std::vector<uint8_t> map = pud;
+    map.erase(map.begin() + (at - 8), map.begin() + (at + length));
+    return map;
+}
+
+std::vector<int> humanPlayers(const std::vector<uint8_t>& pud) {
+    std::vector<int> out;
+    const auto [at, length] = findChunk(pud, "OWNR");
+    for (long long i = 0; at >= 0 && i < length && i < 16; i++)
+        if (pud[size_t(at + i)] == PF_OWNER_HUMAN) out.push_back(int(i));
+    return out;
 }
 
 bool ModPackage::open(const fs::path& file, ModPackage& out, std::string& error) {

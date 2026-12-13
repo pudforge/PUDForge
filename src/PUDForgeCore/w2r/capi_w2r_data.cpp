@@ -417,7 +417,8 @@ void pf_ai_with_action(const pf_ai_instruction* in, int action, pf_ai_instructio
     *out = *in;
     return;
   }
-  to_c(pf::w2r::ai_with_action(AiInstruction(), pf::w2r::AiAction(action)), out);
+  // From a goto (what kGoTo makes anyway): a bare instruction is a var with no operands, which ai_action_of overran.
+  to_c(pf::w2r::ai_with_action(AiInstruction::go_to(0), pf::w2r::AiAction(action)), out);
   // A goto keeps where it was aimed; there is nothing better to start from.
   if (action == PF_AI_GOTO && in->opcode == PF_AI_OP_GOTO) out->value = in->value;
 }
@@ -660,6 +661,18 @@ pf_status pf_w2r_exe_tech(const uint8_t* image, size_t length, int table, uint32
   if (!pf::w2r::exe_tech(image, length, pf::w2r::TechTable(table), values, why)) return fail(why, error, cap);
   std::copy(values.begin(), values.end(), out);
   return PF_OK;
+}
+
+int pf_w2r_tech_alow_block(int table) {
+  return table >= PF_W2R_TECH_UNITS && table <= PF_W2R_TECH_SPELLS ? pf::w2r::kTechAlowBlock[table] : -1;
+}
+
+void pf_w2r_campaign_alow(uint32_t units, uint32_t upgrades, uint32_t spells, uint32_t open_players, uint32_t* out) {
+  if (out) pf::w2r::campaign_alow(units, upgrades, spells, open_players, out);
+}
+
+int pf_w2r_alow_opens_everything(const uint32_t* arrays, uint32_t players) {
+  return pf::w2r::alow_opens_everything(arrays, players) ? 1 : 0;
 }
 
 uint16_t pf_w2r_threshold(int count, int heroes) { return pf::w2r::objective_threshold(count, heroes); }

@@ -42,9 +42,27 @@ PF_API pf_status pf_w2r_exe_thresholds(const uint8_t *image, size_t length, uint
 #define PF_W2R_TECH_UNITS 0
 #define PF_W2R_TECH_UPGRADES 1
 #define PF_W2R_TECH_SPELLS 2
-/** What each mission allows: a mask per slot. Bits are the ALOW blocks' bits. */
+/**
+ * What each mission allows: a mask per slot. Units fill ALOW block 0, spells
+ * block 2, upgrades block 4, and the bits are those blocks' bits
+ * (overrides/w2r_alow_fanout.cpp).
+ */
 PF_API pf_status pf_w2r_exe_tech(const uint8_t *image, size_t length, int table, uint32_t *out,
                                  char *error, int cap);
+
+#define PF_W2R_ALOW_VALUES 96 /* six blocks of 16 players, as pf_map_allow numbers them */
+/** The ALOW block a PF_W2R_TECH_* table fills, or -1. */
+PF_API int pf_w2r_tech_alow_block(int table);
+/**
+ * The ALOW section the game's own fanout leaves for a mission with these
+ * masks, block by block, each 16 players; the players whose bit is set in
+ * `open_players` may build, research and cast everything. Every player open is
+ * what the game seeds any game that is no campaign with.
+ */
+PF_API void pf_w2r_campaign_alow(uint32_t units, uint32_t upgrades, uint32_t spells,
+                                 uint32_t open_players, uint32_t *out);
+/** Whether a section opens all three masks for each player in `players` (none: 0). */
+PF_API int pf_w2r_alow_opens_everything(const uint32_t *arrays, uint32_t players);
 
 PF_API uint16_t pf_w2r_threshold(int count, int heroes);
 PF_API int pf_w2r_threshold_count(uint16_t threshold);

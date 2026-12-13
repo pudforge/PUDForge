@@ -21,8 +21,8 @@ enum class Workspace {
     Data,        // the map's unit stats, upgrades and restrictions (the Map window's Units, Upgrades, Restrictions)
     Properties,  // the map's properties, players and statistics (the Map window's other pages)
     AiScripts,   // the game's AI scripts
-    // A mod project's own (docs/MOD_PROJECTS.md 3.6). Campaign to Media are phases 6 and 7's: until then their page
-    // says what they will hold.
+    // A mod project's own (docs/MOD_PROJECTS.md 3.6). Campaign is phase 7's: until then its page says what it will
+    // hold.
     Project,     // the mod's details, its cover and Build .w2mod
     Files,       // every game file, the project's overrides, Copy and edit
     Campaign,    // missions, briefings, objectives, rules
@@ -45,8 +45,8 @@ struct RailItem {
     const wchar_t* tip;
 };
 
-// Whether a workspace of a kind of tab has its page yet (false: the page says what it will hold; phases 6 and 7 of
-// docs/MOD_PROJECTS.md fill them). A mod project's AI Scripts is the project's ai.bin, phase 6's, not the map's viewer.
+// Whether a workspace of a kind of tab has its page yet (false: the page says what it will hold; phase 7 of
+// docs/MOD_PROJECTS.md fills Campaign). A mod project's AI Scripts is the project's ai.bin, not the map's viewer.
 bool workspaceBuilt(DocKind kind, Workspace ws);
 
 // The rail's items for the active tab, in their order: Help is the last, at the bottom. With no document, or while the

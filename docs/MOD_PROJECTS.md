@@ -1,6 +1,6 @@
 # Mod Projects: bringing RuneFoundry into PUDForge
 
-Status: phases 1 to 5 built (December 2026); phases 6 to 8 to come. Branch `next`.
+Status: phases 1 to 7 built (December 2026); phase 8 to come. Branch `next`.
 
 RuneFoundry (the `pudforge/RuneFoundry` repository, C# and .NET 8, about 41,600 lines) is a pair of
 Windows programs for Warcraft II Remastered: a **Launcher** that installs `.w2mod` files and plays
@@ -586,11 +586,8 @@ it differs from the plan or from RF:
 - `ai_script.cpp` keeps its own walk: it derives the table length from the file, which classic and
   modded files need, where `AiBin` fixes it at 84. What it now shares is the reading of opcode 3,
   which is a wait for a condition (0x4ca2d0), not a build order; the listing names the condition.
-- Not ported: RF's `CampaignTech.AllowArrays` and the `ALOW` tests 154 and 155. RF numbers the six
-  `ALOW` blocks units, upgrades-state, upgrades, ... while PUDForge's measured `kAlowBlockNames`
-  start unitsAllowed, spellsStartWith, spellsAllowed. The exe's own Human 1 mask (0x04030003)
-  decodes under PUDForge's block 0 to exactly Footman, Peasant, Farm, Barracks and Town Hall,
-  which supports PUDForge's order; this needs settling before anything writes an `ALOW`.
+- RF's `CampaignTech.AllowArrays` and the `ALOW` tests 154 and 155 came in phase 7, which settled
+  the order of the six blocks in PUDForge's favour (`overrides/w2r_alow_fanout.cpp`).
 - UI tests go to phase 6: 52, 53 and 102 and 160 (the block editor and its jump layout), 62 to 64
   (the stat rows). 65 to 67 are covered by the row model's rules without the UI. 54 needs community
   AI sets nobody has here; 105 is phase 3; 80's slot arithmetic is phase 3's `w2r_campaign.h`.
@@ -721,7 +718,7 @@ theme and map editor not taken).
   (`modPackageOpener`, which phase 4 sets), or offers the import without it. The tab is named
   "Name (mod project)" and starts in the Project workspace.
 - **Rail.** Map, Project, Files, Campaign, Units, Upgrades, Icons, Sprites, Media, AI Scripts, Help.
-  Campaign to Media and AI Scripts show what they will hold until phases 6 and 7; Map says no map is
+  Campaign to Media and AI Scripts showed what they would hold until phases 6 and 7; Map says no map is
   open (a `.pud` from Files opens in a map tab of its own: the project's copy in place, the game's own
   as a copy that is never saved over). Every `workspace.*` command is enabled when the active tab's
   rail has it.
@@ -764,6 +761,46 @@ App: `mods/units_workspace.cpp`, `mods/upgrades_workspace.cpp` (both over a tabl
 Tests: the block editor's RF tests (52, 53, 65 to 67, 102 to 104, 115, 147, 161) where they are not
 already in phase 2; snapshot cases for each workspace, empty and filled.
 
+Built (December 2026):
+
+- **Editor** (window-free, tested): `mods/project_data.*` (the game's file a project starts from, the
+  vault's original first; a write that is the game's again removes the override, DAT-88);
+  `mods/dat_table.*` (a `unitdata.dat` or `upgrades.dat` as rows: numbers, toggles, choices, flag
+  banks; costs kept in their steps and refused otherwise; frame fields shown, never written; the save
+  mirrors a unit change into `Rez/unitdato.dat` by field and into the unit table of every `.pud` of
+  the project that has one); `mods/ai_blocks.*` (a script as rows, laid out again after each change so
+  every goto follows the row it aimed at; only the changed range is spliced, so undecoded instructions
+  are kept; the named jump places; Make room's check); `mods/art_edits.*` (icons over the face and
+  team-colour sheets, sprites through Export Art and Import Art into every era, media lists, replace
+  and restore; a sheet or table written back that says what the game's says is the game's file).
+- **Shared table view** (`table_view.*`), taken out of `map_window_tables.cpp`: the map's Units and
+  Upgrades pages and the project's Units and Upgrades workspaces are one view over a `TableModel`.
+- **Units and Upgrades** (`mods/dat_workspace.cpp`), **AI Scripts** (`mods/ai_workspace.cpp`,
+  `mods/wave_wizard.cpp`): a working copy with Apply and Revert in the bar and the rail's dot; Apply
+  is one step of the project's history. AI Scripts: the 84 slots with a room meter and the changed
+  dot, rows (action, subject, value or goto place) or text (checked as it is typed), Add Wave (land,
+  sea and air at once), Copy and Replace through the clipboard (checked first), the game's own script
+  back, Make Room with RuneFoundry's warning and its compare. Tools > AI Scripts in a project tab
+  shows this workspace.
+- **Icons, Sprites, Media** (`mods/icons_workspace.cpp`, `mods/sprites_workspace.cpp`,
+  `mods/media_workspace.cpp`): written at once, each action one step. Icons: per tileset, Use the Art
+  of, a new picture or team colour, export, restore. Sprites: the grid of the chosen era, Export Art,
+  Import Art (every era), restore. Media: pictures shown, sounds played (`sound.h` gained a WAV
+  stream), Replace (PNG scaled to the game's size, PCM WAV only, WebM), restore.
+- **Edit > Undo and Redo** act on the project in a project tab outside the Map workspace: first the
+  shown page's changes that are not applied, then the project's history. Every page reads the files
+  again after a step or an undo (`ProjectTab::revision`).
+- **Tests** (`test_mod_workspaces.cpp`, group `mod_workspaces`): RF 52, 53, 62 to 67, 102, 160, the
+  unit save and its mirrors with one undo, icons, sprites and media on temporary projects; RF 103,
+  104, 115, 147 and 161 were already phase 2's. A core fix came with them: `pf_ai_with_action` read
+  past a bare instruction's operands.
+
+Deviations: Units, Upgrades and AI Scripts apply a working copy (as the map's Data workspace and
+RuneFoundry's Save do) rather than writing each field at once; Icons, Sprites and Media write at
+once. The two tables share one file (`dat_workspace.cpp`) instead of `units_workspace.cpp` and
+`upgrades_workspace.cpp`, and the rows' rules live in the editor library (`mods/ai_blocks.*`), not
+the app. No new UI icons were needed.
+
 ### Phase 7: Campaign, scenario rules, the running game, Save & test, the map (about 3,500 lines, 800 tests)
 
 Editor: `mods/scenario_engine.*` (evaluator, engine, session, counters, validator), `mods/mission_reset.*`.
@@ -779,6 +816,57 @@ Tests (`test_scenario.cpp`, group `scenario`): RF tests 122 to 137, 139, 140, 15
 validator against the map, every counter, null never satisfies, arm and disarm, hold twice, defeat
 first, crashed session, any player, groups, reset a mission, every rule told apart, destroy-all into
 the mod). Snapshot cases: `campaign-workspace`, `rules-editor`, `consent-dialog`.
+
+**Status: built, partly checked.** 27 tests in `test_scenario.cpp` (group `scenario`), every one on a
+scripted game (`FakeSnapshot`) or a byte buffer (`BufferProcess`): no test opens a process, and none
+writes to the game folder or the vault. Where it differs from the plan or from RF:
+
+- **The `ALOW` order, settled from the game's code** (`overrides/w2r_alow_fanout.cpp`). The mission
+  handler fills six arrays of 16 players at 0x919210 to 0x919350 in that order, and the fan-out at
+  0x004D2B40 subtracts 4 from the table pointer before each store, so the stores land one block
+  below the displacement written in them: the unit table goes to block 0, 0x8C1C88 to block 2 and
+  0x8C1D58 to block 4, seeded 0x4020 in block 1 and zero in blocks 3 and 5. The command card tests
+  block 0 against the unit bits; the research handler ORs the two vision spells into block 1. RF
+  read every store one block off, so its open section `{0, all, 0x4020, all, 0, all}` lets nobody
+  build, starts every spell known and leaves every upgrade researching. It also had the two tables
+  the other way round: 0x8C1D58 gives Human 4 Arrow 1 and 2, Ship Cannon 1 and Ship Armor 1 (the
+  first naval mission) with bits shared by both races; 0x8C1C88 is zero for the first seven missions
+  of each side and splits Human spells (bits 0 to 9) from Orc ones (10 to 15), as the spell names
+  do. So: `kTechUpgradesTable` is 0x8C1D58 and `kTechSpellsTable` 0x8C1C88; `pf_w2r_campaign_alow`
+  and `pf_w2r_tech_alow_block` give the arrays in the format's order; `ensureAllow` writes
+  `{all, 0x4020, all, 0, all, 0}` and replaces RF 0.6.5's section where a map carries it, so the
+  0.6.5 fixture now differs from a PUDForge build in that map's 0x180 bytes and its hash only.
+- RF tests 154 and 155 are in group `mods`, beside 153 (`test_w2r_data.cpp`), with `readAllow`,
+  `writeAllow`, `removeAllow` and `humanPlayers` in `mod_package.h`.
+- The memory gate is its own type: only a `MemoryWrites` made from a `MemoryPermission` that has
+  both the exact build (`pf_w2r_build_known` of the executable's SHA-256) and the player's "allow"
+  writes; every other write is refused and counted. An unknown build is refused before anyone is
+  asked. The consent is PUDForge's own (`Mods/CampaignRulesConsent`), asked with Skip as the
+  default button, remembered only when the player ticks it; Options > General shows it and Ask Again
+  forgets it; Game > Campaign Rules Permission shows the question on its own. RF's answer is never
+  taken.
+- The watcher writes the objective and target tables one 2-byte slot at a time, after comparing
+  each whole table in memory with the executable's own bytes, and reads each write back. A slot with
+  rules of the mod's own gets the inert objective, so the game waits for the rules. It holds RF's
+  named mutex, so RF and PUDForge never watch at once, and keeps RF's session record shape.
+- Save and Test is Ctrl+F5, not F5: F5 is Mirror Left and Right. It builds into the temp folder,
+  then the Mods window's task adds the package to the library, applies it and starts the mission the
+  Campaign workspace shows; Play and Save and Test both start the watcher. The Mods window's status
+  line carries the watcher's state.
+- Build checks the rules against their maps (the map as the mod ships it) after the details, and a
+  Problem refuses the build, named by mission ("Human 3: ...").
+- The Campaign workspace writes each change as it is made (text when its field is left), as Files
+  does; files are steps of the project's history. It has the missions, name, objectives, briefing
+  pages and their recordings, the game's rule or a chosen one and the target, the rules editor with
+  the validator's findings, Edit Map (copy on write, then a map tab), Test This Mission and Reset
+  Mission. Not done: acts, the act and campaign pictures, and the briefing preview.
+- Not done: the Map workspace's map picker (VIEW-72 to 76: a project's map still opens in a map tab
+  of its own) and View > Mod Graphics.
+- `w2r_probe` (`missions`, `counters`, `rule`) is built with MSVC and not shipped; it opens the game
+  with read rights only and its process refuses writes.
+- Unverified: nothing here has run against a live game. The engine, the reads and the table writes
+  are tested against scripted state only; the Windows process code, the watcher loop and Save and
+  Test's install and launch have not been run.
 
 ### Phase 8: documents and the sunset (about 400 lines of docs)
 

@@ -138,5 +138,31 @@ bool exe_tech(const uint8_t* image, size_t size, TechTable table, std::vector<ui
   return true;
 }
 
+void campaign_alow(uint32_t units, uint32_t upgrades, uint32_t spells, uint32_t openPlayers,
+                   uint32_t out[kAlowArrayValues]) {
+  const uint32_t masks[3] = {units, upgrades, spells};
+  for (int block = 0; block < kAlowArrayBlocks; block++) {
+    for (int p = 0; p < kAlowArrayPlayers; p++) out[block * kAlowArrayPlayers + p] = uint32_t(kAlowFanoutSeed[block]);
+  }
+  for (int t = 0; t < 3; t++) {
+    const int block = kTechAlowBlock[t];
+    for (int p = 0; p < kAlowArrayPlayers; p++) {
+      const bool open = (openPlayers >> p) & 1u;
+      out[block * kAlowArrayPlayers + p] = open ? kTechEverything : masks[t];
+    }
+  }
+}
+
+bool alow_opens_everything(const uint32_t arrays[kAlowArrayValues], uint32_t players) {
+  if (!arrays || players == 0) return false;
+  for (int p = 0; p < kAlowArrayPlayers; p++) {
+    if (!((players >> p) & 1u)) continue;
+    for (int t = 0; t < 3; t++) {
+      if (arrays[kTechAlowBlock[t] * kAlowArrayPlayers + p] != kTechEverything) return false;
+    }
+  }
+  return (players >> kAlowArrayPlayers) == 0;
+}
+
 }  // namespace w2r
 }  // namespace pf

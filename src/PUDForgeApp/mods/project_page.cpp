@@ -18,6 +18,8 @@
 #include "main_window.h"
 #include "mods/mod_package.h"
 #include "mods/path_safety.h"
+#include "mods/project_data.h"
+#include "mods/scenario_engine.h"
 #include "mods/project_tab.h"
 #include "recent_files.h"
 #include "sdl_host.h"
@@ -325,7 +327,9 @@ void pollBuild(std::shared_ptr<BuildJob> job) {
 
 std::unique_ptr<WorkspacePage> makeProjectPage(Document& d) { return std::make_unique<ProjectPage>(d); }
 
-void buildProject(Document& d) {
+void buildProject(Document& d) { buildProjectTo(d, {}, {}); }
+
+void buildProjectTo(Document& d, std::string dest, std::function<void(const std::string&)> then) {
     if (!d.project || d.project->building) return;
     App& a = app();
     // Step 1: the details as they show (PRJ-28: the steps in order, the first that fails is named).
@@ -348,13 +352,32 @@ void buildProject(Document& d) {
         if (a.main) a.main->invalidate();
         return;
     }
+    // Step 3: the rules against their maps (RuneFoundry's ProblemsInRules): a rule that can never be met, or that the
+    // map ends at once, refuses the build rather than ship a mission that cannot be won.
+    t.lastProblems = mods::rulesProblems(p.scenarios, [&p](const std::string& path) {
+        std::string bytes;
+        mods::GameFiles files{mods::gameDataFolder(remasteredRoot()), modVault()};
+        if (remasteredRoot().empty()) files.gameData.clear();
+        mods::readProjectOrStock(p, files, path, bytes);
+        return std::vector<uint8_t>(bytes.begin(), bytes.end());
+    });
+    if (!t.lastProblems.empty()) {
+        for (const std::string& line : t.lastProblems) a.log(format(L"Build of %ls: %ls", widen(p.name).c_str(), trText(line).c_str()), 2);
+        a.status(format(pfe::tr(L"Did not build %ls: the scenario rules have %ls (Campaign workspace)"), widen(p.name).c_str(),
+                        plural(int(t.lastProblems.size()), L"problem", L"problems").c_str()),
+                 2);
+        if (a.main) a.main->invalidate();
+        return;
+    }
     // Where to: the last folder, the mod's id as the name.
     const std::string name = (p.id.empty() ? mods::suggestModId(p.name) : p.id) + ".w2mod";
     // (a snapshot opens no file dialog: PUDFORGE_BUILD_TO names the file, else it does not build)
-    const char* shot = a.settingsOff ? std::getenv("PUDFORGE_BUILD_TO") : nullptr;
-    if (a.settingsOff && !shot) return;
-    std::string dest = shot ? std::string(shot) : saveFileDialog(name, {{"Warcraft II mods (*.w2mod)", "w2mod"}});
-    if (dest.empty()) return;
+    if (dest.empty()) {
+        const char* shot = a.settingsOff ? std::getenv("PUDFORGE_BUILD_TO") : nullptr;
+        if (a.settingsOff && !shot) return;
+        dest = shot ? std::string(shot) : saveFileDialog(name, {{"Warcraft II mods (*.w2mod)", "w2mod"}});
+        if (dest.empty()) return;
+    }
     if (!mods::isModPackageFile(pathOf(dest))) dest += ".w2mod";
     // Steps 3 and 4: hash and write, on a thread, from a copy of the project (the tab can close meanwhile).
     auto job = std::make_shared<BuildJob>();
@@ -374,7 +397,7 @@ void buildProject(Document& d) {
         std::lock_guard<std::mutex> hold(job->lock);
         job->ok = ok, job->error = error, job->built = std::move(built), job->finished = true;
     };
-    auto finish = [job, tab, dest] {
+    auto finish = [job, tab, dest, then] {
         App& a = app();
         std::shared_ptr<ProjectTab> t = tab.lock();
         if (t) {
@@ -392,6 +415,7 @@ void buildProject(Document& d) {
             a.status(format(pfe::tr(L"Did not build %ls: %ls"), widen(pfe::fileNameOf(dest)).c_str(), trText(job->error).c_str()), 2);
         }
         if (a.main) a.main->invalidate(), a.main->menusChanged();
+        if (job->ok && then) then(dest);
     };
     // A snapshot has no event loop to hear back on: it builds before the picture.
     if (a.settingsOff || !a.host) {

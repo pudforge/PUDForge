@@ -30,10 +30,19 @@ bool sha256File(const std::filesystem::path& file, std::string& hex);
 
 // A shipped .pud decides its own tech tree, so it leaves the build carrying an ALOW section whether or not it
 // arrived with one; without it the map takes the build restrictions of whichever campaign mission it replaces, which
-// belong to another map. A map that has one is shipped exactly as it is. The section added allows everything, with
-// the state seeds the game's own fan-out uses (RuneFoundry's PudFile.EnsureAllow, byte for byte).
+// belong to another map. A map that has one is shipped exactly as it is, unless it is RuneFoundry's own open section,
+// which locks everything (overrides/w2r_alow_fanout.cpp). The section added is what the game's fanout seeds a game
+// that is no campaign with: everything allowed (RuneFoundry's PudFile.EnsureAllow, with its blocks put right).
 bool isMapPath(std::string_view relativePath);
 std::vector<uint8_t> ensureAllow(const std::vector<uint8_t>& pud);
+// A map's ALOW section on its bytes, the rest of the file untouched (RuneFoundry's PudFile.ReadAllow, WriteAllow,
+// RemoveAllow): the six blocks of 16 players in pf_map_allow's order. Read is false without a section of the size the
+// game takes; write replaces one in place or adds it after UDTA; remove gives back the map as it was without one.
+bool readAllow(const std::vector<uint8_t>& pud, uint32_t arrays[96]);
+std::vector<uint8_t> writeAllow(const std::vector<uint8_t>& pud, const uint32_t arrays[96]);
+std::vector<uint8_t> removeAllow(const std::vector<uint8_t>& pud);
+// The players a person plays (OWNR 5), in order: the ones a mission's restrictions are lifted for.
+std::vector<int> humanPlayers(const std::vector<uint8_t>& pud);
 
 struct ModPackage {
     static constexpr const char* kExtension = ".w2mod";

@@ -14,6 +14,7 @@
 #include "dialogs.h"
 #include "map_window.h"
 #include "map_window_pages.h"
+#include "table_view.h"
 #include "menu.h"
 #include "text.h"
 #include "tips.h"
@@ -27,44 +28,16 @@ namespace {
 
 // --------------------------------------------------------------- the model
 
-struct Field {
-    enum Kind { Number, Bool, Choice, Flag } kind = Number;
-    int id = 0;  // the model's own
-    std::wstring label;
-    std::wstring group;                 // Flag: the name of the field the bit is in
-    std::vector<std::wstring> choices;  // Choice
-    int64_t lo = 0, hi = 0;             // Number
-};
+using Field = TableField;
 
 // One table: its subjects (units or upgrades), their fields, and the edits not yet written.
-class Model {
+class Model : public TableModel {
 public:
-    virtual ~Model() = default;
-    virtual int count() const = 0;
-    virtual std::wstring name(int i) const = 0;
-    virtual int icon(int i) const = 0;  // a frame of the icon sheet; -1: none
-    virtual std::vector<Field> fields(int i) const = 0;
-    // A Choice reads as the index of its choice, a Bool or a Flag as 0 or 1.
-    virtual int64_t read(int i, const Field& f) const = 0;
-    virtual void write(int i, const Field& f, int64_t v) = 0;
-    // Different from the game's own table.
-    virtual bool fieldChanged(int i, const Field& f) const = 0;
-    virtual void fieldReset(int i, const Field& f) = 0;
-    virtual bool changed(int i) const = 0;
-    virtual bool reset(int i) = 0;
     // After an import: the edits described the table that was replaced.
     virtual void dropEdits() = 0;
     virtual int apply(pf_map* map, Editor& ed, std::wstring& note) = 0;
     // Edits that apply would write.
     virtual bool pending() const = 0;
-    int changedCount() const {
-        int n = 0;
-        for (int i = 0; i < count(); ++i) n += changed(i) ? 1 : 0;
-        return n;
-    }
-    void resetAll() {
-        for (int i = 0; i < count(); ++i) reset(i);
-    }
 
     // "Use the game's own table": a flag of the section that says the game reads none of it.
     bool defaults = false, defaultsBefore = false;
@@ -185,24 +158,25 @@ public:
         return pf_udta_field_option_count(at.field);  // the unnamed value's own choice
     }
 
-    void write(int unit, const Field& f, int64_t v) override {
+    bool write(int unit, const Field& f, int64_t v, std::wstring&) override {
         if (f.kind == Field::Flag) {
             int64_t mask = 0;
             const Cell& at = flagCell(f, mask);
             const int64_t held = value(at.field, unit, at.component);
             // Only this bit moves; whatever else the mask holds, named or not, stays.
             set(at.field, unit, at.component, v ? (held | mask) : (held & ~mask));
-            return;
+            return true;
         }
         const Cell& at = cells_[size_t(f.id)];
         if (isCost(at.field)) v = (v + kCostScale / 2) / kCostScale;  // rounded: 649 is 650, not 640
         else if (f.kind == Field::Choice) {
-            if (v >= pf_udta_field_option_count(at.field)) return;  // the unnamed value: unchanged
+            if (v >= pf_udta_field_option_count(at.field)) return true;  // the unnamed value: unchanged
             int ov = 0;
             pf_udta_field_option(at.field, int(v), &ov);
             v = ov;
         }
         set(at.field, unit, at.component, v);
+        return true;
     }
 
     bool fieldChanged(int unit, const Field& f) const override {
@@ -344,7 +318,10 @@ public:
         return rows;
     }
     int64_t read(int up, const Field& f) const override { return value(fields_[size_t(f.id)], up); }
-    void write(int up, const Field& f, int64_t v) override { set(fields_[size_t(f.id)], up, v); }
+    bool write(int up, const Field& f, int64_t v, std::wstring&) override {
+        set(fields_[size_t(f.id)], up, v);
+        return true;
+    }
     bool fieldChanged(int up, const Field& f) const override {
         const int field = fields_[size_t(f.id)];
         return value(field, up) != pf_ugrd_default_field(field, up);
@@ -405,173 +382,12 @@ private:
     std::map<std::array<int, 2>, int64_t> edits_;
 };
 
-// --------------------------------------------------------------- the form
-
-void popupMenu(draw::View& from, draw::Point at, std::vector<kit::MenuItem> items) {
-    if (items.empty()) return;
-    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, pfe::tr(L"the Map window")));
-}
-
-// The fields of one subject: a form of numbers, choices and ticks, then the flag ticks under a heading each, in
-// columns. Right-click on a row's label puts the value back to the game's.
-class Detail : public draw::View {
-public:
-    explicit Detail(Model& m) : m_(m) { add(form_, {}); }
-
-    std::function<void()> onEdited;  // a value changed (the list's marks, the defaults tick)
-
-    void show(int subject) {
-        subject_ = subject;
-        form_.clear();
-        rows_.clear();
-        groups_.clear();
-        for (const Field& f : m_.fields(subject)) {
-            Row r;
-            r.field = f;
-            switch (f.kind) {
-            case Field::Number: {
-                auto n = std::make_unique<NumberField>(f.lo, f.hi);
-                n->setValue(m_.read(subject, f));
-                NumberField* p = n.get();
-                n->onValue = [this, f, p](int64_t v) { edited(f, v, p); };
-                r.view = std::make_unique<Narrow>(*n, 140);
-                r.input = std::move(n);
-                break;
-            }
-            case Field::Bool: {
-                auto b = std::make_unique<kit::CheckBox>(L"", m_.read(subject, f) != 0);
-                kit::CheckBox* p = b.get();
-                b->onChange = [this, f, p](bool on) { edited(f, on ? 1 : 0, p); };
-                r.view = std::move(b);
-                break;
-            }
-            case Field::Choice: {
-                std::vector<kit::DropdownItem> items;
-                for (const std::wstring& c : f.choices) items.push_back({c});
-                auto d = std::make_unique<kit::Dropdown>(items, int(m_.read(subject, f)));
-                kit::Dropdown* p = d.get();
-                d->onChange = [this, f, p](int v) { edited(f, v, p); };
-                r.view = std::make_unique<Narrow>(*d, 240);
-                r.input = std::move(d);
-                break;
-            }
-            case Field::Flag: {
-                auto b = std::make_unique<kit::CheckBox>(f.label, m_.read(subject, f) != 0);
-                kit::CheckBox* p = b.get();
-                b->setPlainLabel(true);
-                b->onChange = [this, f, p](bool on) { edited(f, on ? 1 : 0, p); };
-                r.view = std::move(b);
-                if (groups_.empty() || groups_.back().name != f.group) groups_.push_back({f.group});
-                break;
-            }
-            }
-            if (f.kind == Field::Flag) add(*r.view, {});
-            else form_.addRow(f.label, *r.view);
-            rows_.push_back(std::move(r));
-        }
-        marks();
-        resized();
-    }
-
-    void resized() override {
-        const int W = width();
-        form_.setFrame({0, 0, W, 0});
-        form_.setSize(W, form_.contentHeight());
-        int y = form_.contentHeight();
-        const int cols = W >= kit::px(560) ? 3 : 2, cw = W / cols, rowH = kit::px(26);
-        size_t g = 0;
-        int col = 0;
-        for (Row& r : rows_) {
-            if (r.field.kind != Field::Flag) continue;
-            if (g == 0 || groups_[g - 1].name != r.field.group) {
-                if (col) y += rowH, col = 0;
-                y += kit::px(10);
-                groups_[g].top = y;
-                y += kit::px(kit::kFormRowH) + kit::px(kit::kFormSectionGap);
-                ++g;
-            }
-            r.view->setFrame({col * cw, y, (col + 1) * cw - kit::px(8), y + rowH});
-            if (++col == cols) col = 0, y += rowH;
-        }
-        if (col) y += rowH;
-        y += kit::px(8);
-        if (height() != y) setSize(W, y);
-    }
-
-    void paint(draw::Canvas& c) override {
-        const kit::Theme& t = kit::theme();
-        const int rowH = kit::px(kit::kFormRowH);
-        for (const Group& g : groups_) {
-            c.text({0, g.top, width(), g.top + rowH}, g.name, t.text, draw::kMiddle);
-            c.fill({0, g.top + rowH - 1, width(), g.top + rowH}, t.border);
-        }
-    }
-
-    bool mouse(const draw::MouseEvent& e) override {
-        if (e.kind != draw::MouseKind::Down || e.button != 1) return false;
-        for (const Row& r : rows_) {
-            const draw::Rect f = r.view->frame();
-            const bool flag = r.field.kind == Field::Flag;
-            // A form row is its label as well as its field.
-            const int top = flag ? f.top : f.top - (kit::px(kit::kFormRowH) - kit::px(kit::kFieldH)) / 2;
-            const int bottom = flag ? f.bottom : top + kit::px(kit::kFormRowH);
-            if (e.pt.y < top || e.pt.y >= bottom || (flag && (e.pt.x < f.left || e.pt.x >= f.right))) continue;
-            if (!m_.fieldChanged(subject_, r.field)) return true;
-            const Field field = r.field;
-            kit::MenuItem reset;
-            reset.label = format(pfe::tr(L"Reset %ls to default"), field.label.c_str());
-            reset.run = [this, field] {
-                m_.fieldReset(subject_, field);
-                show(subject_);
-                if (onEdited) onEdited();
-            };
-            popupMenu(*this, e.pt, {reset});
-            return true;
-        }
-        return false;
-    }
-
-private:
-    struct Row {
-        Field field;
-        std::unique_ptr<draw::View> input;  // the field itself, when `view` only holds it
-        std::unique_ptr<draw::View> view;   // what the form shows
-    };
-    struct Group {
-        std::wstring name;
-        int top = 0;
-    };
-
-    void edited(const Field& f, int64_t v, draw::View*) {
-        m_.write(subject_, f, v);
-        marks();
-        if (onEdited) onEdited();
-    }
-    // The rows whose value is not the game's, green.
-    void marks() {
-        for (Row& r : rows_) {
-            const bool ch = m_.fieldChanged(subject_, r.field);
-            draw::View* in = r.input ? r.input.get() : r.view.get();
-            if (r.field.kind != Field::Flag) form_.setMark(*r.view, ch ? kit::RowMark::Changed : kit::RowMark::Normal);
-            if (auto* t = dynamic_cast<kit::TextField*>(in)) t->setChanged(ch);
-            else if (auto* d = dynamic_cast<kit::Dropdown*>(in)) d->setChanged(ch);
-            else if (auto* b = dynamic_cast<kit::CheckBox*>(in)) b->setChanged(ch);
-        }
-    }
-
-    Model& m_;
-    kit::Form form_;
-    std::vector<Row> rows_;
-    std::vector<Group> groups_;
-    int subject_ = 0;
-};
-
 // ---------------------------------------------------------------- the page
 
 class TablePage : public Page {
 public:
     TablePage(pf_map* map, std::unique_ptr<Model> model, Icons& icons, int start)
-        : map_(map), m_(std::move(model)), icons_(icons), detail_(*m_) {
+        : map_(map), m_(std::move(model)), view_(*m_, [&icons](int frame) { return icons.frame(frame); }, false) {
         defaults_.setLabel(m_->defaultsLabel);
         defaults_.setOn(m_->defaults);
         defaults_.onChange = [this](bool on) { m_->defaults = on; };
@@ -582,8 +398,7 @@ public:
         import_.onClick = [this] {
             if (importSection(map_, m_->component)) {
                 m_->dropEdits();
-                detail_.show(at_);
-                list_.invalidate();
+                view_.reread();
             }
         };
         export_.setText(L"Export...");
@@ -592,47 +407,15 @@ public:
         add(resetAll_, {});
         add(import_, {});
         add(export_, {});
-
-        list_.setRowHeight(34);
-        list_.setCount(m_->count());
-        list_.label = [this](int i) { return m_->name(i); };
-        list_.paintRow = [this](draw::Canvas& c, int i, draw::Rect r, kit::RowState s) { paintRow(c, i, r, s); };
-        list_.onSelect = [this] {
-            const int i = list_.cursor();
-            if (i >= 0) select(i);
-        };
-        list_.onContext = [this](int i, draw::Point pt) {
-            if (i < 0) return;
-            if (i != at_) select(i);
-            if (!m_->changed(i)) return;
-            kit::MenuItem reset;
-            reset.label = format(pfe::tr(L"Reset %ls to default"), m_->name(i).c_str());
-            reset.run = [this, i] {
-                if (m_->reset(i)) edited(), detail_.show(at_);
-            };
-            popupMenu(list_, pt, {reset});
-        };
-        add(list_, {});
+        add(view_, {});
         hint_.setText(m_->hint);
         add(hint_, {});
-        subject_.setFont(draw::FontDesc{draw::Face::Ui, kit::px(15), true});
-        add(subject_, {});
-        scroll_.setContent(&detail_);
-        add(scroll_, {});
-        detail_.onEdited = [this] { edited(); };
-
-        at_ = std::clamp(start, 0, std::max(0, m_->count() - 1));
-        list_.selectOnly(at_);
-        select(at_);
+        view_.onEdited = [this] { edited(); };
+        view_.select(std::clamp(start, 0, std::max(0, m_->count() - 1)));
     }
 
-    void shown() override { list_.ensureVisible(at_); }
-    void selectRow(int i) override {
-        if (i < 0 || i >= m_->count()) return;
-        list_.selectOnly(i);
-        list_.ensureVisible(i);
-        select(i);
-    }
+    void shown() override { view_.ensureShown(); }
+    void selectRow(int i) override { view_.select(i); }
 
     void resized() override {
         const int W = width(), H = height(), gap = kit::px(8), bh = kit::px(kit::kButtonH);
@@ -643,38 +426,20 @@ public:
             b->setFrame({x - bw, 0, x, bh});
             x -= bw + gap;
         }
-        const int top = bh + kit::px(12), listW = std::min(kit::px(300), W / 3);
+        const int top = bh + kit::px(12);
         const int hintH = hint_.heightFor(W);
-        list_.setFrame({0, top, listW, H - hintH - gap});
+        view_.setFrame({0, top, W, H - hintH - gap});
         hint_.setFrame({0, H - hintH, W, H});
-        const int dx = listW + kit::px(20);
-        subject_.setFrame({dx, top, W, top + kit::px(28)});
-        scroll_.setFrame({dx, top + kit::px(36), W, H - hintH - gap});
-        detail_.setSize(scroll_.viewportWidth() > 0 ? scroll_.viewportWidth() : W - dx, detail_.height());
-    }
-    void paint(draw::Canvas& c) override {
-        // The list's frame, as a panel in a page.
-        const kit::Theme& t = kit::theme();
-        const draw::Rect r = list_.frame();
-        c.frame({r.left - 1, r.top - 1, r.right + 1, r.bottom + 1}, t.border);
     }
 
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome&) override { return m_->apply(map, ed, note); }
     bool edited() const override { return m_->pending(); }
 
 private:
-    void select(int i) {
-        at_ = i;
-        subject_.setText(m_->name(i));
-        detail_.show(i);
-        scroll_.setOffset(0, scroll_.offsetY());
-    }
-
     // An edit that the game would not read with the tick on: the person typing it has said which of the two they
     // want, so the tick is what gives (and says so). Only ever cleared here, never set.
     void edited() {
-        list_.invalidate();
-        if (m_->defaults && m_->changed(at_)) {
+        if (m_->defaults && m_->changed(view_.at())) {
             m_->defaults = false;
             defaults_.setOn(false);
             hint_.setText(L"Cleared \"" + m_->defaultsLabel + L"\", or this change would not reach the game.");
@@ -688,47 +453,15 @@ private:
         // Cancel is the default: this throws away every change the map makes to the table.
         if (ask(m_->title, m_->resetAllQuestion(n), {{pfe::tr(L"&Reset All"), 1}, {pfe::tr(L"Cancel"), 0, true, true}}) != 1) return;
         m_->resetAll();
-        list_.invalidate();
-        detail_.show(at_);
-    }
-
-    void paintRow(draw::Canvas& c, int i, draw::Rect r, kit::RowState s) {
-        const kit::Theme& t = kit::theme();
-        if (s.selected) {
-            c.fill(r, t.sel);
-            c.fill({r.left, r.top, r.left + kit::px(2), r.bottom}, t.accent);
-        } else if (s.hot) {
-            c.fill(r, t.rowHot);
-        }
-        int x = r.left + kit::px(8);
-        const int ih = r.height() - kit::px(6), iw = ih * 46 / 38;
-        if (draw::Bitmap* b = icons_.frame(m_->icon(i))) {
-            const int y = r.top + (r.height() - ih) / 2;
-            c.bitmap(*b, {0, 0, b->width(), b->height()}, {x, y, x + iw, y + ih}, true);
-        }
-        x += iw + kit::px(8);
-        const bool changed = m_->changed(i);
-        const int dot = kit::px(8);
-        c.text({x, r.top, r.right - dot - kit::px(16), r.bottom}, m_->name(i), changed ? t.good : s.selected ? t.accent : t.text,
-               draw::kMiddle | draw::kEllipsis);
-        if (changed) {
-            const int dx = r.right - dot - kit::px(10), dy = r.top + (r.height() - dot) / 2;
-            c.ellipse({dx, dy, dx + dot, dy + dot}, t.accent, t.accent);
-        }
-        if (s.focused) c.frame(r, t.accent);
+        view_.reread();
     }
 
     pf_map* map_;
     std::unique_ptr<Model> m_;
-    Icons& icons_;
     kit::CheckBox defaults_{L""};
     kit::Button resetAll_, import_, export_;
-    kit::ListView list_;
+    TableView view_;
     Note hint_;
-    kit::Label subject_;
-    kit::ScrollView scroll_;
-    Detail detail_;
-    int at_ = 0;
 };
 
 // ------------------------------------------------------------- restrictions

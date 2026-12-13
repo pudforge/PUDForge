@@ -21,6 +21,7 @@
 #include "label.h"
 #include "language.h"
 #include "list_view.h"
+#include "mods/game_memory.h"
 #include "options.h"
 #include "slider.h"
 #include "sound.h"
@@ -328,6 +329,21 @@ void showOptionsAt(int tab) {
     checkNow.button.setTip(pfe::tr(L"Look for a newer release now"));
     general.addRow(L"", checkNow);
     general.addNote(isPreviewBuild() ? pfe::tr(L"This is a preview build: it also looks for newer previews.") : pfe::tr(L"Only stable releases are offered."));
+    // Mods: PUDForge's own answer about changing a running game (docs/MOD_PROJECTS.md 3.10), and forgetting it.
+    general.addSection(pfe::tr(L"Mods"));
+    const std::string consent = app().text(pfe::mods::kConsentSetting);
+    general.addNote(consent == "allow"  ? pfe::tr(L"Campaign rules: you allowed PUDForge to change the running game, and asked not to be asked again.")
+                    : consent == "skip" ? pfe::tr(L"Campaign rules: you chose to skip them, and asked not to be asked again.")
+                                        : pfe::tr(L"Campaign rules: PUDForge asks each time a mod would change the running game."));
+    ButtonCell askAgain(pfe::tr(L"Ask Again"), kit::Tone::Normal, [] {});
+    askAgain.button.onClick = [&askAgain] {
+        app().setText(pfe::mods::kConsentSetting, "");
+        askAgain.button.setEnabled(false);
+        app().status(pfe::tr(L"Forgot the answer about campaign rules"));
+    };
+    askAgain.button.setTip(pfe::tr(L"Forget the answer, so the next mod that changes campaign rules asks"));
+    askAgain.button.setEnabled(!consent.empty());
+    general.addRow(L"", askAgain);
 
     // Appearance: the theme, the accent, the status bar, the units.
     kit::Form& appearance = page();

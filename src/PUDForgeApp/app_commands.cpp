@@ -2,6 +2,7 @@
 // bar, the context menus and the keyboard all run them by id (pfe::Commands, pfe::Keymap).
 
 #include "app_commands.h"
+#include "mods/project_tab.h"
 
 #include <algorithm>
 #include <map>
@@ -200,8 +201,11 @@ void registerCommands() {
     def("file.exit", "E&xit", "File", {"Alt+F4"}, [] { app().requestQuit(); }, always);
 
     // ---- Edit
-    def("edit.undo", "&Undo", "Edit", {"Ctrl+Z"}, [] { undo(false); }, [] { return haveDoc() && E().CanUndo(); });
-    def("edit.redo", "&Redo", "Edit", {"Ctrl+Y", "Ctrl+Shift+Z"}, [] { undo(true); }, [] { return haveDoc() && E().CanRedo(); });
+    // In a project tab, the project's: the Map workspace alone undoes the map (docs/MOD_PROJECTS.md 3.6).
+    def("edit.undo", "&Undo", "Edit", {"Ctrl+Z"}, [] { projectEditActive() ? projectStep(false) : undo(false); },
+        [] { return projectEditActive() ? projectCanStep(false) : haveDoc() && E().CanUndo(); });
+    def("edit.redo", "&Redo", "Edit", {"Ctrl+Y", "Ctrl+Shift+Z"}, [] { projectEditActive() ? projectStep(true) : undo(true); },
+        [] { return projectEditActive() ? projectCanStep(true) : haveDoc() && E().CanRedo(); });
     def("edit.cut", "Cu&t", "Edit", {"Ctrl+X"}, [] { copyOrCut(true, Editor::Grab::kUnits); }, [] { return haveDoc() && E().HasSelection(); });
     def("edit.copy", "&Copy", "Edit", {"Ctrl+C"}, [] { copyOrCut(false, Editor::Grab::kByMode); });
     def("edit.copyTerrain", "Copy the T&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });

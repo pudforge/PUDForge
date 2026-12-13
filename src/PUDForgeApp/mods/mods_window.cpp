@@ -58,6 +58,7 @@ struct Task {
     std::string removeId;   // after the apply: take this mod out of the library
     bool launch = false;    // after the apply: start the game
     std::string scenario;   // a mission to start at
+    std::filesystem::path addPackage;  // Save and Test: added to the library first, and made the mod played
     std::atomic<bool> done{false};
     // What came of it.
     mods::ApplyResult result;
@@ -94,6 +95,17 @@ void work(const std::shared_ptr<Task>& t) {
             t->result.succeeded = false;
             t->result.failureMessage = error;
             return;
+        }
+        if (!t->addPackage.empty()) {
+            std::string id;
+            if (!inst.addPackage(t->addPackage, id, error) || !inst.save(error)) {
+                t->result.succeeded = false;
+                t->result.failureMessage = error;
+                return;
+            }
+            t->modId = id;
+            for (const mods::InstalledMod& m : inst.state().mods)
+                if (m.id == id) t->modName = m.name;
         }
         inst.setOnlyEnabled(t->modId.empty() ? nullptr : &t->modId);
         std::string why;
@@ -185,8 +197,11 @@ void taskDone(const std::shared_ptr<Task>& t) {
             return s;
         }());
         if (t->launch) {
-            if (t->launched) a.status(t->modId.empty() ? pfe::tr(L"Started the game") : format(pfe::tr(L"Started the game with %ls"), name.c_str()));
-            else {
+            if (t->launched) {
+                a.status(t->modId.empty() ? pfe::tr(L"Started the game") : format(pfe::tr(L"Started the game with %ls"), name.c_str()));
+                // (Play and Save and Test alike: the mod's campaign rules, when it has any and the player allows them)
+                startGameWatch(t->game, t->modId);
+            } else {
                 a.status(pfe::tr(L"Did not start the game"), 2);
                 message(pfe::tr(L"Play"), trText(t->launchError), true);
             }
@@ -444,6 +459,7 @@ private:
             status += L" · " + plural(int(state_.applied.size()), L"file replaced", L"files replaced");
             status += L" · " + plural(int(state_.mods.size()), L"mod in the library", L"mods in the library");
             if (running()) status += L" · " + std::wstring(pfe::tr(L"working"));
+            if (const std::wstring watch = gameWatchLine(); !watch.empty()) status += L" · " + watch;
         }
         status_.setText(status);
         status_.setTone(loadError_.empty() ? kit::LabelTone::Dim : kit::LabelTone::Bad);
@@ -723,6 +739,24 @@ void quickTask(bool vanilla, bool launch) {
     t->launch = launch;
     startTask(t, launch ? pfe::tr(L"Starting the game") : pfe::tr(L"Restoring the game files"));
 }
+
+}  // namespace
+
+void startModTest(const std::filesystem::path& package, const std::string& scenario) {
+    if (running()) return app().status(pfe::tr(L"Waited: PUDForge is still busy with the game folder"), 1);
+    if (gameRunning()) return message(pfe::tr(L"Save and Test"), pfe::tr(L"Warcraft II is running. Close the game first: the files a mod replaces are in use while it runs."));
+    auto t = std::make_shared<Task>();
+    std::string why;
+    if (!modGame(t->game, why)) return message(pfe::tr(L"Save and Test"), trText(why), true);
+    t->vault = modVaultInUse();
+    t->addPackage = package;
+    t->modName = narrow(package.stem().wstring());
+    t->launch = true;
+    t->scenario = scenario;
+    startTask(t, pfe::tr(L"Starting the game"));
+}
+
+namespace {
 
 void addModsCommands() {
     defineCommand("game.mods", "&Mods...", "Game", {}, showModsWindow, [] { return true; });
