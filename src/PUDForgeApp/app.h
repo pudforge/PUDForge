@@ -101,6 +101,9 @@ public:
     }
     // Adopts a map (takes it), shows it, and makes it the active document.
     void adoptMap(pf_map* map, const std::string& path, const std::string& name);
+    // Gives `d` a map (takes it) with its editor and sprites: a new tab's, or a mod project's (mods/project_map.cpp).
+    // `symmetryName` keys the map's symmetry settings.
+    void attachMap(Document& d, pf_map* map, const std::string& symmetryName);
     bool openPath(const std::string& utf8Path);
     // A file dropped on the window: a map opens, anything else says why in the status bar.
     bool openDropped(const std::string& utf8Path);

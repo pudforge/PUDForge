@@ -225,23 +225,6 @@ class Editor {
   int unit_filter = PF_UNITS_ALL;       ///< pf_unit_filter
   int overlay = PF_OVERLAY_NONE;        ///< pf_overlay, as the View menu set it
 
-#ifdef PF_ENABLE_HD_ART
-  /// Tile size the Remastered artwork is cached at, or 0 for the game's own
-  /// sprites. Not a switch: the number is the whole choice, because it buys
-  /// sharpness with memory and there is no answer that is right for everyone.
-  /// 64 keeps a map crisp to 200% for about 69 MB; 96 reaches 300% for 154.
-  ///
-  /// Only ever 0, 64 or 96 — HdArtTilePx() clamps whatever was restored.
-  int hd_art_tile_px = 0;
-
-  /// The restored setting, made safe. A number from an older build, a hand-
-  /// edited registry or a future release lands on the nearest rung we know.
-  static int ClampHdArtTilePx(int px) {
-    if (px >= 96) return 96;
-    return px >= 64 ? 64 : 0;
-  }
-#endif
-
   /// The layer the canvas should actually draw.
   ///
   /// Movement mode shows its own layer whatever the View menu says, because

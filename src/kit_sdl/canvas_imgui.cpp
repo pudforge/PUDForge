@@ -1327,4 +1327,11 @@ void ImguiCanvas::externalImage(const void* gpuTexture, Rect dst) {
                   ImVec2(1, 1), colorOf(draw::rgb(255, 255, 255)));
 }
 
+draw::Point measureText(std::wstring_view t, int width, unsigned flags) {
+    if (!gUi || !ImGui::GetCurrentContext()) return {-1, -1};
+    ImDrawList list(ImGui::GetDrawListSharedData());
+    ImguiCanvas c(list, nullptr);
+    return c.measureBox(t, width, flags);
+}
+
 }  // namespace ui::kit_sdl

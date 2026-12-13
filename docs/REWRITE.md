@@ -1,8 +1,12 @@
 # The rewrite: PUDForge on SDL3
 
-Branch `next`. The goal is one program for Windows, macOS and Linux, built the way
-StarDraft's SDL editor is built, with **feature parity** with the Win32 client
-before the Win32 client is deleted.
+Branch `next`. The goal was one program for Windows, macOS and Linux, built the
+way StarDraft's SDL editor is built, with **feature parity** with the Win32
+client before the Win32 client is deleted.
+
+**Status: complete** (December 2026). Every item below is done, and the Win32
+client (`src/PUDForgeWin`) is deleted; it stays in the history and at tag
+`v0.1.80`. `docs/WIN32_PARITY.md` is the record of the parity check.
 
 ## Architecture
 
@@ -13,7 +17,6 @@ before the Win32 client is deleted.
 | Kit | `src/kit/` | StarDraft's control kit: `Canvas`, `View`, `Router`, `Host`, the widgets (namespace `ui::kit`) |
 | Kit on SDL | `src/kit_sdl/` | `ImguiCanvas` (Dear ImGui as a rasterizer only), `SdlHost` (a window per root view, popups, dialogs, snapshots) |
 | App | `src/PUDForgeApp/` | the program: `App` state, `MainWindow`, `MapView`, panels, dialogs, commands |
-| Classic | `src/PUDForgeWin/` | the Win32 client, built only with `-DPF_BUILD_CLASSIC=ON`, the reference until parity |
 
 - The map is drawn by the core (`pf_map_compose_region`) in chunks of 16x16
   tiles with a margin, so a big sprite over a chunk's edge stays whole; the
@@ -51,8 +54,8 @@ before the Win32 client is deleted.
 
 ## Strings
 
-The Win32 client's rule was that user-visible text lives in `Strings.rc`, by id,
-so a translation is one file. The new program takes StarDraft's way instead
+The Win32 client's rule was that user-visible text lived in its string table,
+by id, so a translation was one file. The new program takes StarDraft's way instead
 (`apps/editor/ui_lang.h` there): the key is the English text itself, written
 where it is used, and `pfe::tr(L"...")` (`PUDForgeEditor/ui_text.h`) gives the
 translation in the language in use, or the text itself. A language is a table
@@ -86,7 +89,7 @@ test (exceptions, each with its reason, in `scripts/ui_text_lint_baseline.txt`;
 
 ## Parity checklist
 
-Done is checked. The reference is the Win32 client on `master`.
+Done is checked. The reference was the Win32 client (tag `v0.1.80`).
 
 ### Shell
 - [x] SDL3 window, GPU device, fonts, icon atlases, display scale
@@ -141,7 +144,7 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] CI for Windows, macOS and Linux; preview packages (Windows zip, Linux tar.gz, macOS .app zipped, signed ad hoc)
 - [x] Release packaging on master (`ci.yml`, docs/releasing.md): the Windows zip and `PUDForge.exe` (the Win32 client's updater takes it; the new program then fetches the rest, `completeInstall`), the macOS .app universal, signed and notarized when the Apple secrets are set (`packaging/macos/mac_dist.sh`), the Linux AppImage and tar (`packaging/linux/appimage.sh`)
 - [x] macOS shell: the system's menu bar, context menus as NSMenu, the title bar's document and edited dot, Mac key symbols (`native_shell.*`, `mac_shell.mm`); built by CI, not yet tried on a Mac
-- [ ] Delete `src/PUDForgeWin`, update CLAUDE.md and the docs
+- [x] Delete `src/PUDForgeWin`, update CLAUDE.md and the docs
 
 ### StarDraft extras
 - [x] Generalized symmetry (rotations, owner remap per copy): `PUDForgeEditor/Symmetry.*`, Edit > Symmetry, Symmetry Options

@@ -18,6 +18,8 @@
 
 #include "mods/ai_blocks.h"
 #include "mods/art_edits.h"
+#include "mods/campaign_art.h"
+#include "mods/project_maps.h"
 #include "mods/dat_table.h"
 #include "mods/mod_project.h"
 #include "mods/project_data.h"
@@ -532,4 +534,134 @@ TEST(a_replaced_sound_must_be_pcm_and_reset_drops_it) {
   CHECK(writes.empty());
   CHECK(s.project.removeOverride(sound.path, error));
   CHECK(!mediaChanged(s.project, sound));
+}
+
+// ------------------------------------------------------------------ the campaign's acts and pictures
+
+TEST(every_campaign_has_its_picture_pair_and_four_acts_of_three_pictures) {
+  for (const char* id : {"human", "orc", "xhuman", "xorc"}) {
+    const std::vector<CampaignArtRow> rows = campaignArtRows(id);
+    CHECK_EQ(int(rows.size()), 1 + PF_W2R_ACTS);
+    CHECK_EQ(rows[0].act, 0);
+    CHECK_EQ(int(rows[0].slots.size()), 1);
+    CHECK(rows[0].slots[0].pair.has_value());
+    CHECK(rows[0].titleKey.empty());
+    int missions = 0;
+    for (int act = 1; act <= PF_W2R_ACTS; ++act) {
+      const CampaignArtRow& r = rows[size_t(act)];
+      CHECK_EQ(r.act, act);
+      CHECK_EQ(int(r.slots.size()), 3);
+      CHECK(!r.titleKey.empty());
+      CHECK(!r.slots[2].note.empty());  // the briefing splash: shared with the race's other campaign
+      missions += int(r.missions.size());
+    }
+    CHECK_EQ(missions, pf_w2r_campaign_mission_count(pf_w2r_campaign_find(id)));
+  }
+  CHECK(campaignArtRows("nobody").empty());
+}
+
+TEST(coverage_names_where_the_game_takes_over_only_for_a_run_from_the_first) {
+  CHECK(campaignCoverage("Human", 14, {}).find("none") != std::string::npos);
+  CHECK(campaignCoverage("Human", 14, {1, 2, 3}) == (std::string("Replaces missions 1 to 3. Missions 4 to 14 are the game's own and play after yours.")));
+  CHECK(campaignCoverage("Orc", 2, {1, 2}) == (std::string("Replaces all 2 missions.")));
+  CHECK(campaignCoverage("Orc", 14, {1, 5}) == (std::string("Replaces 2 of 14 missions. The rest are the game's own.")));
+  CHECK(actCoverage("human", 1, {}).find("none replaced") != std::string::npos);
+  CHECK(actCoverage("human", 1, {1, 2, 3, 4}).find("all replaced") != std::string::npos);
+  CHECK(actCoverage("human", 1, {2}).find("1 of 4 replaced") != std::string::npos);
+}
+
+TEST(an_act_name_goes_back_to_the_games_wording_or_away) {
+  const std::string stockJson = "{\"human_act_1\": \"Seas of Blood\"}";
+  const std::string modJson = "{\"human_act_1\": \"Mine\", \"human_act_9\": \"Extra\"}";
+  pf_status st = PF_OK;
+  pf_game_strings* stock = pf_game_strings_open_memory(reinterpret_cast<const uint8_t*>(stockJson.data()), stockJson.size(), &st);
+  pf_game_strings* mod = pf_game_strings_open_memory(reinterpret_cast<const uint8_t*>(modJson.data()), modJson.size(), &st);
+  CHECK(stock && mod);
+  CHECK(restoreTextKey(mod, stock, "human_act_1"));
+  CHECK(std::string(pf_game_strings_get(mod, "human_act_1")) == (std::string("Seas of Blood")));
+  CHECK(!restoreTextKey(mod, stock, "human_act_1"));
+  CHECK(restoreTextKey(mod, stock, "human_act_9"));
+  CHECK(pf_game_strings_get(mod, "human_act_9") == nullptr);
+  pf_game_strings_free(stock);
+  pf_game_strings_free(mod);
+}
+
+TEST(an_act_card_replaced_changes_that_card_alone_and_restore_leaves_nothing) {
+  Game game;
+  if (!game.ready()) return skip("no Remastered install");
+  Sandbox s;
+  const std::vector<CampaignArtRow> rows = campaignArtRows("orc");
+  std::vector<SlotView> before = readCampaignArt(s.project, game.files, rows, 120);
+  CHECK_EQ(before.size(), size_t(1 + 3 * PF_W2R_ACTS));
+  for (const SlotView& v : before) CHECK(!v.changed);
+  if (before[1].width <= 0) return skip("no act card in this build");
+  CHECK(before[0].thumb.width > 0 && before[0].thumb.width <= 120 && before[0].pairThumb.width > 0);
+  // A flat red picture into act 1's mission list card (a frame of the shared Maps sheet).
+  pf_w2r_image* red = pf_w2r_image_create(8, 8, 4);
+  uint8_t* px = pf_w2r_image_pixels(red);
+  for (int i = 0; i < 64; ++i) px[i * 4] = 255, px[i * 4 + 1] = 0, px[i * 4 + 2] = 0, px[i * 4 + 3] = 255;
+  size_t n = 0;
+  uint8_t* png = pf_w2r_image_encode_png(red, &n);
+  const std::string redPng(reinterpret_cast<const char*>(png), n);
+  pf_buffer_free(png);
+  pf_w2r_image_free(red);
+  std::vector<ArtWrite> writes;
+  std::string error;
+  CHECK(replaceCampaignPicture(s.project, game.files, rows[1].slots[0], redPng, writes, error));
+  CHECK_EQ(writes.size(), size_t(1));
+  CHECK(writeArt(s.project, game.files, writes, error));
+  std::vector<SlotView> after = readCampaignArt(s.project, game.files, rows, 120);
+  for (size_t i = 0; i < after.size(); ++i) CHECK(after[i].changed == (i == 1));
+  // Act 2's card shares the sheet and is the game's still.
+  writes.clear();
+  CHECK(restoreCampaignPictures(s.project, game.files, rows[1].slots[0].all(), writes, error));
+  CHECK(writeArt(s.project, game.files, writes, error));
+  CHECK(s.project.enumerateOverrides().empty());
+  // The chooser pair is one write of one sheet, and both halves read as changed.
+  writes.clear();
+  CHECK(replaceCampaignPicture(s.project, game.files, rows[0].slots[0], redPng, writes, error));
+  CHECK_EQ(writes.size(), size_t(1));
+  CHECK(writeArt(s.project, game.files, writes, error));
+  CHECK(readCampaignArt(s.project, game.files, rows, 0)[0].changed);
+  writes.clear();
+  CHECK(restoreCampaignPictures(s.project, game.files, rows[0].slots[0].all(), writes, error));
+  CHECK(writeArt(s.project, game.files, writes, error));
+  CHECK(s.project.enumerateOverrides().empty());
+}
+
+// ------------------------------------------------------------------ the project's maps
+
+TEST(the_map_list_has_every_mission_then_the_projects_own_maps) {
+  Sandbox s;
+  std::string error;
+  CHECK(s.project.writeOverride("Maps/Mine/zeta.pud", "x", error));
+  CHECK(s.project.writeOverride("Maps/alpha.PUD", "x", error));
+  CHECK(s.project.writeOverride("Campaign/Orc/ORC02.PUD", "x", error));
+  CHECK(s.project.writeOverride("Maps/readme.txt", "x", error));
+  const std::vector<ProjectMap> maps = projectMaps(s.project, nullptr);
+  int missions = 0;
+  for (int c = 0; c < pf_w2r_campaign_count(); ++c) missions += pf_w2r_campaign_mission_count(c);
+  CHECK_EQ(int(maps.size()), missions + 2);
+  CHECK(maps[0].mission && !maps[0].own);
+  const int orc2 = findProjectMap(maps, "campaign/orc/orc02.pud");
+  CHECK(orc2 >= 0 && maps[size_t(orc2)].own && maps[size_t(orc2)].mission);
+  CHECK(maps[size_t(missions)].path == (std::string("Maps/alpha.PUD")));
+  CHECK(maps[size_t(missions) + 1].path == (std::string("Maps/Mine/zeta.pud")));
+  CHECK(!maps[size_t(missions)].mission && maps[size_t(missions)].own);
+  CHECK_EQ(findProjectMap(maps, "Maps/readme.txt"), -1);
+}
+
+TEST(a_map_in_the_content_folder_names_its_project) {
+  Sandbox s;
+  std::string error;
+  CHECK(s.project.writeOverride("Campaign/Human/HUMAN01.PUD", "x", error));
+  fs::path full;
+  CHECK(s.project.resolveContentPath("Campaign/Human/HUMAN01.PUD", full, error));
+  CHECK(contentPathOf(s.project, full) == (std::string("Campaign/Human/HUMAN01.PUD")));
+  CHECK(contentPathOf(s.project, s.root / "elsewhere.pud").empty());
+  fs::path found;
+  CHECK(projectHolding(full, found));
+  std::error_code ec;
+  CHECK(fs::equivalent(found, s.project.projectPath, ec));
+  CHECK(!projectHolding(s.root / "loose.pud", found));
 }

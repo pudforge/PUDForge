@@ -226,14 +226,9 @@ private:
         const fs::path source = sourceOf(*f);
         if (source.empty()) return;
         if (mods::fileKindOf(f->path) == "Map") {
-            // The project's own map opens in place (a save writes the project's copy); the game's own is a copy that
-            // is never saved over (Copy and Edit first to keep changes in the project).
-            if (f->inMod) {
-                app().openPath(utf8Of(source));
-                return;
-            }
-            std::vector<uint8_t> bytes;
-            if (mods::readWholeFile(source, bytes)) app().openBytes(bytes, utf8Of(source.filename()));
+            // In the tab's Map workspace (PRJ-70): the project's copy, or the game's, which goes in the project at its
+            // first save (copy on write).
+            showProjectMap(doc_, f->path);
             return;
         }
         openFileUrl(source);

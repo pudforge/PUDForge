@@ -58,8 +58,8 @@ and then quietly loses the thing. Never close one to tidy the list.
 3. **Fix it in the right place.** Map rules live in `PUDForgeCore/`; a decision
    that is judgement rather than derivation goes in `overrides/`, one file per
    decision, with the evidence at the top. Editor behaviour goes in
-   `PUDForgeWin/Editor.*`, which is Win32-free and therefore the only part with
-   real tests.
+   `PUDForgeEditor/` (`Editor.*` and the rest of `pfe::`), which has no window
+   and therefore has real tests; the app in `PUDForgeApp/` only shows and asks.
 
 4. **Test it so it stays fixed.** A fix without a test is a fix that comes back.
    Corpus assertions split shipped maps from community ones - a claim about the

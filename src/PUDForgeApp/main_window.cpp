@@ -1051,6 +1051,7 @@ void MainWindow::layout() {
         leftCol_ = rightCol_ = {};
         work_->setFrame(center_);
         work_->sync(false);
+        if (projectBar_) projectBar_->setVisible(false);
         map_.setVisible(false);
         start_.setVisible(false);
         invalidate();
@@ -1125,7 +1126,15 @@ void MainWindow::layout() {
             }
         }
     }
-    const Rect work = center_;
+    Rect work = center_;
+    // A mod project's map: the strip that picks it over the map (mods/project_map.cpp).
+    if (!projectBar_) add(*(projectBar_ = makeProjectMapBar()), {});
+    const bool bar = projectMapBarShown() && !mapOnly_ && !startShown_;
+    projectBar_->setVisible(bar);
+    if (bar) {
+        projectBar_->setFrame({work.left, work.top, work.right, work.top + kit::px(40)});
+        work.top += kit::px(40);
+    }
     map_.setFrame(work);
     // The start page in the map's place: no map open, or asked for over one.
     const bool start = app().docs.empty() || startShown_;
@@ -1460,7 +1469,7 @@ void MainWindow::documentsChanged() {
         kit::Tab t;
         t.text = widen(d->name);
         t.closable = true;
-        t.changed = d->ed ? d->ed->Dirty() : projectDirty(*d);
+        t.changed = d->project ? projectDirty(*d) : d->ed && d->ed->Dirty();
         t.tip = widen(d->path.empty() ? d->name : d->path);
         tabs.push_back(t);
     }

@@ -224,15 +224,6 @@ const std::vector<Editor::Option>& Editor::SavedOptions() {
        [](const Editor& e) { return int(e.show_activity); },
        [](Editor& e, int v) { e.show_activity = v != 0; }},
 
-#ifdef PF_ENABLE_HD_ART
-      // Which artwork the canvas draws, as the tile size it is cached at. Not
-      // a tick: 0, 64 and 96 are off, 200% and 300%, and the number is what
-      // the memory is spent on. Clamped on the way in, so a value from
-      // another build cannot ask for a cache size nothing can make.
-      {"HdArtTilePx", 0, [](const Editor& e) { return e.hd_art_tile_px; },
-       [](Editor& e, int v) { e.hd_art_tile_px = Editor::ClampHdArtTilePx(v); }},
-#endif
-
       // What the palette offers.
       {"ShowAllRaces", 0, [](const Editor& e) { return int(e.show_all_races); },
        [](Editor& e, int v) { e.show_all_races = v != 0; }},

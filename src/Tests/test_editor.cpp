@@ -1,9 +1,9 @@
-﻿// The Windows client's editor state — tools, strokes, selection, refusals.
+﻿// The editor state — tools, strokes, selection, refusals.
 //
-// pfwin::Editor is the one part of PUDForgeWin with no Win32 in it,
-// which is what lets the client's behaviour be tested on a machine with no
-// MSVC: these tests drive the same calls the window layer makes from mouse
-// and keyboard events. It is a port of PUDForgeWeb's editor.mjs, so several of
+// pfwin::Editor (src/PUDForgeEditor, named for the Win32 client it came out
+// of) has no window in it, which is what lets the editor's behaviour be tested
+// with no window at all: these tests drive the same calls the app makes from
+// mouse and keyboard events. It is a port of PUDForgeWeb's editor.mjs, so several of
 // these assert the behaviours that file documents.
 
 #include "harness.hpp"

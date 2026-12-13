@@ -53,6 +53,8 @@ struct ProjectTab {
     std::string lastBuild;                  // the .w2mod written; empty: none yet
     std::vector<std::string> lastProblems;  // what refused it, one line each
     bool building = false;
+    // The map the Map workspace shows (Document::map), as its game path; empty: none (project_map.cpp).
+    std::string mapPath;
     ~ProjectTab();
 };
 
@@ -113,6 +115,26 @@ void buildProject(Document& d);
 void buildProjectTo(Document& d, std::string dest, std::function<void(const std::string&)> then);
 // The Campaign workspace (campaign_workspace.cpp): the missions, their briefings, objectives and rules.
 std::unique_ptr<WorkspacePage> makeCampaignWorkspace(Document& d);
+
+// The project's map in the tab's Map workspace (project_map.cpp; docs/MOD_PROJECTS.md 3.5, PRJ-70, PRJ-74, PRJ-75,
+// VIEW-72 to VIEW-76): one at a time, picked in the workspace's strip, the Campaign workspace (Edit Map) or Files. A
+// stock map is read from the game and goes in the project at its first save (copy on write).
+// Shows `gamePath` there; asks the save question for the map it replaces. False: it did not (cancelled, unreadable).
+bool showProjectMap(Document& d, const std::string& gamePath);
+// File > Save in a project tab: the map into the project, one step of its history.
+bool saveProjectMap(Document& d);
+// File > Save As in a project tab: a copy of the map elsewhere; the tab keeps the project's.
+bool saveProjectMapCopy(Document& d);
+// The map has unsaved changes: save them into the project, or not, or stay. False: stay.
+bool confirmProjectMapDiscard(Document& d);
+// A .pud in the content folder of a mod project: that project's tab (opened if need be) shows it. -1: not in one.
+int openProjectMapPath(const std::string& utf8Path);
+// The strip over a project's map: its name and the dropdown of the project's maps (MainWindow places it).
+std::unique_ptr<draw::View> makeProjectMapBar();
+// The bar shows: the active tab is a mod project whose Map workspace shows its map.
+bool projectMapBarShown();
+// The Map workspace while no map is picked: the dropdown and what it does.
+std::unique_ptr<draw::View> makeProjectMapPage(Document& d);
 
 // File > New Mod Project: the New page over the start page (SHL-73 to SHL-75); `start` 0 empty, 1 a RuneFoundry
 // project, 2 a .w2mod.

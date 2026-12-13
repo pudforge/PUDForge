@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 
 #include "app.h"
+#include "canvas_imgui.h"
 #include "check_box.h"
 #include "label.h"
 #include "res/ui_icons.h"
@@ -19,8 +20,10 @@ const std::vector<FileFilter> kPudFilters = {{"Warcraft II maps (*.pud)", "pud;P
 
 namespace {
 
-// A text that wraps, sized for the dialog before there is a canvas to measure with.
+// A text that wraps, sized for the dialog before its window paints: measured in the UI font, as its label draws it (a
+// guess of 7 px a character and 20 a line left a long text a third of its window empty), else guessed.
 draw::Point textSize(const std::wstring& t, int width) {
+    if (const draw::Point m = ui::kit_sdl::measureText(t, width, draw::kWrap); m.y > 0) return {width, m.y};
     int lines = 1, run = 0;
     const int perLine = std::max(20, width / kit::px(7));
     for (wchar_t ch : t) {

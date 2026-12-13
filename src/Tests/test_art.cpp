@@ -1028,14 +1028,15 @@ TEST(the_decoder_reads_what_the_encoder_wrote) {
  *
  * Our encoder only ever emits fixed Huffman codes, so a round trip through it
  * never exercises the dynamic codes that every other encoder produces — which
- * is most of what an inflate has to do. The icon sheets are checked in, so
+ * is most of what an inflate has to do. The icon atlases (made in a browser by
+ * tools/icongen) and the app icon are checked in, so
  * this runs on a bare clone with no game and no corpus.
  */
 TEST(the_decoder_reads_pngs_from_other_tools) {
   struct Sheet { const char* path; int w; int h; };
   const Sheet kSheets[] = {
-      {"/src/PUDForgeWin/ui-icons.png", 160, 160},
-      {"/src/PUDForgeWin/app-icon-src.png", 64, 32},
+      {"/src/PUDForgeApp/res/atlas-16.png", 2752, 16},
+      {"/packaging/linux/icons/hicolor/128x128/apps/io.github.pudforge.PUDForge.png", 128, 128},
   };
   for (const Sheet& sheet : kSheets) {
     std::vector<uint8_t> bytes;
@@ -1137,7 +1138,7 @@ TEST(an_atlas_sidecar_gives_up_its_frames) {
  * The alpha half of this is the one that bites. Averaging colour across
  * transparent pixels without premultiplying pulls every soft edge towards
  * black, which shows up as a dark fringe round each sprite — the same trap
- * make-ui-icons.ps1 documents from the encoding side.
+ * the retired Win32 icon sheets hit from the encoding side.
  */
 TEST(a_cut_frame_keeps_its_place_and_its_edges) {
   const int aw = 16, ah = 16;

@@ -136,6 +136,7 @@ private:
     bool startShown_ = false;
     std::unique_ptr<RailView> rail_;
     std::unique_ptr<WorkspaceView> work_;
+    std::unique_ptr<draw::View> projectBar_;  // a mod project's map strip (mods/project_map.cpp)
     bool railShown_ = true;
     std::unique_ptr<StatusBar> status_;
     std::vector<std::unique_ptr<Panel>> panels_;

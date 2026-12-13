@@ -5,11 +5,9 @@ metadata beside them, where the Battle.net edition keeps `.grp` files in
 archives. This is the plan for drawing that artwork in the editor, and the
 record of what has been measured so nobody has to measure it twice.
 
-**It is off until asked for.** The shipped Win32 build has carried the module
-since CI started configuring it with `PF_ENABLE_HD_ART=ON`; the CMake default
-was simply never flipped, so a plain local build still leaves it out. The SDL
-editor (`src/PUDForgeApp`) has no build gate at all: the core module is portable
-and always built, and the app carries it always (`PUDForgeApp/hd_art.cpp`,
+**It is off until asked for.** There is no build gate: the core module is
+portable and always built, and the editor (`src/PUDForgeApp`) carries it always
+(`PUDForgeApp/hd_art.cpp`,
 View > Remastered Artwork, Ctrl+Shift+H, and Options > Artwork). It imports on a
 thread with the sheets counted in the status bar, keeps the cache in the
 settings folder (`hd-64.cache`, or `hd-96.cache` for the other size Options
@@ -21,12 +19,9 @@ the Custom Terrain panel and the unit icons (palette, inspector, quick pick)
 use it whenever it is on: a palette cell is bigger than 32 px at every size.
 The minimap does not: it is a tile's mean colour, one pixel a tile.
 
-The Win32 client's two gates, both default off:
-
-| Gate | Where | What it does |
-|---|---|---|
-| `PF_ENABLE_HD_ART` | `src/CMakeLists.txt` | An off build carries none of the module and no setting for it. On by `-DPF_ENABLE_HD_ART=ON`. |
-| `HdArtTilePx` | the settings table in `Editor.cpp` | `0`, `64` or `96` — off, or the resolution asked for. Clamped on restore. **Today any non-zero value imports at `PF_TILE_PX`**, because that is what the renderer composes at; the number starts meaning something when the renderer can compose bigger. |
+The retired Win32 client had two gates, `PF_ENABLE_HD_ART` in CMake and the
+`HdArtTilePx` setting; both went with it. The SDL editor's setting is
+`View/RemasteredTilePx`.
 
 The PNG decoder in `PUDForgeCore/png_decode.cpp` is deliberately *outside*
 both. A core that writes PNGs and cannot read one is a gap anything importing
@@ -269,8 +264,7 @@ Each ends somewhere shippable. Estimates are focused days.
 ## Known traps
 
 - **Alpha fringing.** Downscaling straight-alpha art darkens every soft edge.
-  Premultiply before scaling and un-premultiply after; `scripts/make-ui-icons.ps1`
-  documents the same trap from the other direction.
+  Premultiply before scaling and un-premultiply after (`cut_hd_frame`).
 - **A half-written cache.** The import must survive being cancelled without
   leaving one, or the next run draws holes.
 - **A patched game.** The cache key carries the build. Any frame the import

@@ -1,6 +1,6 @@
 # Mod Projects: bringing RuneFoundry into PUDForge
 
-Status: phases 1 to 7 built (December 2026); phase 8 to come. Branch `next`.
+Status: phases 1 to 8 built (December 2026); the sunset (section 5) is the owner's. Branch `next`.
 
 RuneFoundry (the `pudforge/RuneFoundry` repository, C# and .NET 8, about 41,600 lines) is a pair of
 Windows programs for Warcraft II Remastered: a **Launcher** that installs `.w2mod` files and plays
@@ -858,10 +858,47 @@ writes to the game folder or the vault. Where it differs from the plan or from R
 - The Campaign workspace writes each change as it is made (text when its field is left), as Files
   does; files are steps of the project's history. It has the missions, name, objectives, briefing
   pages and their recordings, the game's rule or a chosen one and the target, the rules editor with
-  the validator's findings, Edit Map (copy on write, then a map tab), Test This Mission and Reset
-  Mission. Not done: acts, the act and campaign pictures, and the briefing preview.
-- Not done: the Map workspace's map picker (VIEW-72 to 76: a project's map still opens in a map tab
-  of its own) and View > Mod Graphics.
+  the validator's findings, Edit Map, Test This Mission and Reset Mission.
+- Each campaign is a row of its own above its missions (RF's Campaign tab). Its page says how many
+  missions the mod replaces and where the game takes over, then the campaign chooser's picture (the
+  at-rest and pointed-at pair; a replacement is drawn as is pointed at and at 80% at rest, RF's
+  `UnhoveredAlpha`), then each act: its name (the language file's `<campaign>_act_<n>`), its
+  missions and how many are replaced, and its three pictures (the mission list's card, a frame of
+  `Maps.png`; the title card; the briefing splash, which a race's two campaigns share). Each picture
+  shows its size and whether the mod replaces it, with Replace (a PNG scaled to the game's size) and
+  Reset; Reset All of It puts back an act's pictures and its name in one step. A picture the game
+  ships unchanged is not kept (DAT-88). The closing screen's pages are edited as briefing pages.
+  Rules in `PUDForgeEditor/mods/campaign_art.*`, tested in `test_mod_workspaces.cpp`.
+- A mission's page has a briefing preview: the act's splash with the mission's name and first page
+  over it.
+- The Map workspace shows the project's map (PRJ-70, PRJ-74, PRJ-75): a strip over the map with a
+  dropdown of the campaign's missions and the project's other maps (`mods/project_maps.*`); with no
+  map, the page has the same dropdown. Edit Map, Files' Open and an open of a `.pud` inside a
+  project's content folder all show the map there. A mission the project has no copy of opens from
+  the game; Save (Ctrl+S) writes it into the project as a step of the project's history, so the
+  first save is the copy (copy on write), and a map saved as the game has it is not kept. Save As
+  writes a copy elsewhere and the tab keeps the project's map. Switching maps and closing the tab
+  ask the save question.
+- Not done in the Map workspace: an undo of a map save in another workspace does not reload the map
+  that shows, and the map commands in the menus are not gray while another workspace shows (their
+  keys are, by scope).
+- Not done: **View > Mod Graphics** (VIEW-72 to VIEW-76). The design above (the content folder as a
+  directory source in front of the game's) does not reach the art a mod replaces: the classic
+  sprites the map draws at 100% and below come from the DOS archives (`MAINDAT.WAR`) through
+  `GameData`'s one `pf_data_source`, and Remastered mods do not replace those; a mod replaces the
+  Remastered sheets under `Art/hd`, which the map draws only with View > Remastered Artwork on, from
+  the one `pf_hd_cache` that `buildHdArt` makes for every tab. What it needs:
+  1. `HdRequest` with an overlay folder: `buildHdArt` reads each sheet's `.json` and `.png` from the
+     project's `Art/hd` first, then the game's (the sheets RF edits: units, buildings, the HUD).
+  2. A cache per project tab, built on a thread like the Remastered import (`hd_art.cpp`'s job and
+     progress pill), never written to the shared `hd-<px>.cache` file, and made again when the
+     project's revision changes a sheet.
+  3. `GameData::addMissingSprites` and `MapView`'s HD sprite set taking the cache to read from (the
+     tab's when Mod Graphics is on, else the game's), and the minimap following the map view.
+  4. The command, kept per project in the user's settings (`ModGraphics/<project path>`), default on
+     when the project replaces a sheet. Terrain stays the game's: the tileset art is shared by every
+     tab (`pf_map_set_tileset_art`), and a per-tab tileset is a further step. Placement rules keep
+     the game's data (VIEW-75) and are not touched.
 - `w2r_probe` (`missions`, `counters`, `rule`) is built with MSVC and not shipped; it opens the game
   with read rights only and its process refuses writes.
 - Unverified: nothing here has run against a live game. The engine, the reads and the table writes
@@ -873,6 +910,16 @@ writes to the game folder or the vault. Where it differs from the plan or from R
 `docs/user_guide.md` (Mod Projects and Mods chapters, then `scripts/make-help.ps1`), `CHANGELOG.md`,
 `CLAUDE.md` (the format rules and the shipped-formats table from 3.4, the `reference/w2r`
 junction), a migration note for RuneFoundry users (section 5), `README.md`. No code.
+
+**Status: done.** `docs/user_guide.md` has Mod projects (making, opening and upgrading, each workspace,
+building), Save and Test, Game > Mods, Campaign rules permission and Coming from RuneFoundry (the vault,
+projects in place with their `.bak` or through Import, old `.w2mod` files, consent asked again, the
+settings that are read, and the `ALOW` fix: RuneFoundry 0.6.5 and earlier wrote the campaign allow
+section one block off, `overrides/w2r_alow_fanout.cpp`); `user-guide.html` made again by the
+PUDForgeGuide target. `README.md` says PUDForge is the map editor and the mod tools and that
+RuneFoundry is folded in. `CHANGELOG.md` has an Unreleased section for the rewrite and the merge.
+`CLAUDE.md` has the format rules (3.4) and the Mod Projects safety rules. The Win32 client was
+deleted in the same change (`docs/REWRITE.md`).
 
 | Phase | Lines | Needs | Can run beside |
 |---|---:|---|---|
@@ -889,33 +936,42 @@ junction), a migration note for RuneFoundry users (section 5), `README.md`. No c
 
 ## 5. Sunset: owner actions
 
-Nothing here changes the RuneFoundry repository from this side; these are for the owner.
+Nothing here changes the RuneFoundry repository from this side; these are for the owner, in order.
 
-1. **Ship PUDForge with phases 1 to 7** on `master`, then announce.
+1. **Ship PUDForge with phases 1 to 8** on `master` (a version bump, the Unreleased section of
+   `CHANGELOG.md` renamed to it), then announce.
 2. **A final RuneFoundry release, numbered below 0.7.0** (for example `0.6.6-alpha`), so that its
    format checks still refuse PUDForge's files rather than half-reading them. Its release body (the
    text the in-app update prompt shows) says that RuneFoundry is now part of PUDForge, with the
-   link. It must keep the asset names the updater expects (`RuneFoundry-<Version>.zip` with both
-   exes and `README.txt` at its root, `RuneFoundry.Editor.<Version>.exe`,
-   `RuneFoundry.Launcher.<Version>.exe`), or copies out there cannot update to it. Its start views
-   say "RuneFoundry is now part of PUDForge" with a link, and nothing else changes.
-3. **README notice** at the top of `pudforge/RuneFoundry`: moved to PUDForge, what carries over,
-   then archive the repository. Keep every release and its assets: shared `.w2mod` files and
-   forum links point at them.
-4. **Migration note** (in PUDForge's user guide and linked from the RuneFoundry README):
+   link to the PUDForge release and to the user guide's "Coming from RuneFoundry". It must keep the
+   asset names the updater expects (`RuneFoundry-<Version>.zip` with both exes and `README.txt` at
+   its root, `RuneFoundry.Editor.<Version>.exe`, `RuneFoundry.Launcher.<Version>.exe`), or copies out
+   there cannot update to it. Its start views say "RuneFoundry is now part of PUDForge" with a link,
+   and nothing else changes. Its shipped-releases table gets the row ("No format change").
+3. **README notice** at the top of `pudforge/RuneFoundry`: moved to PUDForge, what carries over
+   (the list in 4), the link to the migration note.
+4. **Migration note**: written, in PUDForge's user guide ("Coming from RuneFoundry"); link it from
+   the RuneFoundry README and the final release. What it says:
    - Installed mods and the vault at `C:\ProgramData\RuneFoundry\` carry over; nothing to do.
    - Projects open in PUDForge (File > Open). It asks before it upgrades one and keeps a `.bak` that
-     RuneFoundry can still open. To keep the original untouched, use File > Import project.
+     RuneFoundry can still open. To keep the original untouched, use File > Import a Project.
    - Old `.w2mod` files install in PUDForge. Mods made with PUDForge need PUDForge.
    - Campaign rules ask for consent again in PUDForge.
+   - RuneFoundry 0.6.5 and earlier built the campaign allow section one block off; build the mod
+     again with PUDForge.
    - Keep PUDForge open while playing a modded campaign with rules, as with RuneFoundry.
    - Both programs can stay installed during the move; they share the vault and never apply at the
      same time.
-5. **Videos**: the feature walkthrough and the example campaign videos are linked from RF's README;
+5. **Archive the repository** after the final release and the README notice. Keep every release and
+   its assets: shared `.w2mod` files and forum links point at them, and copies out there update
+   from the last one.
+6. **Videos**: the feature walkthrough and the example campaign videos are linked from RF's README;
    decide whether to record PUDForge versions.
-6. **Fixtures**: done in phase 1 from the 0.6.5 source (3.4). Still to say: whether
+7. **Fixtures**: done in phase 1 from the 0.6.5 source (3.4). Still to say: whether
    `slayermod.w2mod`'s `mod.json` may be a fixture.
-7. **Discord and Battle.net forum posts** about the move, when phase 7 ships.
+8. **Discord and Battle.net forum posts** about the move, when the release ships.
+9. **Check against a live game** before the release: phase 7's process code, the watcher and Save
+   and Test have only run against scripted state (phase 7, "Unverified").
 
 ---
 

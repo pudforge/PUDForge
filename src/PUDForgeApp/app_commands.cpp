@@ -159,6 +159,7 @@ void openMap() {
 
 void saveAs() {
     Document* d = app().doc();
+    if (d && d->project) return void(saveProjectMapCopy(*d));  // (the tab keeps the project's map: mods/project_map.cpp)
     if (!d || !offerStartLocations(*d)) return;
     const std::string path = saveFileDialog(d->name.find('.') == std::string::npos ? d->name + ".pud" : d->name);
     if (!path.empty()) app().save(*d, path);
@@ -167,6 +168,7 @@ void saveAs() {
 void save() {
     Document* d = app().doc();
     if (!d) return;
+    if (d->project) return void(saveProjectMap(*d));  // into the project, a step of its history
     if (d->path.empty()) return saveAs();
     if (!offerStartLocations(*d)) return;
     app().save(*d, d->path);

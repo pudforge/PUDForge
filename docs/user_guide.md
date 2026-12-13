@@ -1,10 +1,13 @@
 # PUDForge user guide
 
-PUDForge is a map editor for Warcraft II. It reads and writes `.pud` files for
-both the Battle.net edition and Warcraft II Remastered.
+PUDForge is a map editor and a mod tool for Warcraft II. It reads and writes
+`.pud` files for both the Battle.net edition and Warcraft II Remastered, and it
+makes, installs and plays mods (`.w2mod`) for Warcraft II Remastered.
 
-This guide describes the Windows editor: the window, the tools, the map
-properties, and the keyboard.
+PUDForge runs on Windows, macOS and Linux. This guide describes the window, the
+tools, the map properties, mod projects, the Mods window and the keyboard.
+RuneFoundry is now part of PUDForge: if you used it, read
+[Coming from RuneFoundry](#coming-from-runefoundry).
 
 ## Requirements
 
@@ -318,7 +321,8 @@ Workspaces** lists them. **View ▸ Workspace Rail** hides the rail.
 | Help | Opens this guide |
 
 The panels show only in the Map workspace. Each map tab keeps its own
-workspace and its own changes.
+workspace and its own changes. A mod project's tab has other workspaces: see
+[Mod projects](#mod-projects).
 
 ## Map properties
 
@@ -421,6 +425,265 @@ are carved together.
 
 The seed makes a result reproducible: the same values produce the same map.
 
+## Mod projects
+
+A mod project makes a mod for Warcraft II Remastered: new unit values, icons,
+sprites, sounds, movies, AI scripts, campaign text and maps, and campaign rules.
+**Build** makes a `.w2mod` file from it, which the Mods window installs.
+
+A mod project is a folder with two items: `<name>.w2proj`, which holds the
+mod's details and rules, and `<name>-content`, which has the same layout as the
+game's `x86\Data` folder. Each file in the content folder replaces the game's
+file at the same path. The game's own files are never changed by the project.
+
+A mod project needs Warcraft II Remastered: the project starts from its files.
+Without it, **File ▸ New Mod Project…** and the start page's **Mod Project**
+card are unavailable, and their tooltip gives the reason.
+
+### Making a project
+
+**File ▸ New Mod Project…** (or the start page's **Mod Project** card) opens
+the New page. Enter the name, the location, the mod's id and the author. The id
+is lower-case letters, digits and dashes; leave it empty to make it from the
+name. **Start from** is one of:
+
+- **Empty**: a project with no files.
+- **A RuneFoundry project (.w2proj)**: a copy of that project. The source is
+  only read.
+- **A mod (.w2mod)**: a project made from an installed or downloaded mod. Its
+  files, details, rules and cover come over. The source is only read.
+
+The page shows each folder and file that **Create** makes. Create is not
+available while there is a problem; the problem shows at the bottom left.
+
+**File ▸ Import a Project…** does the same import as a wizard in three steps:
+the source, the parts that come over (each with the reason when it does not),
+and a summary. The import is new: if a part does not come over correctly, use
+**Help ▸ Report an Issue**.
+
+### Opening a project
+
+**File ▸ Open** opens a `.w2proj` file or a project folder. You can also drop
+one on the window, or select it in Recent. A project opens in a tab of its own,
+named "*name* (mod project)". If the project is open already, its tab becomes
+active.
+
+A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first.
+**Upgrade and Open** opens it in the current format and keeps the file as it
+was beside it, as `<name>.w2proj.<release>.bak`. A project from a newer release
+is refused and not changed.
+
+### The project's workspaces
+
+The rail of a project tab has these workspaces, in this order. **Ctrl+1** to
+**Ctrl+9** open the first nine.
+
+| Workspace | Contents |
+|---|---|
+| Map | The map of the project that is open for editing |
+| Project | The mod's details, the cover, and Build |
+| Files | Every game file and every file of the project |
+| Campaign | The missions: text, recordings, objectives, rules and maps |
+| Units | The values of each unit (`unitdata.dat`) |
+| Upgrades | The values of each upgrade (`upgrades.dat`) |
+| Icons | The command icons |
+| Sprites | The units' and buildings' art |
+| Media | Pictures, movies, music and sounds |
+| AI Scripts | The 84 AI script slots of `ai.bin` |
+| Help | Opens this guide |
+
+**Edit ▸ Undo** and **Redo** work on the project in every workspace except Map:
+first on changes in the page that are not applied, then on the project's
+history. In the Map workspace they work on the map.
+
+**Map.** **Edit Map** in the Campaign workspace, or **Open** on a `.pud` in
+Files, opens a map of the project. A map of the game is copied into the project
+first, so the game's copy does not change.
+
+**Project.** The mod's name, version, author, id, website and description, and
+the cover that the Mods window shows (**Choose…** copies a PNG into the
+project). **Apply** writes the details to the project file; **Revert** discards
+them. Under the fields are the problems that would stop a build. The workspace
+also shows the project's folder (**Show Folder**) and the result of the last
+build.
+
+**Files.** Every game file and every file of the project, once each. Type words
+in the search box to find a file; **In this mod** shows only the project's
+files. With a file selected:
+
+- **Copy and Edit** puts the game's copy of the file in the project, so you can
+  change it there. If a mod is applied, the copy comes from the backup vault's
+  original, not from the mod.
+- **Replace…** puts a file of yours in the project in place of this one.
+- **Reset to Game** removes the project's copy, so the mod uses the game's own
+  file. Undo brings it back.
+- **Open** opens a map in a map tab and any other file in the program your
+  computer uses for it. **Show in Folder** shows it in the file manager.
+
+The preview shows pictures (PNG and PCX), text, the length of a sound, and JSON
+files as a table. Double-click a value in the table to change it in the
+project's copy.
+
+**Campaign.** The campaign's missions. Select a mission to change its name,
+objectives, briefing pages and their recordings (**Replace…** takes a WAV
+file), the rule that decides the mission, and the target count of a counting
+rule. Changes are written when you leave a field.
+
+- **Rules**: the game's own rule, or rules of the mod's own. The rules editor
+  has **Won when** and **Lost when**, each with conditions that must all hold
+  or of which any one is enough. **Add Group** puts conditions in brackets with
+  their own all or any. **Not** inverts a condition. The rules are checked
+  against the mission's map, and the problems show under them.
+- **Edit Map** opens the mission's map (see Map above).
+- **Test This Mission** does Save and Test with this mission.
+- **Reset Mission…** puts the mission back to the game's own map, recordings,
+  text and rule.
+
+**Units** and **Upgrades.** A table of entries with a search box and the
+changed ones marked, and the selected entry's values. Costs keep the steps the
+game uses. Frame numbers are shown and cannot be changed here. **Apply** writes
+the changes as one step; **Revert** discards them. A unit change is also
+written to `Rez/unitdato.dat` and to the unit table of each map in the project
+that has one.
+
+**Icons.** The command icons of the selected tileset. Change an icon's picture
+or team colour, use the art of another icon (**Use the Art of**), export the
+picture as a PNG, or restore the game's art.
+
+**Sprites.** The art of a unit or building, for the selected era. **Export Art**
+writes the frames to a folder as one picture to draw on; **Import Art** reads a
+folder that Export Art made, into every era that draws the sprite. A folder
+exported with RuneFoundry imports the same way.
+
+**Media.** The game's pictures, movies, music and sounds. Pictures show and
+sounds play. **Replace…** takes a PNG (scaled to the game's size), a PCM WAV
+file or a WebM movie.
+
+**AI Scripts.** The 84 slots of `ai.bin`, each with a meter that shows its
+room. Edit a script as rows (action, subject, value or the place a goto jumps
+to) or as text, which is checked while you type. **Add Wave** adds land, sea
+and air attackers in one step. **Game's Script** puts the game's script back.
+If a script no longer fits its slot, **Make Room** makes more room in
+`ai.bin`; read its warning first. **Apply** writes `Rez/ai.bin` to the project.
+
+Icons, Sprites, Media, Files and Campaign write each change at once. Units,
+Upgrades, AI Scripts and Project have **Apply** and **Revert**; a dot on the
+rail shows changes that are not applied.
+
+### Building a mod
+
+**File ▸ Build .w2mod…** (**Ctrl+B**, or **Build** in the Project workspace)
+makes the `.w2mod` file. If the details have changes that are not applied, it
+asks to apply them first. The build stops at the first step that fails and
+names it in the log: the details, then the rules against their maps (named by
+mission), then the files. The build runs in the background; the tab can close
+while it runs.
+
+## Save and Test
+
+**File ▸ Save and Test** (**Ctrl+F5**) builds the project into a temporary
+file, adds it to the Mods window's library, applies it and starts the mission
+that the Campaign workspace shows. Use it to try a change in the game. It
+needs Windows and Warcraft II Remastered, and Warcraft II must not be running:
+the files a mod replaces are in use while the game runs.
+
+**Test This Mission** in the Campaign workspace does the same for the mission
+that is selected.
+
+## Game ▸ Mods
+
+**Game ▸ Mods…** opens the Mods window. It installs mods into Warcraft II
+Remastered and plays them. It is a window of its own and does not stop you
+working while the game runs.
+
+The list has the mods in your library, with **Vanilla** (the game as Blizzard
+ships it) at the top. One mod is applied at a time. The details show the
+cover, the author, the version, the description and the program that made the
+mod.
+
+| Command | Function |
+|---|---|
+| Install a Mod… | Add a `.w2mod` file to the library. The game does not change until Apply or Play. You can also drop a `.w2mod` on the window, or open one. |
+| Apply | Make the selected mod the one the game plays, without starting the game |
+| Play | Apply the selected mod, then start the game |
+| Start at | Where Play starts: the main menu, or a mission (this skips the menus and Battle.net) |
+| Remove from Library | Take the mod out of the library. The `.w2mod` you installed it from does not change. |
+| Make a Project from It | Make a new mod project from the selected mod |
+| Verify Files | Check the replaced files against what the last apply wrote, and that the vault still has the originals |
+| Open Backup Vault | Show the backup vault in the file manager |
+| Game folder, Change… | Select the Warcraft II Remastered folder that mods go into |
+
+**Game ▸ Play** and **Game ▸ Restore Vanilla Files** do the same without the
+window.
+
+Before a mod changes a file of the game, PUDForge keeps the original in the
+backup vault, `C:\ProgramData\RuneFoundry\`. Apply and Vanilla put the
+originals back from there. If the game folder needs administrator permission,
+Windows asks once for the copy; PUDForge itself is not run as administrator.
+If the game or Battle.net is set to run as administrator, the window says so:
+PUDForge cannot see a game started that way.
+
+Installing, applying and playing need Windows. On macOS and Linux you can make
+and build mods from a copy of the game's `x86\Data` folder.
+
+Keep PUDForge open while you play a mod with campaign rules: PUDForge checks
+the rules while the game runs. The status line of the Mods window shows what it
+is watching.
+
+## Campaign rules permission
+
+Some mods change campaign rules: what wins or loses a mission. These rules are
+not in a file that a mod can replace. To use them, PUDForge writes small
+numbers into the memory of the running game. Before it does this the first
+time, PUDForge asks.
+
+- **Change Them Anyway** allows it for this launch.
+- **Skip the Campaign Rules** plays the mod without its rules. Everything else
+  in the mod still applies: art, sounds, units, maps and text. This is the
+  default answer.
+- **Remember my choice and stop asking** keeps the answer.
+
+Read the question before you answer. Warcraft II Remastered includes Blizzard's
+Warden anti-cheat and signs in to Battle.net. Changing a running Blizzard game
+is against the end-user agreement, and the risk is to your Battle.net account.
+
+PUDForge writes nothing unless the game is the exact build that it knows. After
+a game update it does not write until a new PUDForge knows the new build;
+everything else in the mod still applies.
+
+**Game ▸ Campaign Rules Permission…** shows the question at any time.
+**Tools ▸ Options… ▸ General** shows the remembered answer, and **Ask Again**
+forgets it.
+
+## Coming from RuneFoundry
+
+RuneFoundry is now part of PUDForge: the Launcher is the Mods window and the
+Editor is the mod project. You can keep RuneFoundry installed while you move.
+The two programs use the same backup vault and never apply at the same time.
+
+- **Installed mods and the vault carry over.** PUDForge uses RuneFoundry's
+  backup vault, `C:\ProgramData\RuneFoundry\`, and its library. There is
+  nothing to do.
+- **Projects open in place.** **File ▸ Open** a `.w2proj`. PUDForge asks
+  before it upgrades the project and keeps the old file as
+  `<name>.w2proj.<release>.bak`, which RuneFoundry can still open. RuneFoundry
+  cannot open the upgraded project. To keep the original as it is, use **File ▸
+  Import a Project…**, which makes a copy.
+- **Old `.w2mod` files install in PUDForge.** A mod made with PUDForge needs
+  PUDForge: RuneFoundry refuses it as a mod from a newer release.
+- **Campaign rules ask for permission again**, also if you allowed them in
+  RuneFoundry. PUDForge is a different program.
+- **Settings.** On the first start PUDForge reads RuneFoundry's settings: the
+  game folder (when it is a Remastered install and no folder is set yet), the
+  recent projects, the launch method, the campaign language, the rule checks
+  per second and the last AI script. It does not change them.
+- **Build restrictions are correct now.** RuneFoundry 0.6.5 and earlier wrote
+  the campaign's allow section (`ALOW`) of a map one block off. In a mod built
+  that way nobody can build, every spell starts known and every upgrade is in
+  research. PUDForge writes the section correctly, and it replaces RuneFoundry's
+  section in each map when it builds a mod. A mod that RuneFoundry built keeps
+  the old section: build it again with PUDForge to correct it.
+
 ## Tools
 
 | Command | Function |
@@ -462,10 +725,11 @@ Everything in this window is kept between sessions.
 version. The editor does not check by itself. When there is a newer version,
 a window shows what is new and offers **Update Now** or **Later**.
 
-Update Now downloads the new `PUDForge.exe`, checks it against the hash in the
-release notes, and puts it where the running one is. If that folder needs
-administrator permission, Windows asks for it once. The editor then offers to
-restart; otherwise the new version runs from the next start.
+On Windows, Update Now downloads the release's Windows zip, checks it against
+the hash GitHub gives for it, and puts the new files where the running ones
+are. If that folder needs administrator permission, Windows asks for it once.
+The editor then offers to restart; otherwise the new version runs from the next
+start. On macOS and Linux, the release page opens.
 
 ## Reporting an issue
 
@@ -505,6 +769,8 @@ Every key the editor accepts. **F1** opens this guide.
 | Ctrl+O | Open a map |
 | Ctrl+S | Save |
 | Ctrl+G | Generate a map |
+| Ctrl+B | Build the mod project's `.w2mod` |
+| Ctrl+F5 | Save and Test the mod project |
 
 ### Editing
 
@@ -575,15 +841,16 @@ PUDForge.exe --tilesheet 0 --out forest.png
 PUDForge.exe --version
 ```
 
-`--test-crash` stops the editor with an error on purpose, to check that a
+`--crash-test` stops the editor with an error on purpose, to check that a
 crash report is written.
 
-`--install-update <path>` is what an update runs, elevated, to copy the new exe
-over the old one. It is not meant to be typed.
+`--install-update <path>` is what an update runs, elevated, to copy the new
+files over the old ones, and `--mod-apply <request>` is what the Mods window
+runs, elevated, to copy a mod's files into the game folder. They are not meant
+to be typed.
 
 Rendering uses the same code the canvas paints with, so the output matches the
 editor. `--data <folder>` overrides the game installation for that run.
 
-PUDForge is a windowed application, so a shell does not wait for it and does not
-receive its exit code. Run it with `Start-Process -Wait` from PowerShell if the
-exit code is needed.
+A shell waits for these options and receives the exit code: 0 written, 1 no
+map or no game, 2 bad arguments, 3 nothing drawn, 4 not written.

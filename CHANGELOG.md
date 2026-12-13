@@ -37,6 +37,49 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## Unreleased
+
+<!-- The SDL3 program and the RuneFoundry merge, from branch next. When this
+     ships, rename the heading to the version in version.h. -->
+
+**New**
+
+- PUDForge runs on Windows, macOS and Linux.
+- Mod projects make mods for Warcraft II Remastered. File, New Mod Project.
+- RuneFoundry is now part of PUDForge. Its projects, mods and backup vault
+  carry over.
+- A mod project has the workspaces Project, Files, Campaign, Units, Upgrades,
+  Icons, Sprites, Media and AI Scripts.
+- File, Build .w2mod makes the mod. Ctrl+B.
+- File, Save and Test plays the mod in the game. Ctrl+F5.
+- Game, Mods installs, applies and plays mods.
+- File, Import a Project makes a project from a RuneFoundry project or a
+  `.w2mod`.
+- Campaign rules, with a permission question before PUDForge changes the
+  running game.
+- Tabs: several maps and projects are open at the same time.
+- A rail of workspaces at the left of the window. Ctrl+1 to Ctrl+9.
+- Panels dock, float and can have copies.
+- Shape tools, lasso and magic wand selection, generalized symmetry and
+  stamps.
+- Resize Map, the pathing overlay and the rush distance.
+- The start page.
+- Dark and light themes.
+- Keyboard Shortcuts lets you change each key.
+- The Remastered artwork in the palettes and on the map.
+
+**Changed**
+
+- The settings are in a JSON file. The settings of PUDForge 0.1.80 and earlier
+  come over at the first start.
+- Help, Check for Updates installs the Windows zip.
+- A release has a Windows zip, a macOS app and a Linux AppImage and tar.
+
+**Fixed**
+
+- A mod that PUDForge builds gives each map the correct campaign allow
+  section. RuneFoundry 0.6.5 and earlier wrote it one block off.
+
 ## 0.1.80
 
 **New**

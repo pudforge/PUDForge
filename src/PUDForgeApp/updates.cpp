@@ -1,6 +1,6 @@
 // The quiet update check, the Update button's release notes, Help > Check for Updates and the install (updates.h).
-// The install is the Win32 client's (src/PUDForgeWin/Update.cpp) for a program that is a folder: the release's
-// Windows zip, not one exe.
+// The install is the retired Win32 client's (src/PUDForgeWin/Update.cpp at tag v0.1.80) for a program that is a
+// folder: the release's Windows zip, not one exe.
 
 #include "updates.h"
 

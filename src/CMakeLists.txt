@@ -1,8 +1,7 @@
-﻿# Build for the shared core, its tests and the Windows client.
+﻿# Build for the shared core, the editor library, their tests and the editor
+# (PUDForgeApp, SDL3 on the control kit).
 #
-# The core is platform-independent C++17 and builds anywhere; the client is
-# guarded on WIN32 and builds with MSVC, or cross-compiled with
-# cmake/mingw-w64.cmake.
+# Everything is C++17 and builds on Windows (MSVC), macOS and Linux.
 #
 #   cmake -S src -B build && cmake --build build && ./build/pf_tests
 
@@ -185,6 +184,8 @@ add_executable(pf_tests
   PUDForgeEditor/mods/dat_table.cpp
   PUDForgeEditor/mods/ai_blocks.cpp
   PUDForgeEditor/mods/art_edits.cpp
+  PUDForgeEditor/mods/campaign_art.cpp
+  PUDForgeEditor/mods/project_maps.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
@@ -208,198 +209,6 @@ foreach(shard RANGE ${pf_last_shard})
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.."
                    --group corpus --shard ${shard}/${PF_CORPUS_SHARDS})
 endforeach()
-
-# ------------------------------------------------------------ Windows client
-#
-# Guarded so a configure on macOS or Linux still works: the core, the tests and
-# the wasm build are cross-platform and this is the only Windows-only target.
-#
-# Builds two ways: MSVC on Windows, or cross-compiled from anywhere with
-# cmake/mingw-w64.cmake — which is how it was first compiled, run and debugged,
-# under Wine, before ever touching a Windows machine. That file says how.
-option(PF_BUILD_CLASSIC "Build the retired Win32 client (PUDForgeWin)" OFF)
-if (WIN32 AND PF_BUILD_CLASSIC)
-  # ---------------------------------------------------------- artwork
-  #
-  # Three things the resources embed are generated: the app icon
-  # (app-icon-src.png -> app.ico), the button sheet (ui-icons.png ->
-  # ui-icons.bmp), and the user guide (docs/user_guide.md -> user-guide.html).
-  # The PNGs and the Markdown are the originals; the .ico, .bmp and .html are
-  # build output that happens to be checked in, and editing one of those by hand
-  # is editing the wrong file.
-  #
-  # Rebuilt whenever the PNG is newer, so drawing an icon and pressing build
-  # is the whole of the work. Before this the conversion was a script somebody
-  # had to remember, which meant the exe could ship yesterday's drawing while
-  # the PNG in the tree showed today's — a stale artefact that looks exactly
-  # like a bug in the loader.
-  #
-  # Converted rather than embedded raw because rc.exe understands .ico and
-  # .bmp and understands no PNG, and the core has a PNG encoder but no decoder.
-  #
-  # Why the outputs stay checked in: this needs PowerShell and System.Drawing,
-  # so it cannot run on the cross-build (MinGW under Wine, which is how this
-  # client was first compiled). Where there is no PowerShell the checked-in
-  # .ico and .bmp are used as they are and the build says so once.
-  find_program(PF_POWERSHELL NAMES pwsh powershell)
-  if (PF_POWERSHELL)
-    set(pf_win_dir "${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin")
-    # One entry per conversion: source PNG, script, generated file.
-    set(pf_art_outputs)
-    foreach(pf_art "app-icon-src.png|make-icon.ps1|app.ico"
-                   "ui-icons.png|make-ui-icons.ps1|ui-icons.bmp")
-      string(REPLACE "|" ";" pf_art_parts "${pf_art}")
-      list(GET pf_art_parts 0 pf_art_png)
-      list(GET pf_art_parts 1 pf_art_script)
-      list(GET pf_art_parts 2 pf_art_out)
-      add_custom_command(
-        OUTPUT "${pf_win_dir}/${pf_art_out}"
-        COMMAND "${PF_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass
-                -File "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/${pf_art_script}"
-                -Sheet "${pf_win_dir}/${pf_art_png}"
-                -Out "${pf_win_dir}/${pf_art_out}"
-        # The script itself is a dependency as well as the drawing: changing
-        # how a cell is cut has to rebuild the artefact just as redrawing does.
-        DEPENDS "${pf_win_dir}/${pf_art_png}"
-                "${CMAKE_CURRENT_SOURCE_DIR}/../scripts/${pf_art_script}"
-        COMMENT "Converting ${pf_art_png} -> ${pf_art_out}"
-        VERBATIM)
-      list(APPEND pf_art_outputs "${pf_win_dir}/${pf_art_out}")
-    endforeach()
-
-    # The user guide is made by PUDForgeGuide (beside PUDForgeApp, below) into PUDForgeApp/res/, and the .rc embeds it
-    # from there, so the guide outlives this client.
-    # A target rather than listing the outputs as sources of the client: what
-    # consumes them is the resource compiler, and CMake cannot see inside a
-    # .rc to know that. An ordering dependency is the honest way to say it.
-    add_custom_target(PUDForgeArt DEPENDS ${pf_art_outputs})
-  else()
-    message(STATUS
-      "No PowerShell found: using the checked-in app.ico and ui-icons.bmp "
-      "as they are. Re-run scripts/make-icon.ps1 and scripts/make-ui-icons.ps1 "
-      "on a Windows machine after changing either PNG.")
-  endif()
-
-  # Report an Issue was compiled out from 0.1.69 to 0.1.79 on the theory that
-  # its WINHTTP import and its POST to a workers.dev host were what got the exe
-  # called a virus. Measured afterwards, that was wrong: 0.1.67, which carries
-  # all of it, is clean on every engine; docs/releasing.md has the numbers. It
-  # is built always now, because the right-click item and crash reports rest
-  # on it too.
-
-  # The Remastered edition ships its artwork as PNG atlases rather than the
-  # .grp files the Battle.net edition keeps in archives, and reading them is a
-  # module still being built: an import pass, a cache, and a second path
-  # through the drawing code. Off until it is finished, so a release carries
-  # neither the half of it that works nor the setting that offers it. The
-  # decoder it rests on is in the core and builds either way, because a PNG
-  # reader is worth having whatever happens to this.
-  # The default stayed OFF after the module was finished; CI has configured the
-  # shipped build with it ON since then. The gate is the classic client's only:
-  # the core module is portable and always built, and the SDL editor always
-  # carries the Remastered artwork (PUDForgeApp/hd_art.cpp), off until asked.
-  option(PF_ENABLE_HD_ART "Build the Warcraft II Remastered artwork module" OFF)
-
-  add_executable(PUDForgeWin WIN32
-    PUDForgeWin/main.cpp
-    PUDForgeWin/Capture.cpp
-    PUDForgeWin/Dialogs.cpp
-  PUDForgeWin/Strings.cpp
-    PUDForgeWin/MapWindow.cpp
-    PUDForgeWin/GameData.cpp
-    PUDForgeEditor/Editor.cpp
-    PUDForgeEditor/Symmetry.cpp
-    PUDForgeWin/Form.cpp
-    PUDForgeWin/Icons.cpp
-    PUDForgeWin/Log.cpp
-    PUDForgeWin/Radial.cpp
-    PUDForgeWin/Tools.cpp
-    PUDForgeWin/PaletteGrid.cpp
-    PUDForgeWin/Docks.cpp
-    PUDForgeWin/Minimap.cpp
-    PUDForgeWin/Toolbar.cpp
-    PUDForgeWin/UiIcons.cpp
-    PUDForgeWin/Sounds.cpp
-    PUDForgeEditor/UpdateFeed.cpp
-    PUDForgeWin/Update.cpp
-    PUDForgeWin/Report.cpp
-    PUDForgeWin/Crash.cpp
-    PUDForgeWin/PUDForge.rc)
-  target_include_directories(PUDForgeWin PRIVATE
-    PUDForgeCore
-    PUDForgeEditor
-    PUDForgeCore/include)
-  # The client is a Unicode application and says so, rather than relying on the
-  # toolchain to assume it. Visual Studio defines these for new projects and
-  # MinGW does not, and the difference is not a compile error: the generic
-  # macros quietly resolve to their ANSI forms, so SB_SETTEXT becomes
-  # SB_SETTEXTA and a wide string handed to it shows up as its first letter.
-  # That is what the status bar did until this line existed.
-  # NOMINMAX for the same reason: windows.h defines min and max as macros, so
-  # every std::max( in the client parses as a macro call with a stray '::' in
-  # front of it. MinGW's headers leave them out, so this only ever breaks on
-  # MSVC — and it breaks in every file that reaches for <algorithm>.
-  target_compile_definitions(PUDForgeWin PRIVATE UNICODE _UNICODE NOMINMAX)
-  # The resource scripts are UTF-8 and both resource compilers assume the
-  # system codepage unless told. Without this an em dash in Strings.rc reaches
-  # the screen as three characters — which is what the palette headings and the
-  # title bar did the moment their text moved out of the .cpp files, where the
-  # C++ compiler had been reading them as UTF-8 all along.
-  if (MSVC)
-    string(APPEND CMAKE_RC_FLAGS " /c65001")
-  else()
-    string(APPEND CMAKE_RC_FLAGS " --codepage=65001")
-  endif()
-  # msimg32 is AlphaBlend, and only AlphaBlend: it is declared in wingdi.h with
-  # everything else but lives in its own import library, so a blended blit
-  # links nowhere without it (see BlitRgbaBlended in Blit.hpp).
-  # winmm: PlaySound, for the unit voices. The clips are the game's own bytes,
-  # so nothing is decoded here and no third-party audio library is involved.
-  # winhttp and bcrypt: Check for Updates reads the releases feed and checks
-  # the download against the hash the release notes state; winhttp is also
-  # Report an Issue. dbghelp walks the stack of a crash (Crash.cpp).
-  target_link_libraries(PUDForgeWin PRIVATE pudforge comctl32 shell32 ole32 shlwapi msimg32 winmm winhttp bcrypt dbghelp)
-  # The source, the library and the definition move together: the definition
-  # reaches the resource compiler too, which is what drops the menu item, the
-  # dialog and its strings, so an off build carries none of the words either.
-  if (PF_ENABLE_HD_ART)
-    target_compile_definitions(PUDForgeWin PRIVATE PF_ENABLE_HD_ART=1)
-  endif()
-  set_target_properties(PUDForgeWin PROPERTIES OUTPUT_NAME PUDForge)
-  # Before the resource compiler runs, so the .rc always embeds artwork built
-  # from the PNGs as they are now.
-  if (TARGET PUDForgeArt)
-    add_dependencies(PUDForgeWin PUDForgeArt)
-  endif()
-  if (MSVC)
-    # PUDForge.rc embeds the manifest itself, as resource 1, which is the only
-    # way MinGW can do it. MSVC's linker generates one as well and then refuses
-    # to merge two: CVT1100, duplicate resource. Keep the one that is checked
-    # in — it is the same file both toolchains read — and turn the other off.
-    target_link_options(PUDForgeWin PRIVATE /MANIFEST:NO)
-  endif()
-  if (MINGW)
-    # The entry point is wWinMain. MSVC's CRT finds it by itself; MinGW links
-    # the ANSI startup (expecting WinMain) unless told the app is Unicode.
-    # Target-scoped: pf_tests has a plain main and must not inherit this.
-    target_link_options(PUDForgeWin PRIVATE -municode)
-  endif()
-
-  # The same binary under a second name, for anyone who wants to *run* the
-  # editor while still being able to build it.
-  #
-  # Windows holds an executable open for as long as it is running, so a live
-  # PUDForge.exe fails the next link with LNK1104 and there is nothing the
-  # build can do about it. Running this copy instead leaves PUDForge.exe free.
-  # A copy rather than a second compile: it is the same code, and building the
-  # client twice to get two names would double the slowest target in the tree.
-  add_custom_target(PUDForgeTest ALL
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            $<TARGET_FILE:PUDForgeWin>
-            $<TARGET_FILE_DIR:PUDForgeWin>/PUDForgeTest.exe
-    DEPENDS PUDForgeWin
-    COMMENT "Copying PUDForge.exe to PUDForgeTest.exe")
-endif()
 
 # ---------------------------------------------------------------- the editor
 #
@@ -455,7 +264,9 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/mods/project_data.cpp
   PUDForgeEditor/mods/dat_table.cpp
   PUDForgeEditor/mods/ai_blocks.cpp
-  PUDForgeEditor/mods/art_edits.cpp)
+  PUDForgeEditor/mods/art_edits.cpp
+  PUDForgeEditor/mods/campaign_art.cpp
+  PUDForgeEditor/mods/project_maps.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
@@ -558,7 +369,7 @@ if (PF_BUILD_APP)
   find_program(PF_GUIDE_POWERSHELL NAMES pwsh powershell)
   if (PF_GUIDE_POWERSHELL)
     set(pf_guide "${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/user-guide.html")
-    set(pf_guide_icon "${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/app-icon-src.png")  # (missing: a header without the icon)
+    set(pf_guide_icon "${CMAKE_CURRENT_SOURCE_DIR}/../packaging/linux/icons/hicolor/128x128/apps/io.github.pudforge.PUDForge.png")  # (missing: a header without the icon)
     add_custom_command(
       OUTPUT "${pf_guide}"
       COMMAND "${PF_GUIDE_POWERSHELL}" -NoProfile -ExecutionPolicy Bypass

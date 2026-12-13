@@ -241,10 +241,8 @@ draw::View* projectWorkspace(Document& d, pfe::Workspace ws) {
         if (!t.campaignPage) t.campaignPage = makeCampaignWorkspace(d);
         return t.campaignPage.get();
     case pfe::Workspace::Map:
-        if (!t.mapPage)
-            t.mapPage = std::make_unique<NotePage>(UiIcon::Map, pfe::tr(L"No map open"),
-                                                   pfe::tr(L"The project's maps will open here. Until then, open a .pud from Files: it "
-                                                           L"opens in a map tab of its own."));
+        // (with a map, the map view and its panels show instead: mapAreaShown)
+        if (!t.mapPage) t.mapPage = makeProjectMapPage(d);
         return t.mapPage.get();
     case pfe::Workspace::Units:
     case pfe::Workspace::Upgrades:
@@ -268,9 +266,13 @@ bool projectWorkspaceEdited(Document& d, pfe::Workspace ws) {
     return d.project && ws == pfe::Workspace::Project && d.project->projectPage && d.project->projectPage->edited();
 }
 
-bool projectDirty(const Document& d) {
+namespace {
+bool pagesDirty(const Document& d) {
     return d.project && ((d.project->projectPage && d.project->projectPage->edited()) || projectDataEdited(d));
 }
+}  // namespace
+
+bool projectDirty(const Document& d) { return pagesDirty(d) || (d.project && d.ed && d.ed->Dirty()); }
 
 bool confirmProjectDiscard(Document& d) {
     if (!d.project) return true;
@@ -278,7 +280,8 @@ bool confirmProjectDiscard(Document& d) {
         message(pfe::tr(L"Build"), format(pfe::tr(L"%ls is being built. Wait for the build to end, then close it."), widen(d.name).c_str()));
         return false;
     }
-    if (!projectDirty(d)) return true;
+    if (!confirmProjectMapDiscard(d)) return false;  // (the map's own question: save it in the project)
+    if (!pagesDirty(d)) return true;
     const bool details = d.project->projectPage && d.project->projectPage->edited();
     const int r = ask(pfe::tr(L"Unapplied changes"),
                       format(details && !projectDataEdited(d) ? pfe::tr(L"The details of %ls have changes that are not applied.\n\nApply them to the project?")
@@ -290,7 +293,7 @@ bool confirmProjectDiscard(Document& d) {
         if (details) d.project->projectPage->apply();
         applyProjectData(d);
     }
-    return !(r == 1 && projectDirty(d));  // (a value Apply refused: stay)
+    return !(r == 1 && pagesDirty(d));  // (a value Apply refused: stay)
 }
 
 void projectRenamed(Document& d) {

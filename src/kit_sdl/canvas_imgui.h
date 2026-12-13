@@ -144,4 +144,8 @@ private:
     std::vector<Saved> stack_;  // what popClip and popView restore
 };
 
+// A text's size in the UI font, measured as a canvas measures it (draw::Canvas::measureBox), before any window paints
+// it: a dialog sized to its text. {-1, -1} before the fonts are loaded.
+draw::Point measureText(std::wstring_view t, int width, unsigned flags);
+
 }  // namespace ui::kit_sdl

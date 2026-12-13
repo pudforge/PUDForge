@@ -78,7 +78,7 @@ constexpr int kHdPixelsPerTile = 216;
 ///
 /// Scaling happens in premultiplied alpha and comes back straight, because
 /// averaging colour against transparent pixels without it darkens every soft
-/// edge — the fringe that scripts/make-ui-icons.ps1 warns about from the other
+/// edge — the fringe the retired Win32 icon sheets hit from the other
 /// direction.
 std::vector<uint32_t> cut_hd_frame(const uint32_t* atlas, int atlas_w, int atlas_h,
                                    const HdFrame& frame, int tile_px, int* out_w,

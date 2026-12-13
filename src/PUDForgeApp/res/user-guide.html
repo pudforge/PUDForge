@@ -23,12 +23,11 @@
   main { min-width: 0; }
   h1 { font-size: 2rem; margin: 0 0 .25rem; display: flex; gap: .6rem;
        align-items: center; }
-  /* Two cells wide, so 200% puts the second one past the right edge. Pixel art
-     enlarged from 32 px: nearest-neighbour keeps the edges the artist drew. */
+  /* Drawn at 128 px and shown smaller, so the browser's smooth scaling is right. */
   h1 .mark { width: 2.5rem; height: 2.5rem; flex: none;
-             background-repeat: no-repeat; background-size: 200% 100%;
-             background-position: left top; image-rendering: pixelated; }
-  .mark { background-image: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAAAgCAYAAACinX6EAAAAAXNSR0IArs4c6QAABBZJREFUaIHNWT1IW1EU/lLc3Fx0MPIiUjs4mUWptB1SIkIpdJGgkyB2cHMI6hyCg3tFcFKkiyCCGHQwYqlLOjm0RczDOOji5tThddDzet555968JM+aDwLJ/T3nOz/33JsELMimk56t372+s3Wr+HV7n2h2P4lSpWZcKyo6bMIcnFXMM70/TW04PjriaYJn00nv4PtZ1DUwnE4BgLpWI1AJIGHK5R30O0MAgEv3PDCG2gmyXxs3O5nDwfezEAnZdNJb/7qN8sleaF25fjFfIOVjwQvZ4CsvhOl3hvzfmpD12mYncxhOp7A0/0CCdHdO4H5mOvD90j3393ev77CzW8HObqWpEJQIeABXnmM/M42Jo82QUhsDY+hxHLWPKy5Ru6pahZo42sR+Zho3rouZi1Ncuuc+CaiTRxqF7wFkEa48WeXGdQNWIfQ4Dm5cNzReYjidquu23MNoT9lnWr8VBEJAJiFpUemaZCEw5bmQZP0flar/0VCq1BKzkzl/7n5mGjMXp5i5OMXGwFhAnrWt1YZPCxsCiUi6v+buYNaRyss5s5M5/6iSQsvsPdjd6R1+K1mF5fsU84VYjsFQEjRtOHNxGnBLUt42h6NUqSX4R/b/ur1PvH+dDczn1ufod4aw/nU7Fk+wEqAlNSJBuiZHq7FK87UQiGN9jgABlJ1lQgKLf4pNRCBhcWW5ISs5vV2hNrlX3CSoHiAXlwlPEwyMOFMxYwMRVcwXUMwXQscn94Zm1jchEItUkREBtBGvAyQ2BsZC+YAT+PbNB4yPjlgT1mB3p/ez9jvQNj464n/XCp61rdVYEqFak2skcGhKa6A1bCQMdnd6AHD4reQXO3LvZN+/GmJpPucfp09+CsASa6YMrc0rn+yp5S8es7/T2xWoI2ThU7uqonZVDRzRcZTB0DwAihdA8QQiQPMEE2n1PMHp7YqkWJylsPVuHjUUTHlAy9hRcsL/RN0QIGhW5UqbQoITgUd3NoXDcyAyARAk0A3NNs6U1NoJDREAphxXRro/75Pjn+JG1wqMBNANzWY1jYR6p0O7wfgmaEM9K1JSbHfrIyoB2mOEyTOOI4xpJ4RKYdvgxZVlYx+38nHmM94dfTH2F/MFIKZKrlWEHkRMoNp8cWXZV4CDyJF97vUdnN4uLK4s+54U12NGHOiAUF57sEz2peg522+TZFEfb3+VfIlPH9PAIzE2D3oudGTTSY8EM73W1q6qPglL8zl1rCSEK9/O8JMg/x9AVm9gJPyoPFRykgD6TTe3ta1VzE0tqJvGdZGJAwk8XkTWtlYBkfGbzeLJvhTKJ3uYm1oArUtop/gHT4KcBIlW3uTnphYCT13tpDzkMUiPExoRlN2juC9lfY65qYVYr7FxQRWIiOBoVHi5RjsqDwB/AY7xoCLLAMw5AAAAAElFTkSuQmCC"); }
+             background-repeat: no-repeat; background-size: contain;
+             background-position: center; }
+  .mark { background-image: url("data:image/png;base64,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"); }
   h2 { font-size: 1.35rem; margin: 2.75rem 0 .75rem;
        padding-top: .75rem; border-top: 1px solid var(--rule); }
   h3 { font-size: 1.08rem; margin: 1.75rem 0 .5rem; }
@@ -97,6 +96,15 @@
 <li><a href="#navigation">Navigation</a></li>
 <li><a href="#checking-a-map">Checking a map</a></li>
 <li><a href="#generating-a-map">Generating a map</a></li>
+<li><a href="#mod-projects">Mod projects</a></li>
+<li class="sub"><a href="#making-a-project">Making a project</a></li>
+<li class="sub"><a href="#opening-a-project">Opening a project</a></li>
+<li class="sub"><a href="#the-projects-workspaces">The project's workspaces</a></li>
+<li class="sub"><a href="#building-a-mod">Building a mod</a></li>
+<li><a href="#save-and-test">Save and Test</a></li>
+<li><a href="#game-mods">Game ▸ Mods</a></li>
+<li><a href="#campaign-rules-permission">Campaign rules permission</a></li>
+<li><a href="#coming-from-runefoundry">Coming from RuneFoundry</a></li>
 <li><a href="#tools">Tools</a></li>
 <li><a href="#options">Options</a></li>
 <li><a href="#updates">Updates</a></li>
@@ -113,8 +121,8 @@
 </ul></nav>
 <main>
 <h1 id="pudforge-user-guide"><span class="mark" role="img" aria-label="PUDForge"></span><span>PUDForge user guide</span></h1>
-<p>PUDForge is a map editor for Warcraft II. It reads and writes <code>.pud</code> files for both the Battle.net edition and Warcraft II Remastered.</p>
-<p>This guide describes the Windows editor: the window, the tools, the map properties, and the keyboard.</p>
+<p>PUDForge is a map editor and a mod tool for Warcraft II. It reads and writes <code>.pud</code> files for both the Battle.net edition and Warcraft II Remastered, and it makes, installs and plays mods (<code>.w2mod</code>) for Warcraft II Remastered.</p>
+<p>PUDForge runs on Windows, macOS and Linux. This guide describes the window, the tools, the map properties, mod projects, the Mods window and the keyboard. RuneFoundry is now part of PUDForge: if you used it, read <a href="#coming-from-runefoundry">Coming from RuneFoundry</a>.</p>
 <h2 id="requirements">Requirements</h2>
 <p>An installed copy of Warcraft II. Either Warcraft II Battle.net Edition or Warcraft II Remastered works.</p>
 <p>The editor reads the tilesets, sprites and portraits from that installation and draws maps with them.</p>
@@ -402,7 +410,7 @@ Path=D:\Games\Warcraft II</pre>
 <td>Opens this guide</td>
 </tr>
 </tbody></table>
-<p>The panels show only in the Map workspace. Each map tab keeps its own workspace and its own changes.</p>
+<p>The panels show only in the Map workspace. Each map tab keeps its own workspace and its own changes. A mod project's tab has other workspaces: see <a href="#mod-projects">Mod projects</a>.</p>
 <h2 id="map-properties">Map properties</h2>
 <p>The map's settings are six tabs in two workspaces. <strong>Ctrl+Shift+P Y U G N I</strong> opens a specific tab directly.</p>
 <table><thead><tr>
@@ -497,6 +505,170 @@ Path=D:\Games\Warcraft II</pre>
 <p><strong>File ▸ Generate a Map…</strong> (Ctrl+G) builds a map from layered noise. Set the proportions of water, coast, forest and rock, the number of clearings to carve for bases, and a seed. Every control redraws a preview of the map that <strong>Create</strong> would produce.</p>
 <p>The <strong>Mirror</strong> row is the one on the terrain panel. Choose an axis and the map reflects across it, and so do the gold mines and start locations, so each player gets the same ground. The axes combine; the first button clears them. With a mirror on, the number of bases is a minimum: a base and its reflection are carved together.</p>
 <p>The seed makes a result reproducible: the same values produce the same map.</p>
+<h2 id="mod-projects">Mod projects</h2>
+<p>A mod project makes a mod for Warcraft II Remastered: new unit values, icons, sprites, sounds, movies, AI scripts, campaign text and maps, and campaign rules. <strong>Build</strong> makes a <code>.w2mod</code> file from it, which the Mods window installs.</p>
+<p>A mod project is a folder with two items: <code>&lt;name&gt;.w2proj</code>, which holds the mod's details and rules, and <code>&lt;name&gt;-content</code>, which has the same layout as the game's <code>x86\Data</code> folder. Each file in the content folder replaces the game's file at the same path. The game's own files are never changed by the project.</p>
+<p>A mod project needs Warcraft II Remastered: the project starts from its files. Without it, <strong>File ▸ New Mod Project…</strong> and the start page's <strong>Mod Project</strong> card are unavailable, and their tooltip gives the reason.</p>
+<h3 id="making-a-project">Making a project</h3>
+<p><strong>File ▸ New Mod Project…</strong> (or the start page's <strong>Mod Project</strong> card) opens the New page. Enter the name, the location, the mod's id and the author. The id is lower-case letters, digits and dashes; leave it empty to make it from the name. <strong>Start from</strong> is one of:</p>
+<ul>
+<li><strong>Empty</strong>: a project with no files.</li>
+<li><strong>A RuneFoundry project (.w2proj)</strong>: a copy of that project. The source is only read.</li>
+<li><strong>A mod (.w2mod)</strong>: a project made from an installed or downloaded mod. Its files, details, rules and cover come over. The source is only read.</li>
+</ul>
+<p>The page shows each folder and file that <strong>Create</strong> makes. Create is not available while there is a problem; the problem shows at the bottom left.</p>
+<p><strong>File ▸ Import a Project…</strong> does the same import as a wizard in three steps: the source, the parts that come over (each with the reason when it does not), and a summary. The import is new: if a part does not come over correctly, use <strong>Help ▸ Report an Issue</strong>.</p>
+<h3 id="opening-a-project">Opening a project</h3>
+<p><strong>File ▸ Open</strong> opens a <code>.w2proj</code> file or a project folder. You can also drop one on the window, or select it in Recent. A project opens in a tab of its own, named "<em>name</em> (mod project)". If the project is open already, its tab becomes active.</p>
+<p>A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first. <strong>Upgrade and Open</strong> opens it in the current format and keeps the file as it was beside it, as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>. A project from a newer release is refused and not changed.</p>
+<h3 id="the-projects-workspaces">The project's workspaces</h3>
+<p>The rail of a project tab has these workspaces, in this order. <strong>Ctrl+1</strong> to <strong>Ctrl+9</strong> open the first nine.</p>
+<table><thead><tr>
+<th>Workspace</th>
+<th>Contents</th>
+</tr></thead><tbody>
+<tr>
+<td>Map</td>
+<td>The map of the project that is open for editing</td>
+</tr>
+<tr>
+<td>Project</td>
+<td>The mod's details, the cover, and Build</td>
+</tr>
+<tr>
+<td>Files</td>
+<td>Every game file and every file of the project</td>
+</tr>
+<tr>
+<td>Campaign</td>
+<td>The missions: text, recordings, objectives, rules and maps</td>
+</tr>
+<tr>
+<td>Units</td>
+<td>The values of each unit (<code>unitdata.dat</code>)</td>
+</tr>
+<tr>
+<td>Upgrades</td>
+<td>The values of each upgrade (<code>upgrades.dat</code>)</td>
+</tr>
+<tr>
+<td>Icons</td>
+<td>The command icons</td>
+</tr>
+<tr>
+<td>Sprites</td>
+<td>The units' and buildings' art</td>
+</tr>
+<tr>
+<td>Media</td>
+<td>Pictures, movies, music and sounds</td>
+</tr>
+<tr>
+<td>AI Scripts</td>
+<td>The 84 AI script slots of <code>ai.bin</code></td>
+</tr>
+<tr>
+<td>Help</td>
+<td>Opens this guide</td>
+</tr>
+</tbody></table>
+<p><strong>Edit ▸ Undo</strong> and <strong>Redo</strong> work on the project in every workspace except Map: first on changes in the page that are not applied, then on the project's history. In the Map workspace they work on the map.</p>
+<p><strong>Map.</strong> <strong>Edit Map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. A map of the game is copied into the project first, so the game's copy does not change.</p>
+<p><strong>Project.</strong> The mod's name, version, author, id, website and description, and the cover that the Mods window shows (<strong>Choose…</strong> copies a PNG into the project). <strong>Apply</strong> writes the details to the project file; <strong>Revert</strong> discards them. Under the fields are the problems that would stop a build. The workspace also shows the project's folder (<strong>Show Folder</strong>) and the result of the last build.</p>
+<p><strong>Files.</strong> Every game file and every file of the project, once each. Type words in the search box to find a file; <strong>In this mod</strong> shows only the project's files. With a file selected:</p>
+<ul>
+<li><strong>Copy and Edit</strong> puts the game's copy of the file in the project, so you can change it there. If a mod is applied, the copy comes from the backup vault's original, not from the mod.</li>
+<li><strong>Replace…</strong> puts a file of yours in the project in place of this one.</li>
+<li><strong>Reset to Game</strong> removes the project's copy, so the mod uses the game's own file. Undo brings it back.</li>
+<li><strong>Open</strong> opens a map in a map tab and any other file in the program your computer uses for it. <strong>Show in Folder</strong> shows it in the file manager.</li>
+</ul>
+<p>The preview shows pictures (PNG and PCX), text, the length of a sound, and JSON files as a table. Double-click a value in the table to change it in the project's copy.</p>
+<p><strong>Campaign.</strong> The campaign's missions. Select a mission to change its name, objectives, briefing pages and their recordings (<strong>Replace…</strong> takes a WAV file), the rule that decides the mission, and the target count of a counting rule. Changes are written when you leave a field.</p>
+<ul>
+<li><strong>Rules</strong>: the game's own rule, or rules of the mod's own. The rules editor has <strong>Won when</strong> and <strong>Lost when</strong>, each with conditions that must all hold or of which any one is enough. <strong>Add Group</strong> puts conditions in brackets with their own all or any. <strong>Not</strong> inverts a condition. The rules are checked against the mission's map, and the problems show under them.</li>
+<li><strong>Edit Map</strong> opens the mission's map (see Map above).</li>
+<li><strong>Test This Mission</strong> does Save and Test with this mission.</li>
+<li><strong>Reset Mission…</strong> puts the mission back to the game's own map, recordings, text and rule.</li>
+</ul>
+<p><strong>Units</strong> and <strong>Upgrades.</strong> A table of entries with a search box and the changed ones marked, and the selected entry's values. Costs keep the steps the game uses. Frame numbers are shown and cannot be changed here. <strong>Apply</strong> writes the changes as one step; <strong>Revert</strong> discards them. A unit change is also written to <code>Rez/unitdato.dat</code> and to the unit table of each map in the project that has one.</p>
+<p><strong>Icons.</strong> The command icons of the selected tileset. Change an icon's picture or team colour, use the art of another icon (<strong>Use the Art of</strong>), export the picture as a PNG, or restore the game's art.</p>
+<p><strong>Sprites.</strong> The art of a unit or building, for the selected era. <strong>Export Art</strong> writes the frames to a folder as one picture to draw on; <strong>Import Art</strong> reads a folder that Export Art made, into every era that draws the sprite. A folder exported with RuneFoundry imports the same way.</p>
+<p><strong>Media.</strong> The game's pictures, movies, music and sounds. Pictures show and sounds play. <strong>Replace…</strong> takes a PNG (scaled to the game's size), a PCM WAV file or a WebM movie.</p>
+<p><strong>AI Scripts.</strong> The 84 slots of <code>ai.bin</code>, each with a meter that shows its room. Edit a script as rows (action, subject, value or the place a goto jumps to) or as text, which is checked while you type. <strong>Add Wave</strong> adds land, sea and air attackers in one step. <strong>Game's Script</strong> puts the game's script back. If a script no longer fits its slot, <strong>Make Room</strong> makes more room in <code>ai.bin</code>; read its warning first. <strong>Apply</strong> writes <code>Rez/ai.bin</code> to the project.</p>
+<p>Icons, Sprites, Media, Files and Campaign write each change at once. Units, Upgrades, AI Scripts and Project have <strong>Apply</strong> and <strong>Revert</strong>; a dot on the rail shows changes that are not applied.</p>
+<h3 id="building-a-mod">Building a mod</h3>
+<p><strong>File ▸ Build .w2mod…</strong> (<strong>Ctrl+B</strong>, or <strong>Build</strong> in the Project workspace) makes the <code>.w2mod</code> file. If the details have changes that are not applied, it asks to apply them first. The build stops at the first step that fails and names it in the log: the details, then the rules against their maps (named by mission), then the files. The build runs in the background; the tab can close while it runs.</p>
+<h2 id="save-and-test">Save and Test</h2>
+<p><strong>File ▸ Save and Test</strong> (<strong>Ctrl+F5</strong>) builds the project into a temporary file, adds it to the Mods window's library, applies it and starts the mission that the Campaign workspace shows. Use it to try a change in the game. It needs Windows and Warcraft II Remastered, and Warcraft II must not be running: the files a mod replaces are in use while the game runs.</p>
+<p><strong>Test This Mission</strong> in the Campaign workspace does the same for the mission that is selected.</p>
+<h2 id="game-mods">Game ▸ Mods</h2>
+<p><strong>Game ▸ Mods…</strong> opens the Mods window. It installs mods into Warcraft II Remastered and plays them. It is a window of its own and does not stop you working while the game runs.</p>
+<p>The list has the mods in your library, with <strong>Vanilla</strong> (the game as Blizzard ships it) at the top. One mod is applied at a time. The details show the cover, the author, the version, the description and the program that made the mod.</p>
+<table><thead><tr>
+<th>Command</th>
+<th>Function</th>
+</tr></thead><tbody>
+<tr>
+<td>Install a Mod…</td>
+<td>Add a <code>.w2mod</code> file to the library. The game does not change until Apply or Play. You can also drop a <code>.w2mod</code> on the window, or open one.</td>
+</tr>
+<tr>
+<td>Apply</td>
+<td>Make the selected mod the one the game plays, without starting the game</td>
+</tr>
+<tr>
+<td>Play</td>
+<td>Apply the selected mod, then start the game</td>
+</tr>
+<tr>
+<td>Start at</td>
+<td>Where Play starts: the main menu, or a mission (this skips the menus and Battle.net)</td>
+</tr>
+<tr>
+<td>Remove from Library</td>
+<td>Take the mod out of the library. The <code>.w2mod</code> you installed it from does not change.</td>
+</tr>
+<tr>
+<td>Make a Project from It</td>
+<td>Make a new mod project from the selected mod</td>
+</tr>
+<tr>
+<td>Verify Files</td>
+<td>Check the replaced files against what the last apply wrote, and that the vault still has the originals</td>
+</tr>
+<tr>
+<td>Open Backup Vault</td>
+<td>Show the backup vault in the file manager</td>
+</tr>
+<tr>
+<td>Game folder, Change…</td>
+<td>Select the Warcraft II Remastered folder that mods go into</td>
+</tr>
+</tbody></table>
+<p><strong>Game ▸ Play</strong> and <strong>Game ▸ Restore Vanilla Files</strong> do the same without the window.</p>
+<p>Before a mod changes a file of the game, PUDForge keeps the original in the backup vault, <code>C:\ProgramData\RuneFoundry\</code>. Apply and Vanilla put the originals back from there. If the game folder needs administrator permission, Windows asks once for the copy; PUDForge itself is not run as administrator. If the game or Battle.net is set to run as administrator, the window says so: PUDForge cannot see a game started that way.</p>
+<p>Installing, applying and playing need Windows. On macOS and Linux you can make and build mods from a copy of the game's <code>x86\Data</code> folder.</p>
+<p>Keep PUDForge open while you play a mod with campaign rules: PUDForge checks the rules while the game runs. The status line of the Mods window shows what it is watching.</p>
+<h2 id="campaign-rules-permission">Campaign rules permission</h2>
+<p>Some mods change campaign rules: what wins or loses a mission. These rules are not in a file that a mod can replace. To use them, PUDForge writes small numbers into the memory of the running game. Before it does this the first time, PUDForge asks.</p>
+<ul>
+<li><strong>Change Them Anyway</strong> allows it for this launch.</li>
+<li><strong>Skip the Campaign Rules</strong> plays the mod without its rules. Everything else in the mod still applies: art, sounds, units, maps and text. This is the default answer.</li>
+<li><strong>Remember my choice and stop asking</strong> keeps the answer.</li>
+</ul>
+<p>Read the question before you answer. Warcraft II Remastered includes Blizzard's Warden anti-cheat and signs in to Battle.net. Changing a running Blizzard game is against the end-user agreement, and the risk is to your Battle.net account.</p>
+<p>PUDForge writes nothing unless the game is the exact build that it knows. After a game update it does not write until a new PUDForge knows the new build; everything else in the mod still applies.</p>
+<p><strong>Game ▸ Campaign Rules Permission…</strong> shows the question at any time. <strong>Tools ▸ Options… ▸ General</strong> shows the remembered answer, and <strong>Ask Again</strong> forgets it.</p>
+<h2 id="coming-from-runefoundry">Coming from RuneFoundry</h2>
+<p>RuneFoundry is now part of PUDForge: the Launcher is the Mods window and the Editor is the mod project. You can keep RuneFoundry installed while you move. The two programs use the same backup vault and never apply at the same time.</p>
+<ul>
+<li><strong>Installed mods and the vault carry over.</strong> PUDForge uses RuneFoundry's backup vault, <code>C:\ProgramData\RuneFoundry\</code>, and its library. There is nothing to do.</li>
+<li><strong>Projects open in place.</strong> <strong>File ▸ Open</strong> a <code>.w2proj</code>. PUDForge asks before it upgrades the project and keeps the old file as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>, which RuneFoundry can still open. RuneFoundry cannot open the upgraded project. To keep the original as it is, use <strong>File ▸ Import a Project…</strong>, which makes a copy.</li>
+<li><strong>Old <code>.w2mod</code> files install in PUDForge.</strong> A mod made with PUDForge needs PUDForge: RuneFoundry refuses it as a mod from a newer release.</li>
+<li><strong>Campaign rules ask for permission again</strong>, also if you allowed them in RuneFoundry. PUDForge is a different program.</li>
+<li><strong>Settings.</strong> On the first start PUDForge reads RuneFoundry's settings: the game folder (when it is a Remastered install and no folder is set yet), the recent projects, the launch method, the campaign language, the rule checks per second and the last AI script. It does not change them.</li>
+<li><strong>Build restrictions are correct now.</strong> RuneFoundry 0.6.5 and earlier wrote the campaign's allow section (<code>ALOW</code>) of a map one block off. In a mod built that way nobody can build, every spell starts known and every upgrade is in research. PUDForge writes the section correctly, and it replaces RuneFoundry's section in each map when it builds a mod. A mod that RuneFoundry built keeps the old section: build it again with PUDForge to correct it.</li>
+</ul>
 <h2 id="tools">Tools</h2>
 <table><thead><tr>
 <th>Command</th>
@@ -536,7 +708,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>Everything in this window is kept between sessions.</p>
 <h2 id="updates">Updates</h2>
 <p><strong>Help ▸ Check for Updates…</strong> asks the PUDForge releases page for the newest version. The editor does not check by itself. When there is a newer version, a window shows what is new and offers <strong>Update Now</strong> or <strong>Later</strong>.</p>
-<p>Update Now downloads the new <code>PUDForge.exe</code>, checks it against the hash in the release notes, and puts it where the running one is. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start.</p>
+<p>On Windows, Update Now downloads the release's Windows zip, checks it against the hash GitHub gives for it, and puts the new files where the running ones are. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start. On macOS and Linux, the release page opens.</p>
 <h2 id="reporting-an-issue">Reporting an issue</h2>
 <p><strong>Help ▸ Report an Issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>
 <p>Every right-click menu ends with <strong>Report an Issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
@@ -566,6 +738,14 @@ Path=D:\Games\Warcraft II</pre>
 <tr>
 <td>Ctrl+G</td>
 <td>Generate a map</td>
+</tr>
+<tr>
+<td>Ctrl+B</td>
+<td>Build the mod project's <code>.w2mod</code></td>
+</tr>
+<tr>
+<td>Ctrl+F5</td>
+<td>Save and Test the mod project</td>
 </tr>
 </tbody></table>
 <h3 id="editing">Editing</h3>
@@ -717,10 +897,10 @@ Path=D:\Games\Warcraft II</pre>
 PUDForge.exe --render map.pud --out shot.png --tiles 0,0,64,64 --scale 2 --grid
 PUDForge.exe --tilesheet 0 --out forest.png
 PUDForge.exe --version</pre>
-<p><code>--test-crash</code> stops the editor with an error on purpose, to check that a crash report is written.</p>
-<p><code>--install-update &lt;path&gt;</code> is what an update runs, elevated, to copy the new exe over the old one. It is not meant to be typed.</p>
+<p><code>--crash-test</code> stops the editor with an error on purpose, to check that a crash report is written.</p>
+<p><code>--install-update &lt;path&gt;</code> is what an update runs, elevated, to copy the new files over the old ones, and <code>--mod-apply &lt;request&gt;</code> is what the Mods window runs, elevated, to copy a mod's files into the game folder. They are not meant to be typed.</p>
 <p>Rendering uses the same code the canvas paints with, so the output matches the editor. <code>--data &lt;folder&gt;</code> overrides the game installation for that run.</p>
-<p>PUDForge is a windowed application, so a shell does not wait for it and does not receive its exit code. Run it with <code>Start-Process -Wait</code> from PowerShell if the exit code is needed.</p>
+<p>A shell waits for these options and receives the exit code: 0 written, 1 no map or no game, 2 bad arguments, 3 nothing drawn, 4 not written.</p>
 <footer>PUDForge user guide. Generated from <code>docs/user_guide.md</code>.
 Edit that file, not this one.</footer>
 </main>

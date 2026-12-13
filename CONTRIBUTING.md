@@ -28,8 +28,9 @@ As a tester or reviewer:
 
 ## Change the code
 
-1. Build: see [CLAUDE.md](CLAUDE.md), "Build and test", and [docs/REWRITE.md](docs/REWRITE.md) for the new
-   program's layout.
+1. Build: see [README.md](README.md), "Building", and [docs/REWRITE.md](docs/REWRITE.md) for the program's
+   layout. Mod project formats have compatibility rules: read [docs/MOD_PROJECTS.md](docs/MOD_PROJECTS.md), 3.4,
+   before you change one.
 2. Map rules live in `src/PUDForgeCore/`, behind the C ABI. Editing behaviour lives in `src/PUDForgeEditor/`, which
    has no window and so has real tests. The window only shows and asks.
 3. Add a test that fails without your change. Run `ctest --test-dir build -C Release -j4`.

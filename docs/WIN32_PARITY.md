@@ -1,5 +1,10 @@
 # Win32 parity audit
 
+**Closed (December 2026).** Nothing below is MISSING or PARTIAL any more, the
+IN PROGRESS items are done (`docs/REWRITE.md`), and the Win32 client is
+deleted. The sources named below are at tag `v0.1.80`. Kept as the record of
+what the SDL3 program had to match.
+
 Every user-facing feature of the Win32 client (`src/PUDForgeWin`) and where it
 stands in the SDL3 app (`src/PUDForgeApp`, `src/PUDForgeEditor`). The Win32
 client is deleted only when nothing below is MISSING or PARTIAL, or the item

@@ -110,20 +110,9 @@ pf_tileset_art* App::art() {
 void App::adoptMap(pf_map* map, const std::string& path, const std::string& name) {
     if (!map) return;
     auto d = std::make_unique<Document>();
-    d->map = map;
     d->path = path;
     d->name = name.empty() ? (path.empty() ? std::string("Untitled") : nameOf(path)) : name;
-    pf_map_clear_history(map);  // a freshly opened file has nothing to undo back to
-    d->ed = std::make_unique<Editor>(map);
-    for (const Editor::Option& o : Editor::SavedOptions()) o.set(*d->ed, number(std::string("Editor/") + o.name, o.fallback));
-    // Symmetry is kept per map name in the user's settings (symmetry_window.cpp), never in the PUD.
-    d->ed->LoadSymmetrySettings(text("Symmetry/" + d->name));
-    // And its protected tiles, the same way (terrain_extras.cpp).
-    prepareTerrainExtras(*d);
-    d->sprites = pf_sprite_set_create();
-    if (d->sprites) data.addMissingSprites(map, d->sprites);
-    d->ed->MarkClean();
-    pf_map_set_tileset_art(map, data.tileset(pf_map_tileset(map)));
+    attachMap(*d, map, d->name);
     // An untouched blank map gives its tab to the map that opens (SHL-50): File > New then Open is one tab, not two.
     if (Document* cur = doc(); cur && cur->blank && cur->path.empty() && !cur->ed->Dirty() && !cur->ed->CanUndo() && !cur->ed->CanRedo()) {
         if (main) main->forgetDocument(cur);
@@ -135,9 +124,26 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
     activate(int(docs.size()) - 1);
 }
 
+void App::attachMap(Document& d, pf_map* map, const std::string& symmetryName) {
+    d.map = map;
+    pf_map_clear_history(map);  // a freshly opened file has nothing to undo back to
+    d.ed = std::make_unique<Editor>(map);
+    for (const Editor::Option& o : Editor::SavedOptions()) o.set(*d.ed, number(std::string("Editor/") + o.name, o.fallback));
+    // Symmetry is kept per map name in the user's settings (symmetry_window.cpp), never in the PUD.
+    d.ed->LoadSymmetrySettings(text("Symmetry/" + symmetryName));
+    // And its protected tiles, the same way (terrain_extras.cpp).
+    prepareTerrainExtras(d);
+    d.sprites = pf_sprite_set_create();
+    if (d.sprites) data.addMissingSprites(map, d.sprites);
+    d.ed->MarkClean();
+    pf_map_set_tileset_art(map, data.tileset(pf_map_tileset(map)));
+}
+
 bool App::openPath(const std::string& path) {
-    // A mod project (its file or its folder) or a .w2mod (mods/project_tab.cpp).
+    // A mod project (its file or its folder) or a .w2mod (mods/project_tab.cpp), and a map in a project's content folder,
+    // which opens in that project's Map workspace (PRJ-75; mods/project_map.cpp).
     if (const int r = openModPath(path); r >= 0) return r != 0;
+    if (const int r = openProjectMapPath(path); r >= 0) return r != 0;
     // An open map is shown again rather than opened twice: two editors on one file save over each other.
     for (size_t i = 0; i < docs.size(); ++i)
         if (!docs[i]->path.empty() && pathOf(docs[i]->path) == pathOf(path)) {
@@ -381,7 +387,7 @@ void App::updateTitle() {
     if (!host || !main) return;
     std::wstring title = L"PUDForge";
     Document* d = activeDoc();
-    const bool dirty = d && (d->ed ? d->ed->Dirty() : projectDirty(*d));
+    const bool dirty = d && (d->project ? projectDirty(*d) : d->ed && d->ed->Dirty());
     // (macOS: the title bar's edited dot says it, not a star; native_shell.h)
     if (d) title = widen(d->name) + (dirty && !nativeMenuBar() ? L" *" : L"") + L" - PUDForge";
     if (SDL_Window* w = host->sdlWindow(*main)) {

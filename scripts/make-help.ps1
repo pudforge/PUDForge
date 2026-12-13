@@ -1,11 +1,12 @@
-# Convert the user guide from Markdown into the single HTML file the exe embeds.
+# Convert the user guide from Markdown into the single HTML file the program
+# opens from beside itself (Help > User Guide, F1).
 #
 #   powershell -File scripts/make-help.ps1 [-Sheet docs/user_guide.md]
 #                                          [-Out src/PUDForgeApp/res/user-guide.html]
 #
-# The Markdown is the source and this is build output, the same arrangement the
-# two PNGs have: edit docs/user_guide.md, press build, and the exe carries the
-# new text. Editing the .html by hand is editing the wrong file.
+# The Markdown is the source and this is build output: edit docs/user_guide.md,
+# press build, and the program carries the new text. Editing the .html by hand
+# is editing the wrong file.
 #
 # Self-contained on purpose. The page is written to %TEMP% and opened in
 # whatever browser the user has, so it cannot fetch a stylesheet or a font —
@@ -17,24 +18,20 @@
 # is deliberately not a Markdown implementation — anything it does not know
 # passes through as text, which is visible in the output rather than silent.
 #
-# -Sheet and -Out are named to match make-icon.ps1 and make-ui-icons.ps1, so
-# CMake drives all three the same way.
+# -Sheet and -Out are the names the retired icon scripts used; CMake's
+# PUDForgeGuide target passes them.
 param(
   [string]$Sheet = "docs/user_guide.md",
   [string]$Out   = "src/PUDForgeApp/res/user-guide.html",
-  [string]$Icon  = "src/PUDForgeWin/app-icon-src.png"
+  [string]$Icon  = "packaging/linux/icons/hicolor/128x128/apps/io.github.pudforge.PUDForge.png"
 )
 
 $ErrorActionPreference = "Stop"
 
-# The application icon, inlined as a data URI. The same PNG the build converts
-# into app.ico, so the page and the executable cannot show different marks. A
-# missing file leaves the header text-only rather than failing the build.
-#
-# The file is the 64x32 sheet make-icon.ps1 reads, holding the 32x32 drawing at
-# (0,0) and the 16x16 at (32,0). Only the first cell is wanted, and it is
-# cropped in CSS rather than in System.Drawing: this script has no other reason
-# to load an image, and background-size does the same job in one declaration.
+# The application icon, inlined as a data URI: the 128 px PNG tools/icongen
+# made with the .ico the program carries, so the page and the program cannot
+# show different marks. A missing file leaves the header text-only rather than
+# failing the build.
 $iconTag = ""
 $iconCss = ""
 $iconPath = if ([System.IO.Path]::IsPathRooted($Icon)) { $Icon }
@@ -198,11 +195,10 @@ $html = @"
   main { min-width: 0; }
   h1 { font-size: 2rem; margin: 0 0 .25rem; display: flex; gap: .6rem;
        align-items: center; }
-  /* Two cells wide, so 200% puts the second one past the right edge. Pixel art
-     enlarged from 32 px: nearest-neighbour keeps the edges the artist drew. */
+  /* Drawn at 128 px and shown smaller, so the browser's smooth scaling is right. */
   h1 .mark { width: 2.5rem; height: 2.5rem; flex: none;
-             background-repeat: no-repeat; background-size: 200% 100%;
-             background-position: left top; image-rendering: pixelated; }
+             background-repeat: no-repeat; background-size: contain;
+             background-position: center; }
 $iconCss
   h2 { font-size: 1.35rem; margin: 2.75rem 0 .75rem;
        padding-top: .75rem; border-top: 1px solid var(--rule); }
@@ -269,8 +265,7 @@ $outPath = if ([System.IO.Path]::IsPathRooted($Out)) { $Out }
 $dir = Split-Path -Parent $outPath
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Force $dir | Out-Null }
 
-# UTF-8 without a BOM: rc.exe embeds these bytes verbatim and the <meta charset>
-# in the page is what the browser reads, so a BOM would just be three stray
+# UTF-8 without a BOM: the <meta charset> in the page is what the browser reads, so a BOM would just be three stray
 # bytes at the top of the file.
 [System.IO.File]::WriteAllText($outPath, $html, (New-Object System.Text.UTF8Encoding($false)))
 "wrote $Out ($((Get-Item $outPath).Length) bytes)"

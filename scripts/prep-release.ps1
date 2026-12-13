@@ -162,9 +162,8 @@ if ($SkipTests) {
     # PUDForge.exe unrelinked against a newer pudforge.lib, and a green suite
     # then proves nothing about the binary that ships. Asked of the exe's own
     # VERSIONINFO rather than of its timestamp, because that is the number
-    # Explorer shows and the one the release is named after - and read out of
-    # the file rather than run, since a WIN32-subsystem app gives a shell no
-    # output to catch.
+    # Explorer shows and the one the release is named after (CI's own check runs
+    # --version instead).
     $exe = Join-Path $build 'Release/PUDForge.exe'
     if (-not (Test-Path $exe)) { throw "no $exe after a successful build" }
     $built = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
