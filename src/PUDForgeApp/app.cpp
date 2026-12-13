@@ -4,11 +4,14 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 
 #include "dialogs.h"
 #include "file_write.h"
 #include "main_window.h"
+#include "options.h"
+#include "recent_files.h"
 #include "sdl_host.h"
 #include "sound.h"
 #include "text.h"
@@ -17,7 +20,6 @@ namespace pfapp {
 
 namespace {
 App* gApp = nullptr;
-constexpr int kRecentMax = 10;
 
 std::string nameOf(const std::string& path) {
     const size_t s = path.find_last_of("\\/");
@@ -26,6 +28,7 @@ std::string nameOf(const std::string& path) {
 }  // namespace
 
 App& app() { return *gApp; }
+App* appIfAny() { return gApp; }
 
 std::string settingsPath() {
     char* pref = SDL_GetPrefPath("", "PUDForge");
@@ -109,6 +112,13 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
     if (d->sprites) data.addMissingSprites(map, d->sprites);
     d->ed->MarkClean();
     pf_map_set_tileset_art(map, data.tileset(pf_map_tileset(map)));
+    // An untouched blank map gives its tab to the map that opens (SHL-50): File > New then Open is one tab, not two.
+    if (Document* cur = doc(); cur && cur->blank && cur->path.empty() && !cur->ed->Dirty() && !cur->ed->CanUndo() && !cur->ed->CanRedo()) {
+        if (main) main->forgetDocument(cur);
+        docs[size_t(active)] = std::move(d);
+        activate(active);
+        return;
+    }
     docs.push_back(std::move(d));
     activate(int(docs.size()) - 1);
 }
@@ -118,6 +128,7 @@ bool App::openPath(const std::string& path) {
     for (size_t i = 0; i < docs.size(); ++i)
         if (!docs[i]->path.empty() && pathOf(docs[i]->path) == pathOf(path)) {
             activate(int(i));
+            status(format(L"%ls is open already.", widen(docs[i]->name).c_str()));
             return true;
         }
     pf_status st = PF_OK;
@@ -152,6 +163,7 @@ void App::newMap(int width, int height, int tileset) {
     pf_status st = PF_OK;
     if (pf_map* m = pf_map_create(width, height, tileset, &st)) {
         adoptMap(m, {}, {});
+        if (Document* d = doc()) d->blank = true;
         status(L"New map.");
     }
 }
@@ -189,7 +201,7 @@ bool App::save(Document& d, const std::string& path) {
 bool App::confirmDiscard(Document& d) {
     if (!d.ed->Dirty()) return true;
     const int r = ask(L"Unsaved changes", format(L"Save the changes to %ls?", widen(d.name).c_str()),
-                      {{L"Save", 1, true}, {L"Don't save", 2}, {L"Cancel", 0, false, true}});
+                      {{L"&Save", 1, true}, {L"Do&n't save", 2}, {L"Cancel", 0, false, true}});
     if (r == 0) return false;
     if (r == 2) return true;
     std::string path = d.path;
@@ -218,6 +230,7 @@ void App::requestQuit() {
         activate(i);
         if (!confirmDiscard(*docs[size_t(i)])) return;
     }
+    saveSession();  // (Options > General: open them again at the next start)
     if (main) main->saveLayout();
     if (host) host->quit();
 }
@@ -262,17 +275,38 @@ void App::unitSound(int type, int kind) {
 // ------------------------------------------------------------------ recent
 
 std::vector<std::string> App::recent() const {
+    // A snapshot's own list (the headless checks of the start page): paths separated by "|".
+    if (const char* shot = settingsOff ? std::getenv("PUDFORGE_RECENT") : nullptr) {
+        std::vector<std::string> out;
+        for (std::string t = shot; !t.empty();) {
+            const size_t bar = t.find('|');
+            out.push_back(t.substr(0, bar));
+            t = bar == std::string::npos ? std::string() : t.substr(bar + 1);
+        }
+        return out;
+    }
     const auto v = settings_->list("Recent");
     return v ? *v : std::vector<std::string>{};
 }
 
 void App::addRecent(const std::string& path) {
-    std::vector<std::string> r = recent();
-    r.erase(std::remove(r.begin(), r.end(), path), r.end());
-    r.insert(r.begin(), path);
-    if (r.size() > size_t(kRecentMax)) r.resize(size_t(kRecentMax));
-    if (!settingsOff) settings_->set("Recent", r);
+    if (!settingsOff) settings_->set("Recent", pfe::recentAdded(recent(), path));
     if (main) main->menusChanged();
+}
+
+void App::removeRecent(const std::string& path) {
+    if (!settingsOff) settings_->set("Recent", pfe::recentRemoved(recent(), path));
+    if (main) main->menusChanged();
+}
+
+bool App::openRecent(const std::string& path) {
+    std::error_code ec;
+    if (!std::filesystem::exists(pathOf(path), ec)) {
+        removeRecent(path);
+        status(widen(pfe::recentGoneMessage(path)), 1);
+        return false;
+    }
+    return openPath(path);
 }
 
 // ------------------------------------------------------------------ status, log

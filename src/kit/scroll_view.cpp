@@ -225,7 +225,10 @@ void ScrollView::refresh() {
 void ScrollView::paint(Canvas&) { refresh(); }
 
 void ScrollView::paintOver(Canvas& c) {
-    if (hasFocus() && focusable()) c.frame({0, 0, vw_, vh_}, theme().accent);
+    if (hasFocus() && focusable()) {
+        if (keyboardFocus()) paintFocusRing(c, {0, 0, vw_, vh_}, 0);
+        else c.frame({0, 0, vw_, vh_}, theme().accent);
+    }
 }
 
 bool ScrollView::focusable() const {

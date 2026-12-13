@@ -18,6 +18,7 @@
 #include "UpdateFeed.hpp"
 #include "app_commands.h"
 #include "check_box.h"
+#include "crash.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
 #include "immersive.h"
@@ -27,6 +28,7 @@
 #include "text.h"
 #include "text_field.h"
 #include "tips.h"
+#include "updates.h"
 #include "version.h"
 
 #ifdef _WIN32
@@ -259,75 +261,7 @@ void openGuide() {
 
 // ------------------------------------------------------------------ check for updates
 
-struct Release {
-    bool ok = false;
-    pfwin::ReleaseInfo info;
-    std::wstring why;
-};
-
-std::atomic<bool> gChecking{false};
-
-void offerRelease(const pfwin::ReleaseInfo& r) {
-    kit::Label head(format(L"PUDForge %ls is available. You have %ls.", widen(r.version).c_str(), PF_APP_VERSION_WSTR));
-    kit::Label label(format(L"What is new in %ls:", widen(r.version).c_str()), kit::LabelTone::Dim);
-    kit::TextField notes;
-    notes.setMultiline(true);
-    notes.setWrap(true);
-    notes.setReadOnly(true);
-    notes.setText(widen(pfwin::ReleaseNotesPlain(r.notes)));
-    kit::Label how(L"Download it from the release page.", kit::LabelTone::Dim);
-    Pane pane;
-    pane.add(head, {});
-    pane.add(label, {});
-    pane.add(notes, {});
-    pane.add(how, {});
-    pane.place = [&](Pane& p) {
-        const int lh = kit::px(22);
-        head.setFrame({0, 0, p.width(), lh});
-        label.setFrame({0, lh + kit::px(8), p.width(), 2 * lh + kit::px(8)});
-        notes.setFrame({0, 2 * lh + kit::px(12), p.width(), p.height() - lh - kit::px(8)});
-        how.setFrame({0, p.height() - lh, p.width(), p.height()});
-    };
-    kit::Dialog d;
-    d.setContent(pane);
-    d.setButtons({{L"Release Page", 1, true}, {L"Later", 0, false, true}});
-    if (runDialog(d, L"Check for Updates", kit::px(520), kit::px(320)) == 1)
-        openUrl(r.page_url.empty() ? std::string(kReleasesUrl) : r.page_url);
-}
-
-void checkForUpdates() {
-    if (!haveNetwork()) {
-        if (confirm(L"Check for Updates", L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?",
-                    L"Open"))
-            openUrl(kReleasesUrl);
-        return;
-    }
-    if (gChecking.exchange(true)) return;
-    app().status(L"Checking for updates");
-    const Release found = offThread<Release>([] {
-        Release out;
-        const Reply r = request(L"GET", L"https://api.github.com/repos/pudforge/PUDForge/releases/latest",
-                                L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n", {});
-        if (!r.reached) out.why = r.why;
-        else if (r.status != 200) out.why = format(L"GitHub answered with status %d.", r.status);
-        else if (!pfwin::ParseLatestRelease(r.body, out.info)) out.why = L"The reply from GitHub could not be read.";
-        else out.ok = true;
-        return out;
-    });
-    gChecking = false;
-    app().status({});
-    if (!found.ok) {
-        app().log(format(L"Update check failed: %ls", found.why.c_str()), 1);
-        message(L"Check for Updates", format(L"Could not check for updates.\n\n%ls", found.why.c_str()), true);
-        return;
-    }
-    app().log(format(L"Update check: the newest release is %ls", widen(found.info.version).c_str()));
-    if (pfwin::CompareVersions(found.info.version, PF_APP_VERSION_STR) <= 0) {
-        message(L"Check for Updates", format(L"You have the newest version, PUDForge %ls.", PF_APP_VERSION_WSTR));
-        return;
-    }
-    offerRelease(found.info);
-}
+// (updates.cpp: the quiet check at start, the Update button, the release notes and the install)
 
 // ------------------------------------------------------------------ report an issue
 
@@ -515,7 +449,7 @@ void reportIssue(const std::wstring& on) {
 void addHelpCommands() {
     auto always = [] { return true; };
     defineCommand("help.guide", "&User Guide", "Help", {"F1"}, openGuide, always);
-    defineCommand("help.update", "&Check for Updates...", "Help", {}, checkForUpdates, [] { return !gChecking.load(); });
+    defineCommand("help.update", "&Check for Updates...", "Help", {}, checkForUpdatesNow, [] { return !updateCheckRunning(); });
     defineCommand("help.report", "&Report an Issue...", "Help", {}, [] { reportIssue({}); }, always);
 }
 MoreCommands registerHelp(addHelpCommands);
@@ -523,6 +457,42 @@ MoreCommands registerHelp(addHelpCommands);
 }  // namespace
 
 void reportFeedback(const std::wstring& on) { reportIssue(on); }
+
+// A crash report (crash.cpp): the same Worker as Report an Issue, without its window.
+bool sendReport(const std::string& summary, const std::string& log, std::wstring& url, std::wstring& why) {
+    if (!haveNetwork()) {
+        why = L"This version of PUDForge cannot send reports on this system.";
+        return false;
+    }
+    std::string body = "{\"summary\":" + jsonString(summary);
+    body += ",\"version\":" + jsonString(PF_APP_VERSION_STR);
+    body += ",\"log\":" + jsonString(log) + "}";
+    const Reply r = offThread<Reply>([body] {
+        return request(L"POST", L"https://pudforge-feedback.pudforge.workers.dev/report", L"Content-Type: application/json\r\n", body);
+    });
+    const std::string at = jsonMember(r.body, "url");
+    if (r.reached && r.status >= 200 && r.status < 300 && !at.empty()) {
+        url = widen(at);
+        return true;
+    }
+    why = r.why;
+    if (r.reached) {
+        const std::string e = jsonMember(r.body, "error");
+        why = widen(e.empty() ? r.body : e);
+        if (why.empty()) why = format(L"The server said %d.", r.status);
+    }
+    return false;
+}
+
+// The network for updates.cpp: one request off the UI thread (the program keeps drawing), and whether there is one.
+HttpReply httpRequest(const std::wstring& url, const wchar_t* headers, bool wait) {
+    auto job = [url, headers] {
+        const Reply r = request(L"GET", url, headers, {});
+        return HttpReply{r.reached, r.status, r.body, r.why};
+    };
+    return wait ? offThread<HttpReply>(job) : job();
+}
+bool networkAvailable() { return haveNetwork(); }
 
 // ------------------------------------------------------------------ about
 

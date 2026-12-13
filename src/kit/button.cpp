@@ -9,7 +9,23 @@ Color toneText(Tone t) {
     return t == Tone::Primary ? th.accent : t == Tone::Danger ? th.bad : t == Tone::Quiet ? th.dim : th.text;
 }
 
-int Button::preferredWidth(draw::Canvas& c) const { return std::max(px(kButtonMinW), c.measure(text_) + px(28)); }
+int Button::preferredWidth(draw::Canvas& c) const {
+    const int w = text_.find(L'&') != std::wstring::npos ? c.measureBox(text_, 0, draw::kPrefixHidden).x : c.measure(text_);
+    return std::max(px(kButtonMinW), w + px(28));
+}
+
+wchar_t Button::accessKey() const {
+    for (size_t i = 0; i + 1 < text_.size(); ++i)
+        if (text_[i] == L'&') {
+            if (text_[i + 1] == L'&') {
+                ++i;
+                continue;
+            }
+            const wchar_t k = text_[i + 1];
+            return k >= L'a' && k <= L'z' ? wchar_t(k - L'a' + L'A') : k;
+        }
+    return 0;
+}
 
 void Button::paint(draw::Canvas& c) {
     const Theme& th = theme();
@@ -29,7 +45,11 @@ void Button::paint(draw::Canvas& c) {
     } else {
         c.roundBox(r, fill, line, px(kRadius));
     }
-    c.text(r, text_, !enabled_ ? th.faint : toneText(tone_ == Tone::Quiet ? Tone::Normal : tone_), draw::kMiddle | draw::kCenter | draw::kEllipsis);
+    // "&" marks the access key (a dialog presses the button with its letter): underlined while Alt is down.
+    unsigned access = 0;
+    if (text_.find(L'&') != std::wstring::npos) access = host() && (host()->modifiers() & draw::kAlt) ? draw::kPrefix : draw::kPrefixHidden;
+    c.text(r, text_, !enabled_ ? th.faint : toneText(tone_ == Tone::Quiet ? Tone::Normal : tone_), draw::kMiddle | draw::kCenter | draw::kEllipsis | access);
+    if (hasFocus() && enabled_ && keyboardFocus()) paintFocusRing(c, r);
 }
 
 bool Button::mouse(const draw::MouseEvent& e) {

@@ -7,6 +7,7 @@
 
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -77,7 +78,7 @@ class TilesetArt {
                         int oy) const;
 
   /// The size the HD tiles in here were cut for, or 0 when there are none.
-  int hd_tile_size() const { return hd_tiles_.empty() ? 0 : hd_size_; }
+  int hd_tile_size() const { return has_hd_tiles() ? hd_size_ : 0; }
 
   /// Draw these pixels for megatiles instead of the tileset's own.
   ///
@@ -90,8 +91,12 @@ class TilesetArt {
   /// `pixels` holds `count` images of `size` by `size`, by megatile index
   /// rather than by atlas frame. Ignored unless `size` is kTilePx, which is
   /// what the renderer composes at.
-  void use_hd_tiles(std::vector<uint32_t> pixels, int size, int count);
-  bool has_hd_tiles() const { return !hd_tiles_.empty(); }
+  ///
+  /// Shared rather than copied: the cache keeps every tileset's tiles, and a
+  /// copy here held each open tileset's twice — 6 MB a tileset at 64 px.
+  void use_hd_tiles(std::shared_ptr<const std::vector<uint32_t>> pixels, int size,
+                    int count);
+  bool has_hd_tiles() const { return hd_tiles_ && !hd_tiles_->empty(); }
 
   /// Mean colour of a megatile, for minimaps and zoomed-out views.
   uint32_t average(int megatile) const;
@@ -122,7 +127,7 @@ class TilesetArt {
   uint32_t palette_[256] = {};
   /// The palette as loaded. `palette_` is this with the water band rotated.
   uint32_t base_palette_[256] = {};
-  std::vector<uint32_t> hd_tiles_;   ///< set by use_hd_tiles
+  std::shared_ptr<const std::vector<uint32_t>> hd_tiles_;   ///< set by use_hd_tiles
   int hd_count_ = 0;
   int hd_size_ = 0;
   int water_phase_ = 0;

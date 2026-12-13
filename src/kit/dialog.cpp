@@ -119,6 +119,16 @@ void Dialog::paint(Canvas& c) {
     c.fill({0, 0, width(), height()}, theme().bg);
 }
 
+namespace {
+// A view under `v` that has the focus and takes typed letters (a text field): the letters are its own then.
+bool typingIn(draw::View& v) {
+    if (v.hasFocus() && v.typesText()) return true;
+    for (draw::View* c : v.children())
+        if (typingIn(*c)) return true;
+    return false;
+}
+}  // namespace
+
 bool Dialog::key(const draw::KeyEvent& e) {
     if (!e.down || done_) return false;
     if (e.key == draw::Key::Enter) {
@@ -126,6 +136,12 @@ bool Dialog::key(const draw::KeyEvent& e) {
     } else if (e.key == draw::Key::Escape) {
         if (const DialogButton* c = find(true)) return press(c->result), true;
     }
+    // A button's access key ("&Reset": R; with Alt also while a text field has the focus), as a message box's.
+    const int k = int(e.key);
+    const bool letter = (k >= 'A' && k <= 'Z') || (k >= '0' && k <= '9');
+    if (letter && !(e.mods & (draw::kCtrl | draw::kSuper)) && ((e.mods & draw::kAlt) || !typingIn(*this)))
+        for (size_t i = 0; i < buttons_.size() && i < specs_.size(); ++i)
+            if (buttons_[i]->accessKey() == wchar_t(k) && buttons_[i]->enabled()) return press(specs_[i].result), true;
     return false;
 }
 

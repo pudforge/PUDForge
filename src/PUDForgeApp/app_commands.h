@@ -37,5 +37,10 @@ void showNewMap();
 void showGenerate();
 void showOpenFromArchive();
 void showAbout();
+// Select Warcraft II Data (tools_dialogs.cpp): the installs found, Browse and the guide. `required` (the first run, or
+// the remembered folder has gone): Quit in place of Cancel. True: a folder is in use.
+bool showGameSetup(bool required);
+// After the first run's setup (file_types.cpp): asks once whether .pud files open with PUDForge.
+void offerFileTypesOnce();
 
 }  // namespace pfapp

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PUDForge
+Comment=Warcraft II map editor
+Exec=PUDForge %f
+Icon=io.github.pudforge.PUDForge
+Terminal=false
+Categories=Game;Development;
+MimeType=application/x-warcraft2-map;

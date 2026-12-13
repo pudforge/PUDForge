@@ -206,7 +206,8 @@ public:
     void editorChanged() override {
         noteArmed();
         // The tileset can change in the map window; the folder is read again only then, not on every click.
-        if (tilesetNow() != shownTileset_ || customTerrainRevision() != shownRevision_) reload();
+        // And the Remastered artwork turned on or off: the pictures are drawn in it.
+        if (tilesetNow() != shownTileset_ || customTerrainRevision() != shownRevision_ || app().data.hdGeneration() != shownHd_) reload();
         else sheet_.invalidate();
     }
     void mapChanged(bool full) override {
@@ -238,6 +239,7 @@ private:
         noteArmed();
         shownTileset_ = tilesetNow();
         shownRevision_ = customTerrainRevision();
+        shownHd_ = app().data.hdGeneration();
         root_ = customTerrainRoot();
         items_.clear();
         sheet_.emptyFolders.clear();
@@ -252,9 +254,12 @@ private:
         }
         sheet_.pics.assign(items_.size(), nullptr);
         const pf_tileset_art* art = app().art();
+        // Up to the size the Remastered tiles were cut for when they are in: a small piece then has the detail its box
+        // can show, where the game's 32 would be enlarged.
+        const int hdPx = app().data.hdReady() && art ? pf_tileset_art_hd_size(art) : 0;
         for (size_t i = 0; i < items_.size(); ++i) {
             const pfe::CustomTerrain& t = items_[i];
-            sheet_.pics[i] = customTerrainPicture(t, art, std::clamp(256 / std::max(t.width, t.height), 2, 32));
+            sheet_.pics[i] = customTerrainPicture(t, art, std::clamp(256 / std::max(t.width, t.height), 2, hdPx > 0 ? hdPx : 32), hdPx > 0);
         }
         sheet_.hint = shownTileset_ < 0      ? L"No map"
                       : root_.empty()        ? L"There is no folder for custom terrain."
@@ -402,7 +407,7 @@ private:
     std::vector<pfe::CustomTerrain> items_;
     std::filesystem::path root_;
     bool newest_ = false;
-    int shownTileset_ = -2, shownRevision_ = -1;
+    int shownTileset_ = -2, shownRevision_ = -1, shownHd_ = -1;
 };
 
 }  // namespace

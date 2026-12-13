@@ -31,7 +31,18 @@ enum class Tool {
   kPlace,    ///< unit mode: place the current unit
   kErase,    ///< unit mode: click to delete
   kWalkable, ///< movement mode: paint a movement class over whatever is drawn
+  kShape,    ///< terrain mode: drag a line, a rectangle or an ellipse (shape_kind)
+  kLasso,    ///< terrain mode: draw round the tiles to select
+  kWand,     ///< terrain mode: click to select the connected tiles of a terrain
 };
+
+/// What the shape tool paints (StarDraft's TER-32 to TER-35, on square tiles).
+enum class ShapeKind { kLine, kRect, kRectFilled, kEllipse, kEllipseFilled };
+
+/// What the magic wand counts as the same: the terrain (a lake and its shore
+/// tiles that are mostly water), or the tile (the same terrain in all four of
+/// its quarters, whichever drawing).
+enum class WandMatch { kTerrain, kTile };
 
 /// A tile rectangle. `w == 0` means "none" wherever one is optional.
 struct TileRect {
@@ -378,6 +389,35 @@ class Editor {
   /// terrain rectangle when there is one.
   bool FillAt(int x, int y);
 
+  // ------------------------------------------------------------ shape tools
+  //
+  // StarDraft's shape tools on square tiles. A drag from (x0, y0) to (x1, y1)
+  // paints at the release, as one undo step; the map view draws the footprint
+  // while it goes on. Line and the outlines lay the brush (its size and shape)
+  // along their tiles; the filled shapes lay the tiles whose middle is inside.
+
+  /// What the shape tool draws.
+  ShapeKind shape_kind = ShapeKind::kLine;
+  /// The step's name in the history ("Line", "Filled Ellipse").
+  static const char* ShapeName(ShapeKind kind);
+  /// Shift: a line to the nearest of the eight directions, a box to a square
+  /// (so an ellipse to a circle), from the press at (x0, y0).
+  static void ConstrainShape(ShapeKind kind, int x0, int y0, int& x1, int& y1);
+  /// The shape's own tiles, before the brush: the line, the outline or the
+  /// inside, as x, y pairs. Not clipped to a map.
+  static std::vector<std::pair<int, int>> ShapeCells(ShapeKind kind, int x0, int y0, int x1, int y1);
+  /// The tiles a drag would paint, clipped to the map: the cells with the
+  /// brush laid on them, and with `copies`, the symmetry's copies too.
+  std::vector<std::pair<int, int>> ShapeFootprint(ShapeKind kind, int x0, int y0, int x1, int y1,
+                                                  bool copies = true) const;
+  struct ShapeResult {
+    int painted = 0;   ///< tiles painted (the copies included)
+    int stranded = 0;  ///< units removed for standing on what changed
+  };
+  /// Paint the shape with the current terrain, as one undo step named after
+  /// it. A shape wholly off the map paints nothing and costs no step.
+  ShapeResult PaintShape(ShapeKind kind, int x0, int y0, int x1, int y1);
+
   /// Repaint every tile of the clicked terrain, not just the region touching
   /// it — the bucket held down, which is what Shift means here.
   ///
@@ -611,6 +651,26 @@ class Editor {
   void ClearTerrainSelection();
   /// Fill every selected tile with the current brush, as one undo step.
   int FillTerrainSelection();
+
+  /// The tools a terrain selection belongs to: picking one keeps the
+  /// selection, picking any other drops it.
+  static bool IsTerrainSelectTool(Tool t) {
+    return t == Tool::kRect || t == Tool::kLasso || t == Tool::kWand;
+  }
+  /// The lasso: the tiles whose middle is inside the polygon, in tile units
+  /// (x, y pairs; the last point joins the first). @return tiles inside it
+  int SelectPolygon(const std::vector<double>& xy, Pick how = Pick::kReplace);
+  /// The magic wand: the tiles reachable from (x, y) through their four sides
+  /// over tiles that match the clicked one. @return tiles reached
+  int SelectConnected(int x, int y, WandMatch match, Pick how = Pick::kReplace);
+  /// What the wand would reach, as a map-sized mask, without selecting it.
+  std::vector<uint8_t> ConnectedTiles(int x, int y, WandMatch match) const;
+  /// Every tile not selected, and none that is.
+  void InvertTerrainSelection();
+  /// Grow (`by` > 0) or shrink (`by` < 0) the selection by whole tiles, the
+  /// eight neighbours each step. The map's edge does not shrink a selection
+  /// that reaches it. @return whether the selection changed
+  bool GrowTerrainSelection(int by);
 
   // ------------------------------------------------------ acting in bulk
   //

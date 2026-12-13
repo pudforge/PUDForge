@@ -3271,13 +3271,13 @@ int pf_map_validate(const pf_map* map, pf_issue* out, int capacity) {
       dead++;
     }
     if (dead) {
-      char text[128];
-      std::snprintf(text, sizeof(text),
+      char line[128];
+      std::snprintf(line, sizeof(line),
                     "%d units have no hit points, starting with %s."
                     " Reset All on the unit page puts them back",
                     dead, first ? first : "one");
       add_issue(issues, PF_SEVERITY_WARNING, PF_ISSUE_UNIT_STATS_ZERO,
-                -1, -1, -1, text);
+                -1, -1, -1, line);
     }
   }
 
@@ -3667,6 +3667,13 @@ pf_status pf_tileset_art_draw(const pf_tileset_art* art, int megatile,
   return art->art->draw_megatile(megatile, out, stride) ? PF_OK : PF_ERR_OUT_OF_RANGE;
 }
 
+pf_status pf_tileset_art_draw_at(const pf_tileset_art* art, int megatile, int size,
+                                 uint32_t* out, int stride) {
+  if (!art || !out || size <= 0 || stride < size) return PF_ERR_INVALID_ARG;
+  return art->art->draw_megatile_at(megatile, size, out, stride, 0, 0) ? PF_OK
+                                                                         : PF_ERR_OUT_OF_RANGE;
+}
+
 void pf_tileset_art_set_water_phase(pf_tileset_art* art, int phase) {
   if (art && art->art) art->art->set_water_phase(phase);
 }
@@ -3806,6 +3813,9 @@ int pf_hd_cache_add_atlas(pf_hd_cache* cache, const char* name,
       sprite.pixels.insert(sprite.pixels.end(), cut.begin(), cut.end());
     }
     if (sprite.frames <= 0) continue;
+    // Only now: the frames have to have been cut on one canvas to line up.
+    sprite.pixels.resize(size_t(sprite.frames) * size_t(sprite.width) * size_t(sprite.height));
+    pf::trim_hd_sprite(sprite);
 
     bool replaced = false;
     for (size_t i = 0; i < cache->cache.sprites.size(); i++) {
@@ -3859,7 +3869,8 @@ int pf_hd_cache_add_terrain(pf_hd_cache* cache, int tileset, const char* sidecar
   tiles.count = int(frames.size()) + pf::kHdTerrainSkipped;
   // The leading blanks are left transparent rather than skipped, so a megatile
   // index means the same thing here as it does everywhere else.
-  tiles.pixels.assign(size_t(tiles.count) * size_t(size) * size_t(size), 0);
+  tiles.pixels = std::make_shared<std::vector<uint32_t>>(
+      size_t(tiles.count) * size_t(size) * size_t(size), 0u);
 
   int taken = 0;
   for (size_t i = 0; i < frames.size(); i++) {
@@ -3868,7 +3879,7 @@ int pf_hd_cache_add_terrain(pf_hd_cache* cache, int tileset, const char* sidecar
         pf::cut_hd_frame(pixels.data(), aw, ah, *frames[i], size, &w, &h);
     if (w != size || h != size || cut.size() != size_t(size) * size_t(size)) continue;
     const size_t at = (i + pf::kHdTerrainSkipped) * size_t(size) * size_t(size);
-    std::copy(cut.begin(), cut.end(), tiles.pixels.begin() + long(at));
+    std::copy(cut.begin(), cut.end(), tiles.pixels->begin() + long(at));
     taken++;
   }
   if (!taken) return 0;
@@ -3879,11 +3890,11 @@ int pf_hd_cache_add_terrain(pf_hd_cache* cache, int tileset, const char* sidecar
 int pf_tileset_art_use_hd(pf_tileset_art* art, const pf_hd_cache* cache, int tileset) {
   if (!art) return 0;
   if (!cache) {   // back to the tileset's own artwork
-    art->art->use_hd_tiles({}, 0, 0);
+    art->art->use_hd_tiles(nullptr, 0, 0);
     return 0;
   }
   const pf::HdCachedTiles* tiles = cache->cache.tiles(tileset);
-  if (!tiles || tiles->pixels.empty()) return 0;
+  if (!tiles || !tiles->pixels || tiles->pixels->empty()) return 0;
   art->art->use_hd_tiles(tiles->pixels, tiles->size, tiles->count);
   return art->art->has_hd_tiles() ? tiles->count : 0;
 }
@@ -3985,37 +3996,63 @@ uint32_t team_pixel(uint32_t pixel, uint32_t strength, uint32_t pr, uint32_t pg,
 
 }  // namespace
 
+/// The tilesets a call is for: one, or all four for -1. All four in one call
+/// is what makes the HUD sheet worth reading at all: it is 3971 x 3287 and
+/// holds every tileset's run, so a call per tileset decoded it four times.
+static std::vector<int> portrait_tilesets(int tileset) {
+  if (tileset == -1) {
+    return {PF_TILESET_FOREST, PF_TILESET_WINTER, PF_TILESET_WASTELAND, PF_TILESET_SWAMP};
+  }
+  if (!portrait_stem(tileset)) return {};
+  return {tileset};
+}
+
 int pf_hd_cache_add_portraits(pf_hd_cache* cache, int tileset, const char* sidecar_json,
                               size_t json_len, const uint8_t* png, size_t png_len,
                               int box_w, int box_h) {
   if (!cache || !sidecar_json || box_w <= 0 || box_h <= 0) return -1;
-  const char* stem = portrait_stem(tileset);
-  if (!stem) return -1;
+  const std::vector<int> sets = portrait_tilesets(tileset);
+  if (sets.empty()) return -1;
   pf::HdAtlas atlas;
   if (!pf::parse_hd_atlas(sidecar_json, json_len, atlas)) return -1;
-  for (const pf::HdCachedSprite& held : cache->cache.sprites) {
-    if (held.race == kPortraitRace && held.stem == stem) return 0;
+  // The runs still wanted: a tileset already held is not cut twice.
+  std::vector<std::pair<const char*, std::vector<const pf::HdFrame*>>> runs;
+  int wanted = 0;
+  for (int set : sets) {
+    const char* stem = portrait_stem(set);
+    bool held = false;
+    for (const pf::HdCachedSprite& sprite : cache->cache.sprites) {
+      held = held || (sprite.race == kPortraitRace && sprite.stem == stem);
+    }
+    if (held) continue;
+    std::vector<const pf::HdFrame*> run = portrait_run(atlas, stem, "");
+    if (run.empty()) continue;
+    wanted += int(run.size());
+    runs.push_back({stem, std::move(run)});
   }
-  const std::vector<const pf::HdFrame*> run = portrait_run(atlas, stem, "");
-  if (run.empty()) return 0;
-  if (!png || png_len == 0) return int(run.size());
+  if (runs.empty()) return 0;
+  if (!png || png_len == 0) return wanted;
 
   int aw = 0, ah = 0;
   const std::vector<uint32_t> pixels = pf::decode_png(png, png_len, &aw, &ah);
   if (pixels.empty()) return -1;
 
-  pf::HdCachedSprite sheet;
-  sheet.race = kPortraitRace;
-  sheet.stem = stem;
-  sheet.width = box_w;
-  sheet.height = box_h;
-  sheet.frames = int(run.size());
-  int taken = 0;
-  sheet.pixels = portrait_sheet(run, pixels, aw, ah, box_w, box_h, taken);
-  if (!taken) return 0;
-  cache->cache.sprites.push_back(std::move(sheet));
-  cache->race_matched.push_back(true);
-  return taken;
+  int total = 0;
+  for (const auto& [stem, run] : runs) {
+    pf::HdCachedSprite sheet;
+    sheet.race = kPortraitRace;
+    sheet.stem = stem;
+    sheet.width = box_w;
+    sheet.height = box_h;
+    sheet.frames = int(run.size());
+    int taken = 0;
+    sheet.pixels = portrait_sheet(run, pixels, aw, ah, box_w, box_h, taken);
+    if (!taken) continue;
+    cache->cache.sprites.push_back(std::move(sheet));
+    cache->race_matched.push_back(true);
+    total += taken;
+  }
+  return total;
 }
 
 int pf_hd_cache_add_portrait_masks(pf_hd_cache* cache, int tileset,
@@ -4023,31 +4060,51 @@ int pf_hd_cache_add_portrait_masks(pf_hd_cache* cache, int tileset,
                                    const uint8_t* png, size_t png_len, int box_w,
                                    int box_h) {
   if (!cache || !sidecar_json || box_w <= 0 || box_h <= 0) return -1;
-  const char* stem = portrait_stem(tileset);
-  if (!stem) return -1;
-  pf::HdCachedSprite* sheet = nullptr;
-  for (pf::HdCachedSprite& held : cache->cache.sprites) {
-    if (held.race == kPortraitRace && held.stem == stem) sheet = &held;
-  }
-  if (!sheet || !sheet->mask.empty()) return 0;      // no icons yet, or done
-
+  const std::vector<int> sets = portrait_tilesets(tileset);
+  if (sets.empty()) return -1;
   pf::HdAtlas atlas;
   if (!pf::parse_hd_atlas(sidecar_json, json_len, atlas)) return -1;
-  std::vector<const pf::HdFrame*> run = portrait_run(atlas, stem, "_team");
-  if (run.empty()) return 0;
-  if (!png || png_len == 0) return int(run.size());
-  // Only as many as there are icons: a mask past the last one colours nothing,
-  // and the sheet has to stay the shape the pixels are.
-  run.resize(size_t(sheet->frames), nullptr);
+  std::vector<std::pair<pf::HdCachedSprite*, std::vector<const pf::HdFrame*>>> runs;
+  int wanted = 0;
+  for (int set : sets) {
+    const char* stem = portrait_stem(set);
+    pf::HdCachedSprite* sheet = nullptr;
+    for (pf::HdCachedSprite& held : cache->cache.sprites) {
+      if (held.race == kPortraitRace && held.stem == stem) sheet = &held;
+    }
+    if (!sheet || !sheet->mask.empty()) continue;   // no icons yet, or done
+    std::vector<const pf::HdFrame*> run = portrait_run(atlas, stem, "_team");
+    if (run.empty()) continue;
+    wanted += int(run.size());
+    // Only as many as there are icons: a mask past the last one colours
+    // nothing, and the sheet has to stay the shape the pixels are.
+    run.resize(size_t(sheet->frames), nullptr);
+    runs.push_back({sheet, std::move(run)});
+  }
+  if (runs.empty()) return 0;
+  if (!png || png_len == 0) return wanted;
 
   int aw = 0, ah = 0;
   const std::vector<uint32_t> pixels = pf::decode_png(png, png_len, &aw, &ah);
   if (pixels.empty()) return -1;
-  int taken = 0;
-  std::vector<uint32_t> mask = portrait_sheet(run, pixels, aw, ah, box_w, box_h, taken);
-  if (!taken || mask.size() != sheet->pixels.size()) return 0;
-  sheet->mask = std::move(mask);
-  return taken;
+  int total = 0;
+  for (auto& [sheet, run] : runs) {
+    int taken = 0;
+    const std::vector<uint32_t> mask =
+        portrait_sheet(run, pixels, aw, ah, box_w, box_h, taken);
+    if (!taken || mask.size() != sheet->pixels.size()) continue;
+    // Not a strength, unlike the units' masks: the icons' masks are the team
+    // area's own brightness again (correlation 0.9 and up, measured on the
+    // winter run), so read as one they left every icon half the purple it was
+    // painted in. Anything not black is the owner's, and the shading comes
+    // from the picture as it does for units.
+    sheet->mask.resize(mask.size());
+    for (size_t i = 0; i < mask.size(); i++) {
+      sheet->mask[i] = uint8_t(std::min(255u, uint32_t(pf::hd_mask_strength(mask[i])) * 16u));
+    }
+    total += taken;
+  }
+  return total;
 }
 
 pf_sprite* pf_hd_cache_portraits(const pf_hd_cache* cache, int tileset, int owner,
@@ -4068,15 +4125,49 @@ pf_sprite* pf_hd_cache_portraits(const pf_hd_cache* cache, int tileset, int owne
                    pb = colour & 0xff;
     std::vector<uint32_t> tinted(held.pixels);
     for (size_t i = 0; i < tinted.size(); i++) {
-      const uint32_t m = held.mask[i];
-      if (!(m >> 24) || !(m & 0xff)) continue;
-      tinted[i] = team_pixel(tinted[i], m & 0xff, pr, pg, pb);
+      if (held.mask[i]) tinted[i] = team_pixel(tinted[i], held.mask[i], pr, pg, pb);
     }
     return pf_sprite_open_rgba(tinted.data(), held.width, held.height, held.frames,
                                PF_TILE_PX, status);
   }
   set_status(status, PF_ERR_OUT_OF_RANGE);
   return nullptr;
+}
+
+pf_sprite* pf_hd_cache_portrait(const pf_hd_cache* cache, int tileset, int frame,
+                                int owner, pf_status* status) {
+  if (!cache) { set_status(status, PF_ERR_INVALID_ARG); return nullptr; }
+  const char* stem = portrait_stem(tileset);
+  if (!stem) { set_status(status, PF_ERR_INVALID_ARG); return nullptr; }
+  for (const pf::HdCachedSprite& held : cache->cache.sprites) {
+    if (held.race != kPortraitRace || held.stem != stem) continue;
+    if (frame < 0 || frame >= held.frames) break;
+    const size_t area = size_t(held.width) * size_t(held.height);
+    const size_t at = size_t(frame) * area;
+    std::vector<uint32_t> icon(held.pixels.begin() + long(at),
+                               held.pixels.begin() + long(at + area));
+    // A gap in the run: no picture, which the caller answers with the game's.
+    if (std::none_of(icon.begin(), icon.end(), [](uint32_t p) { return (p >> 24) != 0; })) break;
+    if (held.mask.size() == held.pixels.size()) {
+      const uint32_t colour = pf_player_color(owner);
+      const uint32_t pr = (colour >> 16) & 0xff, pg = (colour >> 8) & 0xff,
+                     pb = colour & 0xff;
+      for (size_t i = 0; i < area; i++) {
+        if (const uint8_t m = held.mask[at + i]) icon[i] = team_pixel(icon[i], m, pr, pg, pb);
+      }
+    }
+    return pf_sprite_open_rgba(icon.data(), held.width, held.height, 1, PF_TILE_PX, status);
+  }
+  set_status(status, PF_ERR_OUT_OF_RANGE);
+  return nullptr;
+}
+
+int pf_hd_cache_tile_px(const pf_hd_cache* cache) {
+  return cache ? cache->cache.tile_px : 0;
+}
+
+size_t pf_hd_cache_bytes(const pf_hd_cache* cache) {
+  return cache ? cache->cache.bytes() : 0;
 }
 
 int pf_tileset_art_hd_size(const pf_tileset_art* art) {
@@ -4145,7 +4236,7 @@ int pf_hd_cache_add_masks(pf_hd_cache* cache, const char* name,
       return number(a->key) < number(b->key);
     });
 
-    std::vector<uint32_t> mask(sprite->pixels.size(), 0);
+    std::vector<uint8_t> mask(sprite->pixels.size(), 0);
     int filled = 0;
     for (int f = 0; f < sprite->frames && size_t(f) < frames.size(); f++) {
       int w = 0, h = 0;
@@ -4153,9 +4244,16 @@ int pf_hd_cache_add_masks(pf_hd_cache* cache, const char* name,
           pixels.data(), aw, ah, *frames[size_t(f)], cache->cache.tile_px, &w, &h);
       // The mask has to line up with the sprite pixel for pixel or it colours
       // the wrong parts; one that does not is dropped rather than guessed at.
-      if (w != sprite->width || h != sprite->height) continue;
-      std::copy(cut.begin(), cut.end(),
-                mask.begin() + long(size_t(f) * size_t(w) * size_t(h)));
+      // Cut on the canvas the sprite was, then trimmed the same way.
+      const int sw = sprite->width, sh = sprite->height;
+      if (w != sw + 2 * sprite->crop_x || h != sh + 2 * sprite->crop_y) continue;
+      for (int y = 0; y < sh; y++) {
+        const auto from = cut.begin() + long(size_t(y + sprite->crop_y) * size_t(w) +
+                                             size_t(sprite->crop_x));
+        std::transform(from, from + sw,
+                       mask.begin() + long((size_t(f) * size_t(sh) + size_t(y)) * size_t(sw)),
+                       pf::hd_mask_strength);
+      }
       filled++;
     }
     if (!filled) continue;
@@ -4171,8 +4269,13 @@ int pf_hd_cache_sprite_count(const pf_hd_cache* cache) {
 
 pf_sprite* pf_hd_cache_sprite(const pf_hd_cache* cache, int unit_id, int owner,
                               pf_status* status) {
+  return pf_hd_cache_tileset_sprite(cache, unit_id, PF_TILESET_FOREST, owner, status);
+}
+
+pf_sprite* pf_hd_cache_tileset_sprite(const pf_hd_cache* cache, int unit_id, int tileset,
+                                      int owner, pf_status* status) {
   if (!cache) { set_status(status, PF_ERR_INVALID_ARG); return nullptr; }
-  const pf::HdCachedSprite* held = cache->cache.find(unit_id);
+  const pf::HdCachedSprite* held = cache->cache.find(unit_id, tileset);
   // Not an error worth a code of its own: a unit the cache has no HD art
   // for is one the caller draws from the game's own sprites instead.
   if (!held) { set_status(status, PF_ERR_OUT_OF_RANGE); return nullptr; }
@@ -4193,10 +4296,8 @@ pf_sprite* pf_hd_cache_sprite(const pf_hd_cache* cache, int unit_id, int owner,
   const uint32_t pr = (colour >> 16) & 0xff, pg = (colour >> 8) & 0xff, pb = colour & 0xff;
   std::vector<uint32_t> tinted(held->pixels);
   for (size_t i = 0; i < tinted.size(); i++) {
-    const uint32_t m = held->mask[i];
-    if (!(m >> 24)) continue;                       // not a team-coloured pixel
-    const uint32_t strength = m & 0xff;             // greyscale, so any channel
-    if (!strength) continue;
+    const uint32_t strength = held->mask[i];
+    if (!strength) continue;                        // not a team-coloured pixel
     const uint32_t p = tinted[i];
     const uint32_t sr = p & 0xff, sg = (p >> 8) & 0xff, sb = (p >> 16) & 0xff;
     // Brightness as the brightest channel, not as luma.
@@ -4425,6 +4526,12 @@ int pf_view_zoom(const pf_view* view) { return view ? view->v.zoom : 100; }
 void pf_view_set_zoom(pf_view* view, int zoom) {
   if (!view) return;
   view->v.zoom = pf::zoom_snap(zoom);
+  view->v.fitted = false;
+}
+
+void pf_view_set_glide_zoom(pf_view* view, int zoom) {
+  if (!view) return;
+  view->v.zoom = std::max(1, std::min(zoom, pf::zoom_max()));
   view->v.fitted = false;
 }
 

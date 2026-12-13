@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Configure
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }}
 
       - name: Build
         run: cmake --build build --config Release -- -m
@@ -64,7 +64,7 @@ jobs:
             libegl1-mesa-dev libdbus-1-dev libudev-dev
 
       - name: Configure
-        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }}
 
       - name: Build
         run: cmake --build build --parallel
@@ -85,6 +85,8 @@ jobs:
           mkdir -p pack/PUDForge
           cp build/PUDForge build/user-guide.html pack/PUDForge/
           cp -r build/res pack/PUDForge/res
+          # (Tools > Open .pud Files with PUDForge copies the icons from here into ~/.local/share/icons)
+          cp -r packaging/linux/icons pack/PUDForge/icons
           tar -C pack -czf PUDForge-linux-x86_64.tar.gz PUDForge
 
       - uses: actions/upload-artifact@v7
@@ -107,7 +109,7 @@ jobs:
       - uses: actions/checkout@v5
 
       - name: Configure
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build
         run: cmake --build build --parallel

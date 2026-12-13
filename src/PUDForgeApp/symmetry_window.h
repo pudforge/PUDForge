@@ -6,7 +6,10 @@ namespace pfapp {
 
 // After any change of the symmetry settings: saves them under the map's name, says a refusal, redraws.
 void symmetryChanged();
-// Opens the options window for the active map.
+// Shows (or closes) the Symmetry Options card over the map; it applies each change at once.
 void showSymmetryOptions();
+bool symmetryOptionsShown();
+// The map in front changed: the card shows its settings.
+void symmetryDocumentChanged();
 
 }  // namespace pfapp

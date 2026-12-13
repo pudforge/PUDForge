@@ -26,7 +26,8 @@ void showSaveCustomTerrain();
 // A name for new or renamed custom terrain, checked as it is typed. Empty: cancelled.
 std::string askCustomTerrainName(const std::wstring& title, const std::string& start, const std::wstring& ok);
 
-// The tiles drawn `tilePx` pixels each with the tileset's artwork; the tiles outside the mask are clear.
-std::shared_ptr<draw::Bitmap> customTerrainPicture(const pfe::CustomTerrain& t, const pf_tileset_art* art, int tilePx);
+// The tiles drawn `tilePx` pixels each with the tileset's artwork; the tiles outside the mask are clear. `hd`: from the
+// Remastered tiles where the tileset has them.
+std::shared_ptr<draw::Bitmap> customTerrainPicture(const pfe::CustomTerrain& t, const pf_tileset_art* art, int tilePx, bool hd = false);
 
 }  // namespace pfapp

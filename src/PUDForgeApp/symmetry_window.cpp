@@ -13,6 +13,7 @@
 #include "check_box.h"
 #include "dialog_kit.h"
 #include "dropdown.h"
+#include "floating_card.h"
 #include "label.h"
 #include "map_view.h"
 #include "text.h"
@@ -22,7 +23,10 @@
 namespace pfapp {
 namespace kit = ui::kit;
 
-void symmetryChanged() {
+namespace {
+void refreshSymmetryCard();
+// Saves the settings and redraws, without showing the card's state again (the card's own controls call this).
+void symmetrySaved() {
     Document* d = app().doc();
     if (!d) return;
     Editor& e = *d->ed;
@@ -30,6 +34,13 @@ void symmetryChanged() {
     app().setText("Symmetry/" + d->name, e.SymmetrySettings());
     app().editorChanged();
     if (app().main) app().main->mapView().invalidate();
+}
+}  // namespace
+
+void symmetryChanged() {
+    symmetrySaved();
+    // (later: a change can come from one of the card's own controls, which the refresh would take away under it)
+    app().later(refreshSymmetryCard);
 }
 
 namespace {
@@ -69,11 +80,12 @@ public:
             mirror_[i].setLabel(kMirrors[i].label);
             mirror_[i].onChange = [this, flag](bool) {
                 e_.ToggleMirror(flag);
-                refresh();
+                symmetrySaved();
+                app().later(refreshSymmetryCard);
             };
             add(mirror_[i], {});
         }
-        static const wchar_t* const kTurns[] = {L"None", L"Half turn (2)", L"Quarter turns (4)"};
+        static const wchar_t* const kTurns[] = {L"None", L"Half (2)", L"Quarters (4)"};
         for (int i = 0; i < 3; ++i) {
             turn_[i] = std::make_unique<kit::RadioButton>(kTurns[i], turnGroup_);
             add(*turn_[i], {});
@@ -81,7 +93,8 @@ public:
         turnGroup_.onChange = [this](kit::RadioButton& b) {
             const int turns = &b == turn_[2].get() ? 4 : &b == turn_[1].get() ? 2 : 1;
             e_.SetSymmetryTurns(turns);
-            refresh();
+            symmetrySaved();
+            app().later(refreshSymmetryCard);
         };
         for (auto* l : {&mirrorLabel_, &turnLabel_, &centreLabel_, &copiesLabel_}) add(*l, {});
         mirrorLabel_.setText(L"Mirror");
@@ -93,10 +106,12 @@ public:
             f->onChange = [this] { centreTyped(); };
             add(*f, {});
         }
-        middle_.setText(L"Middle of the Map");
+        middle_.setText(L"Middle");
+        middle_.setTip(L"Centre on the middle of the map");
         middle_.onClick = [this] {
             e_.SetSymmetryCentre(-1, -1);
-            refresh();
+            symmetrySaved();
+            app().later(refreshSymmetryCard);
         };
         add(middle_, {});
         note_.setWrap(true);
@@ -106,14 +121,10 @@ public:
     }
 
     void resized() override { place(); }
-
-private:
-    void centreTyped() {
-        const int x2 = parseHalfTiles(cx_.text()), y2 = parseHalfTiles(cy_.text());
-        if (x2 < 0 || y2 < 0) return;
-        e_.SetSymmetryCentre(x2, y2);
-        refreshNote();
-    }
+    // The height the sheet needs at the card's width.
+    int preferredHeight() { return place(); }
+    Editor& editor() const { return e_; }
+    void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, kit::theme().panel); }
 
     // The state shown again from the Editor's: a toggle can change the group, and the group decides the copy rows.
     void refresh() {
@@ -125,12 +136,21 @@ private:
         turnGroup_.select(*turn_[t == 4 ? 2 : t == 2 ? 1 : 0]);
         int x2 = 0, y2 = 0;
         e_.SymmetryCentre(x2, y2);
-        cx_.setText(halfTiles(x2));
-        cy_.setText(halfTiles(y2));
+        if (parseHalfTiles(cx_.text()) != x2) cx_.setText(halfTiles(x2));
+        if (parseHalfTiles(cy_.text()) != y2) cy_.setText(halfTiles(y2));
         rebuildCopies();
         refreshNote();
         place();
         invalidate();
+    }
+
+private:
+    void centreTyped() {
+        const int x2 = parseHalfTiles(cx_.text()), y2 = parseHalfTiles(cy_.text());
+        if (x2 < 0 || y2 < 0) return;
+        e_.SetSymmetryCentre(x2, y2);
+        symmetrySaved();
+        refreshNote();
     }
 
     void refreshNote() {
@@ -147,6 +167,7 @@ private:
     struct CopyRow {
         int op = 0;
         kit::CheckBox on;
+        std::vector<std::unique_ptr<kit::Label>> heads;      // "1 →": the player whose units the drop-down's are
         std::vector<std::unique_ptr<kit::Dropdown>> owners;  // one per player in use
     };
 
@@ -154,10 +175,9 @@ private:
         for (auto& r : rows_) {
             remove(r->on);
             for (auto& d : r->owners) remove(*d);
+            for (auto& h : r->heads) remove(*h);
         }
         rows_.clear();
-        for (auto& h : heads_) remove(*h);
-        heads_.clear();
         players_ = e_.PlayersInUse();
         std::vector<kit::DropdownItem> items;
         for (int p = 0; p < 8; ++p) {
@@ -165,11 +185,6 @@ private:
             it.label = format(L"Player %d", p + 1);
             it.swatch = playerColour(p);
             items.push_back(std::move(it));
-        }
-        for (int p : players_) {
-            auto h = std::make_unique<kit::Label>(format(L"Player %d becomes", p + 1), kit::LabelTone::Dim);
-            add(*h, {});
-            heads_.push_back(std::move(h));
         }
         for (int op : e_.SymmetryGroupOps()) {
             if (op == pfwin::kSymIdentity) continue;
@@ -180,14 +195,19 @@ private:
             r->on.setPlainLabel(true);
             r->on.onChange = [this, op](bool on) {
                 e_.SetSymmetryCopyOn(op, on);
+                symmetrySaved();
                 refreshNote();
             };
             add(r->on, {});
             for (int p : players_) {
+                auto h = std::make_unique<kit::Label>(format(L"%d \x2192", p + 1), kit::LabelTone::Dim);
+                add(*h, {});
+                r->heads.push_back(std::move(h));
                 auto d = std::make_unique<kit::Dropdown>(items, e_.SymmetryOwner(op, p));
                 d->onChange = [this, op, p](int v) {
                     // Picking what the default already gives clears the setting, so it follows the players in use.
                     e_.SetSymmetryOwner(op, p, v == e_.DefaultSymmetryOwner(op, p) ? -1 : v);
+                    symmetrySaved();
                 };
                 add(*d, {});
                 r->owners.push_back(std::move(d));
@@ -196,42 +216,47 @@ private:
         }
     }
 
-    void place() {
-        const int labelW = kit::px(90), rowH = kit::px(kit::kFormRowH), fieldH = kit::px(kit::kFieldH);
-        const int w = width();
+    // Lays the sheet out at its width (the card's: narrow, so the copies' owners wrap two to a line); the height used.
+    int place() {
+        const int labelW = kit::px(64), rowH = kit::px(kit::kFormRowH), fieldH = kit::px(kit::kFieldH);
+        const int w = std::max(width(), kit::px(300)), gap = kit::px(8);
         int y = 0;
         auto field = [&](int top) { return top + (rowH - fieldH) / 2; };
         mirrorLabel_.setFrame({0, y, labelW, y + rowH});
-        const int mw = (w - labelW) / 4;
-        for (int i = 0; i < 4; ++i) mirror_[i].setFrame({labelW + i * mw, field(y), labelW + (i + 1) * mw, field(y) + fieldH});
-        y += rowH;
+        const int mw = (w - labelW) / 2;
+        for (int i = 0; i < 4; ++i) {
+            const int x = labelW + (i % 2) * mw, top = y + (i / 2) * rowH;
+            mirror_[i].setFrame({x, field(top), x + mw, field(top) + fieldH});
+        }
+        y += 2 * rowH;
         turnLabel_.setFrame({0, y, labelW, y + rowH});
         const int tw = (w - labelW) / 3;
         for (int i = 0; i < 3; ++i) turn_[i]->setFrame({labelW + i * tw, field(y), labelW + (i + 1) * tw, field(y) + fieldH});
         y += rowH;
         centreLabel_.setFrame({0, y, labelW, y + rowH});
-        const int nw = kit::px(70), gap = kit::px(8);
+        const int nw = kit::px(64);
         cx_.setFrame({labelW, field(y), labelW + nw, field(y) + fieldH});
         cy_.setFrame({labelW + nw + gap, field(y), labelW + 2 * nw + gap, field(y) + fieldH});
-        middle_.setFrame({labelW + 2 * (nw + gap), field(y) - kit::px(2), labelW + 2 * (nw + gap) + kit::px(150), field(y) + fieldH + kit::px(2)});
+        middle_.setFrame({labelW + 2 * (nw + gap), field(y) - kit::px(2), std::min(w, labelW + 2 * (nw + gap) + kit::px(96)), field(y) + fieldH + kit::px(2)});
         y += rowH;
-        note_.setFrame({labelW, y, w, y + kit::px(40)});
-        y += kit::px(48);
+        const int noteH = std::max(kit::px(20), kit::px(18) * int((note_.text().size() * kit::px(7)) / std::max(1, w - labelW) + 1));
+        note_.setFrame({labelW, y, w, y + noteH});
+        y += noteH + kit::px(8);
+        copiesLabel_.setVisible(!rows_.empty());
         copiesLabel_.setFrame({0, y, labelW, y + rowH});
-        const int nameW = kit::px(250), ddW = kit::px(118);
-        for (size_t i = 0; i < heads_.size(); ++i) {
-            const int x = labelW + nameW + int(i) * (ddW + gap);
-            heads_[i]->setFrame({x, y, x + ddW, y + rowH});
-        }
-        y += rowH;
+        const int per = 2, cellW = (w - labelW) / per, headW = kit::px(34);
         for (auto& r : rows_) {
-            r->on.setFrame({labelW, field(y), labelW + nameW - gap, field(y) + fieldH});
-            for (size_t i = 0; i < r->owners.size(); ++i) {
-                const int x = labelW + nameW + int(i) * (ddW + gap);
-                r->owners[i]->setFrame({x, field(y), x + ddW, field(y) + fieldH});
-            }
+            r->on.setFrame({labelW, field(y), w, field(y) + fieldH});
             y += rowH;
+            for (size_t i = 0; i < r->owners.size(); ++i) {
+                const int x = labelW + int(i % per) * cellW;
+                if (i > 0 && i % per == 0) y += rowH;
+                r->heads[i]->setFrame({x + kit::px(18), y, x + kit::px(18) + headW, y + rowH});
+                r->owners[i]->setFrame({x + kit::px(18) + headW, field(y), x + cellW - gap, field(y) + fieldH});
+            }
+            if (!r->owners.empty()) y += rowH;
         }
+        return y;
     }
 
     Editor& e_;
@@ -242,7 +267,6 @@ private:
     kit::TextField cx_, cy_;
     kit::Button middle_;
     std::vector<int> players_;
-    std::vector<std::unique_ptr<kit::Label>> heads_;
     std::vector<std::unique_ptr<CopyRow>> rows_;
 };
 
@@ -267,7 +291,8 @@ void addCommands() {
     defineCommand("sym.middle", "Centre on the &Middle of the Map", "Edit/&Symmetry", {"Shift+F8"},
                   [] { E().SetSymmetryCentre(-1, -1), symmetryChanged(); }, haveDoc,
                   [] { return haveDoc() && E().SymmetryCentreIsDefault(); });
-    defineCommand("sym.options", "Symmetry &Options...", "Edit/&Symmetry", {"Ctrl+Shift+M"}, [] { showSymmetryOptions(); });
+    defineCommand("sym.options", "Symmetry &Options", "Edit/&Symmetry", {"Ctrl+Shift+M"}, [] { showSymmetryOptions(); }, haveDoc,
+                  [] { return symmetryOptionsShown(); });
     menuGapBefore("sym.turn2");
     menuGapBefore("sym.none");
     menuGapBefore("sym.options");
@@ -321,6 +346,7 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     // The axis of each mirror in the group, through the centre and cut at the map's edge. A mirror the others make
     // (two mirrors and a turn) is drawn too: it is as much a place the edit is repeated across.
     auto axis = [&](int dx, int dy) {
+        if (!showSymmetryAxes) return;  // (View > Display > Symmetry Axes)
         double t0 = -1e9, t1 = 1e9;
         auto clip = [&](int d, int c0, int limit) {
             if (d == 0) return;
@@ -343,6 +369,7 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     // The centre: a ring, with a spoke for each turn position.
     const draw::Point ctr = at(cx2, cy2);
     const int rad = std::max(5, px / 3);
+    if (showSymmetryAxes || e->picking_symmetry_centre) {
     c.ellipse({ctr.x - rad, ctr.y - rad, ctr.x + rad + 1, ctr.y + rad + 1}, draw::kNone, kAxisInk);
     const int turns = std::any_of(group.begin(), group.end(), [](int op) { return op == pfwin::kSymTurn90; }) ? 4
                       : std::any_of(group.begin(), group.end(), [](int op) { return op == pfwin::kSymTurn180; }) ? 2
@@ -350,6 +377,7 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     static const int kSpokes[4][2] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
     for (int i = 0; i < turns; i += (turns == 2 ? 2 : 1))
         c.line(ctr.x, ctr.y, ctr.x + kSpokes[i][0] * rad, ctr.y + kSpokes[i][1] * rad, kAxisInk, 2);
+    }
 
     // Where a click would set the centre.
     if (e->picking_symmetry_centre) {
@@ -421,20 +449,65 @@ void MapView::drawSymmetry(draw::Canvas& c) {
     }
 }
 
-void showSymmetryOptions() {
-    Document* d = app().doc();
-    if (!d || !app().main) return;
-    Editor& e = *d->ed;
-    const std::string before = e.SymmetrySettings();
-    SymmetrySheet sheet(e);
-    kit::Dialog dlg;
-    dlg.setContent(sheet);
-    dlg.setButtons({{L"OK", 1, true}, {L"Cancel", 0, false, true}});
-    const int players = std::max(1, int(e.PlayersInUse().size()));
-    const int w = std::max(620, 90 + 250 + players * 126);
-    if (runDialog(dlg, L"Symmetry Options", kit::px(w), kit::px(4 * 32 + 48 + 32 + 7 * 32)) != 1) e.LoadSymmetrySettings(before);
-    e.last_refusal.clear();
-    symmetryChanged();
+// The Symmetry Options card (StarDraft's SHL-122): over the map, applied as it changes, following the map in front.
+namespace {
+class SymmetryCardContent : public draw::View {
+public:
+    void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, kit::theme().panel); }
+    void resized() override {
+        if (sheet_) sheet_->setFrame({FloatingCard::pad(), FloatingCard::pad(), width() - FloatingCard::pad(), height() - FloatingCard::pad()});
+    }
+    // The sheet for the map in front (another map: a sheet of its own); its height.
+    int sync() {
+        Editor* e = app().ed();
+        if (!e) {
+            if (sheet_) remove(*sheet_), sheet_.reset();
+            return kit::px(40);
+        }
+        if (!sheet_ || &sheet_->editor() != e) {
+            if (sheet_) remove(*sheet_);
+            sheet_ = std::make_unique<SymmetrySheet>(*e);
+            add(*sheet_, {0, 0, kWidth(), kit::px(400)});
+        } else {
+            sheet_->refresh();
+        }
+        sheet_->setFrame({FloatingCard::pad(), FloatingCard::pad(), FloatingCard::pad() + kWidth(), FloatingCard::pad() + kit::px(400)});
+        return sheet_->preferredHeight() + 2 * FloatingCard::pad();
+    }
+    static int kWidth() { return kit::px(400); }
+
+private:
+    std::unique_ptr<SymmetrySheet> sheet_;
+};
+
+SymmetryCardContent& symmetryContent() {
+    static SymmetryCardContent c;
+    return c;
 }
+FloatingCard& symmetryCard() {
+    static FloatingCard card(L"Symmetry Options", symmetryContent(), [] { app().editorChanged(); });
+    return card;
+}
+bool symmetryCardShown() { return app().main && symmetryCard().isShown(); }
+
+void refreshSymmetryCard() {
+    if (!symmetryCardShown()) return;
+    if (!app().doc()) return symmetryCard().closeCard();
+    const int h = symmetryContent().sync();
+    symmetryCard().resizeContent({SymmetryCardContent::kWidth() + 2 * FloatingCard::pad(), h});
+}
+}  // namespace
+
+void showSymmetryOptions() {
+    if (!app().doc() || !app().main) return;
+    if (symmetryCardShown()) return symmetryCard().closeCard();
+    app().ed()->last_refusal.clear();
+    const int h = symmetryContent().sync();
+    symmetryCard().show({SymmetryCardContent::kWidth() + 2 * FloatingCard::pad(), h});
+}
+
+void symmetryDocumentChanged() { refreshSymmetryCard(); }
+
+bool symmetryOptionsShown() { return symmetryCardShown(); }
 
 }  // namespace pfapp

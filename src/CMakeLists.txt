@@ -99,6 +99,9 @@ add_executable(pf_tests
   Tests/test_dock.cpp
   Tests/test_custom_terrain.cpp
   Tests/test_immersive.cpp
+  Tests/test_pathing.cpp
+  Tests/test_shell.cpp
+  Tests/test_cli.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
@@ -108,13 +111,19 @@ add_executable(pf_tests
   PUDForgeEditor/palette_state.cpp
   PUDForgeEditor/custom_terrain.cpp
   PUDForgeEditor/edit_watch.cpp
+  PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/recent_files.cpp
+  PUDForgeEditor/instance_text.cpp
+  PUDForgeEditor/crash_report.cpp
+  PUDForgeEditor/win32_settings.cpp
+  PUDForgeEditor/render_cli.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain immersive)
+foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -361,7 +370,13 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/dock_layout.cpp
   PUDForgeEditor/palette_state.cpp
   PUDForgeEditor/custom_terrain.cpp
-  PUDForgeEditor/edit_watch.cpp)
+  PUDForgeEditor/edit_watch.cpp
+  PUDForgeEditor/pathing.cpp
+  PUDForgeEditor/recent_files.cpp
+  PUDForgeEditor/instance_text.cpp
+  PUDForgeEditor/crash_report.cpp
+  PUDForgeEditor/win32_settings.cpp
+  PUDForgeEditor/render_cli.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
@@ -443,6 +458,12 @@ if (PF_BUILD_APP)
   target_include_directories(PUDForgeApp SYSTEM PRIVATE ${stb_SOURCE_DIR})
   target_link_libraries(PUDForgeApp PRIVATE pudforge_editor pf_kit_sdl)
   set_target_properties(PUDForgeApp PROPERTIES OUTPUT_NAME PUDForge)
+  # A preview build (.github/workflows/preview.yml passes its run number) looks for newer previews too, and names
+  # itself <version>-preview.<run> to the update check (updates.cpp).
+  set(PF_PREVIEW_RUN "" CACHE STRING "The preview's run number (empty: a stable build)")
+  if (PF_PREVIEW_RUN)
+    target_compile_definitions(PUDForgeApp PRIVATE PF_PREVIEW_RUN=${PF_PREVIEW_RUN})
+  endif()
   if (MSVC)
     # The program writes what it does to stdout in its test modes, and a
     # console subsystem is what lets a shell see that and the exit code. The
@@ -490,7 +511,7 @@ if (PF_BUILD_APP)
       RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_CURRENT_SOURCE_DIR}/..")
   endif()
   if(WIN32 AND NOT MSVC)
-    target_link_libraries(PUDForgeApp PRIVATE winhttp)  # (MSVC takes it from the #pragma in the help dialogs)
+    target_link_libraries(PUDForgeApp PRIVATE winhttp bcrypt)  # (MSVC takes them from the #pragmas: help dialogs, updates)
   endif()
   # Check for Updates and Report an Issue off Windows: libcurl, loaded at run
   # time (help_dialogs.cpp), so only its header is needed here. Without it the

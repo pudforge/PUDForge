@@ -76,7 +76,8 @@ void Editor::SetMap(pf_map* map) {
 
 Mode Editor::ModeOfTool(Tool tool) {
   switch (tool) {
-    case Tool::kPaint: case Tool::kRect: return Mode::kTerrain;
+    case Tool::kPaint: case Tool::kRect: case Tool::kShape: case Tool::kLasso: case Tool::kWand:
+      return Mode::kTerrain;
     case Tool::kWalkable: return Mode::kMovement;
     default: return Mode::kUnit;
   }
@@ -90,7 +91,7 @@ void Editor::SetMode(Mode mode) {
             : mode == Mode::kMovement ? Tool::kWalkable
                                       : Tool::kSelect;
   }
-  if (tool_ != Tool::kRect) ClearTerrainSelection();
+  if (!IsTerrainSelectTool(tool_)) ClearTerrainSelection();
   // Leaving unit mode drops a selection that can no longer be acted on.
   if (mode != Mode::kUnit) ClearSelection();
 }
@@ -103,14 +104,14 @@ void Editor::SetTool(Tool tool) {
   // The terrain rectangle belongs to the terrain-select tool. Leaving it drawn
   // implies it still applies, and Fill would then act on something the user
   // cannot see themselves editing.
-  if (tool != Tool::kRect) ClearTerrainSelection();
+  if (!IsTerrainSelectTool(tool)) ClearTerrainSelection();
 }
 
 Tool Editor::ToolAfterCancel() const {
   // Terrain's own other tool, not Tool::kSelect: that one belongs to unit mode,
   // and backing out of the brush must not move the user to the other half of the
   // editor.
-  if (mode_ == Mode::kTerrain && tool_ == Tool::kPaint) return Tool::kRect;
+  if (mode_ == Mode::kTerrain && (tool_ == Tool::kPaint || tool_ == Tool::kShape)) return Tool::kRect;
   return tool_;
 }
 
@@ -625,6 +626,158 @@ int Editor::FillTerrainEverywhere(int x, int y) {
   // The same edit as Replace underneath, but the user asked for a fill.
   if (changed > 0 && fresh_step) pf_map_set_step_name(map_, "Fill Terrain");
   return changed;
+}
+
+// ------------------------------------------------------------- shape tools
+
+const char* Editor::ShapeName(ShapeKind kind) {
+  switch (kind) {
+    case ShapeKind::kLine: return "Line";
+    case ShapeKind::kRect: return "Rectangle";
+    case ShapeKind::kRectFilled: return "Filled Rectangle";
+    case ShapeKind::kEllipse: return "Ellipse";
+    case ShapeKind::kEllipseFilled: return "Filled Ellipse";
+  }
+  return "Shape";
+}
+
+void Editor::ConstrainShape(ShapeKind kind, int x0, int y0, int& x1, int& y1) {
+  const int dx = x1 - x0, dy = y1 - y0;
+  const int ax = std::abs(dx), ay = std::abs(dy);
+  const int sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+  if (kind == ShapeKind::kLine) {
+    // The nearest of the eight directions: tan(22.5 degrees) is about 0.414,
+    // so a slope under 2 : 5 is level and one over 5 : 2 is upright.
+    if (ay * 5 < ax * 2) {
+      y1 = y0;
+    } else if (ax * 5 < ay * 2) {
+      x1 = x0;
+    } else {
+      // The diagonal as long as the pointer's longer reach, so the end is
+      // never short of where the pointer went.
+      const int m = std::max(ax, ay);
+      x1 = x0 + sx * m, y1 = y0 + sy * m;
+    }
+    return;
+  }
+  // A square box: a square, or a circle for the ellipses.
+  const int m = std::max(ax, ay);
+  x1 = x0 + sx * m, y1 = y0 + sy * m;
+}
+
+std::vector<std::pair<int, int>> Editor::ShapeCells(ShapeKind kind, int x0, int y0, int x1, int y1) {
+  std::vector<std::pair<int, int>> out;
+  if (kind == ShapeKind::kLine) {
+    // Bresenham: one tile a step along the longer axis, so a line has no gaps
+    // and no doubled corners.
+    const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0);
+    const int sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    int err = dx + dy, x = x0, y = y0;
+    for (;;) {
+      out.push_back({x, y});
+      if (x == x1 && y == y1) break;
+      const int e2 = 2 * err;
+      if (e2 >= dy) err += dy, x += sx;
+      if (e2 <= dx) err += dx, y += sy;
+    }
+    return out;
+  }
+  const int bx0 = std::min(x0, x1), by0 = std::min(y0, y1);
+  const int bx1 = std::max(x0, x1), by1 = std::max(y0, y1);
+  const int w = bx1 - bx0 + 1, h = by1 - by0 + 1;
+  // Which tiles of the box are inside the shape; the outlines are the inside
+  // tiles with a side on the outside, so an outline is closed and one tile wide.
+  std::vector<uint8_t> in(size_t(w) * size_t(h), 1);
+  if (kind == ShapeKind::kEllipse || kind == ShapeKind::kEllipseFilled) {
+    // The tiles whose middle is inside the ellipse the box holds (TER-35).
+    const double rx = w / 2.0, ry = h / 2.0;
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        const double nx = (x + 0.5 - rx) / rx, ny = (y + 0.5 - ry) / ry;
+        in[size_t(y) * size_t(w) + size_t(x)] = nx * nx + ny * ny <= 1.0 + 1e-9;
+      }
+    }
+  }
+  const bool filled = kind == ShapeKind::kRectFilled || kind == ShapeKind::kEllipseFilled;
+  auto inside = [&](int x, int y) {
+    return x >= 0 && y >= 0 && x < w && y < h && in[size_t(y) * size_t(w) + size_t(x)];
+  };
+  for (int y = 0; y < h; y++) {
+    for (int x = 0; x < w; x++) {
+      if (!inside(x, y)) continue;
+      if (!filled && inside(x - 1, y) && inside(x + 1, y) && inside(x, y - 1) && inside(x, y + 1)) continue;
+      out.push_back({bx0 + x, by0 + y});
+    }
+  }
+  return out;
+}
+
+std::vector<std::pair<int, int>> Editor::ShapeFootprint(ShapeKind kind, int x0, int y0, int x1, int y1,
+                                                        bool copies) const {
+  std::vector<std::pair<int, int>> out;
+  if (!map_) return out;
+  const int w = pf_map_width(map_), h = pf_map_height(map_);
+  // The brush laid on each tile of a line or an outline. The corner rung is a
+  // tile here: a shape is made of tiles. The bucket and the spray have no
+  // footprint to lay along a line, so they lay their square and their disc.
+  std::vector<std::pair<int, int>> stamp{{0, 0}};
+  const bool filled = kind == ShapeKind::kRectFilled || kind == ShapeKind::kEllipseFilled;
+  const int size = std::max(1, brush_size);
+  if (!filled && size > 1) {
+    stamp.clear();
+    if (brush_shape == PF_BRUSH_CIRCLE || brush_shape == PF_BRUSH_SCATTER) {
+      std::vector<int> pts(size_t(size) * size_t(size) * 2);
+      const int n = pf_brush_points(0, 0, size, PF_BRUSH_CIRCLE, 1.0f, nullptr, pts.data(), int(pts.size()));
+      for (int i = 0; i < n && size_t(i) * 2 + 1 < pts.size(); i++) stamp.push_back({pts[size_t(i) * 2], pts[size_t(i) * 2 + 1]});
+    } else {
+      const int half = size / 2;  // the core's square: odd sizes, centred
+      for (int dy = -half; dy <= half; dy++)
+        for (int dx = -half; dx <= half; dx++) stamp.push_back({dx, dy});
+    }
+  }
+  std::vector<uint8_t> mask(size_t(w) * size_t(h), 0);
+  auto mark = [&](int x, int y) {
+    if (x >= 0 && y >= 0 && x < w && y < h) mask[size_t(y) * size_t(w) + size_t(x)] = 1;
+  };
+  for (const auto& [cx, cy] : ShapeCells(kind, x0, y0, x1, y1)) {
+    for (const auto& [dx, dy] : stamp) {
+      const int x = cx + dx, y = cy + dy;
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      if (!copies) {
+        mark(x, y);
+        continue;
+      }
+      const std::vector<int> spots = SymmetryPoints(x, y);
+      for (size_t j = 0; j + 1 < spots.size(); j += 2) mark(spots[j], spots[j + 1]);
+    }
+  }
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++)
+      if (mask[size_t(y) * size_t(w) + size_t(x)]) out.push_back({x, y});
+  return out;
+}
+
+Editor::ShapeResult Editor::PaintShape(ShapeKind kind, int x0, int y0, int x1, int y1) {
+  ShapeResult r;
+  if (!map_ || stroke_) return r;
+  if (BrushIsCustom() && custom_tile < 0) return r;
+  const std::vector<std::pair<int, int>> tiles = ShapeFootprint(kind, x0, y0, x1, y1, true);
+  if (tiles.empty()) return r;
+  BeginStroke();
+  pf_map_set_step_name(map_, ShapeName(kind));
+  // Tile by tile, so the corner model fits the edges round the shape as a
+  // stroke's would; the footprint already holds the brush and the copies.
+  for (const auto& [x, y] : tiles) {
+    if (BrushIsCustom()) {
+      MarkPainted(x, y, 1);
+      if (pf_map_set_tile(map_, x, y, custom_tile) == PF_OK) r.painted++;
+    } else if (PaintOne(x, y, 1)) {
+      r.painted++;
+    }
+  }
+  if (r.painted) Bump();
+  r.stranded = EndStroke();
+  return r;
 }
 
 std::vector<int> Editor::BrushPoints(int x, int y, int shape, double density) {
@@ -1690,6 +1843,147 @@ int Editor::FillTerrainSelection() {
   pf_map_rebuild_regions(map_);
   if (painted) Bump();
   return painted;
+}
+
+namespace {
+
+/// Put `add` into `mask` the way a pick says. Both are map-sized, or `mask`
+/// is empty for nothing selected.
+void CombineMask(std::vector<uint8_t>& mask, const std::vector<uint8_t>& add, Editor::Pick how) {
+  if (how == Editor::Pick::kReplace) {
+    mask = add;
+    return;
+  }
+  if (mask.empty()) {
+    // Subtracting from nothing leaves nothing.
+    if (how == Editor::Pick::kAdd) mask = add;
+    return;
+  }
+  for (size_t i = 0; i < mask.size() && i < add.size(); i++) {
+    if (add[i]) mask[i] = how == Editor::Pick::kAdd ? 1 : 0;
+  }
+}
+
+}  // namespace
+
+int Editor::SelectPolygon(const std::vector<double>& xy, Pick how) {
+  if (!map_) return 0;
+  const int w = pf_map_width(map_), h = pf_map_height(map_);
+  const size_t n = xy.size() / 2;
+  std::vector<uint8_t> in(size_t(w) * size_t(h), 0);
+  int count = 0;
+  if (n >= 3) {
+    double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (size_t i = 0; i < n; i++) {
+      x0 = std::min(x0, xy[2 * i]), x1 = std::max(x1, xy[2 * i]);
+      y0 = std::min(y0, xy[2 * i + 1]), y1 = std::max(y1, xy[2 * i + 1]);
+    }
+    // The tiles whose middle is inside, by the even-odd rule (StarDraft's
+    // lasso): a line that crosses itself leaves the crossed part out.
+    for (int ty = std::max(0, int(y0)); ty <= std::min(h - 1, int(y1)); ty++) {
+      for (int tx = std::max(0, int(x0)); tx <= std::min(w - 1, int(x1)); tx++) {
+        const double px = tx + 0.5, py = ty + 0.5;
+        bool inside = false;
+        for (size_t i = 0, j = n - 1; i < n; j = i++) {
+          const double ax = xy[2 * i], ay = xy[2 * i + 1], bx = xy[2 * j], by = xy[2 * j + 1];
+          if ((ay > py) != (by > py) && px < (bx - ax) * (py - ay) / (by - ay) + ax) inside = !inside;
+        }
+        if (inside) in[size_t(ty) * size_t(w) + size_t(tx)] = 1, count++;
+      }
+    }
+  }
+  if (count == 0) {
+    if (how == Pick::kReplace) ClearTerrainSelection();
+    return 0;
+  }
+  CombineMask(terrain_mask_, in, how);
+  RebuildTerrainBounds();
+  return count;
+}
+
+std::vector<uint8_t> Editor::ConnectedTiles(int x, int y, WandMatch match) const {
+  std::vector<uint8_t> out;
+  if (!map_ || !InBounds(x, y)) return out;
+  const int w = pf_map_width(map_), h = pf_map_height(map_);
+  out.assign(size_t(w) * size_t(h), 0);
+  // The terrain: what the tile mostly is, so a lake takes its shore tiles that
+  // are mostly water. The tile: the same terrain in each of its four quarters,
+  // StarDraft's "same tile or same solid terrain" — not the tile's value,
+  // because the inside of a wood is solid forest tiles and edge tiles with
+  // forest in all four quarters, mixed (17 of 25 edge tiles on a painted 5 x 5).
+  auto key = [&](int tx, int ty) {
+    const uint16_t t = uint16_t(pf_map_tile_at(map_, tx, ty));
+    if (match == WandMatch::kTerrain) return pf_tile_dominant_terrain(t);
+    uint8_t q[4] = {};
+    pf_tile_quadrants(t, q);
+    return int(q[0]) | int(q[1]) << 8 | int(q[2]) << 16 | int(q[3]) << 24;
+  };
+  const int want = key(x, y);
+  std::vector<std::pair<int, int>> todo{{x, y}};
+  out[size_t(y) * size_t(w) + size_t(x)] = 1;
+  while (!todo.empty()) {
+    const auto [cx, cy] = todo.back();
+    todo.pop_back();
+    const int nx[4] = {cx - 1, cx + 1, cx, cx}, ny[4] = {cy, cy, cy - 1, cy + 1};
+    for (int k = 0; k < 4; k++) {
+      if (nx[k] < 0 || ny[k] < 0 || nx[k] >= w || ny[k] >= h) continue;
+      uint8_t& seen = out[size_t(ny[k]) * size_t(w) + size_t(nx[k])];
+      if (seen || key(nx[k], ny[k]) != want) continue;
+      seen = 1;
+      todo.push_back({nx[k], ny[k]});
+    }
+  }
+  return out;
+}
+
+int Editor::SelectConnected(int x, int y, WandMatch match, Pick how) {
+  const std::vector<uint8_t> reached = ConnectedTiles(x, y, match);
+  if (reached.empty()) return 0;
+  CombineMask(terrain_mask_, reached, how);
+  RebuildTerrainBounds();
+  return int(std::count(reached.begin(), reached.end(), uint8_t(1)));
+}
+
+void Editor::InvertTerrainSelection() {
+  if (!map_) return;
+  const size_t n = size_t(pf_map_width(map_)) * size_t(pf_map_height(map_));
+  if (terrain_mask_.size() != n) {
+    terrain_mask_.assign(n, 1);
+  } else {
+    for (uint8_t& v : terrain_mask_) v = v ? 0 : 1;
+  }
+  RebuildTerrainBounds();
+}
+
+bool Editor::GrowTerrainSelection(int by) {
+  if (!map_ || terrain_mask_.empty() || by == 0) return false;
+  const int w = pf_map_width(map_), h = pf_map_height(map_);
+  const std::vector<uint8_t> before = terrain_mask_;
+  const bool grow = by > 0;
+  for (int step = 0; step < std::abs(by); step++) {
+    std::vector<uint8_t> next(terrain_mask_.size(), 0);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        // Grow: any of the nine is selected. Shrink: all nine are, with the
+        // map's outside counted as selected.
+        bool any = false, all = true;
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) {
+            const int nx = x + dx, ny = y + dy;
+            const bool on = nx < 0 || ny < 0 || nx >= w || ny >= h
+                                ? !grow
+                                : terrain_mask_[size_t(ny) * size_t(w) + size_t(nx)] != 0;
+            any = any || on;
+            all = all && on;
+          }
+        }
+        next[size_t(y) * size_t(w) + size_t(x)] = grow ? any : all;
+      }
+    }
+    terrain_mask_ = std::move(next);
+  }
+  RebuildTerrainBounds();
+  return terrain_mask_ != before;
 }
 
 // ---------------------------------------------------------- acting in bulk

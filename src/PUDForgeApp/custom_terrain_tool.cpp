@@ -37,11 +37,14 @@ int gOurClipRevision = -1;
 Editor* E() { return app().ed(); }
 
 std::shared_ptr<draw::Bitmap> picture(int w, int h, const std::vector<uint16_t>& tiles, const std::vector<uint8_t>& mask,
-                                      const pf_tileset_art* art, int tilePx) {
+                                      const pf_tileset_art* art, int tilePx, bool hd) {
     if (w <= 0 || h <= 0 || tilePx <= 0) return nullptr;
     auto b = std::make_shared<draw::Bitmap>(w * tilePx, h * tilePx);
     uint32_t* out = b->pixels();
     std::fill(out, out + size_t(w * tilePx) * size_t(h * tilePx), 0u);
+    // The tile drawn at the size of the art in hand: the Remastered tiles' own, else the game's 32.
+    const int hdPx = hd && art ? pf_tileset_art_hd_size(art) : 0;
+    const int src = hdPx > 0 ? hdPx : 32;
     std::map<int, std::vector<uint32_t>> megas;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
@@ -52,15 +55,30 @@ std::shared_ptr<draw::Bitmap> picture(int w, int h, const std::vector<uint16_t>&
             if (mega >= 0) {
                 auto it = megas.find(mega);
                 if (it == megas.end()) {
-                    it = megas.emplace(mega, std::vector<uint32_t>(32 * 32)).first;
-                    pf_tileset_art_draw(art, mega, it->second.data(), 32);
+                    it = megas.emplace(mega, std::vector<uint32_t>(size_t(src) * size_t(src))).first;
+                    pf_tileset_art_draw_at(art, mega, src, it->second.data(), src);
                 }
                 px = &it->second;
             }
+            // Nearest for the game's art: a picture a few pixels a tile is a map in miniature, and the eye reads it as
+            // one. The Remastered art is painted, and shrunk by averaging, or its detail turns to noise.
+            const int step = hdPx > 0 && tilePx < src ? src / tilePx : 1;
             for (int py = 0; py < tilePx; ++py)
                 for (int pxx = 0; pxx < tilePx; ++pxx) {
-                    // Nearest: a picture a few pixels a tile is a map in miniature, and the eye reads it as one.
-                    const uint32_t v = px ? (*px)[size_t(py * 32 / tilePx) * 32 + size_t(pxx * 32 / tilePx)] : 0x00808080u;
+                    uint32_t v = 0x00808080u;
+                    if (px && step > 1) {
+                        uint32_t r = 0, g = 0, bl = 0;
+                        const int sy0 = py * src / tilePx, sx0 = pxx * src / tilePx;
+                        for (int sy = sy0; sy < sy0 + step; ++sy)
+                            for (int sx = sx0; sx < sx0 + step; ++sx) {
+                                const uint32_t q = (*px)[size_t(sy) * size_t(src) + size_t(sx)];
+                                r += q & 0xFF, g += q >> 8 & 0xFF, bl += q >> 16 & 0xFF;
+                            }
+                        const uint32_t n = uint32_t(step * step);
+                        v = r / n | (g / n) << 8 | (bl / n) << 16;
+                    } else if (px) {
+                        v = (*px)[size_t(py * src / tilePx) * size_t(src) + size_t(pxx * src / tilePx)];
+                    }
                     out[size_t(y * tilePx + py) * size_t(w * tilePx) + size_t(x * tilePx + pxx)] = v | 0xFF000000u;
                 }
         }
@@ -108,8 +126,8 @@ void customTerrainChanged() {
     if (app().main) app().main->refreshPanels("customTerrain");
 }
 
-std::shared_ptr<draw::Bitmap> customTerrainPicture(const pfe::CustomTerrain& t, const pf_tileset_art* art, int tilePx) {
-    return picture(t.width, t.height, t.tiles, t.mask, art, tilePx);
+std::shared_ptr<draw::Bitmap> customTerrainPicture(const pfe::CustomTerrain& t, const pf_tileset_art* art, int tilePx, bool hd) {
+    return picture(t.width, t.height, t.tiles, t.mask, art, tilePx, hd);
 }
 
 bool armCustomTerrain(const pfe::CustomTerrain& t) {
@@ -247,19 +265,22 @@ void MapView::drawStamp(draw::Canvas& c) {
     // The picture is made once for each stamp held: a 64 x 64 one is four thousand tiles to draw.
     static std::shared_ptr<draw::Bitmap> pic;
     static std::string key;
-    std::string k = s.name + "/" + std::to_string(s.w) + "x" + std::to_string(s.h) + "/" + std::to_string(pf_map_tileset(map()));
+    // In the art the map is drawn in: the Remastered tiles, up to the size they were cut for, when the chunks are.
+    const bool hd = composedTilePx_ != PF_TILE_PX;
+    std::string k = s.name + "/" + std::to_string(s.w) + "x" + std::to_string(s.h) + "/" + std::to_string(pf_map_tileset(map())) +
+                    (hd ? "/hd" + std::to_string(composedTilePx_) : "");
     uint32_t hash = 2166136261u;
     for (size_t i = 0; i < s.tiles.size(); ++i) hash = (hash ^ (uint32_t(s.tiles[i]) * 2u + s.mask[i])) * 16777619u;
     k += "/" + std::to_string(hash);
     if (k != key || !pic) {
-        const int tp = std::clamp(2048 / std::max(s.w, s.h), 4, 32);
-        pic = picture(s.w, s.h, s.tiles, s.mask, app().art(), tp);
+        const int tp = std::clamp(2048 / std::max(s.w, s.h), 4, hd ? composedTilePx_ : 32);
+        pic = picture(s.w, s.h, s.tiles, s.mask, app().art(), tp, hd);
         key = k;
     }
     int ox = 0, oy = 0;
     e->StampOrigin(hoverX_, hoverY_, ox, oy);
     const Rect r = tileRect(ox, oy, s.w, s.h);
-    if (pic) c.bitmap(*pic, {0, 0, pic->width(), pic->height()}, r, pf_view_tile_px(view_) < pic->width() / std::max(1, s.w), 170);
+    if (pic) c.bitmap(*pic, {0, 0, pic->width(), pic->height()}, r, hd || pf_view_tile_px(view_) < pic->width() / std::max(1, s.w), 170);
     // Its shape: the edges between a tile in it and one that is not.
     const draw::Color line = draw::rgb(96, 220, 120);
     for (int y = 0; y < s.h; ++y)

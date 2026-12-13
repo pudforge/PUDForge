@@ -9,8 +9,11 @@
 #include "dialog_kit.h"
 #include "dialogs.h"
 #include "main_window.h"
+#include "recent_files.h"
 #include "symmetry_window.h"
 #include "text.h"
+#include "ui_text.h"
+#include "unit_icons.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -202,16 +205,27 @@ void registerCommands() {
             if (n > 0) edited();
         },
         [] { return haveDoc() && !E().terrain_selection().empty(); });
-    for (int p = 0; p < 8; ++p)
-        def("edit.assign." + std::to_string(p), "Player " + std::to_string(p + 1), "Edit/&Assign to Player", {}, [p] {
-                if (E().SetSelectedOwner(p)) edited();
-                else app().status(widen(E().last_refusal), 1);
-            },
-            [] { return haveDoc() && E().HasSelection(); });
-    def("edit.activate", "Set Acti&ve", "Edit", {"Ctrl+Shift+A"}, [] { if (E().SetSelectedActivity(1)) edited(); },
-        [] { return haveDoc() && E().HasSelection(); });
-    def("edit.deactivate", "Set &Passive", "Edit", {"Ctrl+Shift+D"}, [] { if (E().SetSelectedActivity(0)) edited(); },
-        [] { return haveDoc() && E().HasSelection(); });
+    // Every slot the game supports, Neutral too, named by the core. Enabled on a map rather than on a selection: with
+    // nothing selected the item says who the next unit placed is for, as the number keys do.
+    for (int p : playerSlots())
+        def("edit.assign." + std::to_string(p), playerMenuLabel(p), "Edit/&Assign to Player", {}, [p] { giveToPlayer(p); });
+    // Ticked for the selection's state (none when it is mixed); the count is of what changed, resources never.
+    auto setActivity = [](bool active) {
+        int moved = 0;
+        for (int index : E().selected()) {
+            pf_unit u{};
+            if (pf_map_unit(E().map(), index, &u) == PF_OK && pf_unit_resource(u.type) == 0 && (u.value != 0) != active) ++moved;
+        }
+        if (!E().SetSelectedActivity(active ? 1 : 0)) return;
+        app().status(format(pfe::tr(active ? (moved == 1 ? L"%d unit is now active" : L"%d units are now active")
+                                           : (moved == 1 ? L"%d unit is now passive" : L"%d units are now passive")),
+                            moved));
+        edited();
+    };
+    def("edit.activate", "Set Acti&ve", "Edit", {"Ctrl+Shift+A"}, [setActivity] { setActivity(true); },
+        [] { return haveDoc() && E().HasSelection(); }, [] { return haveDoc() && E().SelectedActivity() == 1; });
+    def("edit.deactivate", "Set &Passive", "Edit", {"Ctrl+Shift+D"}, [setActivity] { setActivity(false); },
+        [] { return haveDoc() && E().HasSelection(); }, [] { return haveDoc() && E().SelectedActivity() == 0; });
     def("edit.selectTiles", "Select &Tiles", "Edit", {"Ctrl+T"}, [] { setTool(Tool::kRect); }, haveDoc,
         [] { return haveDoc() && E().tool() == Tool::kRect; });
     def("edit.selectUnits", "Se&lect Units", "Edit", {"Ctrl+U"}, [] { setTool(Tool::kSelect); }, haveDoc,
@@ -278,7 +292,7 @@ void registerCommands() {
         },
         always, [] { return view().showReach; });
     def("view.fit", "&Fit the Map", "View/&Zoom", {"0"}, [] { view().fit(), app().viewChanged(); }, haveDoc, {}, false, pfe::KeyScope::Map);
-    def("view.zoomSel", "Zoom to the &Selection", "View/&Zoom", {}, [] {
+    def("view.zoomSel", "Zoom to the &Selection", "View/&Zoom", {"Ctrl+E"}, [] {
             const pfwin::TileRect r = E().SelectionBounds();
             if (r.w > 0) view().fitRect(r.x, r.y, r.w, r.h), app().viewChanged();
         },
@@ -339,17 +353,21 @@ void registerCommands() {
             else E().ClearTerrainSelection();
             changed();
         });
-    def("edit.invert", "&Invert Selection", "Select", {}, [] { E().InvertSelection(), changed(); });
+    // In Terrain mode the tiles (the selection tools keep what it gives), else the units.
+    def("edit.invert", "&Invert Selection", "Select", {}, [] {
+            if (E().mode() == Mode::kTerrain) {
+                if (!Editor::IsTerrainSelectTool(E().tool())) E().SetTool(Tool::kRect);
+                E().InvertTerrainSelection();
+            } else {
+                E().InvertSelection();
+            }
+            changed();
+        });
     def("edit.sameType", "Same &Type as Selection", "Select", {}, [] { E().SelectSameType(), changed(); },
         [] { return haveDoc() && E().HasSelection(); });
     def("edit.sameOwner", "Same &Player as Selection", "Select", {}, [] { E().SelectSameOwner(), changed(); },
         [] { return haveDoc() && E().HasSelection(); });
-    for (int p = 0; p < 8; ++p)
-        def("select.owner." + std::to_string(p), "Player " + std::to_string(p + 1), "Select/By &Player", {}, [p] {
-                E().SetMode(Mode::kUnit), E().SetTool(Tool::kSelect);
-                E().SelectOwner(p, false);
-                changed();
-            });
+    for (int p : playerSlots()) def("select.owner." + std::to_string(p), playerMenuLabel(p), "Select/By &Player", {}, [p] { selectByPlayer(p); });
 
     registerMoreCommands();
     for (const char* g : {"file.save", "file.close", "edit.cut", "edit.fill", "edit.activate", "edit.selectTiles", "view.fit", "view.bars",
@@ -420,13 +438,23 @@ std::vector<kit::MenuGroup> buildMenus() {
             // The recent files before Exit.
             kit::MenuItem recent;
             recent.label = L"Recent Files";
-            for (const std::string& p : app().recent()) {
+            // Numbered, newest first (a number key picks one); "None" when empty (SHL-37).
+            const std::vector<std::string> list = app().recent();
+            for (size_t i = 0; i < list.size(); ++i) {
                 kit::MenuItem r;
-                r.label = widen(p);
-                r.run = [p] { app().later([p] { app().openPath(p); }); };
+                const std::string p = list[i];
+                r.label = widen(pfe::recentMenuLabel(i, p));
+                r.shortcut = widen(pfe::folderOf(p));
+                r.tip = widen(p);
+                r.run = [p] { app().later([p] { app().openRecent(p); }); };
                 recent.sub.push_back(r);
             }
-            recent.enabled = !recent.sub.empty();
+            if (recent.sub.empty()) {
+                kit::MenuItem none;
+                none.label = L"None";
+                none.enabled = false;
+                recent.sub.push_back(none);
+            }
             auto exitAt = std::find_if(g.items.begin(), g.items.end(), [](const kit::MenuItem& i) { return i.label == L"Exit"; });
             exitAt = g.items.insert(exitAt, sep());
             exitAt = g.items.insert(exitAt, recent);

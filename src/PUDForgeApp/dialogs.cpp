@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "label.h"
+#include "res/ui_icons.h"
 #include "main_window.h"
 #include "sdl_host.h"
 #include "text.h"
@@ -53,23 +54,61 @@ SDL_Window* parent() { return app().host ? app().host->mainWindow() : nullptr; }
 
 }  // namespace
 
-int ask(const std::wstring& title, const std::wstring& text, std::vector<kit::DialogButton> buttons) {
+namespace {
+
+// The message box's content: the kind's icon at the left (32 px, in its color), the text wrapped beside it.
+class MessageContent : public draw::View {
+public:
+    MessageContent(const std::wstring& text, MsgIcon icon) : label_(text), icon_(icon) {
+        label_.setWrap(true);
+        add(label_, {});
+    }
+    static constexpr int kIconW = 32, kIconGap = 12;
+    bool hasIcon() const { return icon_ != MsgIcon::None; }
+    int textH = 0;  // the text's height: one or two lines are centered on the icon
+    void resized() override {
+        const int x = hasIcon() ? kit::px(kIconW + kIconGap) : 0, y = textH > 0 && textH < height() ? (height() - textH) / 2 : 0;
+        label_.setFrame({x, y, std::max(x, width()), std::max(y, height() - y)});
+    }
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& th = kit::theme();
+        UiIcon ico = UiIcon::Info;
+        draw::Color col = th.accent;
+        switch (icon_) {
+        case MsgIcon::Error: ico = UiIcon::Error, col = th.bad; break;
+        case MsgIcon::Warning: ico = UiIcon::Warning, col = th.warn; break;
+        case MsgIcon::Question: ico = UiIcon::Help; break;
+        case MsgIcon::Info: break;
+        default: return;
+        }
+        const int s = kit::px(kIconW);
+        c.icon({0, 0, s, s}, int(ico), col, s);
+    }
+
+private:
+    kit::Label label_;
+    MsgIcon icon_;
+};
+
+}  // namespace
+
+int ask(const std::wstring& title, const std::wstring& text, std::vector<kit::DialogButton> buttons, MsgIcon icon) {
     if (!app().main || !app().host) return buttons.empty() ? kit::kDialogClosed : buttons.front().result;
-    kit::Label label(text);
-    label.setWrap(true);
-    const int w = kit::px(420);
+    if (icon == MsgIcon::Automatic) icon = buttons.size() > 1 ? MsgIcon::Question : MsgIcon::Info;
+    MessageContent content(text, icon);
+    const int w = kit::px(420), iconW = content.hasIcon() ? kit::px(MessageContent::kIconW + MessageContent::kIconGap) : 0;
     const draw::Point ts = textSize(text, w);
-    label.setSize(ts.x, ts.y);
+    const int h = std::max(ts.y, content.hasIcon() ? kit::px(MessageContent::kIconW) : 0);
+    content.textH = ts.y;
+    content.setSize(iconW + ts.x, h);
     kit::Dialog d;
-    d.setContent(label);
+    d.setContent(content);
     d.setButtons(std::move(buttons));
-    const int h = ts.y + kit::px(16 + 24 + 28 + 16);
-    return d.run(*app().main, title, {w + kit::px(32), h});
+    return d.run(*app().main, title, {iconW + w + kit::px(32), h + kit::px(16 + 24 + 28 + 16)});
 }
 
 void message(const std::wstring& title, const std::wstring& text, bool error) {
-    (void)error;
-    ask(title, text, {{L"OK", 1, true, true}});
+    ask(title, text, {{L"OK", 1, true, true}}, error ? MsgIcon::Error : MsgIcon::Info);
 }
 
 std::string openFileDialog(const std::vector<FileFilter>& filters, const std::string& folder) {

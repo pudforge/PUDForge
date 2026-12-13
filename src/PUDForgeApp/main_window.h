@@ -15,6 +15,7 @@
 #include "map_view.h"
 #include "menu.h"
 #include "panel.h"
+#include "start_page.h"
 #include "tab_strip.h"
 
 namespace pfapp {
@@ -45,6 +46,12 @@ public:
     void statusChanged();
     void menusChanged();
     void saveLayout();
+
+    // The start page: shown in the map's place while no map is open, and over an open map until a tab, Esc, a card or
+    // an open (File > Start Page, the + after the tabs).
+    void showStart(bool on);
+    bool startShown() const { return startShown_ && !app().docs.empty(); }
+    StartPage& startPage() { return start_; }
 
     // The panels.
     void showPanel(const std::string& id);
@@ -117,6 +124,8 @@ private:
     std::unique_ptr<Toolbar> toolbar_;
     ui::kit::TabStrip docTabs_;
     MapView map_;
+    StartPage start_;
+    bool startShown_ = false;
     std::unique_ptr<StatusBar> status_;
     std::vector<std::unique_ptr<Panel>> panels_;
     pfe::DockLayout dock_;

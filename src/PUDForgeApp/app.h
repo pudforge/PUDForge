@@ -45,6 +45,8 @@ struct Document {
     double camX = 0, camY = 0;
     int zoom = 100;  // percent, on the core's ladder
     bool placed = false;  // the camera was set (a new map fits itself first)
+    // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
+    bool blank = false;
     ~Document();
 };
 
@@ -112,6 +114,9 @@ public:
     // --- recent files
     std::vector<std::string> recent() const;
     void addRecent(const std::string& path);
+    void removeRecent(const std::string& path);
+    // A recent entry: opened, or, when its file has gone, taken off the list with a message (SHL-28).
+    bool openRecent(const std::string& path);
 
     // --- commands, menus, keys
     pfe::Commands commands;
@@ -146,6 +151,8 @@ private:
 };
 
 App& app();
+// The App, or null before it is made and after it goes (a crash report, a file another program sent at the start).
+App* appIfAny();
 
 // The settings file: %APPDATA%/PUDForge/settings.json, ~/Library/Application Support/PUDForge, $XDG_CONFIG_HOME/PUDForge.
 std::string settingsPath();

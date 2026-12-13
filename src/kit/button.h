@@ -42,6 +42,8 @@ public:
         joinLeft_ = left, joinRight_ = right;
         invalidate();
     }
+    // The letter after "&" in the text, upper case (0: none): a dialog presses the button when it is typed.
+    wchar_t accessKey() const;
     // The width the text needs (at least kButtonMinW).
     int preferredWidth(draw::Canvas& c) const;
 

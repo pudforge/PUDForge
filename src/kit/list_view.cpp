@@ -485,7 +485,10 @@ void ListView::paintRowAt(draw::Canvas& c, int i, draw::Rect row) {
         c.text({row.left + px(kTextInset), row.top, row.right - px(kTextInset), row.bottom}, cellText(i, 0), text,
                draw::kLeft | draw::kMiddle | draw::kEllipsis);
     }
-    if (s.focused) c.frame(row, th.accent);
+    if (s.focused) {
+        if (keyboardFocus()) paintFocusRing(c, row, px(2));
+        else c.frame(row, th.accent);
+    }
 }
 
 void ListView::paint(draw::Canvas& c) {

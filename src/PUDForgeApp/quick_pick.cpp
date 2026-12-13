@@ -148,7 +148,7 @@ private:
         const Rect box{r.left + kit::px(10), mid - pic / 2, r.left + kit::px(10) + pic, mid - pic / 2 + pic};
         drawUnitIcon(c, box, type, paletteOwner(type, owner_));
         const int x = box.right + kit::px(12);
-        c.text({x, r.top + kit::px(4), r.right - kit::px(12), mid + kit::px(1)}, name(type), s.selected ? t.onText : t.text, draw::kMiddle);
+        c.text({x, r.top + kit::px(4), r.right - kit::px(12), mid + kit::px(1)}, name(type), s.selected && !t.light ? t.onText : t.text, draw::kMiddle);
         const draw::Font was = c.setFont(c.font({draw::Face::Ui, kit::px(11)}));
         c.text({x, mid + kit::px(1), r.right - kit::px(12), r.bottom - kit::px(4)}, unitGroupHeading(type), t.dim, draw::kMiddle);
         c.setFont(was);

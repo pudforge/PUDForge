@@ -308,7 +308,10 @@ void TreeView::paintScrollBar(Canvas& c) {
 void TreeView::paintOver(Canvas& c) {
     const Theme& th = theme();
     const int w = std::max(1, px(1));
-    if (metrics_.focusFrame && hasFocus()) c.frame({0, 0, width(), height()}, th.accent, w);
+    if (metrics_.focusFrame && hasFocus()) {
+        if (keyboardFocus()) paintFocusRing(c, {0, 0, width(), height()}, 0);
+        else c.frame({0, 0, width(), height()}, th.accent, w);
+    }
     if (!dragging_ || !drop_.valid) return;
     if (drop_.box) {  // into the folder: a box around its row
         const int top = rowTop(size_t(drop_.row));

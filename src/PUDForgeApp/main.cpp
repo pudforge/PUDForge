@@ -13,6 +13,13 @@
 //   --immersive: with --snapshot, Immersive mode unlocked and on for the run (the edits the commands make give feedback).
 //   --wait <ms>: with --snapshot, a frame is drawn after the commands, then the picture `ms` later (the effects moved on).
 //   --hover <x>,<y>: with --snapshot, the mouse rests at that point last, and its tooltip shows in the picture.
+//   --crash-test [<folder>]: crashes on purpose after the crash handler is in, with no window; the report goes to
+//   <folder>/<time>/report.txt (default: the settings folder's crashes/, which the next start asks about).
+//
+// A start with maps while PUDForge is open gives them to that program and ends (single_instance.h); snapshots and
+// --crash-test never do.
+//   --theme dark|light|system, --accent <0-7>: the look for this run (a snapshot is dark with the blue accent unless
+//   asked); not saved.
 
 #include <SDL3/SDL.h>
 
@@ -24,14 +31,20 @@
 #include "app.h"
 #include "app_commands.h"
 #include "canvas_imgui.h"
+#include "crash.h"
+#include "cli_render.h"
 #include "dialogs.h"
 #include "immersive.h"
 #include "hd_art.h"
 #include "main_window.h"
 #include "sdl_host.h"
+#include "single_instance.h"
 #include "sound.h"
 #include "text.h"
 #include "theme.h"
+#include "appearance.h"
+#include "options.h"
+#include "updates.h"
 #include "tips.h"
 #include "window_place.h"
 #include "version.h"
@@ -73,29 +86,12 @@ bool writeSnapshot(SDL_GPUDevice* device, SDL_GPUTexture* tex, int w, int h, con
     return ok;
 }
 
-// The first run, or a remembered folder that has gone: the game is required, so ask for it until it is found or the
-// user gives up.
-bool askForGame(App& a) {
-    for (;;) {
-        const int r = ask(L"Find Warcraft II",
-                          L"PUDForge draws maps with the game's own artwork, so it needs a copy of Warcraft II: War2Combat, "
-                          L"Warcraft II Battle.net Edition or Warcraft II Remastered.\n\nChoose the folder the game is installed in.",
-                          {{L"Choose Folder...", 1, true}, {L"Quit", 0, false, true}});
-        if (r != 1) return false;
-        const std::string folder = pickFolder();
-        if (folder.empty()) continue;
-        if (a.data.adoptTree(folder)) {
-            a.setText("Game/Path", folder);
-            return true;
-        }
-        message(L"Find Warcraft II", format(L"There is no Warcraft II data in %ls.", widen(folder).c_str()), true);
-    }
-}
-
 }  // namespace
 
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
+    if (int code = 0; runRenderCli(argc, argv, code)) return code;  // --render, --tilesheet, --help, --version: no window
+    if (wantsInstallUpdate(argc, argv)) return runInstallUpdate(argc, argv);  // (an update's elevated half: updates.h)
     std::string snapshot, dataFolder;
     std::vector<std::string> files, runs;
     std::vector<std::pair<float, float>> hovers;
@@ -113,6 +109,10 @@ int main(int argc, char** argv) {
     float scaleArg = 0;
     int waitMs = -1;
     bool immersive = false;
+    bool crashTestRun = false;
+    std::string crashFolder;
+    std::string themeArg;  // --theme dark, light or system; --accent 0 to 7 (a snapshot's look, not saved)
+    int accentArg = -1;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -142,12 +142,31 @@ int main(int argc, char** argv) {
             if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) hovers.push_back({x, y});
         }
         else if (a == "--immersive") immersive = true;
-        else if (a == "--version") return std::printf("PUDForge %s\n", PF_APP_VERSION_STR), 0;
+        else if (a == "--crash-test") {
+            crashTestRun = true;
+            if (i + 1 < argc && argv[i + 1][0] != '-') crashFolder = next();
+        }
+        else if (a == "--theme") themeArg = next();
+        else if (a == "--accent") accentArg = std::atoi(next().c_str());
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
     if (!snapshot.empty() && !std::getenv("SDL_VIDEODRIVER")) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
     SDL_SetAppMetadata("PUDForge", PF_APP_VERSION_STR, "io.github.pudforge");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()), 1;
+    // A picture or a test is a program of its own; a start with maps while PUDForge is open gives them to it and ends.
+    if (snapshot.empty() && !crashTestRun) {
+        const InstanceStart is = sendOrListen(files, [](std::vector<std::string> got) {
+            if (App* a = appIfAny())
+                a->later([got] {
+                    raiseMainWindow();
+                    for (const std::string& f : got) app().openPath(f);
+                });
+        });
+        if (is == InstanceStart::Sent) {
+            SDL_Quit();
+            return 0;
+        }
+    }
     SDL_GPUDevice* device = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXBC | SDL_GPU_SHADERFORMAT_DXIL |
                                                     SDL_GPU_SHADERFORMAT_MSL | SDL_GPU_SHADERFORMAT_METALLIB,
                                                 false, nullptr);
@@ -164,9 +183,18 @@ int main(int argc, char** argv) {
         a.host = &host;
         a.device = device;
         a.settingsOff = !snapshot.empty();
+        if (crashTestRun) {
+            a.settingsOff = true;
+            installCrashHandler(crashFolder);
+            crashTest();
+        }
+        if (snapshot.empty()) installCrashHandler();
+        importWin32Settings(a);  // the first run on Windows: the Win32 client's settings
         // A snapshot is a picture: it plays nothing.
         setSoundsSilent(!snapshot.empty());
         if (immersive && !snapshot.empty()) forceImmersive();
+        loadAppearance(themeArg, accentArg, !snapshot.empty());
+        watchSystemTheme();
         if (!dataFolder.empty()) a.data.adoptTree(dataFolder);
         else a.restoreGameData();
         registerCommands();
@@ -179,6 +207,7 @@ int main(int argc, char** argv) {
         host.setModifierHook([] { if (app().main) app().main->modifiersChanged(); });
         win.menusChanged();
         for (const std::string& f : files) a.openPath(f);
+        if (files.empty() && snapshot.empty()) reopenSession();  // (Options > General: the last session's maps)
         win.documentsChanged();
         if (!snapshot.empty()) {
             SDL_GPUTextureCreateInfo ti{};
@@ -276,9 +305,17 @@ int main(int argc, char** argv) {
             if (a.number("View/AnimateWater", 0)) win.mapView().setWaterAnimated(true);
             restoreHdArt();
             a.updateTitle();
-            if (!a.data.ready() && !askForGame(a)) {
+            // Where Warcraft II is: asked on the first run even when one was found (two products can be installed, with
+            // different artwork), and on any run where the remembered folder has gone. Quit closes the program.
+            const bool firstRun = a.number("Game/SetupSeen", 0) == 0;
+            if ((firstRun || !a.data.ready()) && !showGameSetup(true)) {
                 code = 1;
             } else {
+                a.setNumber("Game/SetupSeen", 1);
+                if (firstRun) offerFileTypesOnce();
+                askAboutCrashes();
+                removeOldUpdateFiles();
+                startQuietUpdateCheck();
                 if (a.docs.empty()) a.status(a.data.ready() ? L"Warcraft II data: " + widen(a.data.folder()) : L"");
                 host.run();
                 saveWindowPlace(host.mainWindow());

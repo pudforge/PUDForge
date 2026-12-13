@@ -2977,3 +2977,242 @@ TEST(symmetry_settings_round_trip) {
   CHECK(!other.SymmetryActive());
   pf_map_free(map);
 }
+
+// ------------------------------------------------------------ shape tools
+
+namespace {
+
+bool has_cell(const std::vector<std::pair<int, int>>& cells, int x, int y) {
+  return std::find(cells.begin(), cells.end(), std::make_pair(x, y)) != cells.end();
+}
+
+}  // namespace
+
+TEST(a_line_is_one_tile_a_step_from_end_to_end) {
+  using pfwin::ShapeKind;
+  const auto flat = Editor::ShapeCells(ShapeKind::kLine, 2, 3, 9, 6);
+  CHECK_EQ(int(flat.size()), 8);  // the longer axis, both ends included
+  CHECK(has_cell(flat, 2, 3));
+  CHECK(has_cell(flat, 9, 6));
+  const auto diag = Editor::ShapeCells(ShapeKind::kLine, 5, 5, 1, 1);
+  CHECK_EQ(int(diag.size()), 5);
+  for (int i = 1; i <= 5; i++) CHECK(has_cell(diag, i, i));
+  CHECK_EQ(int(Editor::ShapeCells(ShapeKind::kLine, 4, 4, 4, 4).size()), 1);
+}
+
+TEST(a_rectangle_is_its_edge_or_its_whole_box) {
+  using pfwin::ShapeKind;
+  const auto edge = Editor::ShapeCells(ShapeKind::kRect, 13, 12, 10, 10);
+  CHECK_EQ(int(edge.size()), 10);  // 4 x 3: 12 tiles less the 2 inside
+  CHECK(!has_cell(edge, 11, 11));
+  CHECK(has_cell(edge, 10, 10));
+  CHECK(has_cell(edge, 13, 12));
+  CHECK_EQ(int(Editor::ShapeCells(ShapeKind::kRectFilled, 10, 10, 13, 12).size()), 12);
+}
+
+TEST(an_ellipse_takes_the_tiles_whose_middle_is_inside) {
+  using pfwin::ShapeKind;
+  // 5 x 5: the square less its four corners.
+  const auto filled = Editor::ShapeCells(ShapeKind::kEllipseFilled, 0, 0, 4, 4);
+  CHECK_EQ(int(filled.size()), 21);
+  CHECK(!has_cell(filled, 0, 0));
+  CHECK(!has_cell(filled, 4, 4));
+  CHECK(has_cell(filled, 2, 0));
+  // The outline is the inside's border: the 3 x 3 middle is left out.
+  const auto ring = Editor::ShapeCells(ShapeKind::kEllipse, 0, 0, 4, 4);
+  CHECK_EQ(int(ring.size()), 12);
+  CHECK(!has_cell(ring, 2, 2));
+  CHECK(has_cell(ring, 2, 0));
+  // A wide box gives a wide ellipse, symmetric about its middle.
+  const auto wide = Editor::ShapeCells(ShapeKind::kEllipseFilled, 0, 0, 9, 3);
+  for (const auto& [x, y] : wide) CHECK(has_cell(wide, 9 - x, 3 - y));
+  CHECK(has_cell(wide, 0, 1));
+  CHECK(!has_cell(wide, 0, 0));
+}
+
+TEST(shift_locks_a_line_to_eight_directions_and_a_box_to_a_square) {
+  using pfwin::ShapeKind;
+  int x = 10, y = 3;
+  Editor::ConstrainShape(ShapeKind::kLine, 0, 0, x, y);
+  CHECK_EQ(x, 10);
+  CHECK_EQ(y, 0);
+  x = 1, y = -9;
+  Editor::ConstrainShape(ShapeKind::kLine, 0, 0, x, y);
+  CHECK_EQ(x, 0);
+  CHECK_EQ(y, -9);
+  x = -5, y = 4;
+  Editor::ConstrainShape(ShapeKind::kLine, 0, 0, x, y);
+  CHECK_EQ(x, -5);
+  CHECK_EQ(y, 5);
+  x = 5, y = -2;
+  Editor::ConstrainShape(ShapeKind::kEllipse, 0, 0, x, y);
+  CHECK_EQ(x, 5);
+  CHECK_EQ(y, -5);
+}
+
+TEST(a_line_lays_the_brush_along_it) {
+  using pfwin::ShapeKind;
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_size = 3;
+  ed.brush_shape = PF_BRUSH_SQUARE;
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kLine, 10, 10, 20, 10).size()), 13 * 3);  // a tile past each end
+  // The corner rung is one tile; a filled shape ignores the brush's size.
+  ed.brush_size = PF_BRUSH_SIZE_CORNER;
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kLine, 10, 10, 20, 10).size()), 11);
+  ed.brush_size = 5;
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kRectFilled, 10, 10, 12, 12).size()), 9);
+  // Clipped to the map.
+  ed.brush_size = 1;
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kLine, -5, 0, 5, 0).size()), 6);
+  pf_map_free(map);
+}
+
+TEST(a_shape_is_one_undo_step_named_after_it) {
+  using pfwin::ShapeKind;
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  const Editor::ShapeResult r = ed.PaintShape(ShapeKind::kRect, 10, 10, 19, 19);
+  CHECK_EQ(r.painted, 36);
+  CHECK_EQ(terrain_at(map, 10, 10), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 19, 14), int(PF_TERRAIN_FOREST));
+  // An outline leaves its middle alone.
+  CHECK_EQ(terrain_at(map, 15, 15), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK_EQ(ed.HistoryCount(), 1);
+  CHECK(ed.HistoryName(0) == "Rectangle");
+  CHECK(ed.Undo());
+  CHECK(!ed.CanUndo());
+  CHECK_EQ(terrain_at(map, 10, 10), int(PF_TERRAIN_GROUND_LIGHT));
+
+  CHECK(ed.PaintShape(ShapeKind::kEllipseFilled, 30, 30, 40, 40).painted > 0);
+  CHECK_EQ(terrain_at(map, 35, 35), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 30, 30), int(PF_TERRAIN_GROUND_LIGHT));
+  CHECK(ed.HistoryName(0) == "Filled Ellipse");
+  CHECK_EQ(ed.HistoryCount(), 1);
+  // Wholly off the map: nothing painted and no step.
+  CHECK_EQ(ed.PaintShape(ShapeKind::kLine, -9, -9, -2, -2).painted, 0);
+  CHECK_EQ(ed.HistoryCount(), 1);
+  pf_map_free(map);
+}
+
+TEST(a_shape_is_repeated_at_the_symmetry_copies) {
+  using pfwin::ShapeKind;
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  ed.mirrors = PF_MIRROR_LEFT_RIGHT;
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kRectFilled, 2, 2, 4, 4).size()), 18);
+  CHECK_EQ(int(ed.ShapeFootprint(ShapeKind::kRectFilled, 2, 2, 4, 4, false).size()), 9);
+  CHECK_EQ(ed.PaintShape(ShapeKind::kRectFilled, 2, 2, 4, 4).painted, 18);
+  CHECK_EQ(terrain_at(map, 3, 3), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(terrain_at(map, 64 - 3 - 1, 3), int(PF_TERRAIN_FOREST));
+  CHECK_EQ(ed.HistoryCount(), 1);
+  pf_map_free(map);
+}
+
+// ------------------------------------------------- lasso, wand, grow, shrink
+
+TEST(the_lasso_selects_the_tiles_whose_middle_is_inside) {
+  pf_map* map = blank();
+  Editor ed(map);
+  // A square from (2, 2) to (6, 6) in tile units holds the middles of 4 x 4.
+  const std::vector<double> square{2, 2, 6, 2, 6, 6, 2, 6};
+  CHECK_EQ(ed.SelectPolygon(square), 16);
+  CHECK_EQ(ed.terrain_selected_count(), 16);
+  CHECK(ed.TerrainSelected(2, 2));
+  CHECK(ed.TerrainSelected(5, 5));
+  CHECK(!ed.TerrainSelected(6, 6));
+  // A triangle is not its box.
+  const std::vector<double> tri{20, 20, 30, 20, 20, 30};
+  ed.SelectPolygon(tri, Editor::Pick::kAdd);
+  CHECK(ed.TerrainSelected(21, 21));
+  CHECK(!ed.TerrainSelected(28, 28));
+  CHECK(ed.TerrainSelected(3, 3));  // added, so the square stays
+  ed.SelectPolygon(square, Editor::Pick::kSubtract);
+  CHECK(!ed.TerrainSelected(3, 3));
+  CHECK(ed.TerrainSelected(21, 21));
+  pf_map_free(map);
+}
+
+TEST(the_wand_selects_connected_tiles_of_the_same_terrain) {
+  using pfwin::ShapeKind;
+  using pfwin::WandMatch;
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.brush_index = brush_for(PF_TERRAIN_FOREST);
+  // Two woods apart.
+  ed.PaintShape(ShapeKind::kRectFilled, 10, 10, 14, 14);
+  ed.PaintShape(ShapeKind::kRectFilled, 40, 40, 44, 44);
+  // The same tile: the 5 x 5 that is forest in all four quarters, not the edges round it.
+  CHECK_EQ(ed.SelectConnected(12, 12, WandMatch::kTile), 25);
+  CHECK(ed.TerrainSelected(10, 14));
+  CHECK(!ed.TerrainSelected(42, 42));
+  // The terrain: the wood and its edges that are mostly forest, never the other wood.
+  const int terrain = ed.SelectConnected(12, 12, WandMatch::kTerrain);
+  CHECK(terrain >= 25);
+  CHECK(!ed.TerrainSelected(42, 42));
+  CHECK(!ed.TerrainSelected(30, 30));
+  // Shift adds the other wood, Alt takes the first away.
+  ed.SelectConnected(42, 42, WandMatch::kTile, Editor::Pick::kAdd);
+  CHECK(ed.TerrainSelected(12, 12));
+  CHECK(ed.TerrainSelected(42, 42));
+  ed.SelectConnected(12, 12, WandMatch::kTile, Editor::Pick::kSubtract);
+  CHECK(!ed.TerrainSelected(12, 12));
+  CHECK(ed.TerrainSelected(42, 42));
+  // The open ground round both is one piece, and holds neither wood.
+  ed.SelectConnected(0, 0, WandMatch::kTerrain);
+  CHECK(ed.TerrainSelected(63, 63));
+  CHECK(!ed.TerrainSelected(12, 12));
+  CHECK(!ed.TerrainSelected(42, 42));
+  // Off the map: nothing reached, nothing changed.
+  const int before = ed.terrain_selected_count();
+  CHECK_EQ(ed.SelectConnected(-1, 5, WandMatch::kTile), 0);
+  CHECK_EQ(ed.terrain_selected_count(), before);
+  // Selecting changes no map: no undo step beyond the two woods.
+  CHECK_EQ(ed.HistoryCount(), 2);
+  pf_map_free(map);
+}
+
+TEST(a_tile_selection_grows_shrinks_and_inverts) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.SelectTerrain(10, 10, 3, 3);
+  CHECK(ed.GrowTerrainSelection(1));
+  CHECK_EQ(ed.terrain_selected_count(), 25);
+  CHECK(ed.GrowTerrainSelection(-2));
+  CHECK_EQ(ed.terrain_selected_count(), 1);
+  CHECK(ed.TerrainSelected(11, 11));
+  CHECK(ed.GrowTerrainSelection(-1));
+  CHECK(ed.terrain_selection().empty());
+  CHECK(!ed.GrowTerrainSelection(1));  // nothing to grow
+  // The map's edge does not eat a selection that reaches it.
+  ed.SelectAllTerrain();
+  CHECK(!ed.GrowTerrainSelection(-1));
+  CHECK_EQ(ed.terrain_selected_count(), 64 * 64);
+  ed.SelectTerrain(10, 10, 3, 3);
+  ed.InvertTerrainSelection();
+  CHECK_EQ(ed.terrain_selected_count(), 64 * 64 - 9);
+  CHECK(!ed.TerrainSelected(11, 11));
+  ed.InvertTerrainSelection();
+  CHECK_EQ(ed.terrain_selected_count(), 9);
+  pf_map_free(map);
+}
+
+TEST(the_selection_tools_keep_the_selection_and_the_shapes_drop_it) {
+  pf_map* map = blank();
+  Editor ed(map);
+  ed.SetTool(Tool::kRect);
+  ed.SelectTerrain(4, 4, 10, 10);
+  ed.SetTool(Tool::kWand);
+  CHECK(!ed.terrain_selection().empty());
+  ed.SetTool(Tool::kLasso);
+  CHECK(!ed.terrain_selection().empty());
+  CHECK(ed.mode() == Mode::kTerrain);
+  ed.SetTool(Tool::kShape);
+  CHECK(ed.mode() == Mode::kTerrain);
+  CHECK(ed.terrain_selection().empty());
+  // Esc puts a shape down as it puts the brush down.
+  CHECK(ed.ToolAfterCancel() == Tool::kRect);
+  pf_map_free(map);
+}

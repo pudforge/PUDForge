@@ -32,12 +32,25 @@ namespace {
 
 draw::Color fromRgb(uint32_t rgb) { return draw::rgb(int(rgb >> 16 & 255), int(rgb >> 8 & 255), int(rgb & 255)); }
 
-// A tile's 32 x 32 picture, or null when the artwork cannot draw it: a variation a tileset leaves unused is a valid
-// megatile whose every pixel is nothing, and drawing it would show a black square as if it were a tile.
+// A tile's picture, or null when the artwork cannot draw it: a variation a tileset leaves unused is a valid megatile
+// whose every pixel is nothing, and drawing it would show a black square as if it were a tile. 32 x 32, or the size
+// the Remastered tiles were cut for when they are in: a palette cell is bigger than 32 at most sizes.
 std::shared_ptr<draw::Bitmap> tilePicture(const pf_tileset_art* art, int tile) {
     if (!art || tile < 0) return nullptr;
     const int mega = pf_tileset_art_megatile_for(art, uint16_t(tile));
     if (mega < 0 || pf_tileset_art_is_blank(art, mega)) return nullptr;
+    if (const int hd = pf_tileset_art_hd_size(art); hd > 0) {
+        auto b = std::make_shared<draw::Bitmap>(hd, hd);
+        std::fill(b->pixels(), b->pixels() + size_t(hd) * size_t(hd), 0u);
+        pf_tileset_art_draw_at(art, mega, hd, b->pixels(), hd);
+        // A tile the Remastered sheet holds nothing for leaves it clear (its pixels carry alpha; the game's do not).
+        if (std::any_of(b->pixels(), b->pixels() + size_t(hd) * size_t(hd), [](uint32_t p) { return (p >> 24) != 0; })) {
+            for (int i = 0; i < hd * hd; ++i) b->pixels()[i] |= 0xFF000000u;
+            b->opaque = true;
+            b->changed();
+            return b;
+        }
+    }
     auto b = std::make_shared<draw::Bitmap>(32, 32);
     pf_tileset_art_draw(art, mega, b->pixels(), 32);
     // The artwork leaves alpha at zero; the tile is opaque everywhere.
@@ -47,9 +60,11 @@ std::shared_ptr<draw::Bitmap> tilePicture(const pf_tileset_art* art, int tile) {
     return b;
 }
 
+// The game's pixel art with hard edges; the Remastered tiles, painted, filtered.
 void drawPicture(draw::Canvas& c, draw::Bitmap& b, Rect r) {
-    c.nearest(true);
-    c.bitmap(b, {0, 0, b.width(), b.height()}, r);
+    const bool painted = b.width() > 32;
+    c.nearest(!painted);
+    c.bitmap(b, {0, 0, b.width(), b.height()}, r, painted);
     c.nearest(false);
 }
 
@@ -326,10 +341,14 @@ public:
             c.roundBox({r.left - (jl ? over : 0), r.top, r.right + (jr ? over : 0), r.bottom}, fill, line, float(rad));
             if (jr) c.fill({r.right - 1, r.top + 1, r.right, r.bottom - 1}, t.border);
             c.popClip();
-            const draw::Color ink = s.on ? draw::rgb(255, 255, 255) : t.text;
+            // The on face is the pale sel in the light theme: its icon and text in the accent there, white on the dark one.
+            const draw::Color ink = s.on ? (t.light ? t.accent : draw::rgb(255, 255, 255)) : t.text;
             if (s.icon >= 0) c.icon(r, s.icon, ink, kit::px(16));
-            else c.text({r.left + 2, r.top, r.right - 2, r.bottom}, s.text, s.on ? t.onText : t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
-            if (hasFocus() && vis[size_t(k)] == focus_) c.roundBox({r.left + 1, r.top + 1, r.right - 1, r.bottom - 1}, draw::kNone, t.accent, float(rad));
+            else c.text({r.left + 2, r.top, r.right - 2, r.bottom}, s.text, s.on ? (t.light ? t.accent : t.onText) : t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
+            if (hasFocus() && vis[size_t(k)] == focus_) {
+                if (kit::keyboardFocus()) kit::paintFocusRing(c, r, rad);
+                else c.roundBox({r.left + 1, r.top + 1, r.right - 1, r.bottom - 1}, draw::kNone, t.accent, float(rad));
+            }
         }
     }
 
@@ -647,7 +666,8 @@ protected:
     // Arms this panel's brush. Every row describes what a stroke lays, and setting one while the select tool is in hand
     // used to change a brush the next click would not use: Round, drag, and a rectangle.
     void arm(Editor& e) {
-        if (e.tool() != brushTool()) e.SetTool(brushTool());
+        // A shape tool lays this panel's brush too, so it stays in hand.
+        if (e.tool() != brushTool() && !(brushTool() == Tool::kPaint && e.tool() == Tool::kShape)) e.SetTool(brushTool());
     }
 
     // The mirror row last of the shared rows, so the tab order follows the order on screen.
@@ -743,6 +763,11 @@ protected:
 class TerrainPanel : public BrushPanel {
 public:
     TerrainPanel() {
+        // The brush or a shape tool (shape_tools.cpp): what a drag on the map does with the terrain.
+        draw_.segs = {{int(UiIcon::Brush), {}, -1, {}},   {int(UiIcon::Line), {}, -1, {}},    {int(UiIcon::Rect), {}, -1, {}},
+                      {int(UiIcon::RectFill), {}, -1, {}}, {int(UiIcon::Ellipse), {}, -1, {}}, {int(UiIcon::EllipseFill), {}, -1, {}}};
+        draw_.onClick = [](int i) { app().run(kDrawCommands[i]); };
+        addRow(drawLabel_, L"Draw", draw_);
         detail_.segs = {{int(UiIcon::DetailPlain), {}, -1, L"Plain: plain terrain tiles"},
                         {int(UiIcon::DetailMixed), {}, -1, L"Mixed: mixed plain and detailed terrain tiles"},
                         {int(UiIcon::DetailFull), {}, -1, L"Detail: detailed terrain tiles"}};
@@ -775,7 +800,7 @@ public:
         replace_.setStyle(kit::IconStyle::Face);
         replace_.setTip(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map");
         replace_.onClick = [] { app().run("tools.replaceTerrain"); };
-        decorate_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Wand)));
+        decorate_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Jumble)));  // (the Wand is the Magic Wand's)
         decorate_.setStyle(kit::IconStyle::Face);
         decorate_.setTip(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map");
         decorate_.onClick = [] { app().run("tools.decorateTerrain"); };
@@ -790,9 +815,10 @@ public:
 protected:
     Tool brushTool() const override { return Tool::kPaint; }
     Mode ownMode() const override { return Mode::kTerrain; }
-    int middleRows() const override { return 2; }
+    int middleRows() const override { return 3; }
     int footRows() const override { return 1; }
     void placeMiddle(int& y, int x, int w) override {
+        placeRow(drawLabel_, draw_, y, x, w);
         placeRow(detailLabel_, detail_, y, x, w);
         placeRow(shadeLabel_, shade_, y, x, w);
     }
@@ -809,13 +835,16 @@ protected:
     bool stale() const override {
         Document* d = app().doc();
         Editor* e = app().ed();
-        return d && e && (app().art() != art_ || pf_map_tileset(d->map) != tileset_ || e->custom_tile != customTile_);
+        return d && e &&
+               (app().art() != art_ || pf_map_tileset(d->map) != tileset_ || e->custom_tile != customTile_ ||
+                app().data.hdGeneration() != hdGeneration_);
     }
 
     void rebuild() override {
         Document* d = app().doc();
         Editor* e = app().ed();
         art_ = app().art();
+        hdGeneration_ = app().data.hdGeneration();
         tileset_ = d ? pf_map_tileset(d->map) : 0;
         customTile_ = e ? e->custom_tile : -1;
         pics_.assign(size_t(pf_brush_count()), nullptr);
@@ -844,6 +873,11 @@ protected:
         detail_.setOn(0, policy == PF_VARIATION_PLAIN);
         detail_.setOn(1, policy == PF_VARIATION_ANY);
         detail_.setOn(2, policy == PF_VARIATION_DECORATED);
+        for (int i = 0; i < 6; ++i) {
+            const pfe::Command* c = app().commands.find(kDrawCommands[i]);
+            draw_.setOn(i, c && c->isChecked());
+            draw_.segs[size_t(i)].tip = commandTip(kDrawCommands[i]);
+        }
         // The cells draw the shade in hand.
         if (dark != shownDark_) shownDark_ = dark, grid_.invalidate();
     }
@@ -873,8 +907,8 @@ protected:
         if (!e) return;
         if (id < pf_brush_count()) {
             e->SetBrush(id);
-            // Always painting: with no Paint button, choosing a terrain is the way back to the brush.
-            e->SetTool(Tool::kPaint);
+            // Always painting: choosing a terrain is the way back to the brush (a shape tool stays: it lays it too).
+            if (e->tool() != Tool::kShape) e->SetTool(Tool::kPaint);
             app().editorChanged();
             app().status(widen(e->BrushName()));
             return;
@@ -899,11 +933,12 @@ protected:
     }
 
 private:
-    kit::Label detailLabel_, shadeLabel_;
-    Segments detail_, shade_;
+    static constexpr const char* kDrawCommands[6] = {"tool.paint", "tool.line", "tool.rectangle", "tool.rectangleFilled", "tool.ellipse", "tool.ellipseFilled"};
+    kit::Label detailLabel_, shadeLabel_, drawLabel_;
+    Segments detail_, shade_, draw_;
     kit::IconButton replace_, decorate_;
     const pf_tileset_art* art_ = nullptr;
-    int tileset_ = -1, customTile_ = -1;
+    int tileset_ = -1, customTile_ = -1, hdGeneration_ = -1;
     bool shownDark_ = false;
     std::vector<std::shared_ptr<draw::Bitmap>> pics_;
     std::shared_ptr<draw::Bitmap> customPic_;

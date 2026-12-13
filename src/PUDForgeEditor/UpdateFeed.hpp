@@ -19,12 +19,23 @@ struct ReleaseInfo {
   std::string page_url;  ///< the release on the site, for a browser
   std::string notes;     ///< the release body as written
   std::string sha256;    ///< the exe's hash as the notes state it, lower-case, or empty
+  bool prerelease = false;   ///< a preview (GitHub's "prerelease")
+  std::string zip_url;       ///< the Windows package of the SDL3 program (`...-windows.zip`), or empty
+  std::string zip_sha256;    ///< its hash as GitHub measured it (the asset's "digest"), lower-case, or empty
 };
 
 /// Read the reply from `repos/{owner}/{repo}/releases/latest`.
 /// @return false when there is no tag in it, which is the one thing a release
 ///         cannot be without
 bool ParseLatestRelease(const std::string& json, ReleaseInfo& out);
+
+/// Read the reply from `repos/{owner}/{repo}/releases` (an array, newest first) and keep the newest release by
+/// CompareReleaseVersions: with `previews` false only the stable ones count. false when there is none.
+bool ParseNewestRelease(const std::string& json, bool previews, ReleaseInfo& out);
+
+/// As CompareVersions, and a preview ("0.1.90-preview.12") is older than its stable release ("0.1.90") and newer than
+/// the previews of that version with smaller numbers.
+int CompareReleaseVersions(const std::string& a, const std::string& b);
 
 /// Compare two dotted versions numerically: "0.1.70" against "0.1.9" says the
 /// first is newer, which a string comparison would get backwards. A leading v

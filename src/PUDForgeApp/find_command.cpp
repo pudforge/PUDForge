@@ -233,7 +233,7 @@ private:
         const Rect ib{r.left + kit::px(12), mid - is / 2, r.left + kit::px(12) + is, mid + is / 2};
         if (on) c.icon(ib, int(UiIcon::Check), t.accent, is);
         else if (!row.option) c.icon(ib, int(UiIcon::ChevronRight), t.dim, is);
-        const draw::Color name = !can ? t.faint : s.selected ? t.onText : t.text;
+        const draw::Color name = !can ? t.faint : s.selected && !t.light ? t.onText : t.text;  // (the light sel is pale)
         c.text({x, r.top + kit::px(3), r.right - kit::px(12), mid + kit::px(1)}, row.name, name, draw::kMiddle | draw::kEllipsis);
         const draw::Font was = c.setFont(c.font({draw::Face::Ui, kit::px(11)}));
         c.text({x, mid + kit::px(1), r.right - kit::px(12), r.bottom - kit::px(3)}, row.path, t.dim, draw::kMiddle | draw::kEllipsis);

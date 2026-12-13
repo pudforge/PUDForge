@@ -98,6 +98,7 @@ void Slider::paint(draw::Canvas& c) {
     const bool lit = enabled_ && (hot_ || dragging_ || hasFocus());
     const Color knob = !enabled_ ? th.faint : lit ? th.accentBright : th.accent;
     c.smoothRoundOutline({kx - kr, cy - kr, kx + kr, cy + kr}, float(kr), knob, 2.0f);
+    if (enabled_ && hasFocus() && keyboardFocus()) paintFocusRing(c, {0, 0, width(), height()});
 }
 
 bool Slider::mouse(const draw::MouseEvent& e) {

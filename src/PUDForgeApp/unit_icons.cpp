@@ -17,14 +17,15 @@ constexpr int kNeutral = 15;
 
 struct Key {
     int type, owner, tileset;
-    bool sprite;
+    int kind;  // 0: the icon, 1: the sprite, 2: the Remastered sprite
     bool operator<(const Key& o) const {
-        return std::tie(type, owner, tileset, sprite) < std::tie(o.type, o.owner, o.tileset, o.sprite);
+        return std::tie(type, owner, tileset, kind) < std::tie(o.type, o.owner, o.tileset, o.kind);
     }
 };
 
 struct Cache {
     std::string folder;  // the game folder the pictures came from
+    int hdGeneration = -1;  // and the Remastered artwork
     std::map<Key, UnitIcon> icons;
 };
 Cache& cache() {
@@ -66,7 +67,8 @@ std::shared_ptr<ui::draw::Bitmap> middleSquare(const ui::draw::Bitmap& src) {
 
 UnitIcon* cached(const Key& k) {
     Cache& c = cache();
-    if (c.folder != app().data.folder()) c.icons.clear(), c.folder = app().data.folder();
+    if (c.folder != app().data.folder() || c.hdGeneration != app().data.hdGeneration())
+        c.icons.clear(), c.folder = app().data.folder(), c.hdGeneration = app().data.hdGeneration();
     auto it = c.icons.find(k);
     return it == c.icons.end() ? nullptr : &it->second;
 }
@@ -75,7 +77,7 @@ UnitIcon* cached(const Key& k) {
 
 std::shared_ptr<ui::draw::Bitmap> unitSprite(int type, int owner, int tileset) {
     if (type < 0 || type >= PF_UNIT_COUNT) return nullptr;
-    const Key k{type, ownerOr(owner), tilesetOr(tileset), true};
+    const Key k{type, ownerOr(owner), tilesetOr(tileset), 1};
     if (UnitIcon* hit = cached(k)) return hit->bitmap;
     // An empty answer is kept too: a unit whose artwork is missing must not be decoded again on every repaint.
     UnitIcon icon;
@@ -88,16 +90,38 @@ std::shared_ptr<ui::draw::Bitmap> unitSprite(int type, int owner, int tileset) {
     return cache().icons.emplace(k, std::move(icon)).first->second.bitmap;
 }
 
+std::shared_ptr<ui::draw::Bitmap> unitSpriteHd(int type, int owner, int tileset, int* tilePx) {
+    const pf_hd_cache* hd = app().data.hd();
+    if (tilePx) *tilePx = hd ? pf_hd_cache_tile_px(hd) : 0;
+    if (!hd || type < 0 || type >= PF_UNIT_COUNT) return nullptr;
+    const Key k{type, ownerOr(owner), tilesetOr(tileset), 2};
+    if (UnitIcon* hit = cached(k)) return hit->bitmap;
+    UnitIcon icon;
+    if (pf_sprite* s = pf_hd_cache_tileset_sprite(hd, type, k.tileset, k.owner, nullptr)) {
+        icon.bitmap = rasterise(s, 0, k.owner, nullptr);
+        pf_sprite_free(s);
+    }
+    return cache().icons.emplace(k, std::move(icon)).first->second.bitmap;
+}
+
 UnitIcon unitIcon(int type, int owner, int tileset) {
     if (type < 0 || type >= PF_UNIT_COUNT) return {};
     // Options > Unit art: the units as the map draws them, for the mapper who knows them by sight rather than by button.
-    if (app().number("View/UnitArt", 0) == 1)
+    if (app().number("View/UnitArt", 0) == 1) {
+        if (auto hd = unitSpriteHd(type, owner, tileset, nullptr)) return {hd, false, true};
         if (auto sprite = unitSprite(type, owner, tileset)) return {sprite, false};
-    const Key k{type, ownerOr(owner), tilesetOr(tileset), false};
+    }
+    const Key k{type, ownerOr(owner), tilesetOr(tileset), 0};
     if (UnitIcon* hit = cached(k)) return *hit;
     UnitIcon icon;
     const int frame = pf_unit_icon(type);
-    if (frame >= 0 && app().data.ready()) {
+    // The Remastered icon, one cut out of the cache for this owner rather than a sheet built for them.
+    if (frame >= 0 && app().data.hd())
+        if (pf_sprite* hd = pf_hd_cache_portrait(app().data.hd(), k.tileset, frame, k.owner, nullptr)) {
+            if (auto full = rasterise(hd, 0, k.owner, nullptr)) icon.bitmap = middleSquare(*full), icon.portrait = true, icon.smooth = true;
+            pf_sprite_free(hd);
+        }
+    if (!icon.bitmap && frame >= 0 && app().data.ready()) {
         if (const pf_sprite* sheet = app().data.portraits(k.tileset))
             if (auto full = rasterise(sheet, frame, k.owner, app().data.tileset(k.tileset))) icon.bitmap = middleSquare(*full), icon.portrait = true;
     }
@@ -120,7 +144,7 @@ void drawUnitIcon(ui::draw::Canvas& c, ui::draw::Rect box, int type, int owner, 
     int dw = cw, dh = ch;
     if (b.width() * ch > b.height() * cw) dh = std::max(1, b.height() * cw / b.width());
     else dw = std::max(1, b.width() * ch / b.height());
-    const bool grows = dw >= b.width();
+    const bool grows = dw >= b.width() && !icon.smooth;
     const ui::draw::Rect dst{box.left + (box.width() - dw) / 2, box.top + (box.height() - dh) / 2, 0, 0};
     c.nearest(grows);
     c.bitmap(b, {0, 0, b.width(), b.height()}, {dst.left, dst.top, dst.left + dw, dst.top + dh}, !grows);

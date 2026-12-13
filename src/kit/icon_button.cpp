@@ -38,7 +38,9 @@ void IconButton::paint(draw::Canvas& c) {
         if (enabled_ && hot_ && down_) fill = on_ ? th.sel : th.ctlDown, line = on_ ? th.accentLine : th.border;  // the pressed face keeps the resting outline
         if (!enabled_) fill = th.bg, line = th.border;
         c.roundBox(r, fill, line, rad);
-        drawGlyph(c, r, !enabled_ ? th.faint : on_ ? draw::rgb(255, 255, 255) : th.text, kBoxedGlyph);  // the on face's icon is pure white (as the old Primary button)
+        // The on face's icon is pure white (as the old Primary button); on the light theme's pale face, the accent.
+        drawGlyph(c, r, !enabled_ ? th.faint : on_ ? (th.light ? th.accent : draw::rgb(255, 255, 255)) : th.text, kBoxedGlyph);
+        if (focused && keyboardFocus()) paintFocusRing(c, r);
         return;
     }
     if (style_ == IconStyle::Boxed) {  // flat: a fill only when on (the accent) or under the mouse
@@ -52,7 +54,10 @@ void IconButton::paint(draw::Canvas& c) {
         const Color lit = tone_ == Tone::Danger ? th.bad : tone_ == Tone::Quiet && on_ ? th.warn : tone_ == Tone::Primary || on_ ? th.accentBright : th.text;
         drawGlyph(c, r, !enabled_ ? th.faint : over || focused ? lit : rest, kBareGlyph);
     }
-    if (focused) c.roundBox(r, draw::kNone, th.accent, rad);
+    if (focused) {
+        if (keyboardFocus()) paintFocusRing(c, r, rad);
+        else c.roundBox(r, draw::kNone, th.accent, rad);
+    }
 }
 
 bool IconButton::mouse(const draw::MouseEvent& e) {

@@ -4,7 +4,8 @@
 // type, owner and tileset, because a palette repaints a hundred and ten of them and decoding a .grp is the slow part.
 //
 // Shared by the units palette, the inspector and anything else that shows a unit by its type (the map's placement
-// ghost can ask for the sprite).
+// ghost can ask for the sprite). With the Remastered artwork on, the command icons are its own, cut at twice or three
+// times the game's size (hd_art.h); a unit it has no icon for keeps the game's.
 
 #include <memory>
 #include <string>
@@ -20,6 +21,8 @@ struct UnitIcon {
     // A portrait is cropped to a square and fills its box; a sprite keeps its margin, since a cropped sprite loses
     // its silhouette.
     bool portrait = false;
+    // Painted rather than pixelled (the Remastered artwork): filtered however it is scaled.
+    bool smooth = false;
 };
 
 // The palette's picture of a type for an owner on a tileset (-1: the active map's, else forest). The sprite throughout
@@ -27,6 +30,9 @@ struct UnitIcon {
 UnitIcon unitIcon(int type, int owner, int tileset = -1);
 // The unit's own sprite, frame 0 (facing south, or a finished building), on the sprite's whole canvas. Null: none.
 std::shared_ptr<ui::draw::Bitmap> unitSprite(int type, int owner, int tileset = -1);
+// The same in the Remastered artwork, the tileset's own where it has one, cut for the tile size the cache was; null
+// when the artwork is off or has nothing for the unit. `tilePx`: that size, which the caller scales by.
+std::shared_ptr<ui::draw::Bitmap> unitSpriteHd(int type, int owner, int tileset, int* tilePx);
 // Draws unitIcon in `box`; the unit's initials when there is no artwork, so cells can still be told apart.
 void drawUnitIcon(ui::draw::Canvas& c, ui::draw::Rect box, int type, int owner, int tileset = -1);
 // Throws the pictures away (the game folder changed).
@@ -45,5 +51,12 @@ std::vector<int> unitsInPaletteOrder(char lead, bool withUnused);
 std::wstring unitGroupHeading(int type);
 // The owner a placed unit of `type` really gets: scenery is always neutral, whoever is chosen.
 int paletteOwner(int type, int placingOwner);
+
+// The player menus, as the Win32 client's: every slot the game supports (the eight and Neutral), named by the core
+// ("Player 1 (Red)"). Give: what the number keys do (an armed paste, the next unit, or the selection is for `owner`).
+// Select: that player's units, said in the status bar.
+void giveToPlayer(int owner);
+void selectByPlayer(int owner);
+std::string playerMenuLabel(int owner);
 
 }  // namespace pfapp

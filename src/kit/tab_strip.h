@@ -39,6 +39,10 @@ public:
     std::function<void(int index)> onSelect;
     std::function<void(int index)> onClose;
     std::function<void(int from, int to)> onMove;
+    // Set: a + after the last tab runs it (the document tabs: a new map, StarDraft's SHL-45), with `addTip` as its tip.
+    std::function<void()> onAdd;
+    std::wstring addTip;
+    int addIcon = -1;  // the +'s UI icon; -1: a "+" in text
     // false: a drag does not move the tabs (a fixed set of pages: Program options).
     bool movable = true;
     // true: a tab with no x and no dot is as wide as its text and padding (no minimum width): many short page names fit.
@@ -58,7 +62,7 @@ public:
     void setChanged(int i, bool changed);
     // The chosen tab, or -1 when there are no tabs.
     int selected() const { return sel_; }
-    // Chooses tab `i` without an event (out of range: nothing).
+    // Chooses tab `i` without an event (-1: none is chosen; out of range: nothing).
     void select(int i);
 
     void paint(draw::Canvas& c) override;
@@ -74,11 +78,13 @@ private:
     struct Hit {
         int index = -1;
         bool close = false;  // on the tab's x (or dot)
+        bool add = false;    // on the + (index -1)
     };
     void measureWidths(draw::Canvas& c);
     draw::Rect tabRect(int i) const;   // the tab's place, its gap included
     draw::Rect boxRect(int i) const;   // the tab's box (a segment's box stops short of its gap)
     draw::Rect closeRect(int i) const;
+    draw::Rect addRect() const;        // the +, after the last tab (empty without onAdd)
     Hit hitAt(draw::Point p) const;
     void drawTab(draw::Canvas& c, int i, const draw::Rect& box, draw::Color col) const;
     void selectByUser(int i);
@@ -93,6 +99,7 @@ private:
     int sel_ = -1;
     int hot_ = -1;
     bool hotClose_ = false;
+    bool hotAdd_ = false;
     bool capturing_ = false;   // the left button went down here and the strip holds the mouse
     int pressed_ = -1;         // the tab the mouse went down on (-1: none)
     bool pressedClose_ = false;

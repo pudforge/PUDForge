@@ -1812,6 +1812,16 @@ PF_API int pf_tileset_art_is_blank(const pf_tileset_art *art, int megatile);
  */
 PF_API pf_status pf_tileset_art_draw(const pf_tileset_art *art, int megatile,
                                      uint32_t *out, int stride);
+/**
+ * A megatile at `size` pixels a side, into `out` at `stride` pixels a row.
+ *
+ * The Remastered tiles when they are in and were cut for this size, drawn
+ * straight; otherwise scaled from whatever the tileset holds, by nearest, so
+ * the classic art stays crisp. For a palette or a preview that wants the
+ * picture at the size the map draws it rather than at 32.
+ */
+PF_API pf_status pf_tileset_art_draw_at(const pf_tileset_art *art, int megatile, int size,
+                                        uint32_t *out, int stride);
 
 /**
  * Advance the water animation.
@@ -1937,6 +1947,15 @@ PF_API pf_sprite *pf_hd_cache_sprite(const pf_hd_cache *cache, int unit_id, int 
                                      pf_status *status);
 
 /**
+ * The same, for a tileset: its own artwork where the Remastered sheets have
+ * some — the winter and swamp buildings, the gold mines, the walls, the
+ * critter — and the forest sprite where they have not, which is what the game
+ * draws there too. `pf_hd_cache_sprite` is this for the forest.
+ */
+PF_API pf_sprite *pf_hd_cache_tileset_sprite(const pf_hd_cache *cache, int unit_id,
+                                             int tileset, int owner, pf_status *status);
+
+/**
  * Take a tileset's megatiles out of one of the `bgs_*` atlases.
  *
  * Indexed by megatile on the way in: the atlas holds only the drawn ones and
@@ -1976,7 +1995,11 @@ PF_API int pf_tileset_art_hd_size(const pf_tileset_art *art);
  * The caller passes the size the classic sheet uses, because that is what
  * every panel drawing an icon is laid out around — an icon is a fixed size on
  * a panel rather than a size on the ground, so the tile scale says nothing
- * about it. A null `png` asks without decoding.
+ * about it (a multiple of it gives a panel drawn bigger something to show).
+ * A null `png` asks without decoding.
+ *
+ * `tileset` -1 takes all four from the one decode: the sheet holds every
+ * tileset's run, and it is the biggest the game ships.
  *
  * @return frames taken, or -1 when the sidecar or the sheet is unreadable
  */
@@ -2001,6 +2024,21 @@ PF_API int pf_hd_cache_add_portrait_masks(pf_hd_cache *cache, int tileset,
  */
 PF_API pf_sprite *pf_hd_cache_portraits(const pf_hd_cache *cache, int tileset,
                                         int owner, pf_status *status);
+
+/**
+ * One icon of that sheet, coloured for one owner: a sprite of one frame.
+ * What a palette showing a few dozen icons wants, rather than a whole sheet
+ * built per owner to cut one picture out of. Null when the cache has no such
+ * icon. Caller frees.
+ */
+PF_API pf_sprite *pf_hd_cache_portrait(const pf_hd_cache *cache, int tileset, int frame,
+                                       int owner, pf_status *status);
+
+/** The tile size the cache was cut for, or 0. */
+PF_API int pf_hd_cache_tile_px(const pf_hd_cache *cache);
+
+/** What the cache holds in memory, in bytes, for a host that reports it. */
+PF_API size_t pf_hd_cache_bytes(const pf_hd_cache *cache);
 
 /** Bytes to keep, freed with `pf_buffer_free`. Null when there is nothing. */
 PF_API uint8_t *pf_hd_cache_save(const pf_hd_cache *cache, size_t *out_len);
@@ -2106,6 +2144,15 @@ PF_API void pf_view_set_viewport(pf_view *view, int width, int height, double dp
 
 PF_API int pf_view_zoom(const pf_view *view);
 PF_API void pf_view_set_zoom(pf_view *view, int zoom);
+/**
+ * A zoom between two rungs, for the frames of an animation to one.
+ *
+ * A glide from 50% to 100% that jumped rung to rung would stutter, so a client
+ * animating the zoom sets each frame's percentage here and finishes on a rung
+ * (or a fit). Clamped to 1% .. the ladder's top; the tile size still rounds to
+ * whole pixels. Not a fit.
+ */
+PF_API void pf_view_set_glide_zoom(pf_view *view, int zoom);
 PF_API double pf_view_scroll_x(const pf_view *view);
 PF_API double pf_view_scroll_y(const pf_view *view);
 PF_API void pf_view_set_scroll(pf_view *view, double x, double y);

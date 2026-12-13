@@ -173,6 +173,11 @@ public:
     bool paintsNow(const draw::View& v) const;
     // Called for each window that show() makes and each dialog window, before it shows (the program's title bar look).
     void setWindowMadeHook(std::function<void(SDL_Window*)> fn) { windowMade_ = std::move(fn); }
+    // The system's light or dark look changed (SDL_EVENT_SYSTEM_THEME_CHANGED): `fn` runs (the program's Automatic theme).
+    void setSystemThemeHook(std::function<void()> fn) { systemTheme_ = std::move(fn); }
+    // The kit's theme changed (kit::theme(): light or dark, the accent): every window paints again, and on Windows the
+    // title bars follow light().
+    void themeChanged();
     // For a test with real windows (--noactivate): no window that the host makes takes the keyboard focus or comes to
     // the front (SDL_WINDOW_NOT_FOCUSABLE, no raise), so a test never takes the user's desktop.
     void setNoActivate(bool on) { noActivate_ = on; }
@@ -282,6 +287,7 @@ private:
     HoverHook hover_;                    // setHoverHook
     KeyFilter keyFilter_;                // setKeyFilter
     std::function<void()> modifierHook_;  // setModifierHook
+    std::function<void()> systemTheme_;   // setSystemThemeHook
     unsigned modsSeen_ = 0;              // (the modifier keys that the hook knows)
     bool dropText_ = false;              // (a key that keyFilter_ took: the text it types goes nowhere)
     std::function<void(const std::string&)> drop_;  // setDropHook

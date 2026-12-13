@@ -36,28 +36,28 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Main window size, place and monitor kept across starts; a window from a missing monitor opens on the main one | UX-36, RND-46 | HAVE | `window_place.cpp`: `Window/*` in the settings (the last place that was not maximized, and Maximized); 1600 x 1000 points at most 90 % of the work area the first time. |
 | Map only (F11): map fills the window, menus hidden, Esc or F11 ends | SHL-10, VIEW-32 | HAVE | View > Map Only (`view.mapOnly`, F11) hides menus, bars, tabs and docks; floating panels stay; Esc ends it when there is no paste, stamp or selection. It does not end on a tab change (the tabs are hidden). |
 | Document tabs: name, unsaved dot, x and middle click close, drag to reorder | SHL-42 to SHL-46 | HAVE | - |
-| + after the last tab runs File > New | SHL-45 | MISSING | Add the + to the doc tab strip (kit `TabStrip` add button). |
-| Ctrl+Tab / Ctrl+Shift+Tab go through the tabs | SHL-47 | MISSING | Add `window.nextTab` / `window.prevTab` commands. |
+| + after the last tab runs File > New | SHL-45 | HAVE | The kit `TabStrip` has `onAdd` (a + after the last tab, `addIcon`); it shows the start page over the maps. The tabs now show whenever a map is open. |
+| Ctrl+Tab / Ctrl+Shift+Tab go through the tabs | SHL-47 | HAVE | `window.nextTab` / `window.prevTab` (View > Map Tabs), round at the ends. |
 | Tabs wider than the strip scroll; the active tab scrolls into view | SHL-44 | PARTIAL | Kit has it; verify with 10 maps open. |
-| Opening a map that is open activates its tab with a status message | SHL-48 | HAVE | Add the status message if it is missing. |
-| An open replaces an untouched blank map's tab | SHL-50 | MISSING | When the active document is new, unchanged and unsaved, open into its place. |
+| Opening a map that is open activates its tab with a status message | SHL-48 | HAVE | "<name> is open already." in the status bar. |
+| An open replaces an untouched blank map's tab | SHL-50 | HAVE | `Document::blank` (File > New): an open while it is untouched takes its tab (`App::adoptMap`). |
 | Dropped files open; a non-map drop says why in the status bar | SHL-51 | PARTIAL | Drop opens. Check the message for a file that is not a .pud. |
 | Close and quit ask Save / Do not save / Cancel per map; Cancel stops the quit | SHL-52, SHL-53, SHL-I8 | HAVE | - |
 | Top bar: icon groups, each with a tooltip and its key; gray with its menu item | SHL-57 | HAVE | Tips come from `commandTip(id)` (name and the keymap's key). |
 | Mode control as a segmented strip with icon and name (icon only when narrow) | VIEW-1, SHL-58 | PARTIAL | Modes are three plain icon buttons. Make them a segmented control with names. |
 | Turn and mirror buttons only while something is on the cursor to place | SHL-58 | MISSING | Show Rotate / Flip / Mirror buttons in the tool bar while pasting (R/F/M already work). |
 | Report feedback button at the top bar's right end | SHL-61 | HAVE | - |
-| Update button in the top bar while a newer release is known | SHL-61, SVC-19 | MISSING | Needs the quiet update check (Help section). |
-| Start page: New map / Generate cards, Recent list (list or grid with thumbnails), Open… | SHL-64 to SHL-72 | MISSING | The empty map view only says "Open a map, or make a new one (File menu)". Build a start page. REWRITE.md lists it. |
-| Recent entry "Not found" in warning color, sorted last; remove button; Show in folder | SHL-67, SHL-69 | MISSING | Part of the start page. |
-| File > Recent: numbered 1-9, 0; "None" when empty; a gone file is removed with a message | SHL-37, SHL-28 | PARTIAL | Recent Files keeps 10. Add the numbers, "None", and the "is gone; removed from the list" message. |
+| Update button in the top bar while a newer release is known | SHL-61, SVC-19 | HAVE | `updates.cpp`: the tool bar's Update icon while the quiet check knows a newer release; it opens the release notes. |
+| Start page: New map / Generate cards, Recent list (list or grid with thumbnails), Open… | SHL-64 to SHL-72 | HAVE | `PUDForgeApp/start_page.*`: game-data banner (Change... / Browse...), cards New Map, Open, Generate, Open from Archive, Recent list, User Guide, GitHub, Report an Issue, version; File > Start Page and the + show it over a map (Esc, a tab, a card or an open puts it away). Left/Right and Enter on the cards, Up/Down/Enter/Delete on the rows. No grid view with thumbnails yet. |
+| Recent entry "Not found" in warning color, sorted last; remove button; Show in folder | SHL-67, SHL-69 | HAVE | `pfe::recentRows` (tested): by file date, missing last with "Not found" in the warning color; remove button on hover and always on a missing row; right-click: Open, Show in Folder, Remove from List. |
+| File > Recent: numbered 1-9, 0; "None" when empty; a gone file is removed with a message | SHL-37, SHL-28 | HAVE | `pfe::recentMenuLabel` "1  name" (the number key picks it), the folder beside it, "None" when empty; `App::openRecent` removes a gone file with "<path> is gone; removed from the list". Keeps 10. |
 | One New page for every way to make a map (Blank / Generate), live preview, Create gray with the reason | SHL-73 to SHL-75, SHL-I-tradeoff "One page for a new map" | PARTIAL | New Map and Generate are two dialogs. Merge into one page with Start from: Blank, Generate; keep the last choices for the session. |
 | File > Reopen as (another format) | SHL-144 | N/A | StarCraft Remastered / 1.16.1 / Cosmonarchy. A PUD has one format. |
-| Program options: list of tabs at the left, changes apply at once, no OK / Cancel; Ctrl+Tab between tabs | SHL-83, SHL-84 | PARTIAL | Options is one form with OK / Cancel. Split into tabs (General, Appearance, Keyboard shortcuts, Map, Folders) and apply each change through its command. |
+| Program options: list of tabs at the left, changes apply at once, no OK / Cancel; Ctrl+Tab between tabs | SHL-83, SHL-84 | HAVE | `options_dialog.cpp`: General, Appearance, Map, Sounds, Feedback, Artwork, Keyboard, Advanced; each change applies and saves at once; Close only. (No Folders tab: the game folder is Tools > Game Setup.) |
 | Reset (asks first, keeps the recent lists, restarts) | SHL-89 | HAVE | PUDForge's Reset Everything also forgets recents; decide whether to keep them. |
-| Start options: reopen last session's tabs; open last map | SHL-85, SHL-125 | MISSING | Two General options; save the open paths at quit. |
-| Single instance: a second start hands its files to the running program | SHL-126 | MISSING | Port `apps/common/instance.h` (named pipe / socket). |
-| Restart with the open maps (after a language change or an update) | SHL-86, SVC-24 | MISSING | Needed by the update installer and translations. |
+| Start options: reopen last session's tabs; open last map | SHL-85, SHL-125 | PARTIAL | "Open the last session's maps on start" (General); the start page itself is the start page's own work. |
+| Single instance: a second start hands its files to the running program | SHL-126 | HAVE | `PUDForgeApp/single_instance.*` (named pipe + mutex on Windows, socket + lock file on Linux; macOS by the system), text `pfe::instanceText` (tested). A start with maps hands them over and ends; snapshots never do. |
+| Restart with the open maps (after a language change or an update) | SHL-86, SVC-24 | PARTIAL | After an update: the open paths are saved and the new program opens them once (`Start/ReopenOnce`). No language change yet. |
 | Find command (Ctrl+P): every menu item and on/off option, by name, menu or key | SHL-40 | HAVE | `find_command.cpp`: every menu command and tool; words, else letters in order (fuzzy); gray when it cannot run; a check when on. No options outside the menus yet (Options is a dialog). |
 | Context menus end with "Report feedback on <thing>…"; right click anywhere gives at least that | SHL-39, SVC-40, SVC-41 | HAVE | `tips.cpp` `contextMenu` / `windowRightClick`: the map, panel tab, palette, custom terrain and Map window table menus; the right-click hook (dialogs, floating panels) and the main window's fallback. Opens Report an Issue with "About <thing>: " in the text. |
 | Long menus scroll on a small screen with edge arrows | SHL-138 | HAVE | In the kit. |
@@ -72,12 +72,12 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Treatment | StarDraft ref | PUDForge status | What to do |
 |---|---|---|---|
 | Zoom at the mouse: the map point under the mouse stays under it | VIEW-21 | HAVE | Ctrl+wheel and pinch zoom at the mouse. |
-| Plain wheel zooms (StarDraft) vs plain wheel scrolls (PUDForge) | VIEW-21 | PARTIAL | PUDForge keeps the classic scroll. Offer "Wheel zooms" in Options > Map instead of changing the default (UX-14). |
-| Smooth zoom: the zoom glides to its goal (~0.1 s); more notches move the goal | VIEW-24, SHL-92 | MISSING | Animate `pf_view` zoom with a frame timer; option Smooth zoom (on); off in snapshots. |
-| Smooth pan: jumps glide (~0.2 s): minimap click, Fit, Find a Unit, zoom to selection | VIEW-27, SHL-92 | MISSING | Same timer as smooth zoom; a pan or wheel zoom stops a glide. |
+| Plain wheel zooms (StarDraft) vs plain wheel scrolls (PUDForge) | VIEW-21 | HAVE | View > Map Motion > The Wheel Zooms (`View/WheelZooms`, off: the classic scroll stays the default); Shift+wheel still scrolls, a trackpad still pans. Not yet in Options (the Options rework owns that page). |
+| Smooth zoom: the zoom glides to its goal (~0.1 s); more notches move the goal | VIEW-24, SHL-92 | HAVE | `MapView::zoomAt`/`glideTick`, between rungs through the core's `pf_view_set_glide_zoom`; View > Map Motion > Smooth Zoom (on); none in snapshots. |
+| Smooth pan: jumps glide (~0.2 s): minimap click, Fit, Find a Unit, zoom to selection | VIEW-27, SHL-92 | HAVE | `MapView::glideOp` (the target from a scratch `pf_view`, the real op at the end so a fit stays a fit); the arrow keys and the wheel's notches glide their step; a drag, a trackpad scroll or a pinch stops it. View > Map Motion > Smooth Pan (on). |
 | Inertia / momentum after a drag | - | N/A | StarDraft has none either; macOS trackpad momentum comes from the system. |
 | Middle button drags the map | VIEW-13 | HAVE | - |
-| Middle button hold option: "pan toward the mouse" | VIEW-13, SHL-91 | MISSING | Option in Options > General > Mouse. |
+| Middle button hold option: "pan toward the mouse" | VIEW-13, SHL-91 | HAVE | View > Map Motion > The Middle Button Scrolls Toward the Pointer (`View/MiddleScrolls`, off: grab and drag stays the default). |
 | Space+drag pans | REWRITE | HAVE | - |
 | Trackpad two-finger pan and pinch zoom | VIEW-23 | HAVE | - |
 | macOS smart zoom (two-finger double tap) | VIEW-23, RND-69 | MISSING | Needs the macOS event monitor (`mac_input.mm`). |
@@ -95,7 +95,7 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Right click stops place / paste / paint; in Select it opens the map menu, selecting the thing under it first | VIEW-12 | HAVE | - |
 | Pipette (Ctrl+click) | VIEW-14, TER-27 | HAVE | - |
 | Spray repeats faster while held | VIEW-16 | HAVE | - |
-| Cursor shapes: move over a selected unit, fill bucket, resize arrows on handles, hand on minimap | VIEW-17 | PARTIAL | Fill, pan and minimap hand are there. Add the move cursor over a selected unit and the arrows on resize handles (verify). |
+| Cursor shapes: move over a selected unit, fill bucket, resize arrows on handles, hand on minimap | VIEW-17 | PARTIAL | Fill, pan, minimap hand, a cross over the map with a tool that aims at a tile, an eyedropper with Ctrl, and the move cursor over a selected unit. Resize handles: verify. |
 | Number row by key place picks or gives the player | VIEW-18, OBJ-30 | HAVE | - |
 | Alt+wheel changes the brush size | VIEW-19, TER-19 | HAVE | - |
 | Alt+wheel on a tile with no brush steps its variation | VIEW-19, TER-47 | MISSING | Step the tile under the mouse through its group's variations, one undo step. |
@@ -125,14 +125,14 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 
 | Treatment | StarDraft ref | PUDForge status | What to do |
 |---|---|---|---|
-| Display card: every overlay as a row with an eye, in groups; hover previews, click keeps; Turn off all | OBJ-77, OBJ-79 | MISSING | Overlays are separate View menu checks. Build the card (floating card, see Dialogs) with Grid, Map content (terrain, units, start locations) and the overlays. |
-| A dot on the tool bar's overlay icon while any overlay is on | OBJ-77 | MISSING | Part of the card. |
-| Map content toggles (terrain, units, start locations) | VIEW-79 | PARTIAL | View > Units by layer exists (`view.layer.*`, `view.units.*`); put them on the card. |
+| Display card: every overlay as a row with an eye, in groups; hover previews, click keeps; Turn off all | OBJ-77, OBJ-79 | HAVE | `display_card.cpp`: View > Display > Display Options and the eye in the tool bar. Grid; Map content (units, animated water); Markers (resources and start locations, active and passive, sight and range, symmetry axes); Ground (passability, regions, tile numbers, walkable ground, rush routes). No colour dots on the rows yet. |
+| A dot on the tool bar's overlay icon while any overlay is on | OBJ-77 | HAVE | `anyOverlayOn`; the grid, the map content and the axes do not count. |
+| Map content toggles (terrain, units, start locations) | VIEW-79 | PARTIAL | Units (all or none) is on the card; the per-layer unit filters stay in View > Show Units. |
 | Terrain flag views: walkable, buildable, water, forest, rock, wall | TER-83 | PARTIAL | Movement mode shows passability. Add a one-at-a-time terrain flag overlay from the tileset flags. |
 | Ranges of the selected units | OBJ-80 | HAVE | Sight and Range. |
 | Resource / start markers; zone where a town hall may not go near a gold mine | OBJ-81, OBJ-88 | PARTIAL | Mark Resources and Start Locations exists; add the "too close to the mine" zone. |
-| Walkable ground islands; paths between start locations with length | `path_overlay.inc`, OBJ-86 to OBJ-90 | MISSING | REWRITE lists the pathing overlay. |
-| Rush distance between bases (tool window) | `sdl_rush_panel.inc` | MISSING | Applies to WC2 melee maps; build on the path overlay. |
+| Walkable ground islands; paths between start locations with length | `path_overlay.inc`, OBJ-86 to OBJ-90 | HAVE | `PUDForgeEditor/pathing.*` (tested: `pathing` group): a footman's ground less buildings and mines, eight-way steps, no corner squeeze. View > Display > Walkable Ground (an island a tint, the rest dark) and Rush Routes (each pair's shortest walk with tiles and seconds). |
+| Rush distance between bases (tool window) | `sdl_rush_panel.inc` | HAVE | Map > Rush Distance: a card listing each pair of start locations, its tiles and about how many seconds a footman takes at Normal speed (an estimate: 16 game cycles a tile, 30 a second); the row under the mouse is drawn stronger on the map, a click glides to the route. No live simulation. |
 | Measure: ruler line in tiles; area by brush, rectangle, polygon | TER-121, `area_measure.inc` | MISSING | A read-only tool; not in undo. |
 | Pathing problems (vortex), psi power, creep, fog MASK, stars in space, collision boxes, mining simulation | OBJ-82 to OBJ-84, OBJ-96 to OBJ-99, TER-77 to TER-82, `sdl_mining_panel.inc` | N/A | StarCraft rules (regions, power, creep, MASK section, space tiles, units.dat boxes, the StarCraft mining engine). |
 
@@ -143,7 +143,7 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Map fitted and letterboxed, one pixel per tile | VIEW-33, SHL-7 | HAVE | - |
 | Units as dots in the players' colors | VIEW-33 | PARTIAL | Verify that `pf_map_compose_minimap` draws units; if not, add them. |
 | View as a tinted box | VIEW-33 | PARTIAL | A 1 px white frame now; fill it lightly with the accent. |
-| Click glides there; drag moves at once | VIEW-34 | PARTIAL | Click and drag move at once; add the glide with smooth pan. |
+| Click glides there; drag moves at once | VIEW-34 | HAVE | - |
 | Right click opens the dock menu | VIEW-34 | MISSING | Use `MainWindow::panelMenu`. |
 | One Tab stop; arrows move the view by a quarter | VIEW-35 | MISSING | Make the panel focusable. |
 | Minimap at the top of its column; height follows the map's shape; splitter below | SHL-7 | PARTIAL | A normal panel at 240 px. Size to the map's shape, at most half the column. |
@@ -157,8 +157,8 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Brush height different from width (linked or not) | TER-20 | MISSING | A W x H field with a link toggle. |
 | Spray with a density | TER-24 | HAVE | - |
 | Jumble; Fill with several terrains in patches (Mix) | TER-25, TER-26 | MISSING | Optional, after the shape tools. |
-| Shape tools with a ghost: Line, Rectangle, Ellipse, Polygon, Contour, filled forms | TER-32 to TER-35 | PARTIAL | Line exists (Shift). Add the box, ellipse and polygon tools. REWRITE lists them. |
-| Lasso, Magic wand, Move selection | TER-30 | PARTIAL | Rectangle select with add / subtract. Add lasso and magic wand. |
+| Shape tools with a ghost: Line, Rectangle, Ellipse, Polygon, Contour, filled forms | TER-32 to TER-35 | PARTIAL | Line (I), Rectangle (N, Shift+N filled), Ellipse (C, Shift+C filled): the terrain panel's Draw row; the footprint with the terrain's picture while dragging; Shift locks 45 degrees, a square, a circle; one undo step named after the shape, at every symmetry copy (`Editor::ShapeCells`/`ShapeFootprint`/`PaintShape`, `shape_tools.cpp`). Polygon, Contour and Diamond are not done (a diamond is a rotated square on square tiles). |
+| Lasso, Magic wand, Move selection | TER-30 | PARTIAL | Lasso (K) and Magic Wand (W) on the tool bar and in Select; Shift adds, Alt takes away (Ctrl is the eyedropper here). The wand takes the connected tiles of the clicked terrain (mostly that terrain), or with Select > Magic Wand Matches the Exact Tile the same terrain in all four quarters (StarDraft's same tile or same solid terrain). Select > Grow / Shrink the Tile Selection (a tile, the eight neighbours; the map's edge does not shrink), Invert Selection inverts the tiles in Terrain mode. Move selection is not done. |
 | Terrain mask (Alt+click a terrain: paint only over these) | TER-29 | MISSING | - |
 | Variations strip with hover preview on the map | TER-47, `views_variations.inc` | PARTIAL | The tile picker shows variations; add the strip for a selection with preview on hover. |
 | Protected terrain (right click > Protect) | TER-42, TER-43 | MISSING | Store in the user's settings per map, never in the PUD. |
@@ -181,24 +181,24 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Inspector panel | - | HAVE | PUDForge's own. |
 | Log: time on each line; no repeats; an error always added; opens by itself on an error; error count on its bar | SHL-117 to SHL-119 | PARTIAL | The Log panel is a plain list. Add the time, dedupe, the error count and auto-show. |
 | The latest message in the Log's bar, not repeated in the status bar | SHL-117 | N/A | PUDForge keeps the message in the status bar; the Log is a panel. Keep it. |
-| Empty states stay empty: "None", dim, no full stop | UX-22, AST-4 | PARTIAL | Some lists say "Nothing has happened yet." or "No map". Use "None" in lists; the empty map view becomes the start page. |
+| Empty states stay empty: "None", dim, no full stop | UX-22, AST-4 | PARTIAL | The empty map view is the start page now (Recent says "None"). Some other lists still say "Nothing has happened yet." or "No map". |
 | Floating panel title strip: close, collapse, duplicate; drag to dock | REWRITE | HAVE | - |
 
 ## Dialogs & windows
 
 | Treatment | StarDraft ref | PUDForge status | What to do |
 |---|---|---|---|
-| Message box: icon (Error, Warning, Question, Info), text wrapped at 420 px, buttons named by their action, & letters press buttons | SHL-120 | PARTIAL | `ask` / `message` wrap at 420 and name buttons; no icon (the `error` flag is ignored). Add the icon and access letters. |
-| Floating cards over the map: header with title and close, drag inside the map's area, Esc closes, 12 px margin, stacked placement; kept place | SHL-122, VIEW-81 | MISSING | The kit has `card.h`; Symmetry Options is a separate window. Add a FloatingCard host view in MapView and use it for Symmetry options, Display, Measure. |
+| Message box: icon (Error, Warning, Question, Info), text wrapped at 420 px, buttons named by their action, & letters press buttons | SHL-120 | HAVE | `ask` / `message` take a `MsgIcon` (Automatic: Question with choices, Info with one button); & letters press buttons (kit `Dialog::key`). |
+| Floating cards over the map: header with title and close, drag inside the map's area, Esc closes, 12 px margin, stacked placement; kept place | SHL-122, VIEW-81 | HAVE | `floating_card.*`: children of the map view (so Map Only keeps them). Symmetry Options (now applied as it changes), Display and Rush Distance use it. |
 | Progress pills at the top middle of the map | SHL-122 | MISSING | For Generate and long checks. |
 | Map pages as pages that show a changed dot and Apply / Revert | VIEW-67 | PARTIAL | The Map window is modal with OK / Cancel (a deliberate choice in `map_window.cpp`). Consider non-modal pages with Apply and an undo step per Apply. |
 | Players page lists what the game needs to start | VIEW-60 | PARTIAL | Check Map has the checks; show them on the Players page. |
 | Before a save: missing start locations: Place them / Save anyway / Cancel, with "do not ask again" | VIEW-61, SHL-92 | PARTIAL | The question exists; add Cancel and "do not ask again". |
 | Text prompt, number prompt, searchable list picker | `views_text_prompt.inc`, `views_number_prompt.inc`, `views_list_pick.inc` | PARTIAL | Dialogs use forms; add a shared list picker with search. |
 | Dialog keys: Enter is the default button, Esc cancels | UX-50 | HAVE | In the kit. |
-| Release notes window (Help > What is new; the Update button opens it) | SVC-28, `views_changelog.inc` | MISSING | Show the release body from `UpdateFeed`, with Install / Download. |
+| Release notes window (Help > What is new; the Update button opens it) | SVC-28, `views_changelog.inc` | HAVE | `updates.cpp`: the release body as text, Install (Windows zip asset) / Release Page / Later; Help > What Is New while one is known. |
 | Feedback dialog: anonymous, Send off while empty, Ctrl+Enter, list of sent reports, "Sent as #n" | SVC-42 to SVC-46 | PARTIAL | Report an Issue exists, with the right-click entry points. Add Ctrl+Enter, the sent list and the status message. |
-| Crash dialog at the next start: Send / Always send / Do not send, with a note | SVC-32, SVC-100 | MISSING | Needs the crash handler (Platform). |
+| Crash dialog at the next start: Send / Always send / Do not send, with a note | SVC-32, SVC-100 | HAVE | `askAboutCrashes` (crash.cpp): "PUDForge closed unexpectedly. Send a report?" with "What did you do before the crash? (optional)"; Send / Always Send / Do Not Send. No Options entry for the mode yet (`Crash/Send` = always). |
 | Options marks changed values | - | HAVE | PUDForge's own (green labels). |
 
 ## Feedback & polish
@@ -210,35 +210,35 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | Status bar key hints: what the modifiers and the wheel do with the current tool | SHL-116, `tool_hints.inc` | HAVE | `key_hints.cpp`; bright while the key is held; View > Key Hints in the Status Bar. |
 | Status bar parts: mode and tool, pointer place, zoom, selection, count; size grip | SHL-116 | HAVE | Mode and tool, selection, place, zoom, size, tileset, count; 16 px for the grip. |
 | Status messages: past-tense verb, no full stop | UX-66 | PARTIAL | Many messages end with a full stop ("Paste cancelled."). Pick one style and lint it. |
-| Focus ring: 2 px accent, only after a key moved the focus | SHL-124, UX-52 | PARTIAL | Kit check boxes do it; check every focusable kit control and the map view, tabs and tool bar. |
+| Focus ring: 2 px accent, only after a key moved the focus | SHL-124, UX-52 | HAVE | `kit::paintFocusRing` on buttons, icon buttons, check boxes, radios, dropdowns, lists, trees, tabs, sliders, links, text fields, scroll views and segmented rows; the Router shows it after Tab and hides it on a press. Kit test `focus_ring_only_after_a_key_moved_the_focus`. |
 | Tab order through the whole window in screen order; Esc gives the keyboard back to the map | SHL-123 | PARTIAL | Verify Tab from the menu bar through tool bar, tabs, panels, map. |
 | Hover states on buttons, rows, tabs | kit | HAVE | - |
 | Drag feedback: dock targets, tab reorder, move refusal ghosts | REWRITE | HAVE | - |
-| Animations: zoom and pan glides | VIEW-24, VIEW-27 | MISSING | See Map view. |
+| Animations: zoom and pan glides | VIEW-24, VIEW-27 | HAVE | See Map view. |
 | Animations: About logo squash, Immersive shards, shake | SHL-81, VIEW-70 | HAVE | - |
 | Long work shows progress and can be stopped | UX-44 | PARTIAL | Network calls run on a thread; give Generate and export a progress bar and Stop. |
 | Notifications / toasts | UX-43 | N/A | StarDraft has none by design: results go to the status bar and the Log. |
 | Diagnostics: frames per second and memory in the status bar | SHL-90 | MISSING | Option in Appearance. |
-| Theme: Dark and Light, Automatic from the system on macOS and Linux | SHL-98 to SHL-101 | MISSING | The kit has `Theme::light` but the app has only dark. Port `setThemeColors`; option in Appearance. |
-| Accent color: eight swatches, Automatic | SHL-100 | MISSING | With the theme. |
-| Game pictures stay dark in both themes | SHL-103 | MISSING | With the theme (map, minimap, palettes). |
-| Contrast of every text token at least 4.5:1 in both themes | SHL-I10 | PARTIAL | Add a kit test for the dark tokens now, light later. |
+| Theme: Dark and Light, Automatic from the system on macOS and Linux | SHL-98 to SHL-101 | HAVE | `kit::setThemeColors` (StarDraft's tokens); Options > Appearance and View > Theme: Dark, Light, Automatic (follows the system on every OS); switches live, title bars too on Windows. `--theme` for pictures. |
+| Accent color: eight swatches, Automatic | SHL-100 | PARTIAL | Eight swatches in Options > Appearance (`--accent`). The system's own accent (Automatic) is not read yet. |
+| Game pictures stay dark in both themes | SHL-103 | HAVE | The map, minimap and palettes are game pictures and are drawn the same in both themes. |
+| Contrast of every text token at least 4.5:1 in both themes | SHL-I10 | HAVE | Kit test `theme_text_contrast_in_both_themes`: text and dim on bg and ctl at least 4.5:1, all accents, both themes. |
 | Colors only from tokens; sizes only from the kit scale | SHL-I1, UX-33, UX-34 | PARTIAL | The map overlays use fixed white; panels mostly use tokens. |
 
 ## Help & onboarding
 
 | Treatment | StarDraft ref | PUDForge status | What to do |
 |---|---|---|---|
-| Start page as the first screen (what to do first) | SHL-64 | MISSING | See Shell. |
-| No game data: a banner with Browse; map cards gray with the reason | SHL-66 | PARTIAL | The first run asks for the Warcraft II folder in a modal loop. A banner on the start page is less blocking. |
-| Alpha notice, Discord button, website and Report feedback links on the start page | SHL-71 | MISSING | Part of the start page. |
+| Start page as the first screen (what to do first) | SHL-64 | HAVE | See Shell. |
+| No game data: a banner with Browse; map cards gray with the reason | SHL-66 | HAVE | The start page's banner: the data folder in use with Change..., or a warning with Browse...; cards gray with the reason. The first run shows the install list (`showGameSetup(true)`) even when one is found, with the guide link; Quit closes. |
+| Alpha notice, Discord button, website and Report feedback links on the start page | SHL-71 | PARTIAL | User Guide, GitHub and Report an Issue links and the version are there. No Discord button: the app has no invite link yet. No alpha notice. |
 | Help built into the program (works offline), search, Back / Forward | SHL-109, SHL-112 | PARTIAL | Help > User Guide opens `user-guide.html` (or the web) in the browser. An in-app view needs an HTML view; the browser is acceptable. |
 | F1 opens the help of what has the focus | SHL-111, SHL-137 | PARTIAL | F1 opens the guide's start. Add anchors per dialog and panel. |
 | "Send feedback about this page" in help | SHL-113 | MISSING | Low priority while help is in the browser. |
 | About window: logo, version, build time, thanks, links | SHL-80 | HAVE | - |
 | Check for updates on request | SVC-23 | HAVE | - |
-| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | MISSING | `UpdateFeed` has the logic; run it on a thread and show the Update button. |
-| Install the update in place and restart | SVC-24 to SVC-26 | MISSING | REWRITE: needs one asset per OS. |
+| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | PARTIAL | At the start, once a day, on a thread (Options > General); a preview build follows the previews. Not each hour. |
+| Install the update in place and restart | SVC-24 to SVC-26 | PARTIAL | Windows: the release's `-windows.zip` asset, SHA-256 from GitHub, files swapped with `.old` roll-back, elevated `--install-update` when the folder needs it, restart with the open maps. macOS and Linux open the release page. |
 | Tooltips as the main help | UX-71 | PARTIAL | Tooltips show; many panel controls still need tips. |
 
 ## Platform
@@ -250,9 +250,9 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | UI font is the system's font (Segoe UI, SF Pro, desktop font), CJK merged | RND-47 | PARTIAL | Fonts load from the bundled `fonts/` folder. Use the system font with Noto as fallback. |
 | Translations: `tr()`, a table per language, restart to apply | SHL-104 to SHL-108 | MISSING | REWRITE: "Strings in one table". Start with one table of English strings. |
 | UI text lint in CI | SHL-107, UX-60 | MISSING | After the string table. |
-| Crash handler: report.txt (and minidump on Windows), send at the next start | SVC-29 to SVC-37, RND-62, RND-75 | MISSING | REWRITE lists it. Reuse the feedback worker. |
-| Single instance | SHL-126 | MISSING | See Shell. |
-| File association for .pud; the OS opens maps in the running program | RND-64, RND-66 | MISSING | Windows registry at install; macOS Info.plist types; Linux .desktop MIME. |
+| Crash handler: report.txt (and minidump on Windows), send at the next start | SVC-29 to SVC-37, RND-62, RND-75 | HAVE | `PUDForgeApp/crash.*` (SEH + dbghelp stack on Windows, signals + backtrace elsewhere; no minidump), report.txt in <settings>/crashes/<time>/, text `pfe::crashReportText` with the home folder as "~" (tested); sent through the Report an Issue Worker (`sendReport`). `--crash-test [<folder>]` checks it without a window. Reports older than 30 days are deleted. |
+| Single instance | SHL-126 | HAVE | See Shell. |
+| File association for .pud; the OS opens maps in the running program | RND-64, RND-66 | HAVE | Tools > Open .pud Files with PUDForge (asks; also asked once after the first run's setup): HKCU\Software\Classes with the document icon on Windows, ~/.local/share .desktop + MIME on Linux (`packaging/linux` has both files), `CFBundleDocumentTypes` in Info.plist on macOS. Never silent. |
 | macOS: system menu bar, document window (proxy icon, edited dot), Cmd keys and symbols | SHL-34, RND-69 | MISSING | `sdl_native_menus.inc`, `mac_menus.mm`, `sdl_window.inc`. |
 | macOS: Quick Look thumbnails; Linux thumbnailer | RND-66 | MISSING | Optional. |
 | Linux: XDG folders, portal theme and accent, one app id | RND-71 to RND-73 | PARTIAL | Settings follow XDG; theme from the portal waits for the light theme. |
@@ -271,36 +271,36 @@ Biggest user impact first.
 
 1. **Show tooltips** (S). Done. Set `SdlHost::setHoverHook` and port StarDraft's tip window: the tips and keys are already
    written for the tool bar and many controls, and nobody sees them.
-2. **Start page** (M). New map / Generate cards, Recent list with "Not found", Open…, the game-data banner, Discord and
+2. **Start page** (M). Done. New map / Generate cards, Recent list with "Not found", Open…, the game-data banner, Discord and
    feedback links. It replaces the empty map's one-line text and is the onboarding.
 3. **Status bar key hints and mode / tool part** (S). Done. Port `tool_hints.inc`: what Shift, Ctrl, Alt and the wheel do
    with the tool that is on.
 4. **Report feedback everywhere** (S). Done. Right-click hook, "Report feedback on <thing>…" at the end of every context
    menu, and a top bar button.
-5. **Crash reports** (M). Handler, report.txt, the ask-at-next-start dialog with a note, sent through the feedback
+5. **Crash reports** (M). Done. Handler, report.txt, the ask-at-next-start dialog with a note, sent through the feedback
    worker.
-6. **Smooth zoom and smooth pan glides** (S). One frame timer on `pf_view`; options on by default, off in snapshots.
+6. **Smooth zoom and smooth pan glides** (S). Done. One frame timer on `pf_view`; options on by default, off in snapshots.
 7. **Map only (F11)** (S). Done. Hide menus, tabs, docks and bars; Esc or F11 ends it.
 8. **Find command (Ctrl+P)** (S). Done. The quick picker's look over every command, by name, menu or key.
-9. **Floating cards over the map** (M). One card host in the map view; move Symmetry options into it; base for the
+9. **Floating cards over the map** (M). Done. One card host in the map view; move Symmetry options into it; base for the
    Display card and Measure.
-10. **Display card for overlays** (M). Grid, map content and every overlay with eyes, hover preview, Turn off all, and
+10. **Display card for overlays** (M). Done. Grid, map content and every overlay with eyes, hover preview, Turn off all, and
     a dot on the tool bar icon while an overlay is on.
-11. **Pathing overlay and rush distance** (L). Walkable islands and paths between start locations with their
+11. **Pathing overlay and rush distance** (L). Done. Walkable islands and paths between start locations with their
     lengths; the rush distance window on top.
-12. **Shape tools, lasso and magic wand** (M). Rectangle, ellipse and polygon with a ghost; lasso and magic wand
-    selection.
-13. **Light theme and accent colors** (M). `setThemeColors` in the kit, Appearance options, Automatic from the
+12. **Shape tools, lasso and magic wand** (M). Done but the polygon and the contour. Line, rectangle and ellipse with a
+    ghost; lasso and magic wand selection; grow and shrink.
+13. **Light theme and accent colors** (M). Done (system accent not read). `setThemeColors` in the kit, Appearance options, Automatic from the
     system; game pictures stay dark.
-14. **Program options as tabs that apply at once** (M). General, Appearance, Keyboard shortcuts, Map, Folders; no OK
+14. **Program options as tabs that apply at once** (M). Done. General, Appearance, Keyboard shortcuts, Map, Folders; no OK
     / Cancel; start options (reopen last tabs).
-15. **Quiet update check and Update button, release notes window** (M). `UpdateFeed` on a thread at start and each
+15. **Quiet update check and Update button, release notes window** (M). Done, with the Windows install. `UpdateFeed` on a thread at start and each
     hour.
 16. **Units list** (M). All placed units with search; a pick selects and glides there; Delete and undo work.
-17. **Single instance and file association** (M). A second start hands its files over; .pud opens in PUDForge on
+17. **Single instance and file association** (M). Done. A second start hands its files over; .pud opens in PUDForge on
     all three systems.
 18. **Main window size and place remembered** (S). Done. With the missing-monitor fallback.
-19. **Document tab polish** (S). + button, Ctrl+Tab / Ctrl+Shift+Tab, an open replaces an untouched blank map,
+19. **Document tab polish** (S). Done. + button, Ctrl+Tab / Ctrl+Shift+Tab, an open replaces an untouched blank map,
     numbered recent menu with "None" and the gone-file message.
-20. **Message box icons and focus rings everywhere** (S). Icon per kind, & access letters on buttons, and the 2 px
+20. **Message box icons and focus rings everywhere** (S). Done. Icon per kind, & access letters on buttons, and the 2 px
     keyboard-only focus ring on every focusable control, with a Tab-order check.

@@ -5,8 +5,11 @@
 #include "list_view.h"
 #include "main_window.h"
 #include "panel.h"
+#include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
+#include "tips.h"
+#include "ui_text.h"
 #include "ui_icons.h"
 
 namespace pfapp {
@@ -88,7 +91,8 @@ public:
             if (r.empty()) return true;
             const int tx = std::clamp((e.pt.x - r.left) * pf_map_width(d->map) / r.width(), 0, pf_map_width(d->map) - 1);
             const int ty = std::clamp((e.pt.y - r.top) * pf_map_height(d->map) / r.height(), 0, pf_map_height(d->map) - 1);
-            app().main->mapView().centreOn(tx, ty);
+            // A click glides there; a drag follows the pointer at once (VIEW-34).
+            app().main->mapView().centreOn(tx, ty, e.kind == draw::MouseKind::Down);
             app().viewChanged();
             return true;
         }
@@ -109,6 +113,25 @@ public:
         add(list_, {});
         list_.label = [](int i) { return app().logLines()[size_t(i)].text; };
         list_.setEmptyHint(L"Nothing has happened yet.");
+        // The Win32 client's Log window had both as buttons. Copy All is the whole log, not the selection: somebody
+        // copying it is pasting it into a bug report, and a partial log is worse than none.
+        list_.onContext = [this](int, draw::Point at) {
+            std::vector<kit::MenuItem> items(2);
+            items[0].label = pfe::tr(L"&Copy All");
+            items[0].enabled = !app().logLines().empty();
+            items[0].run = [] {
+                std::wstring text;
+                for (const LogLine& l : app().logLines()) text += (l.level > 0 ? L"! " : L"  ") + l.text + L"\n";
+                if (app().host) app().host->setClipboardText(narrow(text));
+            };
+            items[1].label = pfe::tr(L"C&lear");
+            items[1].enabled = !app().logLines().empty();
+            items[1].run = [this] {
+                app().clearLog();
+                refresh();
+            };
+            contextMenu(list_, at, std::move(items), pfe::tr(L"the log"));
+        };
     }
     std::string id() const override { return "log"; }
     std::wstring title() const override { return L"Log"; }

@@ -87,6 +87,7 @@
 <li><a href="#terrain-mode">Terrain mode</a></li>
 <li><a href="#unit-mode">Unit mode</a></li>
 <li><a href="#movement-mode">Movement mode</a></li>
+<li><a href="#symmetry">Symmetry</a></li>
 <li><a href="#selections">Selections</a></li>
 <li><a href="#copy-and-paste">Copy and paste</a></li>
 <li><a href="#map-properties">Map properties</a></li>
@@ -222,7 +223,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Mirror</td>
-<td>None, left to right, top to bottom, or either diagonal. Mirrors combine. Diagonals require a square map.</td>
+<td>None, left to right, top to bottom, either diagonal, a half turn or quarter turns. They combine. Diagonals and quarter turns require a square map. See <a href="#symmetry">Symmetry</a>.</td>
 </tr>
 <tr>
 <td>Shade</td>
@@ -304,6 +305,12 @@ Path=D:\Games\Warcraft II</pre>
 <p>The palette carries fourteen values. Eight are the ones Blizzard's own maps use. <strong>Land and water</strong> stops nothing, so a walker and a ship may both be on it, and <strong>No walking or flying</strong> stops both, which is the only barrier nothing crosses. The rest stop one thing at a time: ground no flier may cross, water no platform may be built on, and so on.</p>
 <p>The first cell of the palette, <strong>Reset</strong>, is not a value but the absence of one. Painting with it puts each tile back to what its terrain implies, which is how a single override comes off; <strong>Tools ▸ Tile Movement Data</strong> does the same to the selection or the whole map at once.</p>
 <p>A value you paint here survives a terrain edit over the same tile, and a save and a reload. Nothing in the format records which tiles you meant, and nothing needs to: a value that disagrees with the tile under it is the answer.</p>
+<h2 id="symmetry">Symmetry</h2>
+<p>With symmetry on, each edit is also made at each copy: painting, the movement layer, the bucket, placing, erasing, moving and deleting units, and paste. The mirrors and the turns combine. For example, left to right and a half turn give four copies, and one mirror with quarter turns gives eight. One edit with all its copies is one undo step.</p>
+<p><strong>Edit ▸ Symmetry</strong> has the mirrors (F5 to F8), a half turn (F9), quarter turns (Shift+F9) and None (Shift+F5). Quarter turns require a square map: a turn makes a tall map wide, so most of each copy would be off the map.</p>
+<p>The copies turn and mirror about the centre. The default centre is the middle of the map. <strong>Pick the Centre on the Map</strong> (Shift+F7) sets it with the next click; it snaps to the middle or the edge of a tile. <strong>Centre on the Middle of the Map</strong> (Shift+F8) puts it back. A copy that falls off the map is not made.</p>
+<p>A unit at a copy belongs to another player. By default, copy <em>k</em> gives the unit to the <em>k</em>-th next player in use, so in a two-player map with a half turn, player 1's unit becomes player 2's at the turned copy. A copy that cannot stand where it lands is not placed; the unit you placed stays. Erase, move and delete also act on the unit at each copy of the same type, or its other race's counterpart.</p>
+<p><strong>Symmetry Options</strong> (Ctrl+Shift+M) shows the mirrors, the turns, the centre in tiles, and one row for each copy: switch the copy off, or choose which player each player becomes there. The settings are kept for each map name in your settings, not in the map. The map shows the axes, the centre, and an outline of the brush, the unit or the fragment at each copy.</p>
 <h2 id="selections">Selections</h2>
 <p>Terrain and units have separate selections and are edited independently.</p>
 <p><strong>Tiles</strong> (Ctrl+T). Drag a rectangle. <strong>Shift+drag</strong> adds a rectangle, <strong>Alt+drag</strong> subtracts one. The status bar reports the tile count and the bounding box separately.</p>

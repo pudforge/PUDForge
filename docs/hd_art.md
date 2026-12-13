@@ -12,9 +12,14 @@ editor (`src/PUDForgeApp`) has no build gate at all: the core module is portable
 and always built, and the app carries it always (`PUDForgeApp/hd_art.cpp`,
 View > Remastered Artwork, Ctrl+Shift+H, and Options > Artwork). It imports on a
 thread with the sheets counted in the status bar, keeps the cache in the
-settings folder (`hd-64.cache`), and draws the Remastered terrain and sprites
-only when the map is zoomed in past 100% — below that the game's own pixel art
-is drawn, which is what the spike below found to be the better picture there.
+settings folder (`hd-64.cache`, or `hd-96.cache` for the other size Options
+offers), and draws the Remastered terrain and sprites on the map only when it
+is zoomed in past 100% — below that the game's own pixel art is drawn, which is
+what the spike below found to be the better picture there. The placement,
+paste and stamp ghosts follow the map. The terrain palettes, the tile picker,
+the Custom Terrain panel and the unit icons (palette, inspector, quick pick)
+use it whenever it is on: a palette cell is bigger than 32 px at every size.
+The minimap does not: it is a tile's mean colour, one pixel a tile.
 
 The Win32 client's two gates, both default off:
 
@@ -91,6 +96,24 @@ The earlier estimate of 69 MB at 64 px was pessimistic twice over: it costed
 every unit as a 3x3 footprint, and it counted 330 frames where deduplicating
 shared sprites gives 205.
 
+What the SDL editor's cache holds, measured from the files it wrote
+(December 2026, cache version 3):
+
+| Tile px | Units | Tileset sprites | Icons | Terrain | Whole | Import |
+|---|---|---|---|---|---|---|
+| **64** | 20.9 MB | 18.4 MB | 26.1 MB | 23.6 MB | **89 MB** | 20 s |
+| 96 | 47.2 MB | 41.6 MB | 26.1 MB | 53.0 MB | 168 MB | 21 s |
+
+Three things keep that down. A mask is a byte a pixel rather than four (the
+sheets are grey). A sprite's canvas is trimmed of its clear margin, the same
+on opposite sides so it still centres where it did (`trim_hd_sprite`): the
+atlas pads for animations the editor never draws, and the sprites came to two
+thirds of what they were. And a tileset drawing the Remastered terrain shares the
+cache's tiles rather than copying them, which held an open tileset's twice.
+A whole snapshot run of the editor (the window, a 64 x 64 winter map at 200%)
+peaks at 228 MB private with the game's art, 364 MB at 64 px and 506 MB at
+96 px; the peak includes the cache file read whole before it is parsed.
+
 ## The shape
 
 Nothing from the HD tree is read at draw time. On the first run after the
@@ -126,9 +149,12 @@ Each ends somewhere shippable. Estimates are focused days.
       to end against the install it produces a 27.4 MB cache of 205 frames in
       5.7 s, and reads it back. All 102 installed sidecars parse with no frame
       falling outside its sheet.
-      One sprite has no HD frame at all: `other/vcircle`, the Circle of Power.
-      It falls back to the classic art, which is what any unresolved sprite
-      should do.
+      One sprite seemed to have no HD frame at all: `other/vcircle`, the
+      Circle of Power. It has; the reader missed it. A frame the Remastered
+      edition animates where the game held still is keyed `<stem>_<n>_f0`,
+      `_f1` and on — the Circle, the Dark Portal, the runestones, the winter
+      church and inventor — and `_f0` now stands for the frame. Before that a
+      winter church drew its construction frame.
 - [x] **Units on the canvas** — the client finds the install's `Art/hd`, loads
       the cache or imports it, and `GameData::OpenUnitSprite` answers from it.
       Verified against the running app: units draw from the Remastered artwork
@@ -194,6 +220,33 @@ Each ends somewhere shippable. Estimates are focused days.
       otherwise, because asking per owner on the classic path decoded the same
       file once for every player on the map.
       Measured: about 1.35 MB per owner sheet, 10.8 MB across all eight.
+      The SDL editor asks for one icon at a time instead
+      (`pf_hd_cache_portrait`), and imports all four tilesets' runs from one
+      decode of the sheet (`tileset` -1) at twice the game's box, 92 x 76:
+      26 MB for the four, masks included.
+      **The icons' masks are not the units' masks.** A unit's mask is near
+      flat white over the area it covers, so its grey is how strongly the
+      owner's colour goes in. An icon's mask is the team area's own
+      brightness over again — correlation 0.9 to 0.99 against the face
+      sheet's brightest channel — and the faces are painted in purple. Read
+      as a strength it mixed every Ogre-Mage half purple; read as "not black
+      is the owner's" the icons come out in the player's colour, the same as
+      the game's own.
+- [x] **The tilesets' own sprites.** The unit sheets come per tileset
+      (`units_<race>_<forest|winter|swamp|xswamp>`, swamp being the wasteland
+      and xswamp the swamp, as with terrain), and so do the neutral ones
+      (`units_common_*`). Their own art is under the `.grp` prefixes — `s_`,
+      `l_`, `x_` — except where the sheet shortened a name (`s_inv`,
+      `s_blakrk`, `s_ogre`), the walls (`iwalunit`, `swalunit`) and the
+      critter, which is another animal (`seal`, `boar`, `hellhog`). The
+      unprefixed copies a tileset sheet also holds are the forest's pixels
+      byte for byte (measured on the barracks, halls, towers and subs), so
+      they are not variants. `hd_sprite_stems` is that rule; the cache keys a
+      sprite by its own name, so a winter Town Hall is `human/s_thall` beside
+      `human/thall`, and `pf_hd_cache_tileset_sprite` asks for the tileset's
+      first. 101 sprites, all one frame.
+- [x] **96 px a tile.** Options > Artwork offers 64 or 96; each size has its
+      own cache file. Above 100% the map composes at the size in use.
 
 ## Decisions already taken
 

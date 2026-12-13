@@ -13,6 +13,7 @@ constexpr int kIconGap = 5;
 constexpr int kMinTabW = 90;    // a tab's width: its text, within these
 constexpr int kMaxTabW = 260;
 constexpr int kSegGap = 4;      // between the segments of a Segmented row (CONTROLS.md)
+constexpr int kAddW = 30;       // the + after the last tab
 constexpr int kDragSlop = 4;    // the mouse moves this far before a tab is dragged (as every drag: docs/dev/PATTERNS.md)
 }  // namespace
 
@@ -38,7 +39,7 @@ void TabStrip::setChanged(int i, bool changed) {
 }
 
 void TabStrip::select(int i) {
-    if (i < 0 || i >= count() || i == sel_) return;
+    if (i < -1 || i >= count() || i == sel_) return;
     sel_ = i;
     invalidate();
 }
@@ -54,7 +55,7 @@ void TabStrip::selectByUser(int i) {
 // has no room for them and no minimum); when they do not all fit, each is the same narrower width (no scrolling: the
 // tabs are narrow, but every one can be clicked).
 void TabStrip::measureWidths(draw::Canvas& c) {
-    const int n = count(), w = width();
+    const int n = count(), w = width() - (onAdd && look_ == TabLook::Tabs ? px(kAddW) : 0);
     widths_.assign(size_t(n), 0);
     if (n == 0) return;
     if (look_ == TabLook::Segmented) {
@@ -97,9 +98,17 @@ draw::Rect TabStrip::closeRect(int i) const {
     return {left, top, left + cw, top + cw};
 }
 
+draw::Rect TabStrip::addRect() const {
+    if (!onAdd || look_ != TabLook::Tabs || widths_.size() != tabs_.size()) return {};
+    int x = 0;
+    for (int tw : widths_) x += tw;
+    return {x, 0, x + px(kAddW), height()};
+}
+
 // Which tab is at `p` (the view's coordinates): none until the first paint has measured the tabs.
 TabStrip::Hit TabStrip::hitAt(draw::Point p) const {
     if (dirty_ || p.y < 0 || p.y >= height()) return {};
+    if (addRect().contains(p)) return {-1, false, true};
     for (int i = 0; i < count(); ++i) {
         const draw::Rect r = tabRect(i);
         if (p.x >= r.left && p.x < r.right) return {i, closeRect(i).contains(p)};
@@ -126,7 +135,7 @@ void TabStrip::paint(draw::Canvas& c) {
     if (dirty_) measureWidths(c), dirty_ = false;
     const Theme& th = theme();
     const int n = count(), w = width(), h = height(), rad = px(kRadius);
-    if (n == 0) return;
+    if (n == 0 && !onAdd) return;
     if (look_ != TabLook::Segmented) c.fill({0, h - px(1), w, h}, th.border);  // the line under the flat tabs (their bars cover it)
     for (int i = 0; i < n; ++i) {
         const draw::Rect box = boxRect(i);
@@ -144,7 +153,16 @@ void TabStrip::paint(draw::Canvas& c) {
         const Color col = look_ == TabLook::Segmented ? (sel ? th.accent : th.text) : (sel || hot ? th.text : th.dim);
         drawTab(c, i, box, col);
     }
-    if (hasFocus() && sel_ >= 0) c.frame(boxRect(sel_), th.accent);
+    if (const draw::Rect add = addRect(); !add.empty()) {
+        const draw::Rect box{add.left + px(3), add.top + px(3), add.right - px(3), add.bottom - px(4)};
+        if (hotAdd_) c.roundBox(box, th.hot, draw::kNone, rad);
+        if (addIcon >= 0) c.icon(box, addIcon, hotAdd_ ? th.text : th.dim, px(kIconPx));
+        else c.text(box, L"+", hotAdd_ ? th.text : th.dim, draw::kMiddle | draw::kCenter);
+    }
+    if (hasFocus() && sel_ >= 0) {
+        if (keyboardFocus()) paintFocusRing(c, boxRect(sel_), px(2));
+        else c.frame(boxRect(sel_), th.accent);
+    }
 }
 
 // The icon, the text and the x (or the dot) of tab `i` in its box `box`.
@@ -246,14 +264,16 @@ bool TabStrip::mouse(const draw::MouseEvent& e) {
             return true;
         }
         const Hit h = hitAt(e.pt);
-        if (h.index != hot_ || h.close != hotClose_) {
+        if (h.index != hot_ || h.close != hotClose_ || h.add != hotAdd_) {
             hot_ = h.index;
             hotClose_ = h.close;
+            hotAdd_ = h.add;
             invalidate();
         }
         return true;
     }
     case MouseKind::Leave:
+        if (hotAdd_) hotAdd_ = false, invalidate();
         if (hot_ >= 0 && drag_ < 0) hot_ = -1, hotClose_ = false, invalidate();
         return true;
     case MouseKind::Down:
@@ -262,6 +282,10 @@ bool TabStrip::mouse(const draw::MouseEvent& e) {
         if (e.button == 2) {  // a middle click closes a closable tab
             if (h.index >= 0 && tabs_[size_t(h.index)].closable && onClose) onClose(h.index);
             return h.index >= 0;
+        }
+        if (e.button == 0 && h.add) {
+            onAdd();  // (the owner may change the tabs here: nothing of the strip is used after it)
+            return true;
         }
         if (e.button != 0 || h.index < 0) return false;
         pressed_ = h.index;
@@ -315,10 +339,14 @@ bool TabStrip::key(const draw::KeyEvent& e) {
     }
 }
 
-draw::Cursor TabStrip::cursor(draw::Point p) { return hitAt(p).index >= 0 ? draw::Cursor::Hand : draw::Cursor::Arrow; }
+draw::Cursor TabStrip::cursor(draw::Point p) {
+    const Hit h = hitAt(p);
+    return h.index >= 0 || h.add ? draw::Cursor::Hand : draw::Cursor::Arrow;
+}
 
 std::wstring TabStrip::tip(draw::Point p) {
     const Hit h = hitAt(p);
+    if (h.add) return addTip;
     return h.index >= 0 ? tabs_[size_t(h.index)].tip : std::wstring{};
 }
 

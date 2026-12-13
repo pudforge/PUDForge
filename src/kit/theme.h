@@ -56,3 +56,30 @@ constexpr int kIconBox = 24;     // an icon button in a row
 constexpr int kGlyph = 12;       // a glyph in a row
 
 }  // namespace ui::kit
+
+namespace ui::kit {
+
+// The themes and the accent colors (StarDraft's apps/editor/theme.inc). Each accent has the perceived brightness
+// (OKLCH lightness) of the default blue, so text and lines in it read the same whichever the user picks; the tokens
+// that come from the accent (accentBright, accentLine, sel, chips) take its hue at the blue's lightness and chroma.
+struct AccentChoice {
+    const wchar_t* name;
+    double hue;  // OKLCH hue; -1: the default blue's own
+};
+extern const AccentChoice kAccents[];
+constexpr int kAccentCount = 8;
+// The accent in the dark theme: what a swatch shows in either theme.
+Color accentSwatch(int i);
+// Every token of theme() for the dark or the light theme and accent `accent` (an index of kAccents); dpi stays.
+void setThemeColors(bool light, int accent);
+// WCAG contrast of two colors (1 to 21).
+double contrast(Color a, Color b);
+
+// Whether the last focus change came from the keyboard (Tab, an arrow key in a group): the focused control shows the
+// 2 px focus ring then; a press with the mouse hides it again (StarDraft SHL-124: the ring only after a key moved the
+// focus). The router sets it.
+bool& keyboardFocus();
+// The focus ring: 2 px of the accent just inside `r`, round as the kit's boxes.
+void paintFocusRing(draw::Canvas& c, draw::Rect r, int radius = -1);
+
+}  // namespace ui::kit

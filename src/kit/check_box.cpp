@@ -18,6 +18,10 @@ void ChoiceBox::paint(draw::Canvas& c) {
     const int s = px(kBoxSize), top = (height() - s) / 2;
     const bool over = enabled_ && hot_;
     drawMark(c, {0, top, s, top + s}, over, enabled_ && hasFocus() && !pointer_);
+    if (enabled_ && hasFocus() && !pointer_ && keyboardFocus()) {  // the 2 px ring around the box and its label
+        const int tw = std::min(width(), s + px(kGap) + c.measure(label_) + px(4));
+        paintFocusRing(c, {0, std::max(0, top - px(4)), tw, std::min(height(), top + s + px(4))}, px(3));
+    }
     const Color tc = !enabled_ ? th.faint : changed_ ? th.good : on_ || over || plain_ ? th.text : th.dim;
     c.text({s + px(kGap), 0, width(), height()}, label_, tc, draw::kMiddle | draw::kEllipsis);
 }

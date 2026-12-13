@@ -35,6 +35,39 @@ before the Win32 client is deleted.
   `~/Library/Application Support/PUDForge/`, `~/.local/share/PUDForge/`.
 - `PUDForge --snapshot out.png map.pud` draws the main window without showing
   it: the headless check for every change to the UI.
+- `PUDForge --render map.pud [--out f.png] [--tiles x,y,w,h] [--scale n]
+  [--grid] [--no-units] [--overlay n] [--data dir]` draws the map itself (not
+  the UI) to a PNG with no window, and `--tilesheet <0-3>` every megatile of a
+  tileset; `--help` prints the options. The Win32 client's options, output and
+  exit codes (0 written, 1 no map or no game, 2 bad arguments, 3 nothing
+  composed, 4 not written). The picture is Tools > Export to a PNG's
+  (`pfe::composeMapImage`, `PUDForgeEditor/render_cli.*`;
+  `PUDForgeApp/cli_render.cpp` runs it before SDL starts).
+- On the first run on Windows, with no `settings.json` yet, the Win32 client's
+  settings (`HKCU\Software\PUDForge`: the game folder, the recent maps, the
+  editor options, the view settings, the window's place) are copied into it.
+  The registry is only read. What each value becomes is
+  `PUDForgeEditor/win32_settings.*`.
+
+## Strings
+
+The Win32 client's rule was that user-visible text lives in `Strings.rc`, by id,
+so a translation is one file. The new program takes StarDraft's way instead
+(`apps/editor/ui_lang.h` there): the key is the English text itself, written
+where it is used, and `pfe::tr(L"...")` (`PUDForgeEditor/ui_text.h`) gives the
+translation in the language in use, or the text itself. A language is a table
+of English and translated pairs (StarDraft generates them from one `.tsv` a
+language); a missing pair shows English, so a half-done translation still works,
+and code reads as it shows with no id to look up.
+
+There are no languages yet, so `tr()` returns its argument. Decision: new
+user-visible text goes through `tr()` (a format string before it is filled:
+`format(tr(L"%d units owned by %ls"), n, who)`, so a translator sees the whole
+sentence); the text already in the `.cpp` files is not converted in bulk. When a
+translation is planned, the remaining literals are wrapped then, a table is
+added a language, and the language is chosen at the start (`setUiLanguage`).
+Command labels (`defineCommand`) are UTF-8 English and stay so: the place to
+translate them is where the menus are built from the table, not each definition.
 
 ## Parity checklist
 
@@ -80,12 +113,15 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Place start locations, randomize light and dark, Check map
 - [x] Convert units, AI scripts, Export PNG, Options, Select Warcraft II data
 - [x] About, User guide, Check for updates, Report an issue
-- [ ] Update install (the release asset is still the Win32 exe; previews and the release need one asset per OS first)
+- [x] Update install on Windows from the `-windows.zip` asset (`updates.cpp`); the stable release still ships only the Win32 exe, so it offers the page until it has the zip
 - [x] Networking on macOS and Linux (libcurl, loaded at run time; without it the two items open the web page)
 
 ### Platform
-- [ ] Crash reports, update install, `--render` / `--tilesheet` CLI
-- [ ] Strings in one table (the Win32 client's Strings.rc)
+- [x] Crash reports (`PUDForgeApp/crash.*`, asked about at the next start; `--crash-test`), single instance (`single_instance.*`), .pud file type (Tools menu, Info.plist, `packaging/linux`)
+- [x] `--render`, `--tilesheet`, `--help` (see above)
+- [x] The Win32 client's settings brought over on the first run (Windows)
+- [x] Update install (Windows; macOS and Linux open the release page)
+- [x] Strings: StarDraft's `tr()` for new text; no bulk conversion until a translation is planned (see Strings)
 - [x] CI for Windows, macOS and Linux; preview packages (Windows zip, Linux tar.gz, macOS .app zipped, signed ad hoc)
 - [ ] Release packaging for macOS and Linux on master (signing, notarization, an icon for the .app)
 - [ ] Delete `src/PUDForgeWin`, update CLAUDE.md and the docs
@@ -93,8 +129,12 @@ Done is checked. The reference is the Win32 client on `master`.
 ### StarDraft extras
 - [x] Generalized symmetry (rotations, owner remap per copy): `PUDForgeEditor/Symmetry.*`, Edit > Symmetry, Symmetry Options
 - [x] Immersive mode (hidden: the About logo's 20th click unlocks it): edits give sounds, tile shards, dust and a shake; `PUDForgeEditor/edit_watch.*` finds the edits, `PUDForgeApp/immersive.*` plays them
-- [ ] Resize and crop tool, shape tools, stamps, pathing overlay, start page
+- [x] Start page (`PUDForgeApp/start_page.*`): game data, the four ways to a map, recent maps, help links
+- [x] Pathing overlay and rush distance (`PUDForgeEditor/pathing.*`), floating cards over the map (Display, Symmetry Options, Rush Distance), smooth zoom and pan
+- [ ] Resize and crop tool, shape tools, stamps. Shape tools done: Line, Rectangle and Ellipse (outlined or filled) with a ghost, Shift's lock, one undo step, the symmetry copies; Lasso and Magic Wand select, Select > Grow / Shrink (`Editor::PaintShape`, `SelectPolygon`, `SelectConnected`; `PUDForgeApp/shape_tools.cpp`). Polygon and Contour are open
 
 ### Remastered artwork
 - [x] View > Remastered Artwork (Ctrl+Shift+H) and Options > Artwork, greyed with the reason where there is none; import on a thread with progress in the status bar, cache in the settings folder; terrain and sprites drawn at 64 px a tile when zoomed in past 100% (`PUDForgeApp/hd_art.*`, `MapView::composeTilePx`)
-- [ ] The palettes, the unit icons and the minimap in Remastered art; the HD cache's command icons
+- [x] The palettes, the unit icons and the minimap in Remastered art; the HD cache's command icons: the terrain palettes, the tile picker and the Custom Terrain panel draw the Remastered tiles whenever it is on; the unit palette, the inspector and the quick pick its command icons (`HUD/Portrait-face`, imported at twice the game's size with the team colour from `Portrait-mask`, `pf_hd_cache_portrait`); the placement, paste and stamp ghosts are Remastered when the map is. The minimap stays the game's: one pixel a tile, a tile's mean colour, which reads terrain and units better than texture would and is what the game's own minimap shows
+- [x] The tilesets' own buildings, gold mines, oil patches, walls, runestones, portals and critters (`pf_hd_cache_tileset_sprite`, `hd_sprite_stems`); the animated frames (`_f0`) the first import missed, which gave the Circle of Power its artwork
+- [x] Tile size 64 or 96 (Options > Artwork, `View/RemasteredTilePx`), a cache for each; measured 89 MB at 64 and 168 MB at 96 (docs/hd_art.md)

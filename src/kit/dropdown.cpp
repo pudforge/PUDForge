@@ -485,6 +485,7 @@ void Dropdown::paint(Canvas& c) {
     if (enabled_ && (hasFocus() || listOpen_)) line = th.accent;
     else if (enabled_ && !changed_ && hover_) line = th.borderHot;
     c.roundBox(r, fill, line, px(kRadius));
+    if (enabled_ && hasFocus() && !listOpen_ && keyboardFocus()) paintFocusRing(c, r);
     if (value_ >= 0 && value_ < int(items_.size())) {
         const DropdownItem& it = items_[size_t(value_)];
         int tx = r.left + px(8);

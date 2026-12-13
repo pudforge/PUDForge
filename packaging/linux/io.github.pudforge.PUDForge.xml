@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Warcraft II maps (.pud): installed to share/mime/packages. PUDForge's Tools > Open .pud Files with PUDForge writes
+     the same file, and the .desktop file beside it, to ~/.local/share for a copy that was unpacked, not installed. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-warcraft2-map">
+    <comment>Warcraft II map</comment>
+    <icon name="io.github.pudforge.PUDForge-map"/>
+    <glob pattern="*.pud" case-sensitive="false"/>
+  </mime-type>
+</mime-info>

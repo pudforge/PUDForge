@@ -6,12 +6,14 @@
 #include <cstdlib>
 
 #include "app_commands.h"
+#include "display_card.h"
 #include "key_hints.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
 #include "tips.h"
 #include "ui_icons.h"
+#include "updates.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -430,11 +432,12 @@ public:
             {"file.new", UiIcon::New},        {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
             {"edit.undo", UiIcon::Undo},      {"edit.redo", UiIcon::Redo},          {nullptr, UiIcon::Count},
             {"mode.terrain", UiIcon::Terrain}, {"mode.units", UiIcon::Units},        {"mode.movement", UiIcon::Movement}, {nullptr, UiIcon::Count},
-            {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::Rect},          {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::PlaceUnit},
+            {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::SelectTiles},   {"tool.lasso", UiIcon::Lasso},    {"tool.wand", UiIcon::Wand},
+            {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::PlaceUnit},
             {"tool.erase", UiIcon::Erase},    {nullptr, UiIcon::Count},
             {"sym.lr", UiIcon::MirrorLeftRight}, {"sym.tb", UiIcon::MirrorTopBottom}, {nullptr, UiIcon::Count},
-            {"view.grid", UiIcon::Grid},      {"view.zoomOut", UiIcon::ZoomOut},    {"view.zoomIn", UiIcon::ZoomIn},  {"view.fit", UiIcon::Fit},
-            {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings}, {"tools.generate", UiIcon::Generate},
+            {"view.grid", UiIcon::Grid},      {"view.display", UiIcon::Show},       {"view.zoomOut", UiIcon::ZoomOut}, {"view.zoomIn", UiIcon::ZoomIn},
+            {"view.fit", UiIcon::Fit},        {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings}, {"tools.generate", UiIcon::Generate},
         };
         for (const Entry& e : kEntries) {
             entries_.push_back(e);
@@ -448,9 +451,14 @@ public:
             buttons_.push_back(std::move(b));
         }
         add(feedback_, {});
+        add(update_, {});
+        update_.setVisible(false);
     }
     void refresh() {
         feedback_.setTip(L"Report Feedback");
+        // A newer release is known (the quiet check at the start): its notes and Install (StarDraft's SHL-61, SVC-19).
+        update_.setVisible(updateAvailable());
+        if (updateAvailable()) update_.setTip(L"PUDForge " + updateVersion() + L" is available: what is new, and install it");
         for (size_t i = 0; i < entries_.size(); ++i) {
             if (!buttons_[i]) continue;
             const pfe::Command* c = app().commands.find(entries_[i].command);
@@ -476,12 +484,24 @@ public:
         }
         // Report Feedback at the right end, apart from the editing (StarDraft's SHL-61).
         feedback_.setFrame({width() - kit::px(6) - s, y, width() - kit::px(6), y + s});
+        update_.setFrame({width() - kit::px(6) - 2 * s - gap, y, width() - kit::px(6) - s - gap, y + s});
     }
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.bg);
         for (int x : seps_) c.fill({x, kit::px(9), x + 1, height() - kit::px(9)}, t.border);
         c.fill({0, height() - 1, width(), height()}, t.border);
+    }
+    // The Display eye has a dot while an overlay is on (StarDraft's OBJ-77), so a map that looks wrong shows why.
+    void paintOver(draw::Canvas& c) override {
+        if (!anyOverlayOn()) return;
+        for (size_t i = 0; i < entries_.size(); ++i)
+            if (buttons_[i] && std::string(entries_[i].command) == "view.display") {
+                const Rect f = buttons_[i]->frame();
+                const int d = kit::px(7);
+                c.ellipse({f.right - d - kit::px(2), f.top + kit::px(2), f.right - kit::px(2), f.top + kit::px(2) + d}, kit::theme().accent,
+                          kit::theme().bg);
+            }
     }
 
 private:
@@ -490,6 +510,8 @@ private:
     std::vector<int> seps_;
     kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report Feedback",
                               [] { app().later([] { reportFeedback({}); }); }};
+    kit::IconButton update_{kit::IconGlyph::ofIcon(int(UiIcon::Update)), kit::IconStyle::Bare, L"", [] { app().later(showReleaseNotes); },
+                            kit::Tone::Primary};
 };
 
 // ------------------------------------------------------------------ the status bar
@@ -550,8 +572,12 @@ MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::m
     add(*toolbar_, {});
     add(docTabs_, {});
     add(map_, {});
+    add(start_, {});
     add(*status_, {});
     docTabs_.onSelect = [](int i) { app().activate(i); };
+    docTabs_.onAdd = [this] { app().later([this] { showStart(true); }); };
+    docTabs_.addTip = L"Start Page: a new map, an open or a recent one";
+    docTabs_.addIcon = int(UiIcon::Add);
     docTabs_.onClose = [](int i) { app().later([i] { app().closeDocument(i); }); };
     docTabs_.onMove = [](int from, int to) {
         auto& d = app().docs;
@@ -804,6 +830,8 @@ void MainWindow::layout() {
         docTabs_.setVisible(false);
         center_ = {0, 0, w, h};
         map_.setFrame(center_);
+        start_.setVisible(false);
+        map_.setVisible(true);
         invalidate();
         return;
     }
@@ -880,15 +908,20 @@ void MainWindow::layout() {
             }
         }
     }
-    // The open maps' tabs only when there is more than one: one map needs no tab to choose it.
-    const bool tabs = app().docs.size() > 1;
+    // The open maps' tabs whenever a map is open: the + after them shows the start page (SHL-45).
+    const bool tabs = !app().docs.empty();
     docTabs_.setVisible(tabs);
+    Rect work = center_;
     if (tabs) {
         docTabs_.setFrame({center_.left, center_.top, center_.right, center_.top + kit::px(kTabsH)});
-        map_.setFrame({center_.left, center_.top + kit::px(kTabsH), center_.right, center_.bottom});
-    } else {
-        map_.setFrame(center_);
+        work.top += kit::px(kTabsH);
     }
+    map_.setFrame(work);
+    // The start page in the map's place: no map open, or asked for over one.
+    const bool start = app().docs.empty() || startShown_;
+    start_.setFrame(work);
+    start_.setVisible(start);
+    map_.setVisible(!start);
     invalidate();
 }
 
@@ -1183,6 +1216,7 @@ bool MainWindow::closeRequested() {
 // ------------------------------------------------------------------ what the app tells it
 
 void MainWindow::documentsChanged() {
+    startShown_ = false;  // (a tab chosen, a map opened or made: the map shows again)
     std::vector<kit::Tab> tabs;
     for (auto& d : app().docs) {
         kit::Tab t;
@@ -1262,7 +1296,23 @@ void MainWindow::hoverChanged(int tx, int ty) {
 
 void MainWindow::statusChanged() { status_->invalidate(); }
 
-void MainWindow::menusChanged() { menuBar_.setMenus(buildMenus()); }
+void MainWindow::menusChanged() {
+    menuBar_.setMenus(buildMenus());
+    start_.refresh();  // (the recent list is a menu and a list of the page)
+}
+
+void MainWindow::showStart(bool on) {
+    if (on == startShown_ && (on || !app().docs.empty())) return;
+    startShown_ = on && !app().docs.empty();
+    if (startShown_ || app().docs.empty()) start_.reset();
+    // No tab is the chosen one while the page is over the maps.
+    if (startShown_) docTabs_.select(-1);
+    else if (app().active >= 0) docTabs_.select(app().active);
+    layout();
+    if (startShown_) start_.focus();
+    toolbar_->refresh();
+    menusChanged();
+}
 
 // ------------------------------------------------------------------ keys
 
@@ -1364,6 +1414,11 @@ bool MainWindow::key(const draw::KeyEvent& e) {
     }
     if (e.key == draw::Key::F10 && !e.mods) {
         menuBar_.openMenu(0, true);
+        return true;
+    }
+    // Esc puts the start page away when it is over a map.
+    if (startShown() && e.key == draw::Key::Escape && !e.mods) {
+        showStart(false);
         return true;
     }
     // Esc ends Map only when it has nothing else to do: no paste, stamp or selection to drop.

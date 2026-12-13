@@ -112,13 +112,37 @@ bool ParseLatestRelease(const std::string& json, ReleaseInfo& out) {
   out.notes = StringMember(json, "body", 0);
 
   // Which asset is the program: the one called PUDForge.exe, not the first.
-  // A release can carry a source archive or a checksum file beside it.
+  // A release can carry a source archive or a checksum file beside it. The
+  // SDL3 program comes as a zip (`PUDForge-<tag>-windows.zip`); GitHub
+  // measures every asset's SHA-256 and gives it as the asset's "digest", which
+  // comes before its download address in the same object.
   for (size_t at = 0;;) {
     size_t after = 0;
+    const size_t start = at;
     const std::string url = StringMember(json, "browser_download_url", at, &after);
     if (url.empty()) break;
-    if (EndsWith(url, "/PUDForge.exe")) { out.exe_url = url; break; }
+    if (EndsWith(url, "/PUDForge.exe") && out.exe_url.empty()) out.exe_url = url;
+    if (EndsWith(url, "-windows.zip") && out.zip_url.empty()) {
+      out.zip_url = url;
+      const size_t here = json.find("\"browser_download_url\"", start);
+      const size_t digest = json.rfind("\"digest\"", here);
+      if (digest != std::string::npos && digest >= start) {
+        std::string d = StringMember(json, "digest", digest);
+        if (d.compare(0, 7, "sha256:") == 0 && d.size() == 71) {
+          d.erase(0, 7);
+          for (char& c : d) c = char(c >= 'A' && c <= 'F' ? c + 32 : c);
+          out.zip_sha256 = d;
+        }
+      }
+    }
     at = after;
+  }
+  {
+    const size_t pre = json.find("\"prerelease\"");
+    if (pre != std::string::npos) {
+      const size_t v = json.find_first_not_of(" \t\r\n:", pre + 12);
+      out.prerelease = v != std::string::npos && json.compare(v, 4, "true") == 0;
+    }
   }
 
   // The hash CI writes into the notes, so the download can be checked against
@@ -139,13 +163,54 @@ bool ParseLatestRelease(const std::string& json, ReleaseInfo& out) {
       }
       if (end - at == 64) {
         out.sha256 = out.notes.substr(at, 64);
-        for (char& c : out.sha256) c = char(c >= 'A' && c <= 'F' ? c + 32 : c);
+        for (char& h : out.sha256) h = char(h >= 'A' && h <= 'F' ? h + 32 : h);
         break;
       }
       at = end;
     }
   }
   return true;
+}
+
+bool ParseNewestRelease(const std::string& json, bool previews, ReleaseInfo& out) {
+  // The array's objects, each read as one release: split at depth one, outside strings.
+  bool found = false;
+  int depth = 0;
+  size_t begin = 0;
+  bool inString = false;
+  for (size_t i = 0; i < json.size(); i++) {
+    const char c = json[i];
+    if (inString) {
+      if (c == '\\') i++;
+      else if (c == '"') inString = false;
+      continue;
+    }
+    if (c == '"') inString = true;
+    else if (c == '{') { if (++depth == 1) begin = i; }
+    else if (c == '}' && --depth == 0) {
+      ReleaseInfo r;
+      if (ParseLatestRelease(json.substr(begin, i + 1 - begin), r) && (previews || !r.prerelease) &&
+          (!found || CompareReleaseVersions(r.version, out.version) > 0)) {
+        out = r;
+        found = true;
+      }
+    }
+  }
+  return found;
+}
+
+int CompareReleaseVersions(const std::string& a, const std::string& b) {
+  if (const int base = CompareVersions(a, b)) return base;
+  // The same version: the stable release is newer than its previews; previews by their number.
+  auto preview = [](const std::string& v) {
+    const size_t at = v.find("-preview.");
+    return at == std::string::npos ? -1 : std::atoi(v.c_str() + at + 9);
+  };
+  const int pa = preview(a), pb = preview(b);
+  if (pa == pb) return 0;
+  if (pa < 0) return 1;
+  if (pb < 0) return -1;
+  return pa < pb ? -1 : 1;
 }
 
 int CompareVersions(const std::string& a, const std::string& b) {

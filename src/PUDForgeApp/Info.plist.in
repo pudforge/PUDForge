@@ -35,5 +35,50 @@
     <string>PUDForge opens and saves the maps that you keep on the Desktop.</string>
     <key>NSDownloadsFolderUsageDescription</key>
     <string>PUDForge opens the maps that you download.</string>
+    <!-- Warcraft II maps (.pud) open with PUDForge: Finder's Open With list, and a double-click once the user picks it.
+         The system starts one PUDForge and gives it each file (SDL's drop event), so macOS needs no single-instance channel. -->
+    <key>CFBundleDocumentTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Warcraft II map</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>pud</string>
+            </array>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>io.github.pudforge.pud</string>
+            </array>
+        </dict>
+    </array>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>io.github.pudforge.pud</string>
+            <key>UTTypeDescription</key>
+            <string>Warcraft II map</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>pud</string>
+                </array>
+            </dict>
+        </dict>
+    </array>
 </dict>
 </plist>

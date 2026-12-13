@@ -123,6 +123,7 @@ draw::Key keyOf(SDL_Keycode k) {
     case SDLK_PAGEDOWN: return Key::PageDown;
     case SDLK_INSERT: return Key::Insert;
     case SDLK_DELETE: return Key::Delete;
+    case SDLK_APPLICATION: case SDLK_MENU: return Key::Menu;
     case SDLK_PLUS: case SDLK_KP_PLUS: return Key::Plus;
     case SDLK_MINUS: case SDLK_KP_MINUS: return Key::Minus;
     case SDLK_COMMA: return Key::Comma;
@@ -143,6 +144,32 @@ draw::Key keyOf(SDL_Keycode k) {
 #include <objc/message.h>
 #include <objc/runtime.h>
 #endif
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#endif
+
+namespace {
+// Windows: the window's title bar dark or light as the kit's theme (DWMWA_USE_IMMERSIVE_DARK_MODE, 20 since Windows 10
+// 20H1). SDL sets it from the system's look, which is wrong when the program's own theme is the other one.
+void titleBarTheme(SDL_Window* sdl) {
+#ifdef _WIN32
+    using SetAttribute = HRESULT(WINAPI*)(HWND, DWORD, LPCVOID, DWORD);
+    static SetAttribute set = [] {
+        HMODULE dwm = LoadLibraryW(L"dwmapi.dll");
+        return dwm ? reinterpret_cast<SetAttribute>(reinterpret_cast<void*>(GetProcAddress(dwm, "DwmSetWindowAttribute"))) : nullptr;
+    }();
+    HWND hwnd = sdl ? static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(sdl), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)) : nullptr;
+    if (!set || !hwnd) return;
+    const BOOL dark = ui::kit::theme().light ? FALSE : TRUE;
+    set(hwnd, 20, &dark, sizeof dark);
+#else
+    (void)sdl;
+#endif
+}
+}  // namespace
 
 // The keys held down now, for a mouse event. SDL's state is of the window with the keyboard: on macOS a click in
 // another window of the program (a floating palette) makes it the key window, and SDL empties its key state as the
@@ -196,6 +223,7 @@ SDL_SystemCursor systemCursor(Cursor c) {
     case Cursor::Wait: return SDL_SYSTEM_CURSOR_WAIT;
     case Cursor::SizeNWSE: return SDL_SYSTEM_CURSOR_NWSE_RESIZE;
     case Cursor::SizeNESW: return SDL_SYSTEM_CURSOR_NESW_RESIZE;
+    case Cursor::Cross: return SDL_SYSTEM_CURSOR_CROSSHAIR;
     default: return SDL_SYSTEM_CURSOR_DEFAULT;
     }
 }
@@ -373,6 +401,7 @@ bool SdlHost::show(draw::View& root, const std::wstring& title, int w, int h) {
         return false;
     }
     setTyping(*win, true);
+    titleBarTheme(sdl);
     if (windowMade_) windowMade_(sdl);
     SDL_ShowWindow(sdl);
     if (!mainId_) mainId_ = win->id;
@@ -976,6 +1005,7 @@ void SdlHost::openWindow(draw::View& from, draw::View& content, const draw::Wind
         return;
     }
     if (spec.kind == WindowKind::Dialog || spec.kind == WindowKind::Popup || spec.kind == WindowKind::Tool) setTyping(*w, true);  // (a menu's keys are keys)
+    if (spec.kind == WindowKind::Dialog || spec.kind == WindowKind::Tool) titleBarTheme(sdl);
     if (spec.kind != WindowKind::Tooltip && windowMade_) windowMade_(sdl);  // (the title bar; a menu's corners)
     if (spec.kind == WindowKind::Tool) {
         // A tool window does not take the keyboard when it shows (the user's keys stay in the window they type in).
@@ -1218,6 +1248,9 @@ void SdlHost::dispatch(const SDL_Event& e) {
     case SDL_EVENT_QUIT:
         if (quitRequest_) return quitRequest_();
         quit_ = true;
+        return;
+    case SDL_EVENT_SYSTEM_THEME_CHANGED:
+        if (systemTheme_) systemTheme_();
         return;
     case SDL_EVENT_DROP_FILE:
         if (drop_ && !modal_ && !sheets_ && e.drop.data && *e.drop.data) drop_(e.drop.data);
@@ -1479,6 +1512,13 @@ void SdlHost::pushGesture(draw::MouseKind kind, int swipe, SDL_WindowID window) 
 
 // --- draw::Host ---------------------------------------------------------------------------------------------------
 
+void SdlHost::themeChanged() {
+    for (const auto& w : wins_) {
+        if (w->sdl && (w->kind == WindowKind::Dialog || w->kind == WindowKind::Tool)) titleBarTheme(w->sdl);
+        w->dirty = w->whole = true;
+    }
+}
+
 void SdlHost::invalidate(draw::View& v) {
     Win* w = rootWin(v);
     if (!w) return;
@@ -1520,6 +1560,16 @@ void SdlHost::setCursor(Cursor c) {
             for (int size : {48, 64})
                 if (SDL_Surface* big = kit_sdl::iconCursorSurface(14, size)) SDL_AddSurfaceAlternateImage(pic, big), SDL_DestroySurface(big);
             cur = SDL_CreateColorCursor(pic, 27, 28);
+            SDL_DestroySurface(pic);
+        }
+    }
+    if (!cur && c == Cursor::Pick) {
+        // The Pipette icon (UiIcon::Pipette = 123), as Fill's: its hot spot the tip at the bottom left.
+        SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, "1");
+        if (SDL_Surface* pic = kit_sdl::iconCursorSurface(123, 32)) {
+            for (int size : {48, 64})
+                if (SDL_Surface* big = kit_sdl::iconCursorSurface(123, size)) SDL_AddSurfaceAlternateImage(pic, big), SDL_DestroySurface(big);
+            cur = SDL_CreateColorCursor(pic, 4, 28);
             SDL_DestroySurface(pic);
         }
     }

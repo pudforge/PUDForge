@@ -19,6 +19,7 @@
 #include "tab_strip.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_text.h"
 
 namespace pfapp::mapwin {
 
@@ -671,6 +672,15 @@ public:
         add(scroll_, {});
         aiTitle_.setFont(draw::FontDesc{draw::Face::Ui, 0, true});
         add(aiTitle_, {});
+        // On the script the row is showing, not at the top of the listing: the note under it says what the script does
+        // in a few lines, and this is where somebody goes when that is not enough (the Win32 client's button by the
+        // dropdown).
+        aiOpen_.setText(pfe::tr(L"View AI Scripts..."));
+        aiOpen_.onClick = [this] {
+            if (table_.rows.empty()) return;
+            showAiScripts(table_.rows[size_t(std::clamp(table_.current, 0, int(table_.rows.size()) - 1))]->rawAi);
+        };
+        add(aiOpen_, {});
         aiText_.setMultiline(true);
         aiText_.setWrap(true);
         aiText_.setReadOnly(true);
@@ -688,7 +698,9 @@ public:
         table_.setSize(W, table_.height());
         scroll_.setFrame({0, 0, W, tableH});
         int y = tableH + kit::px(12);
-        aiTitle_.setFrame({0, y, W, y + kit::px(22)});
+        const int bw = kit::px(150), bh = kit::px(kit::kFieldH);
+        aiTitle_.setFrame({0, y, W - bw - kit::px(8), y + kit::px(22)});
+        aiOpen_.setFrame({W - bw, y + (kit::px(22) - bh) / 2, W, y + (kit::px(22) - bh) / 2 + bh});
         y += kit::px(26);
         aiText_.setFrame({0, y, W, std::max(y, H)});
     }
@@ -759,12 +771,14 @@ private:
             }
         }
         aiText_.setText(text);
+        aiOpen_.setEnabled(scripts_ != nullptr);
     }
 
     pf_map* map_;
     kit::ScrollView scroll_;
     PlayerTable table_;
     kit::Label aiTitle_;
+    kit::Button aiOpen_;
     kit::TextField aiText_;
     pf_ai_scripts* scripts_ = nullptr;
 };

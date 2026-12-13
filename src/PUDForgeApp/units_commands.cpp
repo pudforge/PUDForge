@@ -7,6 +7,7 @@
 #include "app_commands.h"
 #include "main_window.h"
 #include "text.h"
+#include "ui_text.h"
 #include "unit_icons.h"
 
 namespace pfapp {
@@ -127,6 +128,26 @@ void addCommands() {
 MoreCommands reg(addCommands);
 
 }  // namespace
+
+// ---- the player menus (Edit > Assign to Player, Select > By Player)
+
+void giveToPlayer(int owner) { ownerKey(owner); }
+
+void selectByPlayer(int owner) {
+    Editor& e = E();
+    e.SetMode(Mode::kUnit), e.SetTool(Tool::kSelect);
+    const int n = e.SelectOwner(owner, false);
+    const std::wstring who = whoIs(owner);
+    app().status(n == 0 ? format(pfe::tr(L"%ls owns nothing on this map"), who.c_str())
+                        : format(pfe::tr(n == 1 ? L"%d unit owned by %ls" : L"%d units owned by %ls"), n, who.c_str()),
+                 n == 0);
+    app().editorChanged();
+}
+
+std::string playerMenuLabel(int owner) {
+    const char* name = pf_player_name(owner);
+    return name ? std::string(name) : narrow(format(pfe::tr(L"Player %d"), owner + 1));
+}
 
 // ---- shared with the panels
 

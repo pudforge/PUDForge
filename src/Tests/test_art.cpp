@@ -1410,8 +1410,13 @@ TEST(the_import_list_is_the_small_one) {
   CHECK(frames < 1000);
 
   // One entry per sprite. A Footman and an Attack Peasant share human/peon,
-  // so the list is shorter than the unit table it came from.
-  CHECK(int(wanted.size()) < pf::kUnitCount);
+  // so the forest's list is shorter than the unit table it came from; the
+  // tilesets' own buildings, mines, walls and critters are one frame each.
+  int forest = 0;
+  for (const pf::HdWanted& w : wanted) {
+    forest += w.stem.size() < 2 || w.stem[1] != '_' ? 1 : 0;
+  }
+  CHECK(forest < pf::kUnitCount);
   for (size_t i = 0; i < wanted.size(); i++) {
     for (size_t j = i + 1; j < wanted.size(); j++) {
       CHECK(!(wanted[i].race == wanted[j].race && wanted[i].stem == wanted[j].stem));
@@ -1477,6 +1482,197 @@ TEST(the_cache_round_trips_and_knows_when_it_is_stale) {
   // And a file cut short is refused rather than read as an enormous one.
   CHECK(!pf::read_hd_cache(bytes.data(), bytes.size() / 2, 64, "build-1.2.3", rejected));
   CHECK(!pf::read_hd_cache(bytes.data(), 4, 64, "build-1.2.3", rejected));
+}
+
+/**
+ * Which sprite a unit draws on each tileset, by name alone.
+ */
+TEST(a_tileset_asks_for_its_own_sprite_before_the_forests) {
+  using Stems = std::vector<std::pair<std::string, std::string>>;
+  // The Town Hall: the forest's everywhere, a tileset's own first.
+  CHECK((pf::hd_sprite_stems(0x4a, PF_TILESET_FOREST) == Stems{{"human", "thall"}}));
+  CHECK(pf::hd_sprite_stems(0x4a, PF_TILESET_WINTER) ==
+        (Stems{{"human", "s_thall"}, {"human", "thall"}}));
+  CHECK(pf::hd_sprite_stems(0x4a, PF_TILESET_WASTELAND) ==
+        (Stems{{"human", "l_thall"}, {"human", "thall"}}));
+  CHECK(pf::hd_sprite_stems(0x4a, PF_TILESET_SWAMP) ==
+        (Stems{{"human", "x_thall"}, {"human", "thall"}}));
+  // The names the sheets shortened.
+  const Stems inventor = pf::hd_sprite_stems(0x44, PF_TILESET_WINTER);
+  CHECK(std::find(inventor.begin(), inventor.end(),
+                  std::make_pair(std::string("human"), std::string("s_inv"))) != inventor.end());
+  CHECK(pf::hd_sprite_stems(0x5b, PF_TILESET_SWAMP)[1].second == "x_blakrk");
+  // The critter is another animal, the walls another name.
+  CHECK(pf::hd_sprite_stems(0x39, PF_TILESET_SWAMP)[0].second == "hellhog");
+  CHECK(pf::hd_sprite_stems(0x39, PF_TILESET_WINTER)[0].second == "seal");
+  CHECK(pf::hd_sprite_stems(0x67, PF_TILESET_WINTER)[0].second == "iwalunit");
+  CHECK(pf::hd_sprite_stems(0x68, PF_TILESET_WASTELAND)[0].second == "swalunit");
+  // A slot with no artwork asks for nothing, on any tileset.
+  CHECK(pf::hd_sprite_stems(0x22, PF_TILESET_WINTER).empty());
+  CHECK(pf::hd_sprite_stems(-1, PF_TILESET_FOREST).empty());
+}
+
+/**
+ * Every building a tileset's sheet draws for itself is one the editor asks
+ * for: a sprite named there and reached by no unit would be a winter keep
+ * drawn in forest colours.
+ */
+TEST(every_tileset_building_in_the_sheets_is_asked_for) {
+  const std::string hd = pft::hd_art_dir();
+  if (hd.empty()) { pft::skip("no Remastered artwork"); return; }
+  struct Sheet { const char* race; const char* name; int tileset; const char* prefix; };
+  static const Sheet kSheets[] = {
+      {"human", "winter", PF_TILESET_WINTER, "s_"}, {"orc", "winter", PF_TILESET_WINTER, "s_"},
+      {"human", "swamp", PF_TILESET_WASTELAND, "l_"}, {"orc", "swamp", PF_TILESET_WASTELAND, "l_"},
+      {"human", "xswamp", PF_TILESET_SWAMP, "x_"}, {"orc", "xswamp", PF_TILESET_SWAMP, "x_"}};
+  int reached = 0;
+  for (const Sheet& sheet : kSheets) {
+    std::vector<uint8_t> json;
+    const std::string path =
+        hd + "/unit/units_" + sheet.race + "_" + sheet.name + "_sprites.json";
+    if (!pf::read_file(path, json)) { pft::skip("a unit sheet is missing"); return; }
+    pf::HdAtlas atlas;
+    CHECK(pf::parse_hd_atlas(reinterpret_cast<const char*>(json.data()), json.size(), atlas));
+    std::vector<std::string> stems;
+    for (const pf::HdFrame& f : atlas.frames) {
+      // An animated frame is "<stem>_<n>_f0" and on (hd_art.cpp, frame_key).
+      std::string key = f.key;
+      if (const size_t at = key.rfind("_f"); at != std::string::npos && at + 2 < key.size() &&
+          std::isdigit(static_cast<unsigned char>(key[at + 2]))) {
+        key.resize(at);
+      }
+      const std::string stem = key.substr(0, key.rfind('_'));
+      if (stem.rfind(sheet.prefix, 0) != 0) continue;
+      // The first construction stages (ship1, ref1, oplat1): the editor draws
+      // the finished building, which is the second.
+      if (stem.back() == '1') continue;
+      if (std::find(stems.begin(), stems.end(), stem) == stems.end()) stems.push_back(stem);
+    }
+    for (const std::string& stem : stems) {
+      bool asked = false;
+      for (int unit = 0; unit < pf::kUnitCount && !asked; unit++) {
+        for (const auto& [race, want] : pf::hd_sprite_stems(unit, sheet.tileset)) {
+          asked = asked || (race == sheet.race && want == stem);
+        }
+      }
+      if (!asked) std::printf("     nobody asks for %s/%s\n", sheet.race, stem.c_str());
+      CHECK(asked);
+      reached++;
+    }
+  }
+  std::printf("     %d tileset buildings\n", reached);
+  CHECK(reached > 40);
+}
+
+/**
+ * The import end to end, for the tileset variants and the command icons:
+ * a winter Town Hall is not the forest's, and an icon comes out coloured for
+ * its owner.
+ */
+TEST(the_import_gives_each_tileset_its_own_buildings_and_icons) {
+  const std::string hd = pft::hd_art_dir();
+  if (hd.empty()) { pft::skip("no Remastered artwork"); return; }
+  pf_hd_cache* cache = pf_hd_cache_create(64, "test");
+  auto add = [&](const std::string& name, bool masks) {
+    std::vector<uint8_t> json, png;
+    const std::string base = hd + "/unit/" + name;
+    if (!pf::read_file(base + ".json", json) || !pf::read_file(base + ".png", png)) return -1;
+    const char* text = reinterpret_cast<const char*>(json.data());
+    return masks ? pf_hd_cache_add_masks(cache, (base + ".json").c_str(), text, json.size(),
+                                         png.data(), png.size())
+                 : pf_hd_cache_add_atlas(cache, (base + ".json").c_str(), text, json.size(),
+                                         png.data(), png.size());
+  };
+  CHECK(add("units_human_forest_sprites", false) > 0);
+  CHECK(add("units_human_winter_sprites", false) > 0);
+  CHECK(add("units_human_winter_masks", true) > 0);
+
+  pf_sprite* forest = pf_hd_cache_tileset_sprite(cache, 0x4a, PF_TILESET_FOREST, 0, nullptr);
+  pf_sprite* winter = pf_hd_cache_tileset_sprite(cache, 0x4a, PF_TILESET_WINTER, 0, nullptr);
+  // The swamp sheet was not imported: the forest's, rather than nothing.
+  pf_sprite* swamp = pf_hd_cache_tileset_sprite(cache, 0x4a, PF_TILESET_SWAMP, 0, nullptr);
+  // The inventor through the shortened name.
+  pf_sprite* inventor = pf_hd_cache_tileset_sprite(cache, 0x44, PF_TILESET_WINTER, 0, nullptr);
+  CHECK(forest && winter && swamp && inventor);
+  if (forest && winter && swamp) {
+    const int w = pf_sprite_width(forest), h = pf_sprite_height(forest);
+    std::vector<uint32_t> a(size_t(w) * size_t(h)), b(a.size()), c(a.size());
+    CHECK(pf_sprite_draw(forest, 0, 0, nullptr, a.data()) == PF_OK);
+    CHECK(pf_sprite_draw(swamp, 0, 0, nullptr, c.data()) == PF_OK);
+    CHECK(a == c);
+    if (pf_sprite_width(winter) == w && pf_sprite_height(winter) == h) {
+      CHECK(pf_sprite_draw(winter, 0, 0, nullptr, b.data()) == PF_OK);
+      CHECK(a != b);
+    }
+  }
+  // A winter Town Hall for two players: the mask, a byte a pixel, still tints.
+  pf_sprite* blue = pf_hd_cache_tileset_sprite(cache, 0x4a, PF_TILESET_WINTER, 1, nullptr);
+  CHECK(blue != nullptr);
+  if (winter && blue) {
+    const int w = pf_sprite_width(winter), h = pf_sprite_height(winter);
+    std::vector<uint32_t> a(size_t(w) * size_t(h)), b(a.size());
+    pf_sprite_draw(winter, 0, 0, nullptr, a.data());
+    pf_sprite_draw(blue, 0, 1, nullptr, b.data());
+    CHECK(a != b);
+  }
+  for (pf_sprite* s : {forest, winter, swamp, inventor, blue}) {
+    if (s) pf_sprite_free(s);
+  }
+
+  // The icons, all four tilesets out of one decode, at twice the classic box.
+  std::vector<uint8_t> json, png, mjson, mpng;
+  if (pf::read_file(hd + "/HUD/Portrait-face.json", json) &&
+      pf::read_file(hd + "/HUD/Portrait-face.png", png) &&
+      pf::read_file(hd + "/HUD/Portrait-mask.json", mjson) &&
+      pf::read_file(hd + "/HUD/Portrait-mask.png", mpng)) {
+    const int taken = pf_hd_cache_add_portraits(
+        cache, -1, reinterpret_cast<const char*>(json.data()), json.size(), png.data(),
+        png.size(), 92, 76);
+    CHECK(taken > 4 * 150);
+    CHECK(pf_hd_cache_add_portrait_masks(cache, -1, reinterpret_cast<const char*>(mjson.data()),
+                                         mjson.size(), mpng.data(), mpng.size(), 92, 76) > 0);
+    // Again is nothing: every tileset is held.
+    CHECK_EQ(pf_hd_cache_add_portraits(cache, -1, reinterpret_cast<const char*>(json.data()),
+                                       json.size(), nullptr, 0, 92, 76),
+             0);
+    const int frame = pf_unit_icon(0x00);   // the Footman
+    pf_sprite* red = pf_hd_cache_portrait(cache, PF_TILESET_WINTER, frame, 0, nullptr);
+    pf_sprite* green = pf_hd_cache_portrait(cache, PF_TILESET_WINTER, frame, 2, nullptr);
+    CHECK(red && green);
+    if (red && green) {
+      CHECK_EQ(pf_sprite_width(red), 92);
+      CHECK_EQ(pf_sprite_height(red), 76);
+      CHECK_EQ(pf_sprite_frame_count(red), 1);
+      std::vector<uint32_t> a(92 * 76), b(a.size());
+      pf_sprite_draw(red, 0, 0, nullptr, a.data());
+      pf_sprite_draw(green, 0, 2, nullptr, b.data());
+      CHECK(a != b);
+    }
+    if (red) pf_sprite_free(red);
+    if (green) pf_sprite_free(green);
+    CHECK(pf_hd_cache_portrait(cache, PF_TILESET_WINTER, 9999, 0, nullptr) == nullptr);
+  }
+
+  // And all of it through bytes and back.
+  size_t length = 0;
+  uint8_t* bytes = pf_hd_cache_save(cache, &length);
+  CHECK(bytes != nullptr);
+  std::printf("     %zu KB in memory, %zu KB on disk\n", pf_hd_cache_bytes(cache) / 1024,
+              length / 1024);
+  if (bytes) {
+    pf_hd_cache* back = pf_hd_cache_load(bytes, length, 64, "test", nullptr);
+    CHECK(back != nullptr);
+    if (back) {
+      CHECK_EQ(pf_hd_cache_bytes(back), pf_hd_cache_bytes(cache));
+      CHECK_EQ(pf_hd_cache_tile_px(back), 64);
+      pf_sprite* again = pf_hd_cache_tileset_sprite(back, 0x4a, PF_TILESET_WINTER, 1, nullptr);
+      CHECK(again != nullptr);
+      if (again) pf_sprite_free(again);
+      pf_hd_cache_free(back);
+    }
+    pf_buffer_free(bytes);
+  }
+  pf_hd_cache_free(cache);
 }
 
 TEST(the_decoder_refuses_what_it_cannot_read) {

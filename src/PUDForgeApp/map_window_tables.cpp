@@ -674,7 +674,7 @@ private:
         const int n = m_->changedCount();
         if (n <= 0) return message(m_->title, L"Nothing to reset. This map already uses the values Warcraft II uses.");
         // Cancel is the default: this throws away every change the map makes to the table.
-        if (ask(m_->title, m_->resetAllQuestion(n), {{L"Reset All", 1}, {L"Cancel", 0, true, true}}) != 1) return;
+        if (ask(m_->title, m_->resetAllQuestion(n), {{L"&Reset All", 1}, {L"Cancel", 0, true, true}}) != 1) return;
         m_->resetAll();
         list_.invalidate();
         detail_.show(at_);

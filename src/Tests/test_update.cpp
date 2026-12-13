@@ -82,3 +82,35 @@ TEST(release_notes_stop_at_the_rule) {
   CHECK(plain.find("- Generate a Map") != std::string::npos);
   CHECK(plain.back() != '\n');
 }
+
+TEST(previews_compare_below_their_release) {
+  using pfwin::CompareReleaseVersions;
+  CHECK(CompareReleaseVersions("0.1.90-preview.12", "0.1.90") < 0);
+  CHECK(CompareReleaseVersions("0.1.90", "0.1.90-preview.12") > 0);
+  CHECK(CompareReleaseVersions("0.1.90-preview.12", "0.1.90-preview.9") > 0);
+  CHECK(CompareReleaseVersions("0.1.91-preview.1", "0.1.90") > 0);
+  CHECK(CompareReleaseVersions("0.1.90-preview.3", "0.1.90-preview.3") == 0);
+}
+
+TEST(the_newest_release_of_a_track_is_picked_from_the_list) {
+  // Newest first, as GitHub lists them: a preview with its zip and digest, then a stable release.
+  const std::string list =
+      "[{\"html_url\":\"p\",\"tag_name\":\"v0.1.91-preview.40\",\"prerelease\":true,"
+      "\"assets\":[{\"name\":\"PUDForge-v0.1.91-preview.40-linux-x86_64.tar.gz\",\"digest\":\"sha256:" +
+      std::string(64, '1') +
+      "\",\"browser_download_url\":\"https://x/PUDForge-v0.1.91-preview.40-linux-x86_64.tar.gz\"},"
+      "{\"name\":\"PUDForge-v0.1.91-preview.40-windows.zip\",\"digest\":\"sha256:" +
+      std::string(64, 'A') +
+      "\",\"browser_download_url\":\"https://x/PUDForge-v0.1.91-preview.40-windows.zip\"}],\"body\":\"a {brace} \\\"quote\\\"\"},"
+      "{\"html_url\":\"s\",\"tag_name\":\"v0.1.90\",\"prerelease\":false,\"assets\":[],\"body\":\"\"}]";
+  ReleaseInfo info;
+  CHECK(pfwin::ParseNewestRelease(list, true, info));
+  CHECK(info.version == "0.1.91-preview.40");
+  CHECK(info.prerelease);
+  CHECK(info.zip_url == "https://x/PUDForge-v0.1.91-preview.40-windows.zip");
+  CHECK(info.zip_sha256 == std::string(64, 'a'));  // the Windows zip's own digest, not the tar's
+  CHECK(pfwin::ParseNewestRelease(list, false, info));
+  CHECK(info.version == "0.1.90");
+  CHECK(!info.prerelease);
+  CHECK(info.zip_url.empty());
+}

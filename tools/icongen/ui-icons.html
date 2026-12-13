@@ -538,6 +538,11 @@ const LATER = [
   ['View', 'immersive', 'Immersive mode', S([...Array(16)].map((_, k) => { const a = (k / 16 - 0.25) * 2 * Math.PI, r = k % 2 ? 3.2 : 7; return (k ? 'L' : 'M') + (8 + r * Math.cos(a)).toFixed(2) + ' ' + (8 + r * Math.sin(a)).toFixed(2); }).join('') + 'Z')],
   ['Tools', 'check-map', 'Check map', R(2.5, 1.5, 11, 13, 1) + S('M5 8.5L7 10.5L11 5.5')],
   ['Tools', 'convert', 'Convert units', S('M2.5 5.5H12.5M10 3L12.5 5.5L10 8') + S('M13.5 10.5H3.5M6 8L3.5 10.5L6 13')],
+  // Options' tabs: Appearance (a painter's palette) and Keyboard.
+  ['Tools', 'palette', 'Appearance', S('M8 1.5A6.5 6.5 0 1 0 8 14.5C9.3 14.5 9.6 13.4 9 12.5C8.4 11.6 8.9 10.5 10.2 10.5H12C13.6 10.5 14.5 9.5 14.5 8A6.5 6.5 0 0 0 8 1.5Z') + B(4, 7, 2, 2, 1) + B(6, 3.8, 2, 2, 1) + B(9.5, 4.3, 2, 2, 1)],
+  ['Tools', 'keyboard', 'Keyboard', R(1.5, 3.5, 13, 9, 1.5) + B(3.5, 5.5, 1.5, 1.5) + B(6, 5.5, 1.5, 1.5) + B(8.5, 5.5, 1.5, 1.5) + B(11, 5.5, 1.5, 1.5) + SQ('M5 10H11')],
+  // Select tiles: a dashed box round two tiles, so Rectangle (the shape tool) keeps its own picture.
+  ['Tools', 'select-tiles', 'Select tiles', R(1.5, 1.5, 13, 13, 0, '2 1') + B(5, 5, 3, 3) + B(8, 8, 3, 3)],
 ];
 for (const [group, id, label, art] of LATER) { icon(group, id, label, FROM_CLEAN(art)); CLEAN[id] = art; }
 

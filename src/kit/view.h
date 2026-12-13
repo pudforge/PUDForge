@@ -20,8 +20,8 @@
 namespace ui::draw {
 
 // SizeNWSE: from the top left to the bottom right (a rectangle's top left or bottom right corner); SizeNESW: the other diagonal.
-// Fill: a paint bucket (the Fill tools over the map).
-enum class Cursor { Arrow, Hand, IBeam, SizeAll, SizeWE, SizeNS, No, Wait, SizeNWSE, SizeNESW, Fill };
+// Fill: a paint bucket (the Fill tools over the map). Cross: aiming at a tile; Pick: an eyedropper (Ctrl+click picks).
+enum class Cursor { Arrow, Hand, IBeam, SizeAll, SizeWE, SizeNS, No, Wait, SizeNWSE, SizeNESW, Fill, Cross, Pick };
 
 enum Mods : unsigned { kShift = 1, kCtrl = 2, kAlt = 4, kSuper = 8 };
 
@@ -118,6 +118,7 @@ enum class Key : int {
     None = 0,
     Backspace = 8, Tab = 9, Enter = 13, Escape = 27, Space = 32,
     Left = 0x100, Right, Up, Down, Home, End, PageUp, PageDown, Insert, Delete,
+    Menu = 0x180,  // the context menu key (Application)
     F1 = 0x200, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
     Plus = 0x300, Minus, Comma, Period, Slash, Backslash, Semicolon, Quote, Grave, LeftBracket, RightBracket, Equals,
 };
@@ -407,6 +408,13 @@ inline std::function<void(View&)>& pressHook() {
     return hook;
 }
 
+// Whether the focus was last moved by a key (Tab): the focused control shows its focus ring only then, and a press of
+// the mouse hides it again (kit::keyboardFocus, StarDraft SHL-124).
+inline bool& keyFocusShown() {
+    static bool on = false;
+    return on;
+}
+
 // What a host does with its root view: sends each event to the right view, keeps the focus, the mouse capture and
 // the view under the mouse. Every host has one; coordinates in its events are the root's.
 class Router {
@@ -469,6 +477,8 @@ public:
             leave.kind = MouseKind::Leave;
             std::exchange(hovered_, nullptr)->mouse(leave);
         }
+        if ((e.kind == MouseKind::Down || e.kind == MouseKind::DoubleClick) && std::exchange(keyFocusShown(), false) && focused_)
+            focused_->invalidate();  // (the ring goes: the mouse is in use)
         if (e.kind == MouseKind::Down || e.kind == MouseKind::DoubleClick)  // the focus: the first focusable view up from it
             for (View* f = v; f; f = f->parent())
                 if (f->focusable()) {
@@ -543,6 +553,8 @@ public:
     }
     // Tab: the next item of the focused view (View::tabWithin), else the next (with Shift: the one before) focusable view.
     bool tab(bool back) {
+        keyFocusShown() = true;
+        if (focused_) focused_->invalidate();
         if (focused_ && focused_->tabWithin(back)) return true;
         std::vector<View*> chain;
         root_.focusChain(chain);

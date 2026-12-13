@@ -261,7 +261,8 @@ int GameData::addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd) 
         pf_unit u{};
         if (pf_map_unit(map, i, &u) != PF_OK || pf_sprite_set_has(set, u.type, u.owner)) continue;
         // A unit the Remastered artwork has nothing for (the Circle of Power) is the game's own sprite, not a hole.
-        pf_sprite* s = hd && hd_ ? pf_hd_cache_sprite(hd_, u.type, u.owner, nullptr) : nullptr;
+        // The tileset's own where the sheets have one: a winter keep has snow on it.
+        pf_sprite* s = hd && hd_ ? pf_hd_cache_tileset_sprite(hd_, u.type, ts, u.owner, nullptr) : nullptr;
         if (!s) s = openUnitSprite(u.type, ts);
         if (s && pf_sprite_set_add(set, u.type, u.owner, s) == PF_OK) ++added;
     }
@@ -392,7 +393,8 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
     };
     static const Terrain kTerrain[] = {
         {"bgs_Forest", PF_TILESET_FOREST}, {"bgs_Ice", PF_TILESET_WINTER}, {"bgs_Swamp", PF_TILESET_WASTELAND}, {"bgs_XSwamp", PF_TILESET_SWAMP}};
-    if (progress) progress->total = int(sprites.size() + masks.size() + std::size(kTerrain));
+    const bool icons = request.iconW > 0 && request.iconH > 0;
+    if (progress) progress->total = int(sprites.size() + masks.size() + std::size(kTerrain)) + (icons ? 2 : 0);
 
     std::vector<uint8_t> json, png;
     for (const Sheet& sh : sprites) {
@@ -410,6 +412,19 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
             pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), png.data(), png.size());
         step();
     }
+    // The command icons: one sheet holds all four tilesets' runs, and its mask sheet beside it the team colour. -1 takes
+    // the four out of one decode; the face sheet is the biggest the game ships.
+    if (icons)
+        for (const char* sheet : {"Portrait-face", "Portrait-mask"}) {
+            if (cancelled()) return pf_hd_cache_free(cache), nullptr;
+            const std::string base = dir + "/HUD/" + sheet;
+            const bool face = std::string(sheet) == "Portrait-face";
+            if (readWhole(base + ".json", json) && readWhole(base + ".png", png)) {
+                if (face) pf_hd_cache_add_portraits(cache, -1, text(json), json.size(), png.data(), png.size(), request.iconW, request.iconH);
+                else pf_hd_cache_add_portrait_masks(cache, -1, text(json), json.size(), png.data(), png.size(), request.iconW, request.iconH);
+            }
+            step();
+        }
     for (const Terrain& t : kTerrain) {
         if (cancelled()) return pf_hd_cache_free(cache), nullptr;
         const std::string base = dir + "/bgs/" + t.file;
@@ -450,6 +465,15 @@ bool GameData::prepareHd(int tilePx, HdRequest& out) {
     out.dir = hdFolder_;
     out.tilePx = tilePx;
     out.stamp = hdStamp(out.dir);
+    // The icons' box from the game's own sheet, read here because it is in the archives and the import runs on a
+    // thread that must not touch them. Twice the game's, whatever the tile size: a palette cell is 56 px at 100 %, so
+    // that is sharp to about 135 % and filtered above, and three times cost 33 MB more (59 MB against 26) for cells
+    // only a 200 % screen draws that big.
+    if (const pf_sprite* classic = portraits(0)) {
+        out.iconW = pf_sprite_width(classic) * 2;
+        out.iconH = pf_sprite_height(classic) * 2;
+        out.stamp += "-icons" + std::to_string(out.iconW) + "x" + std::to_string(out.iconH);
+    }
     return true;
 }
 

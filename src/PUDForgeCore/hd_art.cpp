@@ -182,21 +182,40 @@ void scale_box(const std::vector<uint32_t>& src, int sw, int sh,
 
 }  // namespace
 
+namespace {
+
+/// The "<stem>_<n>" part of a frame key, or empty for a key that is not a
+/// sprite frame. A frame the Remastered edition animates where the game held
+/// still is "<stem>_<n>_f0", "_f1" and on — a finished church, the gates, the
+/// runestones, the Circle of Power — and its first picture stands for the
+/// frame, the others for nothing.
+std::string frame_key(const std::string& key) {
+  const size_t f = key.rfind("_f");
+  if (f != std::string::npos && f + 2 < key.size() &&
+      key.find_first_not_of("0123456789", f + 2) == std::string::npos) {
+    if (key.compare(f + 2, std::string::npos, "0") != 0) return {};
+    return key.substr(0, f);
+  }
+  return key;
+}
+
+}  // namespace
+
 std::vector<const HdFrame*> HdAtlas::sprite(const std::string& stem) const {
-  std::vector<const HdFrame*> out;
+  std::vector<std::pair<long, const HdFrame*>> found;
   for (const HdFrame& f : frames) {
-    const size_t underscore = f.key.rfind('_');
+    const std::string key = frame_key(f.key);
+    const size_t underscore = key.rfind('_');
     if (underscore == std::string::npos) continue;
-    if (f.key.compare(0, underscore, stem) != 0) continue;
-    if (underscore != stem.size()) continue;
-    out.push_back(&f);
+    if (underscore != stem.size() || key.compare(0, underscore, stem) != 0) continue;
+    found.push_back({std::strtol(key.c_str() + underscore + 1, nullptr, 10), &f});
   }
   // By frame number, which is the order the game animates them in and the
   // order the .grp keeps — so index 0 is the south-facing idle either way.
-  std::sort(out.begin(), out.end(), [](const HdFrame* a, const HdFrame* b) {
-    return std::strtol(a->key.c_str() + a->key.rfind('_') + 1, nullptr, 10) <
-           std::strtol(b->key.c_str() + b->key.rfind('_') + 1, nullptr, 10);
-  });
+  std::sort(found.begin(), found.end(),
+            [](const auto& a, const auto& b) { return a.first < b.first; });
+  std::vector<const HdFrame*> out;
+  for (const auto& [number, frame] : found) out.push_back(frame);
   return out;
 }
 
@@ -366,53 +385,136 @@ std::vector<uint32_t> cut_hd_frame_fit(const uint32_t* atlas, int atlas_w, int a
 
 // ------------------------------------------------------------- the import
 
+std::vector<std::pair<std::string, std::string>> hd_sprite_stems(int unit_id, int tileset) {
+  std::vector<std::pair<std::string, std::string>> out;
+  if (unit_id < 0 || unit_id >= kUnitCount) return out;
+  const char* path = kUnitSprites[unit_id];
+  if (!path || !*path) return out;             // a slot with no artwork
+  const char* slash = std::strchr(path, '/');
+  if (!slash) return out;
+  const std::string race(path, size_t(slash - path));
+  const std::string stem = slash + 1;
+  if (tileset < 0 || tileset > 3) tileset = 0;
+
+  if (tileset != 0) {
+    // The critter is a different animal on each tileset, not a variant of one.
+    if (unit_id == 0x39) {
+      const char* animal = std::strchr(kCritterSprites[tileset], '/');
+      if (animal) out.push_back({race, animal + 1});
+    } else if (stem == "fwalunit") {
+      // The walls standing alone: `iwalunit` on winter, `swalunit` on both
+      // wasteland and swamp (the same pixels in both sheets).
+      out.push_back({race, tileset == 1 ? "iwalunit" : "swalunit"});
+    } else {
+      const std::string prefix = kTilesetSpritePrefix[tileset];
+      out.push_back({race, prefix + stem});
+      // The names the Remastered sheets shortened.
+      static const char* const kShortened[][2] = {
+          {"invent", "inv"}, {"blakrock", "blakrk"}, {"ogrecamp", "ogre"}};
+      for (const auto& pair : kShortened) {
+        if (stem == pair[0]) out.push_back({race, prefix + pair[1]});
+      }
+    }
+  }
+  out.push_back({race, stem});
+  return out;
+}
+
 std::vector<HdWanted> hd_wanted_sprites() {
   std::vector<HdWanted> out;
-  for (int unit = 0; unit < kUnitCount; unit++) {
-    const char* path = kUnitSprites[unit];
-    if (!path || !*path) continue;              // a slot with no artwork
-    const char* slash = std::strchr(path, '/');
-    if (!slash) continue;
-    HdWanted want;
-    want.unit_id = unit;
-    want.race.assign(path, size_t(slash - path));
-    want.stem = slash + 1;
-    want.frames = std::max(1, pf_unit_facing_count(unit));
+  for (int tileset = 0; tileset < 4; tileset++) {
+    for (int unit = 0; unit < kUnitCount; unit++) {
+      for (const auto& [race, stem] : hd_sprite_stems(unit, tileset)) {
+        HdWanted want;
+        want.unit_id = unit;
+        want.race = race;
+        want.stem = stem;
+        want.frames = std::max(1, pf_unit_facing_count(unit));
 
-    // One entry per sprite, not per unit: a Footman and an Attack Peasant
-    // draw the same file, and the cache should hold it once. The wider of the
-    // two frame counts wins, so neither is short of a facing.
-    bool merged = false;
-    for (HdWanted& seen : out) {
-      if (seen.race != want.race || seen.stem != want.stem) continue;
-      seen.frames = std::max(seen.frames, want.frames);
-      merged = true;
-      break;
+        // One entry per sprite, not per unit: a Footman and an Attack Peasant
+        // draw the same file, and the cache should hold it once. The wider of
+        // the two frame counts wins, so neither is short of a facing.
+        bool merged = false;
+        for (HdWanted& seen : out) {
+          if (seen.race != want.race || seen.stem != want.stem) continue;
+          seen.frames = std::max(seen.frames, want.frames);
+          merged = true;
+          break;
+        }
+        if (!merged) out.push_back(std::move(want));
+      }
     }
-    if (!merged) out.push_back(std::move(want));
   }
   return out;
 }
 
-const HdCachedSprite* HdCache::find(int unit_id) const {
-  if (unit_id < 0 || unit_id >= kUnitCount) return nullptr;
-  const char* path = kUnitSprites[unit_id];
-  if (!path || !*path) return nullptr;
-  const char* slash = std::strchr(path, '/');
-  if (!slash) return nullptr;
-  const std::string race(path, size_t(slash - path));
-  const std::string stem = slash + 1;
-  for (const HdCachedSprite& sprite : sprites) {
-    if (sprite.race == race && sprite.stem == stem) return &sprite;
+const HdCachedSprite* HdCache::find(int unit_id, int tileset) const {
+  for (const auto& [race, stem] : hd_sprite_stems(unit_id, tileset)) {
+    for (const HdCachedSprite& sprite : sprites) {
+      if (sprite.race == race && sprite.stem == stem) return &sprite;
+    }
   }
   return nullptr;
 }
 
+size_t HdCache::bytes() const {
+  size_t total = 0;
+  for (const HdCachedSprite& sprite : sprites) {
+    total += sprite.pixels.size() * sizeof(uint32_t) + sprite.mask.size();
+  }
+  for (const HdCachedTiles& set : tilesets) {
+    if (set.pixels) total += set.pixels->size() * sizeof(uint32_t);
+  }
+  return total;
+}
+
+void trim_hd_sprite(HdCachedSprite& sprite) {
+  const int w = sprite.width, h = sprite.height, frames = sprite.frames;
+  if (w <= 0 || h <= 0 || frames <= 0 ||
+      sprite.pixels.size() != size_t(w) * size_t(h) * size_t(frames)) {
+    return;
+  }
+  // The clear columns and rows at each edge, over every frame.
+  int left = w, right = w, top = h, bottom = h;
+  for (int f = 0; f < frames; f++) {
+    const uint32_t* px = sprite.pixels.data() + size_t(f) * size_t(w) * size_t(h);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        if (!(px[size_t(y) * size_t(w) + size_t(x)] >> 24)) continue;
+        left = std::min(left, x);
+        right = std::min(right, w - 1 - x);
+        top = std::min(top, y);
+        bottom = std::min(bottom, h - 1 - y);
+      }
+    }
+  }
+  if (left == w) return;   // nothing drawn at all: leave it as it came
+  const int mx = std::min(left, right), my = std::min(top, bottom);
+  if (mx <= 0 && my <= 0) return;
+  const int nw = w - 2 * mx, nh = h - 2 * my;
+  std::vector<uint32_t> pixels(size_t(nw) * size_t(nh) * size_t(frames));
+  std::vector<uint8_t> mask(sprite.mask.empty() ? 0 : pixels.size());
+  for (int f = 0; f < frames; f++) {
+    for (int y = 0; y < nh; y++) {
+      const size_t from = (size_t(f) * size_t(h) + size_t(y + my)) * size_t(w) + size_t(mx);
+      const size_t to = (size_t(f) * size_t(nh) + size_t(y)) * size_t(nw);
+      std::copy_n(sprite.pixels.begin() + long(from), nw, pixels.begin() + long(to));
+      if (!mask.empty()) std::copy_n(sprite.mask.begin() + long(from), nw, mask.begin() + long(to));
+    }
+  }
+  sprite.pixels = std::move(pixels);
+  sprite.mask = std::move(mask);
+  sprite.width = nw;
+  sprite.height = nh;
+  sprite.crop_x += mx;
+  sprite.crop_y += my;
+}
+
 const uint32_t* HdCachedTiles::tile(int megatile) const {
-  if (megatile < 0 || megatile >= count || size <= 0) return nullptr;
+  if (megatile < 0 || megatile >= count || size <= 0 || !pixels) return nullptr;
   const size_t at = size_t(megatile) * size_t(size) * size_t(size);
-  if (at + size_t(size) * size_t(size) > pixels.size()) return nullptr;
-  return pixels.data() + at;
+  if (at + size_t(size) * size_t(size) > pixels->size()) return nullptr;
+  return pixels->data() + at;
 }
 
 const HdCachedTiles* HdCache::tiles(int tileset) const {
@@ -425,7 +527,8 @@ const HdCachedTiles* HdCache::tiles(int tileset) const {
 namespace {
 
 constexpr uint32_t kCacheMagic = 0x44485046;   // "PFHD", little end first
-constexpr uint32_t kCacheVersion = 2;
+// 3: the masks a byte a pixel, and the tilesets' own sprites.
+constexpr uint32_t kCacheVersion = 3;
 
 void put32(std::vector<uint8_t>& out, uint32_t v) {
   out.push_back(uint8_t(v));
@@ -459,14 +562,16 @@ std::vector<uint8_t> write_hd_cache(const HdCache& cache) {
     put32(out, uint32_t(sprite.frames));
     put32(out, sprite.mask.empty() ? 0u : 1u);
     for (uint32_t px : sprite.pixels) put32(out, px);
-    for (uint32_t px : sprite.mask) put32(out, px);
+    out.insert(out.end(), sprite.mask.begin(), sprite.mask.end());
   }
   put32(out, uint32_t(cache.tilesets.size()));
   for (const HdCachedTiles& set : cache.tilesets) {
     put32(out, uint32_t(set.tileset));
     put32(out, uint32_t(set.size));
     put32(out, uint32_t(set.count));
-    for (uint32_t px : set.pixels) put32(out, px);
+    if (set.pixels) {
+      for (uint32_t px : *set.pixels) put32(out, px);
+    }
   }
   return out;
 }
@@ -517,10 +622,9 @@ bool read_hd_cache(const uint8_t* bytes, size_t length, int want_tile_px,
     for (size_t p = 0; p < pixels; p++) sprite.pixels[p] = get32(bytes + at + p * 4);
     at += pixels * 4;
     if (has_mask) {
-      if (pixels > (length - at) / 4) return false;
-      sprite.mask.resize(pixels);
-      for (size_t p = 0; p < pixels; p++) sprite.mask[p] = get32(bytes + at + p * 4);
-      at += pixels * 4;
+      if (pixels > length - at) return false;
+      sprite.mask.assign(bytes + at, bytes + at + pixels);
+      at += pixels;
     }
     out.sprites.push_back(std::move(sprite));
   }
@@ -540,8 +644,8 @@ bool read_hd_cache(const uint8_t* bytes, size_t length, int want_tile_px,
     if (set.size <= 0 || set.count <= 0) return false;
     const size_t pixels = size_t(set.size) * size_t(set.size) * size_t(set.count);
     if (pixels > (length - at) / 4) return false;
-    set.pixels.resize(pixels);
-    for (size_t p = 0; p < pixels; p++) set.pixels[p] = get32(bytes + at + p * 4);
+    set.pixels = std::make_shared<std::vector<uint32_t>>(pixels);
+    for (size_t p = 0; p < pixels; p++) (*set.pixels)[p] = get32(bytes + at + p * 4);
     at += pixels * 4;
     out.tilesets.push_back(std::move(set));
   }

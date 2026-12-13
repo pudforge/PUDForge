@@ -425,6 +425,7 @@ void TextField::paint(draw::Canvas& c) {
     if (changed_) fill = th.goodFill, line = th.goodLine;
     if (focused_ && !model_.readOnly()) line = th.accent;  // a read-only field never shows the focus line
     if (!plain_) c.roundBox(draw::Rect{0, 0, width(), height()}, fill, line, px(kRadius));
+    if (!plain_ && focused_ && !model_.readOnly() && keyboardFocus()) paintFocusRing(c, {0, 0, width(), height()});
 
     const draw::Font prev = c.setFont(c.font(fontDesc_));
     if (!fresh()) relayout(c);

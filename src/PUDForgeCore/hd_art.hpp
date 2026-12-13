@@ -15,7 +15,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace pf {
@@ -120,12 +122,25 @@ struct HdWanted {
   int frames = 1;      ///< facings, from pf_unit_facing_count
 };
 
+/// The sprites a unit can draw on a tileset, best first, as (race, stem).
+///
+/// A tileset's own artwork comes first where the Remastered sheets have one —
+/// a winter Town Hall is `s_thall` in `units_human_winter` — and the forest
+/// sprite last, which is what every tileset draws where it has nothing of its
+/// own. The sheets mostly follow the `.grp` prefixes (`s_`, `l_`, `x_`), with
+/// a few names shortened (`s_inv`, `s_blakrk`, `s_ogre`), the walls named
+/// differently and the critter a different animal on each tileset. A
+/// tileset sheet's unprefixed copies are the forest pixels, byte for byte
+/// (measured), so they are not variants and are not asked for.
+std::vector<std::pair<std::string, std::string>> hd_sprite_stems(int unit_id, int tileset);
+
 /// Every sprite worth importing, once per distinct sprite rather than once
 /// per unit: a Footman and an Attack Peasant share `human/peon`, and the
-/// cache would otherwise hold it twice.
+/// cache would otherwise hold it twice. The tilesets' own buildings, mines,
+/// walls and critters are in it too (hd_sprite_stems).
 ///
-/// 110 unit types come to 78 distinct sprites and 206 frames, which is the
-/// whole working set — see docs/hd_art.md.
+/// 110 unit types come to 78 distinct sprites and 206 frames; the tileset
+/// variants add about a hundred one-frame sprites — see docs/hd_art.md.
 std::vector<HdWanted> hd_wanted_sprites();
 
 /// One imported sprite: its frames, all the same size, back to back.
@@ -142,12 +157,35 @@ struct HdCachedSprite {
   int frames = 0;
   std::vector<uint32_t> pixels;   ///< frames * width * height, RGBA
   /// Where the owner's colour goes, and how strongly: the artwork renders
-  /// every unit in one player's colours and carries this beside it. White is
-  /// the full colour, darker is the same colour shaded, transparent is a
-  /// pixel the owner does not touch. Empty when the sheet had no mask, and
-  /// then the sprite draws in whatever colour it was drawn in.
-  std::vector<uint32_t> mask;     ///< same shape as `pixels`, or empty
+  /// every unit in one player's colours and carries this beside it. 255 is
+  /// the full colour, less is the same colour mixed in less, 0 is a pixel the
+  /// owner does not touch. Empty when the sheet had no mask, and then the
+  /// sprite draws in whatever colour it was drawn in.
+  ///
+  /// One byte a pixel: the mask sheets are grey, so the RGBA they come in
+  /// held the same number three times and a gate in the fourth.
+  std::vector<uint8_t> mask;      ///< frames * width * height, or empty
+  /// How much was cut off each side of the canvas the frames were cut on,
+  /// so a mask sheet cut the same way lines up. Only an import needs it, and
+  /// an import adds the masks right after the sprites, so it is not kept on
+  /// disk.
+  int crop_x = 0, crop_y = 0;
 };
+
+/// Cut away the clear margin round a sprite's frames, the same on opposite
+/// sides so its middle stays its middle: everything that draws a sprite
+/// centres it on the unit's footprint, so the pixels land where they did.
+///
+/// The atlas canvases are padded for the game's animations — a Footman's is
+/// 608 HD px for a unit one tile wide — and the editor draws one idle frame,
+/// so much of what was cut is nothing. Measured at 64 px a tile: the sprites
+/// came to two thirds of the memory (39 MB against 60).
+void trim_hd_sprite(HdCachedSprite& sprite);
+
+/// A mask sheet's pixel as the strength kept in HdCachedSprite::mask.
+inline uint8_t hd_mask_strength(uint32_t rgba) {
+  return (rgba >> 24) ? uint8_t(rgba & 0xff) : uint8_t(0);
+}
 
 /// One tileset's megatiles, square and all the same size.
 ///
@@ -158,7 +196,9 @@ struct HdCachedTiles {
   int tileset = -1;               ///< pf_tileset
   int size = 0;                   ///< pixels a side
   int count = 0;                  ///< megatiles, blanks included
-  std::vector<uint32_t> pixels;   ///< count * size * size, RGBA
+  /// count * size * size, RGBA. Shared with every TilesetArt drawing from it,
+  /// so an open tileset does not hold a second copy.
+  std::shared_ptr<std::vector<uint32_t>> pixels;
 
   /// One megatile's pixels, or null when it is not in here.
   const uint32_t* tile(int megatile) const;
@@ -174,9 +214,13 @@ struct HdCache {
   /// The tiles for a tileset, or null.
   const HdCachedTiles* tiles(int tileset) const;
 
-  /// The sprite a unit draws, or null. Goes through the same table the
-  /// classic path does, so both agree about which units share artwork.
-  const HdCachedSprite* find(int unit_id) const;
+  /// The sprite a unit draws on a tileset, or null. Goes through the same
+  /// table the classic path does, so both agree about which units share
+  /// artwork; a tileset with no artwork of its own for it gets the forest's.
+  const HdCachedSprite* find(int unit_id, int tileset = 0) const;
+
+  /// What it holds in memory, in bytes: pixels and masks.
+  size_t bytes() const;
 };
 
 /// Pack a cache into bytes a host can write, and read it back.

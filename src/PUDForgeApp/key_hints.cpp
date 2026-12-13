@@ -35,10 +35,25 @@ std::vector<KeyHint> mapKeyHints() {
     }
     switch (e->mode()) {
     case Mode::kTerrain:
-        if (e->tool() == Tool::kRect) {
-            add(L"Shift+drag", L"Add to selection", draw::kShift);
-            add(L"Alt+drag", L"Take from selection", draw::kAlt);
+        if (Editor::IsTerrainSelectTool(e->tool())) {
+            // The wand is a click; the rectangle and the lasso are drags.
+            const bool click = e->tool() == Tool::kWand;
+            add(click ? L"Shift+click" : L"Shift+drag", L"Add to selection", draw::kShift);
+            add(click ? L"Alt+click" : L"Alt+drag", L"Take from selection", draw::kAlt);
+            if (!e->terrain_selection().empty()) add(keyOf("view.zoomSel"), L"Zoom to selection");
+            else add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
+            break;
+        }
+        if (e->tool() == Tool::kShape) {
+            // StarDraft's TER-34: Shift locks a line's angle, makes a box square and an ellipse round.
+            const pfwin::ShapeKind k = e->shape_kind;
+            add(L"Shift", k == pfwin::ShapeKind::kLine ? L"Lock angle"
+                          : k == pfwin::ShapeKind::kRect || k == pfwin::ShapeKind::kRectFilled ? L"Square"
+                                                                                              : L"Circle",
+                draw::kShift);
+            add(L"Esc", L"Stop");
             add(L"Ctrl+click", L"Use this terrain", draw::kCtrl);
+            add(L"Alt+wheel", L"Brush size", draw::kAlt);
             break;
         }
         if (e->stamping()) {
@@ -55,6 +70,7 @@ std::vector<KeyHint> mapKeyHints() {
         break;
     case Mode::kUnit:
         if (e->tool() == Tool::kSelect) add(L"Shift+click", L"Add to selection", draw::kShift);
+        if (e->HasSelection()) add(keyOf("view.zoomSel"), L"Zoom to selection");
         add(L"Ctrl+click", L"Use this unit", draw::kCtrl);
         add(L"1 to 8", L"Player");
         add(keyOf("view.quickPick"), L"Find a unit");
@@ -65,7 +81,9 @@ std::vector<KeyHint> mapKeyHints() {
         break;
     }
     add(L"Ctrl+wheel", L"Zoom", draw::kCtrl);
-    add(L"Right-click", e->tool() == Tool::kPlace || e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable ? L"Stop" : L"Menu");
+    const bool stops = e->tool() == Tool::kPlace || e->tool() == Tool::kPaint || e->tool() == Tool::kWalkable || e->tool() == Tool::kShape;
+    add(L"Right-click", stops ? L"Stop" : L"Menu");
+    add(L"Shift+F10", L"Menu");  // (the Menu key too)
     return out;
 }
 
@@ -111,6 +129,9 @@ std::wstring modeToolText() {
     switch (e->mode()) {
     case Mode::kTerrain:
         if (e->tool() == Tool::kRect) return L"Terrain: Select Tiles";
+        if (e->tool() == Tool::kLasso) return L"Terrain: Lasso";
+        if (e->tool() == Tool::kWand) return L"Terrain: Magic Wand";
+        if (e->tool() == Tool::kShape) return L"Terrain: " + widen(Editor::ShapeName(e->shape_kind));
         if (e->stamping()) return L"Terrain: Custom Terrain";
         return e->brush_shape == Editor::kShapeFill ? L"Terrain: Fill" : e->brush_shape == PF_BRUSH_SCATTER ? L"Terrain: Spray" : L"Terrain: Paint";
     case Mode::kUnit:
@@ -125,7 +146,9 @@ std::wstring selectionText() {
     if (!e) return {};
     if (e->HasSelection()) return plural(int(e->selected().size()), L"unit", L"units") + L" selected";
     const pfwin::TileRect& r = e->terrain_selection();
-    if (!r.empty()) return format(L"%d x %d tiles selected", r.w, r.h);
+    // A lasso or a wand makes a region that is not its box: then the count, which is what Fill will paint.
+    if (!r.empty() && e->TerrainSelectionIsRect()) return format(L"%d x %d tiles selected", r.w, r.h);
+    if (!r.empty()) return plural(e->terrain_selected_count(), L"tile", L"tiles") + L" selected";
     return {};
 }
 

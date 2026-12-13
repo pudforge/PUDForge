@@ -1,4 +1,4 @@
-// The Tools menu: Convert Units, AI Scripts, Export to a PNG, Log, Select Warcraft II Data and Options; and the offer
+// The Tools menu: Convert Units, AI Scripts, Export to a PNG, Log and Select Warcraft II Data; and the offer
 // of start locations before a save.
 
 #include <algorithm>
@@ -15,7 +15,9 @@
 #include "form.h"
 #include "hd_art.h"
 #include "label.h"
+#include "link.h"
 #include "list_view.h"
+#include "render_cli.h"
 #include "text.h"
 #include "text_field.h"
 #include "unit_icons.h"
@@ -117,7 +119,9 @@ std::wstring aiText(int (*fn)(const pf_ai_scripts*, int, char*, int), const pf_a
 
 // Read-only: a PUD stores the script *number*, not the script, so this shows the game's own table, which is what makes
 // "what does AI 12 actually do" answerable.
-void showAiScripts() {
+}  // namespace
+
+void showAiScripts(int start) {
     pf_ai_scripts* scripts = app().data.openAiScripts();
     if (!scripts) {
         message(L"AI Scripts", L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first.");
@@ -155,7 +159,11 @@ void showAiScripts() {
         summary.setFrame({lw + g, 0, p.width(), sh});
         listing.setFrame({lw + g, sh + kit::px(8), p.width(), p.height()});
     };
-    if (count > 0) list.selectOnly(0), show();
+    // At the script asked for (the Players page's): where somebody goes when the two lines there are not enough.
+    if (count > 0) {
+        const int at = start >= 0 && start < count ? start : 0;
+        list.selectOnly(at), list.ensureVisible(at), show();
+    }
     kit::Dialog d;
     d.setContent(pane);
     d.setResizable(true);
@@ -163,6 +171,8 @@ void showAiScripts() {
     runDialog(d, L"AI Scripts", kit::px(820), kit::px(500));
     pf_ai_scripts_free(scripts);
 }
+
+namespace {
 
 // ------------------------------------------------------------------ export to a PNG
 
@@ -206,30 +216,17 @@ void showExportPng() {
     if (runDialog(d, L"Export the Map to a PNG", w, form.contentHeight()) != 1) return;
 
     const pfwin::TileRect r = region();
-    const int s = scale.value() + 1;
-    pf_render_options o{};
-    o.x0 = r.x, o.y0 = r.y, o.cols = r.w, o.rows = r.h;
-    o.art = app().art();
-    o.sprites = units.on() ? doc->sprites : nullptr;
-    o.overlay = PF_OVERLAY_NONE;
-    o.grid = grid.on() ? 1 : 0;
-    o.placeholders = 1;
-    // Every unit facing the same way, so two exports of one map can be compared.
-    o.vary_facing = 0;
-    const int needed = pf_map_compose_region(map, &o, nullptr, 0);
-    std::vector<uint32_t> px(size_t(std::max(0, needed)));
-    if (needed <= 0 || pf_map_compose_region(map, &o, px.data(), px.size()) != needed) return app().status(L"Could not write the image.", 2);
-    const int pw = r.w * 32, ph = r.h * 32, ow = pw * s, oh = ph * s;
-    if (s > 1) {
-        // Nearest neighbour, by whole pixels: the artwork is pixel art, and smoothing it would be a lie about the map.
-        std::vector<uint32_t> big(size_t(ow) * size_t(oh));
-        for (int y = 0; y < oh; ++y) {
-            const uint32_t* in = px.data() + size_t(y / s) * size_t(pw);
-            uint32_t* row = big.data() + size_t(y) * size_t(ow);
-            for (int x = 0; x < ow; ++x) row[x] = in[x / s];
-        }
-        px.swap(big);
-    }
+    // The picture `PUDForge --render` draws too (render_cli.h): every unit facing the same way, so two exports of one
+    // map can be compared, scaled by whole pixels.
+    pfe::MapImage what;
+    what.x0 = r.x, what.y0 = r.y, what.cols = r.w, what.rows = r.h;
+    what.scale = scale.value() + 1;
+    what.art = app().art();
+    what.sprites = units.on() ? doc->sprites : nullptr;
+    what.grid = grid.on();
+    std::vector<uint32_t> px;
+    int ow = 0, oh = 0;
+    if (!pfe::composeMapImage(map, what, px, ow, oh)) return app().status(L"Could not write the image.", 2);
     const std::string stem = doc->name.substr(0, doc->name.find_last_of('.'));
     std::string path = saveFileDialog((stem.empty() ? std::string("map") : stem) + ".png", {{"PNG images (*.png)", "png;PNG"}, {"All files", "*"}});
     if (path.empty()) return;
@@ -265,8 +262,9 @@ void gameDataChanged() {
 
 // A list rather than a folder picker on its own: the two products carry different drawings of the same units and a
 // machine can have both, so this is a choice, not a search. Browse is still there for a copy nowhere near where an
-// installer would have put it.
-void showGameData() {
+// installer would have put it. `required` (the first run, or a remembered folder that has gone): the game is needed, so
+// closing it closes the program, and the guide is a link away. True: a folder is in use (the one chosen, or the same).
+bool chooseGameData(bool required) {
     // One folder can be found twice, by the registry with one kind of slash and by the usual places with the other.
     auto key = [](std::string p) {
         for (char& c : p) c = c == '\\' ? '/' : (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
@@ -280,14 +278,21 @@ void showGameData() {
     const std::string current = app().data.folder();
     if (!current.empty() && std::none_of(found.begin(), found.end(), [&](const GameInstall& g) { return key(g.path) == key(current); }))
         found.insert(found.begin(), {"In use", current});
-    kit::Label head(found.empty() ? L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. None was "
+    kit::Label head(found.empty() && required ? L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you "
+                                                L"already own. None was found here: use Browse to point at the folder the game is in."
+                    : required ? L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you already "
+                                 L"own. Choose which one to use."
+                    : found.empty() ? L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. None was "
                                     L"found here: use Browse to point at one."
                                   : L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. Choose "
                                     L"which one to use.");
     head.setWrap(true);
-    kit::Label note(L"Choosing an installation reloads the artwork straight away. Closing this keeps the one already in use.",
+    kit::Label note(required ? L"PUDForge needs Warcraft II: War2Combat, Warcraft II Battle.net Edition or Warcraft II Remastered. Quit "
+                               L"closes PUDForge."
+                             : L"Choosing an installation reloads the artwork straight away. Closing this keeps the one already in use.",
                     kit::LabelTone::Dim);
     note.setWrap(true);
+    kit::Link guide(L"How to set up PUDForge (User Guide)", [] { app().run("help.guide"); });
     kit::ListView list;
     list.setColumns({{L"Installation", 190}, {L"Folder", 0}});
     list.cell = [&](int i, size_t k) { return widen(k == 0 ? found[size_t(i)].label : found[size_t(i)].path); };
@@ -304,14 +309,16 @@ void showGameData() {
     pane.add(head, {});
     pane.add(list, {});
     pane.add(note, {});
+    pane.add(guide, {});
     pane.place = [&](Pane& p) {
-        const int hh = kit::px(44), nh = kit::px(40), g = kit::px(10);
+        const int hh = kit::px(44), nh = kit::px(40), g = kit::px(10), lh = kit::px(22);
         head.setFrame({0, 0, p.width(), hh});
-        list.setFrame({0, hh + g, p.width(), p.height() - nh - g});
-        note.setFrame({0, p.height() - nh, p.width(), p.height()});
+        list.setFrame({0, hh + g, p.width(), p.height() - nh - lh - 2 * g});
+        note.setFrame({0, p.height() - nh - lh - g, p.width(), p.height() - lh - g});
+        guide.setFrame({0, p.height() - lh, p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{L"Browse...", kBrowse, false, false, true, 0, true}, {L"OK", kOk, true}, {L"Cancel", kCancel, false, true}});
+    d.setButtons({{L"Browse...", kBrowse, false, false, true, 0, true}, {L"OK", kOk, true}, {required ? L"Quit" : L"Cancel", kCancel, false, true}});
     d.setEnabledFor(kOk, !found.empty());
     d.stepped = [&](int) {
         const std::string folder = pickFolder(current);
@@ -324,179 +331,37 @@ void showGameData() {
         list.ensureVisible(int(found.size()) - 1);
         d.setEnabledFor(kOk, true);
     };
-    if (runDialog(d, L"Select Warcraft II Data", kit::px(560), kit::px(300)) != kOk) return;
+    if (runDialog(d, required ? L"Welcome to PUDForge" : L"Select Warcraft II Data", kit::px(560), kit::px(required ? 330 : 322)) != kOk)
+        return !required && app().data.ready();
     const int row = list.cursor();
-    if (row < 0 || row >= int(found.size())) return;
+    if (row < 0 || row >= int(found.size())) return chooseGameData(required);
     const std::string chosen = found[size_t(row)].path;
-    if (key(chosen) == key(current)) return;
+    if (key(chosen) == key(current) && app().data.ready()) {
+        app().setText("Game/Path", chosen);  // (the first run's answer: the folder that was found is the one)
+        return true;
+    }
     if (!app().data.adoptTree(chosen)) {
         message(L"Select Warcraft II Data", L"No Warcraft II data in that folder. Point at the folder the game is installed in.", true);
-        return;
+        return chooseGameData(required);
     }
     app().setText("Game/Path", chosen);
     app().attachArt();
     gameDataChanged();
+    return true;
 }
 
-// ------------------------------------------------------------------ options
-
-const Editor::Option* option(const char* name) {
-    for (const Editor::Option& o : Editor::SavedOptions())
-        if (std::string(o.name) == name) return &o;
-    return nullptr;
-}
-
-// What the options show when no map is open: the saved value, as the next map gets it.
-int savedOption(const Editor::Option& o) {
-    if (Editor* e = app().ed()) return o.get(*e);
-    return app().number(std::string("Editor/") + o.name, o.fallback);
-}
-
-void setOption(const Editor::Option& o, int v) {
-    app().setNumber(std::string("Editor/") + o.name, v);
-    for (auto& d : app().docs) o.set(*d->ed, v);
-}
-
-// Forgets the settings file's every value, so a setting added later cannot be the one thing a reset forgets to forget,
-// and writes nothing more this session: the running window keeps its layout (moving everything mid-edit is worse than
-// waiting for the restart), but writing it all back on the way out would undo the reset.
-void forgetEverything() {
-    pfe::Settings& s = app().settings();
-    for (const std::string& name : s.names()) s.remove(name);
-    app().settingsOff = true;
-    if (app().main) app().main->menusChanged();  // the recent files are a menu
-}
-
-void showOptions() {
-    struct Tick {
-        const char* option;  // an Editor option, or null for a View/ setting
-        const char* setting;
-        int fallback;
-        std::unique_ptr<kit::CheckBox> box;
-    };
-    auto editorTick = [](const char* name, const wchar_t* label) {
-        Tick t{name, nullptr, 0, std::make_unique<kit::CheckBox>(label)};
-        t.box->setPlainLabel(true);
-        if (const Editor::Option* o = option(name)) t.fallback = o->fallback, t.box->setOn(savedOption(*o) != 0);
-        return t;
-    };
-    auto viewTick = [](const char* setting, int fallback, const wchar_t* label) {
-        Tick t{nullptr, setting, fallback, std::make_unique<kit::CheckBox>(label)};
-        t.box->setPlainLabel(true);
-        t.box->setOn(app().number(setting, fallback) != 0);
-        return t;
-    };
-    std::vector<Tick> terrain, placement, display;
-    terrain.push_back(editorTick("FitEdges", L"Adjust surrounding terrain when editing"));
-    terrain.push_back(editorTick("FitPasted", L"Adjust edges when pasting"));
-    terrain.push_back(editorTick("KeepStranded", L"Keep units the terrain no longer supports"));
-    placement.push_back(editorTick("AllowIllegal", L"Allow placing units at illegal positions"));
-    placement.push_back(editorTick("AllowStacked", L"Allow units on top of each other"));
-    placement.push_back(editorTick("MarkSpecial", L"Mark special units"));
-    display.push_back(viewTick("View/VaryFacing", 1, L"Vary rotation"));
-    // Off unless asked for: the clips are read out of the game's archives like every other byte of artwork.
-    display.push_back(viewTick("View/UnitSounds", 0, L"Play unit sounds"));
-    // With it off the palette follows the chosen player and handing a unit to the other race converts it.
-    display.push_back(editorTick("ShowAllRaces", L"Unit Toolbar: Show units from all races"));
-    // A warning rather than a preference: five of these are slots the game has no unit for, and a map that places one
-    // crashes it.
-    display.push_back(editorTick("OfferUnusedUnits", L"Offer unused and special units (may crash the game)"));
-    kit::Dropdown art({{L"Command icons"}, {L"Unit sprites"}}, std::clamp(app().number("View/UnitArt", 0), 0, 1));
-    // Hidden until the About window's logo unlocks it: shown, but disabled and "Locked".
-    // Offered only where it can do something: on most installs (War2Combat alone) a tick here would change nothing.
-    const bool hdAvailable = hdArtAvailable();
-    kit::CheckBox remastered(L"Remastered artwork when zoomed in", hdArtWanted() && hdAvailable);
-    remastered.setPlainLabel(true);
-    remastered.setEnabled(hdAvailable);
-    kit::CheckBox immersive(L"Immersive mode", immersiveOn());
-    immersive.setPlainLabel(true);
-    immersive.setEnabled(immersiveUnlocked());
-
-    kit::Form form;
-    form.setLabelWidth(100);
-    // A changed setting's label is green, so what differs from a new install shows at a glance.
-    auto mark = [](Tick& t) { t.box->setChanged(int(t.box->on()) != t.fallback); };
-    auto rows = [&](const wchar_t* section, std::vector<Tick>& ticks) {
-        form.addSection(section);
-        for (Tick& t : ticks) {
-            mark(t);
-            kit::CheckBox* box = t.box.get();
-            box->onChange = [&t, mark](bool) { mark(t); };
-            form.addRow(L"", *box);
-        }
-    };
-    rows(L"Terrain", terrain);
-    rows(L"Unit placement", placement);
-    form.addSection(L"Unit display");
-    art.setChanged(art.value() != 0);
-    art.onChange = [&](int v) { art.setChanged(v != 0); };
-    form.addRow(L"Unit artwork", art);
-    for (Tick& t : display) {
-        mark(t);
-        t.box->onChange = [&t, mark](bool) { mark(t); };
-        form.addRow(L"", *t.box);
-    }
-    form.addSection(L"Artwork");
-    remastered.setChanged(remastered.on());
-    remastered.onChange = [&](bool on) { remastered.setChanged(on); };
-    form.addRow(L"", remastered, hdAvailable ? kit::RowMark::Normal : kit::RowMark::Disabled);
-    if (!hdAvailable) form.addNote(L"Needs Warcraft II Remastered, which is not installed on this computer.");
-    form.addSection(L"Feedback");
-    immersive.setChanged(immersive.on());
-    immersive.onChange = [&](bool on) { immersive.setChanged(on); };
-    form.addRow(immersiveUnlocked() ? L"" : L"Locked", immersive, immersiveUnlocked() ? kit::RowMark::Normal : kit::RowMark::Disabled);
-    const int w = kit::px(470);
-    form.setFrame({0, 0, w, 0});
-
-    kit::Dialog d;
-    enum { kCancel = 0, kOk = 1, kReset = 2 };
-    d.setContent(form);
-    // At the other side of the row: the one button here that discards something.
-    d.setButtons({{L"Reset Everything...", kReset, false, false, true, 0, true}, {L"OK", kOk, true}, {L"Cancel", kCancel, false, true}});
-    d.stepped = [&](int) {
-        if (ask(L"Reset PUDForge",
-                L"Forget everything PUDForge has remembered?\n\n- Options and editing preferences\n- Window size, panels, tool bar and view "
-                L"settings\n- The list of recent maps\n- Where Warcraft II is installed\n\nThe maps you have open are not touched, and no file "
-                L"on disk is deleted.",
-                {{L"Reset", 1}, {L"Cancel", 0, true, true}}) != 1)
-            return;
-        forgetEverything();
-        message(L"Reset PUDForge",
-                L"PUDForge has forgotten its settings.\n\nThey go back to the defaults the next time it starts, and it will ask again where "
-                L"Warcraft II is installed.");
-        // Closed rather than left open: OK would write the very settings that were just deleted back out.
-        d.close(kCancel);
-    };
-    if (runDialog(d, L"Options", w, form.contentHeight()) != kOk) return;
-    for (auto* list : {&terrain, &placement, &display})
-        for (Tick& t : *list) {
-            if (t.option) {
-                if (const Editor::Option* o = option(t.option)) setOption(*o, t.box->on() ? 1 : 0);
-            } else {
-                app().setNumber(t.setting, t.box->on() ? 1 : 0);
-            }
-        }
-    app().setNumber("View/UnitArt", std::max(0, art.value()));
-    if (immersiveUnlocked()) setImmersiveOn(immersive.on());
-    if (hdAvailable && remastered.on() != hdArtWanted()) setHdArt(remastered.on());
-    // What a unit looks like, not anything about the map: nothing here marks it changed.
-    if (app().main) {
-        app().main->mapChanged(false);
-        app().main->editorChanged();
-        app().main->menusChanged();
-    }
-}
+void showGameData() { chooseGameData(false); }
 
 void addToolsCommands() {
     auto always = [] { return true; };
     defineCommand("tools.convert", "&Convert Units...", "Tools", {}, showConvertUnits, haveDoc);
-    defineCommand("tools.ai", "AI &Scripts...", "Tools", {}, showAiScripts, [] { return app().data.ready(); });
+    defineCommand("tools.ai", "AI &Scripts...", "Tools", {}, [] { showAiScripts(); }, [] { return app().data.ready(); });
     defineCommand("tools.png", "&Export to a PNG...", "Tools", {}, showExportPng, haveDoc);
     defineCommand("tools.log", "&Log", "Tools", {"Ctrl+L"}, [] {
         if (app().main) app().main->showPanel("log");
     }, always);
     defineCommand("tools.data", "Select Warcraft II &Data...", "Tools", {}, showGameData, always);
-    defineCommand("tools.options", "&Options...", "Tools", {}, showOptions, always);
+    // (Options: options_dialog.cpp)
 }
 MoreCommands registerTools(addToolsCommands);
 
@@ -505,6 +370,8 @@ MoreCommands registerTools(addToolsCommands);
 // A map with units on it and fewer than two places to start from is one the game will not begin a match on, and
 // nothing about opening it says so; saving is the moment it stops being a work in progress. Asked rather than done:
 // a campaign map really can have one start location.
+bool showGameSetup(bool required) { return chooseGameData(required); }
+
 void offerStartLocations(Document& d) {
     const int units = pf_map_unit_count(d.map);
     int starts = 0;
@@ -517,7 +384,7 @@ void offerStartLocations(Document& d) {
             format(L"This map has %d units but only %d start locations, so the game cannot start a match on it.\n\nPlace the missing "
                    L"start locations before saving?",
                    units, starts),
-            {{L"Place Them", 1, true}, {L"Save As It Is", 0, false, true}}) != 1)
+            {{L"&Place Them", 1, true}, {L"Save &As It Is", 0, false, true}}) != 1)
         return;
     pf_map_checkpoint(d.map), pf_map_set_step_name(d.map, "Place Start Locations");
     const int placed = pf_map_place_start_locations(d.map, PF_MIRROR_NONE);

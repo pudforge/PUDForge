@@ -10,6 +10,7 @@ void Link::paint(draw::Canvas& c) {
     const Color col = tone_ == Tone::Quiet ? (lit ? th.text : th.dim) : toneText(tone_);
     const draw::Rect r{0, 0, width(), height()};
     c.text(r, text_, col, draw::kMiddle | draw::kEllipsis);
+    if (hasFocus() && keyboardFocus()) paintFocusRing(c, r, px(2));
     if (!lit || tone_ == Tone::Quiet) return;
     // The line under the text: at the text's baseline, one pixel below it.
     const draw::FontMetrics tm = c.metrics();

@@ -4,12 +4,14 @@
 // the same as every other client's.
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <set>
 #include <memory>
 #include <vector>
 
 #include "app.h"
+#include "pathing.h"
 
 namespace pfapp {
 
@@ -32,9 +34,15 @@ public:
     void fit();
     void zoomStep(int dir);              // about the middle of the view
     void zoomTo(int percent);
-    void centreOn(int tx, int ty);
+    void centreOn(int tx, int ty, bool glide = true);  // (a drag on the minimap: at once)
     void fitRect(int x, int y, int w, int h);
     int zoomPercent() const;
+    // The camera's motion (StarDraft's VIEW-24 and VIEW-27): with View > Map Motion's Smooth zoom on, a zoom glides to
+    // its rung in about a tenth of a second and more notches move the goal on; with Smooth pan on, a jump to a place
+    // (Fit, a zoom key, Find a Unit, the minimap, Go to Start) glides there in about a fifth, and the arrow keys and the
+    // wheel's notches glide their step. A drag, a trackpad's scroll or another map stops a glide. Snapshots have none.
+    void stopGlide();
+    bool gliding() const { return glide_.on || zoomGlide_.on; }
     // The tiles on screen (for the minimap's frame), in fractional tiles.
     struct Viewport {
         double x = 0, y = 0, w = 0, h = 0;
@@ -46,6 +54,17 @@ public:
     void setWaterAnimated(bool on);
     bool waterAnimated() const { return waterOn_; }
     bool showReach = false;  // sight and range of the selected units
+    // The pathing overlay (display_card.cpp): the walkable ground in islands, and the routes between start locations.
+    bool showIslands = false;
+    bool showRoutes = false;
+    bool showSymmetryAxes = true;
+    // The route to draw stronger (the Rush Distance card's row under the mouse or picked); -1: none.
+    int highlightRoute = -1;
+    // The ground and the routes for the map as it is now (computed again after an edit).
+    struct Pathing;
+    const Pathing& pathing();
+    // The map's right-click menu at a point of the view (the Menu key and Shift+F10 open it at the hovered tile).
+    void openContextMenu(draw::Point at) { showContextMenu(at); }
 
     // Leave the tool in hand (placement, a brush): Esc and a right click. true: something was left.
     bool leaveActiveTool();
@@ -64,7 +83,7 @@ public:
     void captureLost() override;
 
 private:
-    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize };
+    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize, Shape, Lasso };
     struct Chunk {
         draw::Bitmap bmp;
         bool dirty = true;
@@ -95,6 +114,47 @@ private:
     void setHover(int tx, int ty);
     void sprayTick();
     void panTick();
+    // The glides (map_view.cpp). A camera: the zoom (a percentage, between rungs while gliding) and the map point in
+    // the view's middle, in tiles.
+    struct Cam {
+        double zoom = 100, cx = 0, cy = 0;
+    };
+    Cam camNow() const;
+    void camSet(double zoom, double cx, double cy);
+    // Glides to `to`; `land` makes the end exact (a fit stays a fit). `seconds`: the glide's length.
+    void glideTo(Cam to, std::function<void()> land, double seconds = 0.22);
+    // A jump to where a scratch view lands with `op` (a fit, a centring) applied to it.
+    void glideOp(const std::function<void(pf_view*)>& op);
+    void panBy(double dx, double dy);  // tiles: glides with Smooth pan on
+    void zoomAt(int dir, int px, int py);  // a wheel's notch or a key: glides with Smooth zoom on
+    void glideTick();
+    bool smoothZoom() const;
+    bool smoothPan() const;
+    struct Glide {
+        bool on = false;
+        Cam from, to;
+        double t = 0, seconds = 0.22;
+        uint64_t last = 0;
+        std::function<void()> land;
+        int zoomWas = 0;
+        double sxWas = 0, syWas = 0;
+    } glide_;
+    struct ZoomGlide {
+        bool on = false;
+        int goal = 100;
+        int ax = 0, ay = 0;          // the anchor in the view
+        double mx = 0, my = 0;       // the map point under it, in tiles
+        double zoom = 100;           // where the glide is
+        uint64_t last = 0;
+        int zoomWas = 0;
+        double sxWas = 0, syWas = 0;
+    } zoomGlide_;
+    int glideTimer_ = 0;
+    // The middle button's other pan (View > Map Motion): the map scrolls toward the pointer while the button is held.
+    bool autoscroll_ = false;
+    uint64_t autoscrollLast_ = 0;
+    void drawPathing(draw::Canvas& c);
+    std::unique_ptr<Pathing> pathing_;
     bool applyShade(bool altDown);
 
     void drawOverlays(draw::Canvas& c);
@@ -126,6 +186,13 @@ private:
     void stampEnd();
     void drawStamp(draw::Canvas& c);
     void drawBrush(draw::Canvas& c);
+    // The shape tools and the lasso (shape_tools.cpp): the press, the end of a drag, the ghost.
+    void shapePress(const draw::MouseEvent& e, int tx, int ty);
+    void shapeEnd(int& x, int& y) const;  // where the shape ends now: the pointer's tile, Shift's lock applied
+    void shapeRelease(Drag d);
+    void drawShapeGhost(draw::Canvas& c);
+    bool cancelShape();
+    void mapPoint(draw::Point p, double& fx, double& fy) const;  // in tiles, with the fraction
     void drawSelectionShape(draw::Canvas& c);
     // symmetry_window.cpp: the centre, the axes and the copies of what the pointer would do; the click that sets the
     // centre (true: the click was that).
@@ -151,6 +218,9 @@ private:
     bool moveTookCheckpoint_ = false;
     int movePendingX_ = 0, movePendingY_ = 0;
     std::string moveRefusalSaid_;
+    int shapeX_ = 0, shapeY_ = 0;  // the pointer's tile in a shape drag (may be off the map)
+    std::vector<double> lasso_;    // the lasso's line so far, in tiles
+    std::shared_ptr<draw::Bitmap> shapePicture_;
     uint64_t sprayStart_ = 0;
     int sprayTimer_ = 0, panTimer_ = 0;
     double panCamX_ = 0, panCamY_ = 0;
@@ -160,6 +230,14 @@ private:
     // Immersive mode's feedback over the map (immersive.cpp), and the timer that paints it while it moves.
     std::unique_ptr<EditEffects> fun_;
     int funTimer_ = 0;
+};
+
+struct MapView::Pathing {
+    const Document* doc = nullptr;
+    int revision = -1;
+    pfe::GroundMap ground;
+    std::vector<pfe::StartPoint> starts;
+    std::vector<pfe::Route> routes;
 };
 
 }  // namespace pfapp

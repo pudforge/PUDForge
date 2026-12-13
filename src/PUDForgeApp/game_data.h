@@ -40,6 +40,7 @@ struct HdRequest {
     std::string cachePath;  // where the cache is kept between runs; empty: not kept
     std::string stamp;      // what it was built from, so a patched game imports again
     int tilePx = 0;
+    int iconW = 0, iconH = 0;  // the command icons' box, twice the game's own; 0: no icons
 };
 
 // How far an import has got, for the status bar; `cancel` stops it between two sheets.
@@ -96,6 +97,9 @@ public:
     // Draws from `cache` from now on (takes it); null: the game's own artwork again.
     void adoptHd(pf_hd_cache* cache);
     bool hdReady() const { return hd_ != nullptr; }
+    const pf_hd_cache* hd() const { return hd_; }
+    // The tile size the cache in use was cut for; 0 without one.
+    int hdTilePx() const { return hd_ ? pf_hd_cache_tile_px(hd_) : 0; }
     // Changes with every adoptHd, so a holder of Remastered sprites knows they are stale.
     int hdGeneration() const { return hdGen_; }
 

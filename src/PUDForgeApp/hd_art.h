@@ -1,13 +1,20 @@
 #pragma once
-// The Warcraft II Remastered artwork on the map (docs/hd_art.md): the setting, the import on a thread of its own with
-// its progress in the status bar, and the cache kept between runs. The map view draws from it when it is zoomed in
-// past 100 % (MapView::composeTilePx); the palettes and panels keep the game's own art.
+// The Warcraft II Remastered artwork (docs/hd_art.md): the setting, the import on a thread of its own with its progress
+// in the status bar, and the cache kept between runs, one for each tile size. The map view draws from it when it is
+// zoomed in past 100 % (MapView::composeTilePx), the placement and paste ghosts with it; the terrain palettes and the
+// unit icons whenever it is on. The minimap keeps the game's own colours: it is one pixel a tile, a tile's mean colour,
+// and the game's own minimap is what those colours are measured against.
 
 namespace pfapp {
 
-// The tile size the artwork is cut for: twice the game's, so a map stays crisp to 200 % and is filtered rather than
-// blocky above it, for about 50 MB (docs/hd_art.md has the table).
+// The tile sizes the artwork can be cut for: twice the game's, so a map stays crisp to 200 % and is filtered rather than
+// blocky above it; or three times, crisp to 300 %, for about twice the memory (docs/hd_art.md has the table).
 constexpr int kHdTilePx = 64;
+constexpr int kHdTilePxLarge = 96;
+// The size asked for (Options > Artwork), whether or not the artwork is on.
+int hdTilePx();
+// Another size: imported (or the kept cache for it read) if the artwork is on.
+void setHdTilePx(int px);
 
 // The setting: whether the Remastered artwork is asked for.
 bool hdArtWanted();

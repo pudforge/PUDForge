@@ -135,12 +135,13 @@ void TilesetArt::set_water_phase(int phase) {
   }
 }
 
-void TilesetArt::use_hd_tiles(std::vector<uint32_t> pixels, int size, int count) {
+void TilesetArt::use_hd_tiles(std::shared_ptr<const std::vector<uint32_t>> pixels,
+                              int size, int count) {
   // Any square size: the renderer says which one it wants when it draws, and
   // scales from the tileset's own artwork when these do not match it.
-  if (size <= 0 || count <= 0 ||
-      pixels.size() != size_t(count) * size_t(size) * size_t(size)) {
-    std::vector<uint32_t>().swap(hd_tiles_);   // the memory too: this is how it is turned off
+  if (!pixels || size <= 0 || count <= 0 ||
+      pixels->size() != size_t(count) * size_t(size) * size_t(size)) {
+    hd_tiles_.reset();   // this is how it is turned off
     hd_count_ = 0;
     hd_size_ = 0;
     return;
@@ -157,7 +158,7 @@ bool TilesetArt::draw_megatile_at(int megatile, int size, uint32_t* out, int str
   // Straight through when the artwork in hand is already this size.
   if (megatile < hd_count_ && hd_size_ == size) {
     const uint32_t* src =
-        hd_tiles_.data() + size_t(megatile) * size_t(size) * size_t(size);
+        hd_tiles_->data() + size_t(megatile) * size_t(size) * size_t(size);
     bool drawn = false;
     for (int y = 0; y < size; y++) {
       for (int x = 0; x < size; x++) {
@@ -180,7 +181,7 @@ bool TilesetArt::draw_megatile_at(int megatile, int size, uint32_t* out, int str
     if (!draw_megatile(megatile, small.data(), from, 0, 0)) return false;
   } else {
     const uint32_t* src =
-        hd_tiles_.data() + size_t(megatile) * size_t(from) * size_t(from);
+        hd_tiles_->data() + size_t(megatile) * size_t(from) * size_t(from);
     std::copy(src, src + small.size(), small.begin());
   }
   for (int y = 0; y < size; y++) {
@@ -203,7 +204,7 @@ bool TilesetArt::draw_megatile(int megatile, uint32_t* out, int stride, int ox, 
   // those still come from the tileset's own artwork below.
   if (megatile < hd_count_ && hd_size_ == kTilePx) {
     const uint32_t* src =
-        hd_tiles_.data() + size_t(megatile) * size_t(kTilePx) * size_t(kTilePx);
+        hd_tiles_->data() + size_t(megatile) * size_t(kTilePx) * size_t(kTilePx);
     bool drawn = false;
     for (int y = 0; y < kTilePx; y++) {
       for (int x = 0; x < kTilePx; x++) {
