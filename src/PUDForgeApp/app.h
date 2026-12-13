@@ -90,6 +90,9 @@ public:
 
     // After the map changed outside a stroke (a dialog's Apply, a bulk edit).
     void mapEdited();
+    // Gives each open map the artwork of its tileset, so painting picks the tiles the game has (after a change of
+    // tileset or of game folder: a map must never keep the artwork of another one).
+    void attachArt();
     // After any change of the editor's state that the views show (mode, brush, selection).
     void editorChanged();
     // The tileset artwork the active map is drawn with.

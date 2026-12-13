@@ -421,5 +421,10 @@ if (PF_BUILD_APP)
   file(GLOB pf_atlases ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeApp/res/atlas-*.png)
   add_custom_command(TARGET PUDForgeApp POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory $<TARGET_FILE_DIR:PUDForgeApp>/res
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} $<TARGET_FILE_DIR:PUDForgeApp>/res)
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${pf_atlases} $<TARGET_FILE_DIR:PUDForgeApp>/res
+    # Help > User Guide opens it from beside the program, so F1 works offline.
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/PUDForgeWin/user-guide.html $<TARGET_FILE_DIR:PUDForgeApp>/)
+  if(WIN32 AND NOT MSVC)
+    target_link_libraries(PUDForgeApp PRIVATE winhttp)  # (MSVC takes it from the #pragma in the help dialogs)
+  endif()
 endif()

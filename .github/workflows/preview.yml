@@ -40,6 +40,7 @@ jobs:
           New-Item -ItemType Directory pack | Out-Null
           Copy-Item build/Release/PUDForge.exe pack/
           Copy-Item -Recurse build/Release/res pack/res
+          Copy-Item build/Release/user-guide.html pack/
           Compress-Archive -Path pack/* -DestinationPath "PUDForge-$tag-windows.zip"
           "tag=$tag" | Out-File $env:GITHUB_OUTPUT -Append
           "zip=PUDForge-$tag-windows.zip" | Out-File $env:GITHUB_OUTPUT -Append

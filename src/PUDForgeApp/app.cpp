@@ -104,6 +104,7 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
     d->sprites = pf_sprite_set_create();
     if (d->sprites) data.addMissingSprites(map, d->sprites);
     d->ed->MarkClean();
+    pf_map_set_tileset_art(map, data.tileset(pf_map_tileset(map)));
     docs.push_back(std::move(d));
     activate(int(docs.size()) - 1);
 }
@@ -154,6 +155,10 @@ void App::newMap(int width, int height, int tileset) {
 bool App::save(Document& d, const std::string& path) {
     size_t len = 0;
     pf_status st = PF_OK;
+    // REGM is what the AI reads to decide whether a target needs a transport. The core relabels only when terrain
+    // changes, so that an open and a save with nothing between are byte for byte; a save is the other moment, where
+    // the right answer matters more than the identical one.
+    pf_map_rebuild_regions(d.map);
     uint8_t* bytes = pf_map_save(d.map, &len, &st);
     if (!bytes) {
         message(L"Save", format(L"Could not save the map: %ls", widen(pf_status_message(st)).c_str()), true);
@@ -218,8 +223,14 @@ void App::mapEdited() {
     if (!d) return;
     // Units can appear that no sprite was loaded for (a paste, a placement of a new type).
     if (d->sprites) data.addMissingSprites(d->map, d->sprites);
+    // The map window can change the tileset.
+    pf_map_set_tileset_art(d->map, data.tileset(pf_map_tileset(d->map)));
     updateTitle();
     if (main) main->mapChanged(true);
+}
+
+void App::attachArt() {
+    for (auto& d : docs) pf_map_set_tileset_art(d->map, data.tileset(pf_map_tileset(d->map)));
 }
 
 void App::mapStroke() {

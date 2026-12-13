@@ -5,6 +5,7 @@
 
 #include <algorithm>
 
+#include "dialog_kit.h"
 #include "dialogs.h"
 #include "main_window.h"
 #include "text.h"
@@ -109,6 +110,7 @@ void openMap() {
 void saveAs() {
     Document* d = app().doc();
     if (!d) return;
+    offerStartLocations(*d);
     const std::string path = saveFileDialog(d->name.find('.') == std::string::npos ? d->name + ".pud" : d->name);
     if (!path.empty()) app().save(*d, path);
 }
@@ -117,6 +119,7 @@ void save() {
     Document* d = app().doc();
     if (!d) return;
     if (d->path.empty()) return saveAs();
+    offerStartLocations(*d);
     app().save(*d, d->path);
 }
 
@@ -312,10 +315,10 @@ void registerCommands() {
                 changed();
             });
 
-    // ---- Help
-    def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
-
     registerMoreCommands();
+
+    // Last, so it is at the bottom of Help, under what the other files add.
+    def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
 
     for (const Def& d : defs()) app().commands.add(d.cmd);
     std::vector<pfe::KeyCommand> keys;

@@ -136,8 +136,12 @@ std::vector<GameInstall> findGameInstalls() {
     for (const std::string& p : usualPlaces()) candidates.push_back({"", p});
     std::vector<GameInstall> found;
     for (const GameInstall& c : candidates) {
-        const std::string data = findDataIn(c.path);
+        std::string data = findDataIn(c.path);
         if (data.empty()) continue;
+        // One spelling of each folder: the registry writes back slashes, the usual places forward ones, and the same
+        // install must not be offered twice.
+        data = utf8Of(pathOf(data).lexically_normal().make_preferred());
+        while (data.size() > 3 && (data.back() == '/' || data.back() == '\\')) data.pop_back();
         const std::string ld = lower(data);
         if (std::any_of(found.begin(), found.end(), [&](const GameInstall& k) {
                 const std::string lk = lower(k.path);
