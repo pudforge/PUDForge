@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "../PUDForgeEditor/dock_layout.h"
+#include "../PUDForgeEditor/palette_state.h"
 
 TEST_GROUP("dock")
 
@@ -122,4 +123,158 @@ TEST(a_layout_from_another_version_is_made_whole) {
 
 TEST(text_that_is_not_a_layout_gives_the_defaults) {
     CHECK(DockLayout::fromText("{not a layout}").toText() == DockLayout::defaults().toText());
+}
+
+// ------------------------------------------------------------------ copies of a panel
+
+TEST(copies_get_the_lowest_free_number_beside_their_original) {
+    DockLayout d = fresh();
+    CHECK(d.duplicate("terrain") == "terrain#2");
+    CHECK(d.duplicate("terrain") == "terrain#3");
+    // A copy of a copy is a copy of the original.
+    CHECK(d.duplicate("terrain#2") == "terrain#4");
+    CHECK(eachOnce(d));
+    // A tab after the one it copies, and in front.
+    const auto& g = d.left.groups[0].panels;
+    CHECK(g[0] == "terrain" && g[1] == "terrain#3" && g[2] == "terrain#2" && g[3] == "terrain#4");
+    CHECK_EQ(d.left.groups[0].selected, 3);
+    CHECK_EQ(DockLayout::copyNumber("terrain#4"), 4);
+    CHECK_EQ(DockLayout::copyNumber("terrain"), 1);
+    CHECK(DockLayout::baseOf("units#12") == "units");
+    // A number that is free again is used again.
+    d.close("terrain#3");
+    CHECK(d.duplicate("terrain") == "terrain#3");
+}
+
+TEST(copies_survive_save_and_load) {
+    DockLayout d = fresh();
+    d.duplicate("units");
+    const std::string units3 = d.duplicate("units");
+    d.move(units3, target(DockTarget::Kind::Float, DockSide::Left), 40, 50);
+    DockLayout back = DockLayout::fromText(d.toText());
+    back.normalize(kPanels, DockSide::Right, {"terrain", "units", "movement"});
+    CHECK(back.toText() == d.toText());
+    CHECK(back.isDocked("units#2"));
+    CHECK(back.isFloating("units#3"));
+    CHECK(eachOnce(back));
+    // A copy of a panel that cannot be copied (or no longer exists) is dropped, never added.
+    DockLayout other = DockLayout::fromText(d.toText());
+    other.normalize(kPanels, DockSide::Right, {"terrain"});
+    CHECK(!other.holds("units#2") && !other.holds("units#3"));
+    CHECK(other.copies().empty());
+}
+
+TEST(closing_a_copy_removes_it_and_closing_the_original_hides_it) {
+    DockLayout d = fresh();
+    const std::string c = d.duplicate("movement");
+    d.close(c);
+    CHECK(!d.holds(c));
+    CHECK(d.hidden.empty());
+    d.close("movement");
+    CHECK(d.isHidden("movement"));
+    CHECK(eachOnce(d));
+    // A hidden copy (an older layout) is not kept: closing it was for good.
+    DockLayout old = DockLayout::fromText("L 300\nG 0 0 terrain\nR 280\nG 0 0 minimap\nH terrain#2\n");
+    old.normalize(kPanels, DockSide::Right, {"terrain"});
+    CHECK(!old.holds("terrain#2"));
+}
+
+TEST(a_floating_panel_docks_back_where_it_is_dropped) {
+    DockLayout d = fresh();
+    d.move("units", target(DockTarget::Kind::Float, DockSide::Left), 100, 200);
+    // Dropped on the tabs of the right column's second group, first.
+    d.move("units", target(DockTarget::Kind::Tab, DockSide::Right, 1, 0));
+    CHECK(eachOnce(d));
+    CHECK(!d.isFloating("units"));
+    CHECK(d.right.groups[1].panels[0] == "units");
+    CHECK_EQ(d.right.groups[1].selected, 0);
+    // Above a group: a group of its own there.
+    d.move("units", target(DockTarget::Kind::Float, DockSide::Left), 100, 200);
+    d.move("units", target(DockTarget::Kind::Above, DockSide::Right, 0));
+    CHECK(eachOnce(d));
+    CHECK(d.right.groups[0].panels.size() == 1 && d.right.groups[0].panels[0] == "units");
+}
+
+TEST(a_floating_copy_floats_beside_its_original_and_keeps_being_collapsed) {
+    DockLayout d = fresh();
+    d.move("terrain", target(DockTarget::Kind::Float, DockSide::Left), 100, 200);
+    d.floating[0].collapsed = true;
+    const std::string c = d.duplicate("terrain");
+    CHECK(d.isFloating(c));
+    CHECK_EQ(d.floating[1].x, 132);
+    CHECK(!d.floating[1].collapsed);
+    const DockLayout back = DockLayout::fromText(d.toText());
+    CHECK(back.floating[0].collapsed);
+    CHECK(!back.floating[1].collapsed);
+}
+
+// ------------------------------------------------------------------ each palette panel's own state
+
+namespace {
+struct MapFixture {
+    pf_map* map = nullptr;
+    MapFixture() {
+        pf_status status = PF_OK;
+        map = pf_map_create(64, 64, PF_TILESET_FOREST, &status);
+    }
+    ~MapFixture() { pf_map_free(map); }
+};
+}  // namespace
+
+TEST(the_panel_touched_last_drives_the_editor_and_the_others_keep_theirs) {
+    MapFixture f;
+    CHECK(f.map != nullptr);
+    pfwin::Editor e(f.map);
+    pfe::PaletteStates s;
+    const int doc = 0;
+    s.activate("terrain", &doc, e);
+    e.brush_index = 5, e.brush_size = 4;
+    s.sync(&doc, e);
+    s.copy("terrain", "terrain#2", &doc, e);
+    CHECK(s.activate("terrain#2", &doc, e));
+    CHECK_EQ(e.brush_index, 5);  // a copy starts as its original was
+    e.brush_index = 7, e.brush_size = 2;
+    s.sync(&doc, e);
+    s.activate("terrain", &doc, e);
+    CHECK_EQ(e.brush_index, 5);
+    CHECK_EQ(e.brush_size, 4);
+    {
+        // The copy shows its own pick for a moment, and the editor has the active one's again after.
+        pfe::PaletteStates::Scope show(s, "terrain#2", &doc, &e);
+        CHECK_EQ(e.brush_index, 7);
+    }
+    CHECK_EQ(e.brush_index, 5);
+    CHECK(s.active(&doc) == "terrain");
+}
+
+TEST(touching_a_units_panel_takes_its_mode_tool_and_player) {
+    MapFixture f;
+    pfwin::Editor e(f.map);
+    pfe::PaletteStates s;
+    const int doc = 0;
+    s.activate("units", &doc, e);
+    e.placing_owner = 3, e.placing_type = 2;
+    e.SetTool(pfwin::Tool::kPlace);
+    s.sync(&doc, e);
+    s.activate("terrain", &doc, e);
+    CHECK(e.mode() == pfwin::Mode::kTerrain);
+    s.copy("units", "units#2", &doc, e);
+    s.activate("units#2", &doc, e);
+    CHECK(e.mode() == pfwin::Mode::kUnit);
+    CHECK(e.tool() == pfwin::Tool::kPlace);
+    CHECK_EQ(e.placing_owner, 3);
+    e.placing_owner = 5;
+    s.sync(&doc, e);
+    s.activate("units", &doc, e);
+    CHECK_EQ(e.placing_owner, 3);
+    // A mode change from a key goes to the panel of that mode used last, with its pick but the key's tool.
+    e.SetTool(pfwin::Tool::kPaint);
+    CHECK(s.modeChanged(&doc, e));
+    CHECK(s.active(&doc) == "terrain");
+    e.SetTool(pfwin::Tool::kErase);
+    CHECK(s.modeChanged(&doc, e));
+    CHECK(s.active(&doc) == "units");
+    CHECK(e.tool() == pfwin::Tool::kErase);
+    s.forgetPanel("units");
+    CHECK(s.active(&doc).empty());
 }

@@ -8,6 +8,7 @@
 // known to sit (the empty suffix first: BNE keeps War2Dat.mpq in its root).
 
 #include <array>
+#include <atomic>
 #include <memory>
 #include <string>
 #include <vector>
@@ -27,6 +28,32 @@ struct GameInstall {
 std::vector<GameInstall> findGameInstalls();
 // The data folder inside an installation, or empty.
 std::string findDataIn(const std::string& root);
+
+// ------------------------------------------------- the Remastered artwork
+//
+// Warcraft II Remastered ships its artwork as PNG atlases (docs/hd_art.md). An import cuts out of them the frames an
+// editor draws, at the tile size asked for, into a cache the core draws from; the cache is kept between runs, so the
+// import (seconds, hundreds of megabytes read) happens once per game build.
+
+struct HdRequest {
+    std::string dir;        // the install's Art/hd
+    std::string cachePath;  // where the cache is kept between runs; empty: not kept
+    std::string stamp;      // what it was built from, so a patched game imports again
+    int tilePx = 0;
+};
+
+// How far an import has got, for the status bar; `cancel` stops it between two sheets.
+struct HdProgress {
+    std::atomic<int> done{0}, total{0};
+    std::atomic<bool> cancel{false};
+    std::atomic<bool> fromCache{false};
+};
+
+// The Art/hd folder beside a data folder, or empty.
+std::string findHdArtIn(const std::string& dataFolder);
+// The cache kept from last time, or an import of the atlases (kept for next time). Reads files and nothing else, so it
+// runs on a thread of its own. Null: no artwork found, or cancelled.
+pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress);
 
 class GameData {
 public:
@@ -54,15 +81,30 @@ public:
     pf_sprite* openUnitSprite(int unit, int tileset) const;
     // The command-button icon sheet of a tileset, kept.
     const pf_sprite* portraits(int tileset);
-    // Every sprite the map uses that `set` does not hold yet. @return added
-    int addMissingSprites(const pf_map* map, pf_sprite_set* set) const;
+    // Every sprite the map uses that `set` does not hold yet; `hd`: the Remastered sprites where there are any.
+    // @return added
+    int addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd = false) const;
     // One file out of the archives (a .wav); empty when it is not there.
     std::vector<uint8_t> readFile(const std::string& path) const;
     // The AI script table, or null. Caller frees.
     pf_ai_scripts* openAiScripts() const;
 
+    // The Remastered artwork: where it is (beside this data, else in a Remastered install found on this machine; looked
+    // for once per folder, because finding the installs opens each one), and the cache in use.
+    const std::string& hdFolder();
+    bool prepareHd(int tilePx, HdRequest& out);
+    // Draws from `cache` from now on (takes it); null: the game's own artwork again.
+    void adoptHd(pf_hd_cache* cache);
+    bool hdReady() const { return hd_ != nullptr; }
+    // Changes with every adoptHd, so a holder of Remastered sprites knows they are stale.
+    int hdGeneration() const { return hdGen_; }
+
 private:
     void useGameStrings();
+    pf_hd_cache* hd_ = nullptr;
+    int hdGen_ = 0;
+    std::string hdFolder_, hdFolderFor_;
+    bool hdLooked_ = false;
     std::string folder_;
     pf_data_source* source_ = nullptr;
     pf_strings* strings_ = nullptr;  // the core borrows it (pf_use_strings)

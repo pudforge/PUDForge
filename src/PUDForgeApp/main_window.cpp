@@ -3,11 +3,14 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <cstdlib>
 
 #include "app_commands.h"
+#include "key_hints.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
+#include "tips.h"
 #include "ui_icons.h"
 
 namespace pfapp {
@@ -16,6 +19,9 @@ using draw::Rect;
 
 namespace {
 constexpr int kMenuH = 28, kToolH = 38, kTabsH = 30, kStatusH = 26, kHeaderH = 30, kSplit = 5, kDragSlop = 6;
+// A floating panel's title strip (StarDraft's PanelStripView), and the panels a user can make copies of.
+constexpr int kStripH = 26;
+const std::vector<std::string> kCopyable = {"terrain", "units", "movement", "customTerrain"};
 }
 
 // ------------------------------------------------------------------ splitter
@@ -108,7 +114,7 @@ public:
         int x = kit::px(4);
         for (size_t i = 0; i < g.panels.size(); ++i) {
             Panel* p = win_.panel(g.panels[i]);
-            const std::wstring title = p ? p->title() : widen(g.panels[i]);
+            const std::wstring title = p ? p->name() : widen(g.panels[i]);
             const int w = c.measure(title) + kit::px(20);
             const Rect r{x, kit::px(3), x + w, hh};
             tabs_.push_back(r);
@@ -120,6 +126,8 @@ public:
                 c.roundBox({r.left, r.top, r.right, r.bottom - 1}, t.rowHot, draw::kNone, float(kit::px(4)));
             }
             c.text(r, title, sel ? t.text : t.dim, draw::kCenter | draw::kMiddle | draw::kEllipsis);
+            // The palette whose pick the map's tools use, while there is more than one of its kind.
+            if (win_.isActivePalette(g.panels[i])) c.fill({r.left + kit::px(6), r.bottom - kit::px(4), r.right - kit::px(6), r.bottom - kit::px(2)}, t.accent);
             x = r.right + kit::px(2);
         }
         // The group's menu: float, close.
@@ -202,32 +210,7 @@ public:
     void openMenu(draw::Point at, int tab = -1) {
         const pfe::DockGroup& g = group();
         const std::string id = tab >= 0 && tab < int(g.panels.size()) ? g.panels[size_t(tab)] : g.panels[size_t(g.selected)];
-        Panel* p = win_.panel(id);
-        const std::wstring name = p ? p->title() : widen(id);
-        std::vector<kit::MenuItem> items;
-        kit::MenuItem f;
-        f.label = L"Float " + name;
-        f.run = [this, id] {
-            float sx = 0, sy = 0;
-            SDL_GetGlobalMouseState(&sx, &sy);
-            win_.floatPanel(id, {int(sx) - 40, int(sy) - 12});
-        };
-        items.push_back(f);
-        kit::MenuItem m;
-        m.label = L"Move to the other side";
-        m.run = [this, id] {
-            pfe::DockTarget t;
-            t.kind = pfe::DockTarget::Kind::Column;
-            t.side = side_ == pfe::DockSide::Left ? pfe::DockSide::Right : pfe::DockSide::Left;
-            win_.layoutModel().move(id, t);
-            win_.applyLayout();
-        };
-        items.push_back(m);
-        kit::MenuItem h;
-        h.label = L"Close " + name;
-        h.run = [this, id] { win_.togglePanel(id); };
-        items.push_back(h);
-        kit::Menu::popup(*this, at, items, kit::Menu::measure(items));
+        win_.panelMenu(*this, at, id);
     }
 
 private:
@@ -245,20 +228,194 @@ private:
 
 // ------------------------------------------------------------------ a floating panel's window
 
+// A floating panel's window: StarDraft's slim title strip (views_palette_float.inc, PanelStripView) in place of the
+// system's title bar, then the panel. The strip has the close box at the right, the collapse box left of it (the window
+// becomes the strip alone; a double click on the strip does it too) and the duplicate box at the left; a drag on the
+// rest moves the window, and over a dock group, a column or the map's edge it shows where the panel would dock, as a
+// dragged tab does, and docks it there when it is let go. The keys no view of the window takes are the main window's.
 class FloatFrame : public draw::View {
 public:
     FloatFrame(MainWindow& w, Panel& p) : win_(w), panel_(p) { add(p, {}); }
     ~FloatFrame() override {
         if (panel_.parent() == this) remove(panel_);
     }
-    void resized() override { panel_.setFrame({0, 0, width(), height()}); }
-    void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, kit::theme().panel); }
     Panel& panel() { return panel_; }
+    bool collapsed = false;
+    // A snapshot's window has no SDL window and does not move: where it is in the main window.
+    draw::Point shotAt;
+
+    static int stripH() { return kit::px(kStripH) + 1; }
+    void resized() override {
+        panel_.setVisible(!collapsed);
+        const int t = kit::px(1);
+        panel_.setFrame({t, stripH(), std::max(t, width() - t), std::max(stripH(), height() - t)});
+    }
+
+    Rect closeBox() const {
+        const int m = kit::px(4), sz = stripH() - 1 - 2 * m;
+        return {width() - m - sz, m, width() - m, m + sz};
+    }
+    Rect collapseBox() const {
+        const int m = kit::px(4), sz = stripH() - 1 - 2 * m, right = closeBox().left - kit::px(2);
+        return {right - sz, m, right, m + sz};
+    }
+    Rect duplicateBox() const {
+        const int m = kit::px(4), sz = stripH() - 1 - 2 * m;
+        return {m, m, m + sz, m + sz};
+    }
+    bool copyable() const { return std::find(kCopyable.begin(), kCopyable.end(), panel_.id()) != kCopyable.end(); }
+    // The part of the strip that moves the window (not its boxes).
+    bool dragAt(draw::Point p) const {
+        if (p.y < 0 || p.y >= stripH() || closeBox().contains(p) || collapseBox().contains(p)) return false;
+        return !(copyable() && duplicateBox().contains(p));
+    }
+
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        c.fill({0, 0, width(), height()}, t.panel);
+        const int sh = stripH();
+        c.fill({0, 0, width(), sh}, t.bg);
+        // The line under the strip is the accent's while this is the palette the map's tools use.
+        if (win_.isActivePalette(panel_.key())) c.fill({0, sh - std::max(1, kit::px(2)), width(), sh}, t.accent);
+        else c.fill({0, sh - 1, width(), sh}, t.border);
+        const Rect x = closeBox();
+        if (hot_ == 1) c.fill(x, t.rowHot);
+        {
+            const float cx = (x.left + x.right) / 2.0f - 0.5f, cy = (x.top + x.bottom) / 2.0f - 0.5f, r = kit::px(7) / 2.0f;
+            const float lw = std::max(1.0f, kit::px(10) / 10.0f);
+            const draw::Color mark = hot_ == 1 ? t.text : t.dim;
+            c.smoothLine({cx - r, cy - r}, {cx + r, cy + r}, mark, lw);
+            c.smoothLine({cx + r, cy - r}, {cx - r, cy + r}, mark, lw);
+        }
+        auto frame = [&](Rect r, draw::Color col) {
+            const int w = kit::px(1);
+            c.fill({r.left, r.top, r.right, r.top + w}, col), c.fill({r.left, r.bottom - w, r.right, r.bottom}, col);
+            c.fill({r.left, r.top, r.left + w, r.bottom}, col), c.fill({r.right - w, r.top, r.right, r.bottom}, col);
+        };
+        if (copyable()) {  // two squares, the front one over the back one
+            const Rect d = duplicateBox();
+            if (hot_ == 2) c.fill(d, t.rowHot);
+            const draw::Color dm = hot_ == 2 ? t.text : t.dim;
+            const int side = kit::px(9), off = kit::px(3), ox = d.left + (d.width() - side - off) / 2, oy = d.top + (d.height() - side - off) / 2;
+            frame({ox + off, oy, ox + off + side, oy + side}, dm);
+            const Rect front{ox, oy + off, ox + side, oy + off + side};
+            c.fill(front, hot_ == 2 ? t.rowHot : t.bg);
+            frame(front, dm);
+        }
+        {  // a bar (collapse), or a square (the window back) while collapsed
+            const Rect k = collapseBox();
+            if (hot_ == 3) c.fill(k, t.rowHot);
+            const draw::Color km = hot_ == 3 ? t.text : t.dim;
+            const int side = kit::px(10), ox = k.left + (k.width() - side) / 2, oy = k.top + (k.height() - side) / 2;
+            if (collapsed) frame({ox, oy, ox + side, oy + side}, km);
+            else c.fill({ox, oy + (side - kit::px(1)) / 2, ox + side, oy + (side - kit::px(1)) / 2 + kit::px(1)}, km);
+        }
+        const int inset = std::max(copyable() ? duplicateBox().right : 0, width() - collapseBox().left) + kit::px(6);
+        c.text({inset, 0, std::max(inset, width() - inset), sh - 1}, panel_.name(), t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
+    }
+    // A line round the window: it has no frame of the system's.
+    void paintOver(draw::Canvas& c) override { c.frame({0, 0, width(), height()}, kit::theme().border); }
+
+    bool mouse(const draw::MouseEvent& e) override {
+        if (dragging_) {
+            if (e.kind == draw::MouseKind::Move) follow(e.pt);
+            if (e.kind == draw::MouseKind::Up && e.button == 0) {
+                dragging_ = false;
+                host()->capture(*this, false);
+                // A click on the strip moves nothing and docks nothing (its double click collapses).
+                if (moved_) win_.floatDragEnd(panel_.key(), mainPoint(e.pt));
+            }
+            return true;
+        }
+        const int hot = closeBox().contains(e.pt) ? 1 : copyable() && duplicateBox().contains(e.pt) ? 2 : collapseBox().contains(e.pt) ? 3 : 0;
+        if (e.kind == draw::MouseKind::Leave) {
+            if (hot_) hot_ = 0, invalidate();
+            return false;
+        }
+        if (e.pt.y >= stripH()) return false;
+        if (hot != hot_ && e.kind != draw::MouseKind::Wheel) hot_ = hot, invalidate();
+        const std::string id = panel_.key();
+        if (e.kind == draw::MouseKind::DoubleClick && e.button == 0 && dragAt(e.pt)) {
+            app().later([this, id] { win_.setFloatCollapsed(id, !collapsed); });
+            return true;
+        }
+        if (e.kind == draw::MouseKind::Down && e.button == 0) {
+            // The window may close: after this event.
+            if (hot == 1) app().later([this, id] { win_.closePanel(id); });
+            else if (hot == 2) app().later([this, id] { win_.duplicatePanel(id); });
+            else if (hot == 3) app().later([this, id] { win_.setFloatCollapsed(id, !collapsed); });
+            else if (dragAt(e.pt)) {
+                dragging_ = true, moved_ = false, pressAt_ = e.pt;
+                host()->capture(*this, true);
+                float gx = 0, gy = 0;
+                SDL_GetGlobalMouseState(&gx, &gy);
+                int wx = 0, wy = 0;
+                if (SDL_Window* w = sdl()) SDL_GetWindowPosition(w, &wx, &wy);
+                grab_ = {int(gx) - wx, int(gy) - wy};
+            }
+            return true;
+        }
+        if (e.kind == draw::MouseKind::Up && e.button == 1) {
+            win_.panelMenu(*this, e.pt, id);
+            return true;
+        }
+        return true;
+    }
+    void captureLost() override {
+        if (dragging_ && moved_) win_.floatDragEnd(panel_.key(), {}, true);
+        dragging_ = false;
+    }
+    draw::Cursor cursor(draw::Point p) override { return dragAt(p) ? draw::Cursor::SizeAll : draw::Cursor::Arrow; }
+    bool key(const draw::KeyEvent& e) override { return win_.shortcutFrom(*this, e); }
+
+    SDL_Window* sdl() const { return host() ? static_cast<ui::kit_sdl::SdlHost*>(host())->sdlWindow(*this) : nullptr; }
 
 private:
-    [[maybe_unused]] MainWindow& win_;
+    // The window follows the pointer; the main window shows where the panel would dock.
+    void follow(draw::Point local) {
+        if (!moved_ && std::abs(local.x - pressAt_.x) <= kit::px(kDragSlop) && std::abs(local.y - pressAt_.y) <= kit::px(kDragSlop)) return;
+        moved_ = true;
+        if (SDL_Window* w = sdl()) {
+            float gx = 0, gy = 0;
+            SDL_GetGlobalMouseState(&gx, &gy);
+            SDL_SetWindowPosition(w, int(gx) - grab_.x, int(gy) - grab_.y);
+        }
+        win_.floatDragMove(panel_.key(), mainPoint(local));
+    }
+    // The pointer in the main window's pixels.
+    draw::Point mainPoint(draw::Point local) const {
+        SDL_Window* w = sdl();
+        if (!w) return {shotAt.x + local.x, shotAt.y + local.y};
+        return win_.screenToLocal();
+    }
+
+    MainWindow& win_;
     Panel& panel_;
+    int hot_ = 0;  // 1 close, 2 duplicate, 3 collapse
+    bool dragging_ = false, moved_ = false;
+    draw::Point pressAt_{};  // where the drag began, in the window (the window moves after it: the first slop only)
+    draw::Point grab_{};  // the pointer from the window's corner, in screen points
 };
+
+// The floating window's hit test: its edges and corners change its size (it has no frame of the system's). The strip
+// is the program's: its drag also shows where the panel would dock.
+SDL_HitTestResult floatHitTest(SDL_Window* win, const SDL_Point* p, void* data) {
+    const FloatFrame& v = *static_cast<const FloatFrame*>(data);
+    const float d = SDL_GetWindowPixelDensity(win);
+    const draw::Point at{int(float(p->x) * d), int(float(p->y) * d)};
+    const int e = kit::px(5), w = v.width(), h = v.height();
+    if (v.collapsed) return at.x < e ? SDL_HITTEST_RESIZE_LEFT : at.x >= w - e ? SDL_HITTEST_RESIZE_RIGHT : SDL_HITTEST_NORMAL;
+    const bool l = at.x < e, r = at.x >= w - e, t = at.y < e, b = at.y >= h - e;
+    if (t && l) return SDL_HITTEST_RESIZE_TOPLEFT;
+    if (t && r) return SDL_HITTEST_RESIZE_TOPRIGHT;
+    if (b && l) return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+    if (b && r) return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+    if (l) return SDL_HITTEST_RESIZE_LEFT;
+    if (r) return SDL_HITTEST_RESIZE_RIGHT;
+    if (b) return SDL_HITTEST_RESIZE_BOTTOM;
+    if (t && !v.dragAt(at)) return SDL_HITTEST_RESIZE_TOP;
+    return SDL_HITTEST_NORMAL;
+}
 
 // ------------------------------------------------------------------ the tool bar
 
@@ -272,8 +429,8 @@ public:
         static const Entry kEntries[] = {
             {"file.new", UiIcon::New},        {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
             {"edit.undo", UiIcon::Undo},      {"edit.redo", UiIcon::Redo},          {nullptr, UiIcon::Count},
-            {"mode.terrain", UiIcon::Terrain}, {"mode.units", UiIcon::Units},        {"mode.movement", UiIcon::Layers}, {nullptr, UiIcon::Count},
-            {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::Rect},          {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::Add},
+            {"mode.terrain", UiIcon::Terrain}, {"mode.units", UiIcon::Units},        {"mode.movement", UiIcon::Movement}, {nullptr, UiIcon::Count},
+            {"tool.paint", UiIcon::Brush},    {"tool.rect", UiIcon::Rect},          {"tool.select", UiIcon::Select},  {"tool.place", UiIcon::PlaceUnit},
             {"tool.erase", UiIcon::Erase},    {nullptr, UiIcon::Count},
             {"sym.lr", UiIcon::MirrorLeftRight}, {"sym.tb", UiIcon::MirrorTopBottom}, {nullptr, UiIcon::Count},
             {"view.grid", UiIcon::Grid},      {"view.zoomOut", UiIcon::ZoomOut},    {"view.zoomIn", UiIcon::ZoomIn},  {"view.fit", UiIcon::Fit},
@@ -290,17 +447,15 @@ public:
             add(*b, {});
             buttons_.push_back(std::move(b));
         }
+        add(feedback_, {});
     }
     void refresh() {
+        feedback_.setTip(L"Report Feedback");
         for (size_t i = 0; i < entries_.size(); ++i) {
             if (!buttons_[i]) continue;
             const pfe::Command* c = app().commands.find(entries_[i].command);
             if (!c) continue;
-            std::wstring label = widen(c->label);
-            label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
-            const auto& keys = app().keymap.keys(c->id);
-            if (!keys.empty()) label += L" (" + widen(pfe::keysText(keys.front())) + L")";
-            buttons_[i]->setTip(label);
+            buttons_[i]->setTip(commandTip(c->id));
             buttons_[i]->setEnabled(c->canRun());
             buttons_[i]->setOn(c->isChecked());
         }
@@ -319,6 +474,8 @@ public:
             b->setFrame({x, y, x + s, y + s});
             x += s + gap;
         }
+        // Report Feedback at the right end, apart from the editing (StarDraft's SHL-61).
+        feedback_.setFrame({width() - kit::px(6) - s, y, width() - kit::px(6), y + s});
     }
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
@@ -331,6 +488,8 @@ private:
     std::vector<Entry> entries_;
     std::vector<std::unique_ptr<kit::IconButton>> buttons_;
     std::vector<int> seps_;
+    kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report Feedback",
+                              [] { app().later([] { reportFeedback({}); }); }};
 };
 
 // ------------------------------------------------------------------ the status bar
@@ -360,8 +519,11 @@ public:
                     if (const char* n = pf_unit_name(u.type)) where += L"  " + widen(n) + format(L" (P%d)", u.owner + 1);
                 cells.push_back(where);
             }
+            if (std::wstring sel = selectionText(); !sel.empty()) cells.push_back(sel);
+            cells.push_back(modeToolText());
         }
-        int right = width() - kit::px(8);
+        // (16 px in the corner for the window's size grip: SHL-116)
+        int right = width() - kit::px(16);
         for (const std::wstring& s : cells) {
             const int w = c.measure(s) + kit::px(16);
             const Rect r{right - w, 1, right, height()};
@@ -370,7 +532,11 @@ public:
             right = r.left - 1;
         }
         const draw::Color col = app().statusLevel() >= 2 ? t.bad : app().statusLevel() == 1 ? t.warn : t.text;
-        c.text({kit::px(10), 1, right - kit::px(8), height()}, app().statusText(), col, draw::kLeft | draw::kMiddle | draw::kEllipsis);
+        // The message first; the key hints in the room it leaves.
+        const int msgRight = std::min(right - kit::px(8), kit::px(10) + c.measure(app().statusText()));
+        c.text({kit::px(10), 1, msgRight, height()}, app().statusText(), col, draw::kLeft | draw::kMiddle | draw::kEllipsis);
+        if (d && app().main->keyHintsShown())
+            paintKeyHints(c, {msgRight + kit::px(16), 1, right - kit::px(8), height()}, host() ? host()->modifiers() : 0);
     }
 };
 
@@ -395,24 +561,174 @@ MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::m
         d.insert(d.begin() + to, std::move(moved));
         app().activate(to);
     };
-    dock_ = pfe::DockLayout::fromText(app().text("Dock/Layout"));
+    // A snapshot reads no settings; PUDFORGE_DOCK_LAYOUT gives it a layout of its own (the headless checks of copies
+    // and floating windows).
+    const char* shotLayout = app().settingsOff ? std::getenv("PUDFORGE_DOCK_LAYOUT") : nullptr;
+    dock_ = pfe::DockLayout::fromText(shotLayout ? std::string(shotLayout) : app().text("Dock/Layout"));
     barsShown_ = app().number("View/Bars", 1) != 0;
+    keyHints_ = app().number("View/KeyHints", 1) != 0;
     std::vector<std::string> known;
     for (auto& p : panels_) known.push_back(p->id());
-    dock_.normalize(known);
+    dock_.normalize(known, pfe::DockSide::Right, kCopyable);
+    // The copies the layout keeps, each a panel of its own again.
+    for (const std::string& id : dock_.copies()) makeCopy(id);
+    // A press on a palette panel makes it the active one, before the press does anything in it.
+    draw::pressHook() = [this](draw::View& v) {
+        for (draw::View* t = &v; t; t = t->parent())
+            if (Panel* p = dynamic_cast<Panel*>(t)) return panelTouched(*p);
+    };
 }
 
 MainWindow::~MainWindow() {
-    for (auto& [id, f] : floats_)
-        if (draw::Host* h = host()) h->closeWindow(*f);
+    draw::pressHook() = nullptr;
+    for (auto& [id, f] : floats_) closeFloat(*f);
     floats_.clear();
     groups_.clear();
 }
 
 Panel* MainWindow::panel(const std::string& id) const {
     for (auto& p : panels_)
-        if (p->id() == id) return p.get();
+        if (p->key() == id) return p.get();
     return nullptr;
+}
+
+Panel* MainWindow::makeCopy(const std::string& id) {
+    const std::string base = pfe::DockLayout::baseOf(id);
+    std::unique_ptr<Panel> p;
+    if (base == "terrain") p = makeTerrainPanel();
+    else if (base == "units") p = makeUnitsPanel();
+    else if (base == "movement") p = makeMovementPanel();
+    else if (base == "customTerrain") p = makeCustomTerrainPanel();
+    if (!p) return nullptr;
+    p->setCopyNumber(pfe::DockLayout::copyNumber(id));
+    panels_.push_back(std::move(p));
+    return panels_.back().get();
+}
+
+void MainWindow::closeFloat(FloatFrame& f) {
+    if (SDL_Window* w = f.sdl()) SDL_SetWindowHitTest(w, nullptr, nullptr);
+    if (draw::Host* h = host()) h->closeWindow(f);
+}
+
+// ------------------------------------------------------------------ each palette's own state
+
+template <class F>
+void MainWindow::asItself(Panel& p, F&& f) {
+    pfe::PaletteStates::Scope scope(palettes_, p.key(), app().doc(), app().ed());
+    f();
+}
+
+void MainWindow::panelTouched(Panel& p) {
+    Editor* e = app().ed();
+    if (!e || pfe::paletteKindOf(p.key()) == pfe::PaletteKind::None) return;
+    if (!palettes_.activate(p.key(), app().doc(), *e)) return;
+    lastMode_ = e->mode();
+    // The press goes on to the panel with its state in the editor; every view shows the change after it.
+    app().later([] { app().editorChanged(); });
+    invalidateTree();
+}
+
+bool MainWindow::isActivePalette(const std::string& id) const {
+    if (pfe::paletteKindOf(id) == pfe::PaletteKind::None || palettes_.active(app().doc()) != id) return false;
+    // Marked only while there is another panel of its kind to tell it from.
+    const std::string base = pfe::DockLayout::baseOf(id);
+    for (const std::string& c : dock_.copies())
+        if (pfe::DockLayout::baseOf(c) == base) return true;
+    return false;
+}
+
+std::string MainWindow::activePalette() const {
+    std::string id = palettes_.active(app().doc());
+    if (!id.empty()) return id;
+    Editor* e = app().ed();
+    const Mode m = e ? e->mode() : Mode::kTerrain;
+    return m == Mode::kUnit ? "units" : m == Mode::kMovement ? "movement" : "terrain";
+}
+
+void MainWindow::invalidateTree() {
+    for (auto& g : groups_) g->invalidate();
+    for (auto& [id, f] : floats_) f->invalidate();
+}
+
+void MainWindow::refreshPanels(const std::string& base) {
+    for (auto& p : panels_)
+        if (p->id() == base) asItself(*p, [&] { p->refresh(); });
+}
+
+// ------------------------------------------------------------------ copies, the panel menu
+
+void MainWindow::duplicatePanel(const std::string& id) {
+    if (std::find(kCopyable.begin(), kCopyable.end(), pfe::DockLayout::baseOf(id)) == kCopyable.end()) return;
+    if (!dock_.isDocked(id) && !dock_.isFloating(id)) dock_.show(id);
+    const std::string copy = dock_.duplicate(id);
+    Panel* p = copy.empty() ? nullptr : makeCopy(copy);
+    if (!p) return;
+    if (Editor* e = app().ed()) palettes_.copy(id, copy, app().doc(), *e);
+    applyLayout();
+    asItself(*p, [&] { p->documentChanged(); });
+    saveLayout();
+    app().status(L"Made " + p->name() + L", a copy of " + p->title() + L" with a pick of its own");
+}
+
+void MainWindow::closePanel(const std::string& id) {
+    dock_.close(id);
+    applyLayout();
+    saveLayout();
+    if (!pfe::DockLayout::isCopy(id)) return;
+    // The copy goes for good, after the views that showed it are gone.
+    palettes_.forgetPanel(id);
+    panels_.erase(std::remove_if(panels_.begin(), panels_.end(), [&](const std::unique_ptr<Panel>& p) { return p->key() == id; }), panels_.end());
+    invalidateTree();
+}
+
+void MainWindow::dropCopies() {
+    for (auto it = panels_.begin(); it != panels_.end();) {
+        if (pfe::DockLayout::isCopy((*it)->key()) && !dock_.holds((*it)->key())) {
+            palettes_.forgetPanel((*it)->key());
+            it = panels_.erase(it);
+        } else ++it;
+    }
+}
+
+void MainWindow::dockPanel(const std::string& id, pfe::DockSide side) {
+    pfe::DockTarget t;
+    t.kind = pfe::DockTarget::Kind::Column;
+    t.side = side;
+    // On that side already: the end of its last group, as a tab, rather than a group of its own.
+    auto& gs = dock_.column(side).groups;
+    if (!gs.empty()) t.kind = pfe::DockTarget::Kind::Tab, t.group = int(gs.size()) - 1, t.index = -1;
+    dock_.move(id, t);
+    applyLayout();
+    saveLayout();
+}
+
+void MainWindow::panelMenu(draw::View& from, draw::Point at, const std::string& id) {
+    Panel* p = panel(id);
+    const std::wstring name = p ? p->name() : widen(id);
+    std::vector<kit::MenuItem> items;
+    auto add = [&](std::wstring label, std::function<void()> run, bool enabled = true) {
+        kit::MenuItem m;
+        m.label = std::move(label);
+        m.run = std::move(run);
+        m.enabled = enabled;
+        items.push_back(std::move(m));
+    };
+    if (std::find(kCopyable.begin(), kCopyable.end(), pfe::DockLayout::baseOf(id)) != kCopyable.end())
+        add(L"Duplicate " + name, [this, id] { duplicatePanel(id); });
+    const bool floating = dock_.isFloating(id);
+    pfe::DockSide side = pfe::DockSide::Right;
+    int g = 0, t = 0;
+    const bool docked = dock_.find(id, side, g, t);
+    add(L"Float " + name, [this, id] {
+            float sx = 0, sy = 0;
+            SDL_GetGlobalMouseState(&sx, &sy);
+            floatPanel(id, {int(sx) - 40, int(sy) - 12});
+        }, !floating);
+    add(L"Dock Left", [this, id] { dockPanel(id, pfe::DockSide::Left); }, !(docked && side == pfe::DockSide::Left));
+    add(L"Dock Right", [this, id] { dockPanel(id, pfe::DockSide::Right); }, !(docked && side == pfe::DockSide::Right));
+    items.push_back({}), items.back().separator = true;
+    add(L"Close " + name, [this, id] { closePanel(id); });
+    contextMenu(from, at, std::move(items), L"the " + name + L" panel");
 }
 
 void MainWindow::rebuildDocks() {
@@ -431,7 +747,7 @@ void MainWindow::rebuildDocks() {
     // Floating panels: a window each (made once, kept while the panel floats).
     for (auto it = floats_.begin(); it != floats_.end();) {
         if (!dock_.isFloating(it->first)) {
-            if (draw::Host* h = host()) h->closeWindow(*it->second);
+            closeFloat(*it->second);
             it = floats_.erase(it);
         } else ++it;
     }
@@ -443,16 +759,26 @@ void MainWindow::rebuildDocks() {
         auto frame = std::make_unique<FloatFrame>(*this, *p);
         draw::WindowSpec spec;
         spec.kind = draw::WindowKind::Tool;
-        spec.title = p->title();
+        spec.title = p->name();
         // The spec's place is in this view's coordinates; the layout keeps screen points.
         int wx = 0, wy = 0;
         if (SDL_Window* w = static_cast<ui::kit_sdl::SdlHost*>(host())->sdlWindow(*this)) SDL_GetWindowPosition(w, &wx, &wy);
         const float s = host()->scale();
         spec.at = {int((f.x - wx) * s), int((f.y - wy) * s), int((f.x - wx + f.w) * s), int((f.y - wy + f.h) * s)};
+        if (f.collapsed) spec.at.bottom = spec.at.top + FloatFrame::stripH();
         const std::string id = f.panel;
         FloatFrame* raw = frame.get();
+        raw->collapsed = f.collapsed;
+        raw->shotAt = {spec.at.left, spec.at.top};
         floats_[id] = std::move(frame);
         host()->openWindow(*this, *raw, spec, [this, id] { app().later([this, id] { dockFloating(id); }); });
+        // The strip is the title bar: no frame of the system's; the edges still change the size.
+        if (SDL_Window* sw = raw->sdl()) {
+            SDL_SetWindowBordered(sw, false);
+            SDL_SetWindowHitTest(sw, floatHitTest, raw);
+            SDL_SetWindowMinimumSize(sw, 160, int(FloatFrame::stripH() / s) + 1);
+        }
+        raw->resized();
     }
 }
 
@@ -467,6 +793,20 @@ void MainWindow::layout() {
     const int w = width(), h = height();
     if (w <= 0 || h <= 0) return;
     if (groups_.empty() && (!dock_.left.groups.empty() || !dock_.right.groups.empty())) rebuildDocks();
+    // Map only: the map is the window; the rest waits, hidden, as it was.
+    menuBar_.setVisible(!mapOnly_);
+    for (auto& g : groups_) g->setVisible(!mapOnly_);
+    if (mapOnly_) {
+        for (auto& s : splitters_) remove(*s);
+        splitters_.clear();
+        toolbar_->setVisible(false);
+        status_->setVisible(false);
+        docTabs_.setVisible(false);
+        center_ = {0, 0, w, h};
+        map_.setFrame(center_);
+        invalidate();
+        return;
+    }
     int y = 0;
     menuBar_.setFrame({0, 0, w, kit::px(kMenuH)});
     y = kit::px(kMenuH);
@@ -555,8 +895,16 @@ void MainWindow::layout() {
 void MainWindow::paint(draw::Canvas& c) { c.fill({0, 0, width(), height()}, kit::theme().bg); }
 
 void MainWindow::paintOver(draw::Canvas& c) {
-    if (dragging_.empty()) return;
     const kit::Theme& t = kit::theme();
+    if (!floatDrag_.empty()) {
+        // A floating window dragged by its strip: only where it would dock (the window itself is the chip).
+        if (dropTarget_.kind != pfe::DockTarget::Kind::Float && !dropMark_.empty()) {
+            c.fill(dropMark_, t.accent, 60);
+            c.frame(dropMark_, t.accentBright, 2);
+        }
+        return;
+    }
+    if (dragging_.empty()) return;
     if (dropTarget_.kind == pfe::DockTarget::Kind::Float) {
         const Rect r{dragPt_.x - kit::px(40), dragPt_.y - kit::px(12), dragPt_.x + kit::px(200), dragPt_.y + kit::px(150)};
         c.fill(r, t.accent, 30);
@@ -566,7 +914,7 @@ void MainWindow::paintOver(draw::Canvas& c) {
         c.frame(dropMark_, t.accentBright, 2);
     }
     Panel* p = panel(dragging_);
-    const std::wstring name = p ? p->title() : widen(dragging_);
+    const std::wstring name = p ? p->name() : widen(dragging_);
     const int w = c.measure(name) + kit::px(20);
     const Rect chip{dragPt_.x + kit::px(12), dragPt_.y + kit::px(8), dragPt_.x + kit::px(12) + w, dragPt_.y + kit::px(32)};
     c.roundBox(chip, t.ctlHot, t.accentLine, float(kit::px(4)));
@@ -632,7 +980,14 @@ void MainWindow::beginPanelDrag(const std::string& id, draw::Point rootPt) {
 }
 
 bool MainWindow::mouse(const draw::MouseEvent& e) {
-    if (dragging_.empty()) return false;
+    if (dragging_.empty()) {
+        // A right click that no view took: at least Report Feedback on what is under it (SHL-39).
+        if (e.kind == draw::MouseKind::Up && e.button == 1) {
+            windowRightClick(*this, e.pt, L"PUDForge");
+            return true;
+        }
+        return false;
+    }
     if (e.kind == draw::MouseKind::Move) {
         dragPt_ = e.pt;
         dropTarget_ = targetAt(e.pt, dropMark_);
@@ -685,6 +1040,74 @@ void MainWindow::dockFloating(const std::string& id) {
     saveLayout();
 }
 
+draw::Point MainWindow::screenToLocal() const {
+    float gx = 0, gy = 0;
+    SDL_GetGlobalMouseState(&gx, &gy);
+    int wx = 0, wy = 0;
+    if (host())
+        if (SDL_Window* w = static_cast<ui::kit_sdl::SdlHost*>(host())->sdlWindow(*this)) SDL_GetWindowPosition(w, &wx, &wy);
+    const float s = host() ? host()->scale() : 1.0f;
+    return {int((gx - float(wx)) * s), int((gy - float(wy)) * s)};
+}
+
+void MainWindow::floatDragMove(const std::string& id, draw::Point local) {
+    floatDrag_ = id;
+    // Outside the main window it stays a window: no mark.
+    if (local.x < 0 || local.y < 0 || local.x >= width() || local.y >= height()) dropTarget_ = {}, dropTarget_.kind = pfe::DockTarget::Kind::Float, dropMark_ = {};
+    else dropTarget_ = targetAt(local, dropMark_);
+    invalidate();
+}
+
+void MainWindow::floatDragEnd(const std::string& id, draw::Point local, bool cancel) {
+    floatDragMove(id, local);
+    const pfe::DockTarget t = dropTarget_;
+    floatDrag_.clear();
+    dropMark_ = {};
+    invalidate();
+    if (cancel || t.kind == pfe::DockTarget::Kind::Float || t.kind == pfe::DockTarget::Kind::None) {
+        saveLayout();  // where the window was left
+        return;
+    }
+    // Docked: its window closes, so not from inside its own event.
+    app().later([this, id, t] {
+        if (!dock_.isFloating(id)) return;
+        dock_.move(id, t);
+        applyLayout();
+        saveLayout();
+    });
+}
+
+void MainWindow::reopenFloats() {
+    for (auto& [id, f] : floats_) closeFloat(*f);
+    floats_.clear();
+    applyLayout();
+}
+
+void MainWindow::setFloatCollapsed(const std::string& id, bool on) {
+    auto it = floats_.find(id);
+    pfe::FloatingPanel* f = nullptr;
+    for (auto& fp : dock_.floating)
+        if (fp.panel == id) f = &fp;
+    if (it == floats_.end() || !f) return;
+    FloatFrame& frame = *it->second;
+    if (SDL_Window* w = frame.sdl()) {
+        int ww = 0, wh = 0;
+        SDL_GetWindowSize(w, &ww, &wh);
+        const float s = host()->scale();
+        if (on) {
+            f->h = wh;  // the height it comes back to
+            SDL_SetWindowSize(w, ww, int(FloatFrame::stripH() / s) + 1);
+        } else {
+            SDL_SetWindowSize(w, ww, std::max(f->h, 120));
+        }
+    }
+    f->collapsed = on;
+    frame.collapsed = on;
+    frame.resized();
+    frame.invalidate();
+    saveLayout();
+}
+
 void MainWindow::showPanel(const std::string& id) {
     dock_.show(id);
     applyLayout();
@@ -692,21 +1115,25 @@ void MainWindow::showPanel(const std::string& id) {
 }
 
 void MainWindow::togglePanel(const std::string& id) {
-    if (dock_.isHidden(id) || (!dock_.isDocked(id) && !dock_.isFloating(id))) dock_.show(id);
-    else dock_.hide(id);
-    applyLayout();
-    saveLayout();
+    if (dock_.isHidden(id) || (!dock_.isDocked(id) && !dock_.isFloating(id))) {
+        dock_.show(id);
+        applyLayout();
+        saveLayout();
+    } else {
+        closePanel(id);
+    }
 }
 
 void MainWindow::resetLayout() {
-    for (auto& [id, f] : floats_)
-        if (draw::Host* h = host()) h->closeWindow(*f);
+    for (auto& [id, f] : floats_) closeFloat(*f);
     floats_.clear();
     dock_ = pfe::DockLayout::defaults();
     std::vector<std::string> known;
-    for (auto& p : panels_) known.push_back(p->id());
+    for (auto& p : panels_)
+        if (!pfe::DockLayout::isCopy(p->key())) known.push_back(p->id());
     dock_.normalize(known);
     applyLayout();
+    dropCopies();
     saveLayout();
 }
 
@@ -717,13 +1144,33 @@ void MainWindow::setBarsShown(bool on) {
     menusChanged();
 }
 
+void MainWindow::setMapOnly(bool on) {
+    if (mapOnly_ == on) return;
+    mapOnly_ = on;
+    layout();
+    menusChanged();
+    if (on) app().status(L"Map only. Press F11 or Esc to show the menus and panels again.");
+}
+
+void MainWindow::setKeyHintsShown(bool on) {
+    keyHints_ = on;
+    app().setNumber("View/KeyHints", on);
+    status_->invalidate();
+    menusChanged();
+}
+
+void MainWindow::modifiersChanged() {
+    if (keyHints_) status_->invalidate();
+}
+
 void MainWindow::saveLayout() {
     // The floating windows' places, as the user left them.
     for (auto& f : dock_.floating)
         if (auto it = floats_.find(f.panel); it != floats_.end() && host())
-            if (SDL_Window* w = static_cast<ui::kit_sdl::SdlHost*>(host())->sdlWindow(*it->second)) {
+            if (SDL_Window* w = it->second->sdl()) {
                 SDL_GetWindowPosition(w, &f.x, &f.y);
-                SDL_GetWindowSize(w, &f.w, &f.h);
+                // A collapsed window keeps the height it comes back to.
+                SDL_GetWindowSize(w, &f.w, f.collapsed ? nullptr : &f.h);
             }
     app().setText("Dock/Layout", dock_.toText());
 }
@@ -748,7 +1195,7 @@ void MainWindow::documentsChanged() {
     docTabs_.setTabs(tabs);
     if (app().active >= 0) docTabs_.select(app().active);
     map_.setDocument(app().doc());
-    for (auto& p : panels_) p->documentChanged();
+    for (auto& p : panels_) asItself(*p, [&] { p->documentChanged(); });
     layout();
     toolbar_->refresh();
     menusChanged();
@@ -757,11 +1204,12 @@ void MainWindow::documentsChanged() {
 
 void MainWindow::forgetDocument(Document* d) {
     if (app().doc() == d) map_.setDocument(nullptr);
+    palettes_.forgetDoc(d);
 }
 
 void MainWindow::mapChanged(bool full) {
     map_.mapChanged();
-    for (auto& p : panels_) p->mapChanged(full);
+    for (auto& p : panels_) asItself(*p, [&] { p->mapChanged(full); });
     if (full) {
         toolbar_->refresh();
         menusChanged();
@@ -775,18 +1223,27 @@ void MainWindow::editorChanged() {
     // The panel of the mode in hand comes to the front when the mode changes (by key, menu or tool bar), the way the
     // Win32 client's one panel changed its palette with the mode. Only on a change: a user who looks at another tab
     // in the same mode keeps it.
-    if (Editor* e = app().ed(); e && e->mode() != lastMode_) {
-        lastMode_ = e->mode();
-        const char* id = lastMode_ == Mode::kUnit ? "units" : lastMode_ == Mode::kMovement ? "movement" : "terrain";
-        pfe::DockSide side;
-        int g = 0, t = 0;
-        if (dock_.find(id, side, g, t) && dock_.column(side).groups[size_t(g)].selected != t) {
-            dock_.select(id);
-            app().later([this] { applyLayout(); });
+    //
+    // The active palette keeps what the editor has; a mode changed some other way makes the panel of that mode used last
+    // the active one, and that is the one to show.
+    if (Editor* e = app().ed()) {
+        palettes_.sync(app().doc(), *e);
+        if (e->mode() != lastMode_) {
+            lastMode_ = e->mode();
+            palettes_.modeChanged(app().doc(), *e);
+            std::string id = palettes_.active(app().doc());
+            if (id.empty()) id = lastMode_ == Mode::kUnit ? "units" : lastMode_ == Mode::kMovement ? "movement" : "terrain";
+            pfe::DockSide side;
+            int g = 0, t = 0;
+            if (dock_.find(id, side, g, t) && dock_.column(side).groups[size_t(g)].selected != t) {
+                dock_.select(id);
+                app().later([this] { applyLayout(); });
+            }
         }
     }
     map_.redrawAll();
-    for (auto& p : panels_) p->editorChanged();
+    for (auto& p : panels_) asItself(*p, [&] { p->editorChanged(); });
+    invalidateTree();
     toolbar_->refresh();
     menusChanged();
     status_->invalidate();
@@ -846,14 +1303,23 @@ std::optional<pfe::KeyChord> chordOf(const draw::KeyEvent& e) {
     return k;
 }
 
-bool MainWindow::runShortcut(const draw::KeyEvent& e) {
+bool MainWindow::shortcutFrom(const draw::View& window, const draw::KeyEvent& e) {
+    if (!e.down) return false;
+    if (e.key == draw::Key::F10 && !e.mods) {
+        menuBar_.openMenu(0, true);
+        return true;
+    }
+    return runShortcut(e, &window);
+}
+
+bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) {
     if (!e.down || e.rightAlt) return false;
     const auto chord = chordOf(e);
     if (!chord) return false;
     // A key a text field types (a letter, a digit, Space, Delete) is its own while it has the focus: a panel's search
     // box must not switch tools on every T it is given. Keys with Ctrl or Alt are the window's still.
     if (!chord->ctrl && !chord->alt && app().host)
-        if (const draw::View* f = app().host->focusedView(*this); f && f->typesText() && !chord->key.empty() &&
+        if (const draw::View* f = app().host->focusedView(window ? *window : *this); f && f->typesText() && !chord->key.empty() &&
                                                                   (chord->key.size() == 1 || chord->key == "Space" || chord->key == "Del" ||
                                                                    chord->key == "Backspace" || chord->key == "Home" || chord->key == "End"))
             return false;
@@ -899,6 +1365,14 @@ bool MainWindow::key(const draw::KeyEvent& e) {
     if (e.key == draw::Key::F10 && !e.mods) {
         menuBar_.openMenu(0, true);
         return true;
+    }
+    // Esc ends Map only when it has nothing else to do: no paste, stamp or selection to drop.
+    if (mapOnly_ && e.key == draw::Key::Escape && !e.mods) {
+        Editor* ed = app().ed();
+        if (!ed || (!ed->pasting() && !ed->stamping() && !ed->HasSelection() && ed->terrain_selection().empty())) {
+            setMapOnly(false);
+            return true;
+        }
     }
     return runShortcut(e);
 }

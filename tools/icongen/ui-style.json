@@ -1,0 +1,7 @@
+{
+ "look": "clean",
+ "weight": 1,
+ "crisp": false,
+ "soft_lo": 40,
+ "soft_hi": 150
+}

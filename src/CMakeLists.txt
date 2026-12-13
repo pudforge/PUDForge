@@ -98,20 +98,23 @@ add_executable(pf_tests
   Tests/test_update.cpp
   Tests/test_dock.cpp
   Tests/test_custom_terrain.cpp
+  Tests/test_immersive.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
   PUDForgeEditor/Symmetry.cpp
   PUDForgeEditor/UpdateFeed.cpp
   PUDForgeEditor/dock_layout.cpp
+  PUDForgeEditor/palette_state.cpp
   PUDForgeEditor/custom_terrain.cpp
+  PUDForgeEditor/edit_watch.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain)
+foreach(group format terrain units art api editor update dock custom_terrain immersive)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -233,6 +236,10 @@ if (WIN32 AND PF_BUILD_CLASSIC)
   # neither the half of it that works nor the setting that offers it. The
   # decoder it rests on is in the core and builds either way, because a PNG
   # reader is worth having whatever happens to this.
+  # The default stayed OFF after the module was finished; CI has configured the
+  # shipped build with it ON since then. The gate is the classic client's only:
+  # the core module is portable and always built, and the SDL editor always
+  # carries the Remastered artwork (PUDForgeApp/hd_art.cpp), off until asked.
   option(PF_ENABLE_HD_ART "Build the Warcraft II Remastered artwork module" OFF)
 
   add_executable(PUDForgeWin WIN32
@@ -352,7 +359,9 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/settings.cpp
   PUDForgeEditor/commands.cpp
   PUDForgeEditor/dock_layout.cpp
-  PUDForgeEditor/custom_terrain.cpp)
+  PUDForgeEditor/palette_state.cpp
+  PUDForgeEditor/custom_terrain.cpp
+  PUDForgeEditor/edit_watch.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
@@ -440,6 +449,16 @@ if (PF_BUILD_APP)
     # console that a double-click would open is detached at startup instead.
     target_link_options(PUDForgeApp PRIVATE /SUBSYSTEM:CONSOLE)
     target_compile_definitions(PUDForgeApp PRIVATE NOMINMAX)
+  endif()
+  # The app icon (tools/icongen, imported by tools/import_icons.py): the .ico as
+  # the exe's first icon on Windows (SDL takes the window's icon from it too),
+  # the .icns in the bundle on macOS.
+  if (WIN32)
+    target_sources(PUDForgeApp PRIVATE PUDForgeApp/res/pudforge.rc)
+  elseif (APPLE)
+    target_sources(PUDForgeApp PRIVATE PUDForgeApp/res/pudforge.icns)
+    set_source_files_properties(PUDForgeApp/res/pudforge.icns PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    set_target_properties(PUDForgeApp PROPERTIES MACOSX_BUNDLE_ICON_FILE pudforge.icns)
   endif()
   # The icon atlases go beside the program (res/), and on macOS in the bundle's
   # Contents/Resources: SDL_GetBasePath() is that folder for a program in a

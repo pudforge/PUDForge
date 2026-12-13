@@ -827,10 +827,10 @@ static void screenPosition(SDL_Window* w, int& x, int& y) {
 
 void SdlHost::openWindow(draw::View& from, draw::View& content, const draw::WindowSpec& spec, std::function<void()> closed) {
     Win* parent = rootWin(from);
-    if (parent && !parent->sdl && spec.kind != WindowKind::Menu) {
-        // A dialog or pop-out from a snapshot's window: a snapshot's window too, in its own pixels (a tooltip: none). A
-        // tool window is placed as a pop-out: at its place over the opener's window (the mouse goes to it there).
-        if (spec.kind == WindowKind::Tooltip) return;
+    if (parent && !parent->sdl && spec.kind != WindowKind::Menu && spec.kind != WindowKind::Tooltip) {
+        // A dialog or pop-out from a snapshot's window: a snapshot's window too, in its own pixels (a tooltip shows over
+        // the picture, as a menu does). A tool window is placed as a pop-out: at its place over the opener's window (the
+        // mouse goes to it there).
         auto w = std::make_unique<Win>();
         w->id = nextShotId();
         w->root = &content;
@@ -854,12 +854,15 @@ void SdlHost::openWindow(draw::View& from, draw::View& content, const draw::Wind
         return;
     }
     if (!parent || !parent->sdl) {
-        // A snapshot's views (attached to the host with no window): a menu, a tool window or a pop-out (the quick
-        // picker) shows over them in the picture, at its place, kept inside the root (as a menu is kept on the work
-        // area). (runModal takes its content out again: it goes when the call returns.)
+        // A snapshot's views (attached to the host with no window): a menu, a tool window, a pop-out (the quick
+        // picker) or a tooltip (its timer comes only when the snapshot waits for it: snapshotTimers) shows over them in
+        // the picture, at its place, kept inside the root (as a menu is kept on the work area). (runModal takes its
+        // content out again: it goes when the call returns.)
         const draw::View* top = &from;
         while (top->parent()) top = top->parent();
-        if (top->host() != this || (spec.kind != WindowKind::Menu && spec.kind != WindowKind::Tool && spec.kind != WindowKind::Popup)) return;
+        if (top->host() != this || (spec.kind != WindowKind::Menu && spec.kind != WindowKind::Tool && spec.kind != WindowKind::Popup &&
+                                    spec.kind != WindowKind::Tooltip))
+            return;
         const Point o = from.origin();
         const int w = std::max(1, spec.at.width());
         // (a menu taller than the picture is as high as the picture: its rows scroll, as on a small screen)

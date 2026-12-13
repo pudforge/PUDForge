@@ -1347,6 +1347,40 @@ TEST(hd_terrain_frames_line_up_with_the_megatiles) {
 }
 
 /**
+ * Turning the Remastered artwork off is a null cache, not a reopened tileset:
+ * the SDL editor's maps hold the tileset's pointer, and reopening it would
+ * leave every one of them drawing through a freed one.
+ */
+TEST(a_null_cache_takes_the_remastered_tiles_off_again) {
+  const std::string hd = pft::hd_art_dir();
+  if (hd.empty() || !pft::have_art()) {
+    pft::skip("no HD artwork or no tilesets");
+    return;
+  }
+  std::vector<uint8_t> json, png;
+  if (!pf::read_file(hd + "/bgs/bgs_Forest.json", json) ||
+      !pf::read_file(hd + "/bgs/bgs_Forest.png", png)) {
+    pft::skip("no forest terrain atlas");
+    return;
+  }
+  pf_hd_cache* cache = pf_hd_cache_create(64, "test");
+  CHECK(pf_hd_cache_add_terrain(cache, PF_TILESET_FOREST,
+                                reinterpret_cast<const char*>(json.data()), json.size(),
+                                png.data(), png.size()) > 0);
+  pf_status st = PF_OK;
+  pf_tileset_art* art = pf_tileset_art_open(pft::g_bgs_dir.c_str(), PF_TILESET_FOREST, &st);
+  CHECK(art != nullptr);
+  if (art) {
+    CHECK(pf_tileset_art_use_hd(art, cache, PF_TILESET_FOREST) > 0);
+    CHECK_EQ(pf_tileset_art_hd_size(art), 64);
+    CHECK_EQ(pf_tileset_art_use_hd(art, nullptr, PF_TILESET_FOREST), 0);
+    CHECK_EQ(pf_tileset_art_hd_size(art), 0);
+    pf_tileset_art_free(art);
+  }
+  pf_hd_cache_free(cache);
+}
+
+/**
  * What an import would actually fetch.
  *
  * The whole case for the module is that this list is small: the atlases hold

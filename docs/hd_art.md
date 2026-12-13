@@ -5,7 +5,18 @@ metadata beside them, where the Battle.net edition keeps `.grp` files in
 archives. This is the plan for drawing that artwork in the editor, and the
 record of what has been measured so nobody has to measure it twice.
 
-**It is off.** Two gates, both default off:
+**It is off until asked for.** The shipped Win32 build has carried the module
+since CI started configuring it with `PF_ENABLE_HD_ART=ON`; the CMake default
+was simply never flipped, so a plain local build still leaves it out. The SDL
+editor (`src/PUDForgeApp`) has no build gate at all: the core module is portable
+and always built, and the app carries it always (`PUDForgeApp/hd_art.cpp`,
+View > Remastered Artwork, Ctrl+Shift+H, and Options > Artwork). It imports on a
+thread with the sheets counted in the status bar, keeps the cache in the
+settings folder (`hd-64.cache`), and draws the Remastered terrain and sprites
+only when the map is zoomed in past 100% — below that the game's own pixel art
+is drawn, which is what the spike below found to be the better picture there.
+
+The Win32 client's two gates, both default off:
 
 | Gate | Where | What it does |
 |---|---|---|

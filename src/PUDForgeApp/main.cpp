@@ -6,6 +6,13 @@
 //   or written, so a snapshot is the same on every machine).
 //   --run <command id>: with --snapshot, runs the command before the picture (repeatable). A dialog it opens is drawn
 //   to <out>-<n>.png (its own size) and closed, so every dialog can be checked without a window.
+//   --click <x>,<y>: with --snapshot, a left click at that point of the window after the commands (repeatable).
+//   --rclick <x>,<y>: as --click, with the right button (in order with the clicks: a menu it opens takes the next).
+//   --drag <x1>,<y1>,<x2>,<y2>[,hold]: with --snapshot, a left drag after the clicks (repeatable); hold: the button is
+//   still down in the picture (a drop's mark shows).
+//   --immersive: with --snapshot, Immersive mode unlocked and on for the run (the edits the commands make give feedback).
+//   --wait <ms>: with --snapshot, a frame is drawn after the commands, then the picture `ms` later (the effects moved on).
+//   --hover <x>,<y>: with --snapshot, the mouse rests at that point last, and its tooltip shows in the picture.
 
 #include <SDL3/SDL.h>
 
@@ -18,10 +25,15 @@
 #include "app_commands.h"
 #include "canvas_imgui.h"
 #include "dialogs.h"
+#include "immersive.h"
+#include "hd_art.h"
 #include "main_window.h"
 #include "sdl_host.h"
+#include "sound.h"
 #include "text.h"
 #include "theme.h"
+#include "tips.h"
+#include "window_place.h"
 #include "version.h"
 #include <cstring>
 
@@ -86,8 +98,21 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::string snapshot, dataFolder;
     std::vector<std::string> files, runs;
+    std::vector<std::pair<float, float>> hovers;
+    struct Click {
+        float x, y;
+        Uint8 button;
+    };
+    std::vector<Click> clicks;
+    struct Drag {
+        float x1, y1, x2, y2;
+        bool hold;
+    };
+    std::vector<Drag> drags;
     int width = 1400, height = 900;
     float scaleArg = 0;
+    int waitMs = -1;
+    bool immersive = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -96,6 +121,27 @@ int main(int argc, char** argv) {
         else if (a == "--scale") scaleArg = float(std::atof(next().c_str()));
         else if (a == "--data") dataFolder = next();
         else if (a == "--run") runs.push_back(next());
+        else if (a == "--wait") waitMs = std::atoi(next().c_str());
+        else if (a == "--click") {
+            float x = 0, y = 0;
+            if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) clicks.push_back({x, y, SDL_BUTTON_LEFT});
+        }
+        else if (a == "--rclick") {
+            float x = 0, y = 0;
+            if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) clicks.push_back({x, y, SDL_BUTTON_RIGHT});
+        }
+        else if (a == "--drag") {
+            Drag d{};
+            char hold[8] = {};
+            const int n = std::sscanf(next().c_str(), "%f,%f,%f,%f,%7s", &d.x1, &d.y1, &d.x2, &d.y2, hold);
+            d.hold = n == 5 && std::string(hold) == "hold";
+            if (n >= 4) drags.push_back(d);
+        }
+        else if (a == "--hover") {
+            float x = 0, y = 0;
+            if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) hovers.push_back({x, y});
+        }
+        else if (a == "--immersive") immersive = true;
         else if (a == "--version") return std::printf("PUDForge %s\n", PF_APP_VERSION_STR), 0;
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
@@ -118,6 +164,9 @@ int main(int argc, char** argv) {
         a.host = &host;
         a.device = device;
         a.settingsOff = !snapshot.empty();
+        // A snapshot is a picture: it plays nothing.
+        setSoundsSilent(!snapshot.empty());
+        if (immersive && !snapshot.empty()) forceImmersive();
         if (!dataFolder.empty()) a.data.adoptTree(dataFolder);
         else a.restoreGameData();
         registerCommands();
@@ -125,6 +174,9 @@ int main(int argc, char** argv) {
         a.main = &win;
         host.setQuitRequest([] { app().later([] { app().requestQuit(); }); });
         host.setDropHook([](const std::string& path) { app().later([path] { app().openPath(path); }); });
+        host.setHoverHook(tipHover);
+        host.setRightClickHook(windowRightClick);
+        host.setModifierHook([] { if (app().main) app().main->modifiersChanged(); });
         win.menusChanged();
         for (const std::string& f : files) a.openPath(f);
         win.documentsChanged();
@@ -155,10 +207,57 @@ int main(int argc, char** argv) {
                 return false;
             });
             // A window of the snapshot's own, so a dialog opened from it is one too (runModal then asks the hook).
-            if (!runs.empty()) host.snapshotInput(win, width, height, {});
+            if (!runs.empty() || !clicks.empty() || !drags.empty() || !hovers.empty()) {
+                host.snapshotInput(win, width, height, {});
+                win.reopenFloats();  // (the floating panels' windows as the input window's: the mouse reaches them)
+            }
             for (const std::string& id : runs)
                 if (!a.commands.run(id)) std::fprintf(stderr, "--run %s: no such command, or it cannot run now\n", id.c_str());
             a.runLater();
+            for (const auto& [x, y, button] : clicks) {
+                SDL_Event e[3] = {};
+                e[0].type = SDL_EVENT_MOUSE_MOTION, e[0].motion.x = x, e[0].motion.y = y;
+                e[1].type = SDL_EVENT_MOUSE_BUTTON_DOWN, e[1].button.button = button, e[1].button.down = true, e[1].button.clicks = 1;
+                e[1].button.x = x, e[1].button.y = y;
+                e[2] = e[1], e[2].type = SDL_EVENT_MOUSE_BUTTON_UP, e[2].button.down = false;
+                host.snapshotMouse(win, {e[0], e[1], e[2]});
+                a.runLater();
+            }
+            for (const Drag& d : drags) {
+                std::vector<SDL_Event> ev;
+                SDL_Event m{};
+                m.type = SDL_EVENT_MOUSE_MOTION, m.motion.x = d.x1, m.motion.y = d.y1;
+                ev.push_back(m);
+                SDL_Event b{};
+                b.type = SDL_EVENT_MOUSE_BUTTON_DOWN, b.button.button = SDL_BUTTON_LEFT, b.button.down = true, b.button.clicks = 1;
+                b.button.x = d.x1, b.button.y = d.y1;
+                ev.push_back(b);
+                for (int k = 1; k <= 8; ++k) {
+                    m.motion.x = d.x1 + (d.x2 - d.x1) * float(k) / 8, m.motion.y = d.y1 + (d.y2 - d.y1) * float(k) / 8;
+                    m.motion.state = SDL_BUTTON_LMASK;
+                    ev.push_back(m);
+                }
+                if (!d.hold) {
+                    b.type = SDL_EVENT_MOUSE_BUTTON_UP, b.button.down = false, b.button.x = d.x2, b.button.y = d.y2;
+                    ev.push_back(b);
+                }
+                host.snapshotMouse(win, ev);
+                a.runLater();
+            }
+            for (const auto& [x, y] : hovers) {
+                SDL_Event m{};
+                m.type = SDL_EVENT_MOUSE_MOTION, m.motion.x = x, m.motion.y = y;
+                host.snapshotMouse(win, {m});
+                // (a snapshot's input tells no hover hook: the tip is asked for here, as the host asks after a move)
+                const draw::Point pt{int(x), int(y)};
+                tipHover(win, pt, draw::Router(win).tip(pt), false);
+                host.snapshotTimers(700);  // (the tip's wait)
+                std::printf("tip: %s\n", narrow(shownTip()).c_str());
+            }
+            if (waitMs >= 0) {
+                host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+                advanceImmersive(waitMs);
+            }
             host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
             const bool ok = writeSnapshot(device, tex, width, height, snapshot);
             std::printf("%s %s\n", ok ? "wrote" : "could not write", snapshot.c_str());
@@ -166,16 +265,23 @@ int main(int argc, char** argv) {
             SDL_WaitForGPUIdle(device);
             SDL_ReleaseGPUTexture(device, tex);
         } else {
-            if (!host.show(win, L"PUDForge", width, height)) return std::fprintf(stderr, "could not open a window\n"), 1;
+            // The window where it was last time (placeWindow, before it shows), and maximized again after.
+            host.setWindowMadeHook([](SDL_Window* w) { placeWindow(w); });
+            const bool shown = host.show(win, L"PUDForge", width, height);
+            host.setWindowMadeHook(nullptr);
+            if (!shown) return std::fprintf(stderr, "could not open a window\n"), 1;
+            windowShown(host.mainWindow());
             win.applyLayout();
             win.mapView().showReach = a.number("View/Reach", 0) != 0;
             if (a.number("View/AnimateWater", 0)) win.mapView().setWaterAnimated(true);
+            restoreHdArt();
             a.updateTitle();
             if (!a.data.ready() && !askForGame(a)) {
                 code = 1;
             } else {
                 if (a.docs.empty()) a.status(a.data.ready() ? L"Warcraft II data: " + widen(a.data.folder()) : L"");
                 host.run();
+                saveWindowPlace(host.mainWindow());
             }
         }
         a.main = nullptr;

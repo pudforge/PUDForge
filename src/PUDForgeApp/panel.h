@@ -29,6 +29,15 @@ public:
     virtual void refresh() { invalidate(); }
     // The size the panel would like in a group of its own (at 100 %); 0: any.
     virtual int preferredHeight() const { return 0; }
+
+    // A copy (Duplicate) is a panel of the same kind with a number: "terrain#2" in the layout, "Terrain 2" on its tab.
+    // id() and title() are the kind's; key() and name() are this panel's.
+    std::string key() const { return copy_ > 1 ? id() + "#" + std::to_string(copy_) : id(); }
+    std::wstring name() const { return copy_ > 1 ? title() + L" " + std::to_wstring(copy_) : title(); }
+    void setCopyNumber(int n) { copy_ = n; }
+
+private:
+    int copy_ = 1;
 };
 
 // How a palette panel sizes its cells: false, the column count holds and the cells share the width (a texture big

@@ -44,6 +44,7 @@ std::string dataDir() {
 Document::~Document() {
     ed.reset();
     if (sprites) pf_sprite_set_free(sprites);
+    if (hdSprites) pf_sprite_set_free(hdSprites);
     if (map) pf_map_free(map);
 }
 

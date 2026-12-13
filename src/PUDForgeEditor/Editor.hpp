@@ -832,6 +832,14 @@ class Editor {
   void DisarmStamp();
   bool stamping() const { return stamping_; }
   const StampBrush& stamp() const { return stamp_; }
+  /// The mode, the tool and the stamp put back as they were, without what
+  /// SetMode, SetTool and ArmStamp do on the way (selections dropped, a paste
+  /// cancelled). Only for a moment: a palette panel that is not the active one
+  /// shows its own pick through the editor, and then the editor gets its own
+  /// back (palette_state.h).
+  void RestoreToolState(Mode mode, Tool tool, bool stamping, const StampBrush& stamp) {
+    mode_ = mode, tool_ = tool, stamping_ = stamping, stamp_ = stamp;
+  }
   /// Top-left tile for a stamp whose middle is under the pointer.
   void StampOrigin(int x, int y, int& ox, int& oy) const;
 
@@ -898,6 +906,10 @@ class Editor {
   /// Note that something outside the editor changed the map — a property
   /// sheet, say — so the views and the dirty marker catch up.
   void MarkMapChanged() { Bump(); }
+  /// Bumped when the map is read anew rather than edited: another map, an
+  /// undo, a redo, a step in the history. Immersive mode (edit_watch.h) hears
+  /// an edit and stays quiet about these.
+  int load_mark() const { return load_mark_; }
   /// The revision the file on disk has, set after open and save.
   void MarkClean() { clean_revision_ = revision_; }
   bool Dirty() const { return revision_ != clean_revision_; }
@@ -1005,6 +1017,7 @@ class Editor {
   uint32_t scatter_seed_ = 1;
   int revision_ = 0;
   int clean_revision_ = 0;
+  int load_mark_ = 0;
 };
 
 }  // namespace pfwin

@@ -399,6 +399,14 @@ private:
     bool visible_ = true;
 };
 
+// Each press (Down, DoubleClick) that a router gives out, before any view gets it: `v` is the view under the mouse.
+// The program learns which part of a window the user touched (PUDForge: the palette panel touched last is the active
+// one). One for the program; unset: nothing.
+inline std::function<void(View&)>& pressHook() {
+    static std::function<void(View&)> hook;
+    return hook;
+}
+
 // What a host does with its root view: sends each event to the right view, keeps the focus, the mouse capture and
 // the view under the mouse. Every host has one; coordinates in its events are the root's.
 class Router {
@@ -445,6 +453,7 @@ public:
         }
         Point local;
         View* v = root_.viewAt(e.pt, local);
+        if ((e.kind == MouseKind::Down || e.kind == MouseKind::DoubleClick) && pressHook()) pressHook()(*v);
         pressedAt(*v, MouseEvent{e.kind, local, e.button});
         if (e.kind == MouseKind::DoubleClick && !doubleClick_) e.kind = MouseKind::Down;
         if (v != hovered_ && e.kind != MouseKind::Wheel && e.kind != MouseKind::Pinch && e.kind != MouseKind::SmartZoom &&

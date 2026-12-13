@@ -105,8 +105,7 @@ std::filesystem::path customTerrainRoot() {
 int customTerrainRevision() { return gRevision; }
 void customTerrainChanged() {
     ++gRevision;
-    if (app().main)
-        if (Panel* p = app().main->panel("customTerrain")) p->refresh();
+    if (app().main) app().main->refreshPanels("customTerrain");
 }
 
 std::shared_ptr<draw::Bitmap> customTerrainPicture(const pfe::CustomTerrain& t, const pf_tileset_art* art, int tilePx) {

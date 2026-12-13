@@ -20,11 +20,13 @@
 #include "check_box.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
+#include "immersive.h"
 #include "label.h"
 #include "link.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "text_field.h"
+#include "tips.h"
 #include "version.h"
 
 #ifdef _WIN32
@@ -414,7 +416,9 @@ void reportSent(const std::wstring& url) {
     runDialog(d, L"Report an Issue", kit::px(460), kit::px(80));
 }
 
-void reportIssue() {
+// `on`: the thing a right click's Report Feedback names (empty: Help > Report an Issue). Its name starts the text, so
+// the issue's title says what it is about; the user can still change it.
+void reportIssue(const std::wstring& on) {
     // What the Worker keeps of a summary before it cuts it; the issue title is the first 120 of these.
     constexpr size_t kSummaryLimit = 300;
     kit::Label prompt(L"Please describe the issue. If you know the steps that cause it, include them.");
@@ -422,6 +426,8 @@ void reportIssue() {
     kit::TextField text;
     text.setMultiline(true);
     text.setWrap(true);
+    const std::wstring lead = on.empty() ? std::wstring() : L"About " + on + L": ";
+    if (!lead.empty()) text.setText(lead);
     kit::CheckBox withLog(L"Include the message log", true);
     kit::Label version(format(L"PUDForge %ls", PF_APP_VERSION_WSTR), kit::LabelTone::Dim);
     const std::wstring hint = haveNetwork() ? L"Your report is published to the PUDForge issue list, where you can follow its progress. Please "
@@ -453,7 +459,7 @@ void reportIssue() {
     d.stepped = [&](int) {
         std::wstring said = text.text();
         while (!said.empty() && std::iswspace(said.back())) said.pop_back();
-        if (said.empty()) {
+        if (said.empty() || (!lead.empty() && said + L" " == lead)) {
             note.setText(L"Please describe the issue before you send the report.");
             note.setTone(kit::LabelTone::Warn);
             text.focus();
@@ -503,24 +509,26 @@ void reportIssue() {
                        why.c_str()),
                 true);
     };
-    if (runDialog(d, L"Report an Issue", kit::px(480), kit::px(300)) == kSend && !sentTo.empty()) reportSent(sentTo);
+    if (runDialog(d, on.empty() ? L"Report an Issue" : L"Report Feedback", kit::px(480), kit::px(300)) == kSend && !sentTo.empty()) reportSent(sentTo);
 }
 
 void addHelpCommands() {
     auto always = [] { return true; };
     defineCommand("help.guide", "&User Guide", "Help", {"F1"}, openGuide, always);
     defineCommand("help.update", "&Check for Updates...", "Help", {}, checkForUpdates, [] { return !gChecking.load(); });
-    defineCommand("help.report", "&Report an Issue...", "Help", {}, reportIssue, always);
+    defineCommand("help.report", "&Report an Issue...", "Help", {}, [] { reportIssue({}); }, always);
 }
 MoreCommands registerHelp(addHelpCommands);
 
 }  // namespace
 
+void reportFeedback(const std::wstring& on) { reportIssue(on); }
+
 // ------------------------------------------------------------------ about
 
 void showAbout() {
-    kit::Label title(L"PUDForge");
-    title.setFont({draw::Face::Ui, kit::px(22), true});
+    // The mark and the name; its 20th click while Immersive mode is locked unlocks it (immersive.cpp).
+    AboutLogo title;
     // Only the client's version leads: a window quoting two numbers asks every bug report to explain which was which.
     // The core's is beside it, smaller, for the reports that need it.
     kit::Label version(format(L"Version %ls (core %ls)", PF_APP_VERSION_WSTR, widen(pf_version()).c_str()), kit::LabelTone::Dim);
@@ -540,16 +548,16 @@ void showAbout() {
     for (draw::View* v : std::initializer_list<draw::View*>{&title, &version, &body, &legal, &site}) pane.add(*v, {});
     pane.place = [&](Pane& p) {
         const int w = p.width();
-        title.setFrame({0, 0, w, kit::px(32)});
-        version.setFrame({0, kit::px(34), w, kit::px(54)});
-        body.setFrame({0, kit::px(68), w, kit::px(298)});
-        legal.setFrame({0, kit::px(306), w, kit::px(370)});
+        title.setFrame({0, 0, w, kit::px(52)});
+        version.setFrame({0, kit::px(56), w, kit::px(76)});
+        body.setFrame({0, kit::px(90), w, kit::px(320)});
+        legal.setFrame({0, kit::px(328), w, kit::px(392)});
         site.setFrame({0, p.height() - kit::px(20), w, p.height()});
     };
     kit::Dialog d;
     d.setContent(pane);
     d.setButtons({{L"OK", 1, true, true}});
-    runDialog(d, L"About PUDForge", kit::px(500), kit::px(400));
+    runDialog(d, L"About PUDForge", kit::px(500), kit::px(422));
 }
 
 }  // namespace pfapp

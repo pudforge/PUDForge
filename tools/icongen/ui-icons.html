@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PUDForge UI Icons</title>
+<!--
+  PUDForge UI icon generator (from StarDraft's, same rules and look). Open this file in a browser; it needs no server.
+  Each icon is a one-colour symbol drawn as SVG shapes (white = shape, black = cut-out).
+  There are two looks with their own art:
+  - Clean (default): flat lines in a 16 x 16 box, made to be sharp at 16 to 24 px. With line
+    weight 1, lines fall on whole pixels at 16 and 32 px.
+  - StarCraft: a 32 x 32 box with relief from a light source (bevel), a dark outline and an
+    optional glow. "Pixel shades" limits the icon to a few shades, like the SD game icons.
+  Each icon has three states (normal, hover, disabled).
+  Exports: SVG, PNG sets (zip) and a PNG atlas with a C++ enum for the editor.
+-->
+<style>
+:root {
+  --bg: #0d1320; --panel: #151d2e; --panel2: #1c263b; --line: #2a3650;
+  --fg: #e3e9f3; --muted: #8b97ad; --accent: #6dffa8;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+a { color: var(--accent); }
+.top { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 10px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.top .title { display: flex; align-items: baseline; gap: 12px; margin-right: auto; }
+.work { display: grid; grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); gap: 18px; padding: 16px 20px 32px; align-items: start; }
+.side { position: sticky; top: 64px; display: flex; flex-direction: column; gap: 12px; max-height: calc(100vh - 80px); overflow-y: auto; }
+.mainCol { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.cards { columns: 300px; column-gap: 14px; }
+.card { break-inside: avoid; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 4px 14px 12px; margin-bottom: 14px; }
+h1 { font-size: 16px; margin: 0; }
+h2 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 10px 0 8px; font-weight: 600; }
+.sub { color: var(--muted); margin: 0 0 8px; }
+.top .sub { margin: 0; }
+.row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 8px; margin: 5px 0; }
+.row label { color: var(--muted); }
+.row output { text-align: right; font: 12px ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.row input[type=range] { width: 100%; accent-color: var(--accent); }
+.row select { grid-column: 2 / 4; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 4px 6px; font: inherit; }
+.row input[type=color] { grid-column: 2 / 4; width: 100%; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: none; padding: 1px; cursor: pointer; }
+.checks { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.checks input { accent-color: var(--accent); }
+button { font: inherit; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.buttons select { background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 6px; font: inherit; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.panel.light { background: #e7ebf1; color: #142033; }
+.panel.cc { background: #000; }
+.bigrow { display: flex; justify-content: space-around; align-items: flex-end; gap: 10px; }
+.cap { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--muted); font: 11px ui-monospace, Consolas, monospace; }
+.panel.light .cap { color: #4a5568; }
+.cap img { display: block; }
+.sizes { display: flex; justify-content: center; align-items: flex-end; gap: 18px; margin-top: 14px; }
+.pixelated img, img.pix { image-rendering: pixelated; }
+.ccgrid { display: grid; grid-template-columns: repeat(3, 46px); gap: 4px; justify-content: center; }
+.ccbtn { width: 46px; height: 46px; display: grid; place-items: center; background: linear-gradient(#1b1b1b, #050505); border: 2px solid; border-color: #4a4a4a #151515 #151515 #4a4a4a; }
+.rail { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.railbtn { width: 62px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px; border-radius: 6px; color: #a8b3c7; font-size: 11px; }
+.railbtn.on { background: #223049; color: #fff; }
+#groups { display: flex; flex-direction: column; gap: 16px; }
+.group h2 { margin-top: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 8px; }
+.tile img { height: 32px; object-fit: none; }
+.tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 7px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; color: var(--muted); font-size: 11px; text-align: center; }
+.tile:hover { border-color: var(--accent); color: var(--fg); }
+.tile.on { border-color: var(--accent); color: var(--fg); background: var(--panel2); }
+.tile .edited { color: var(--accent); }
+textarea { width: 100%; min-height: 120px; background: var(--panel2); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; font: 11px ui-monospace, Consolas, monospace; padding: 6px; resize: vertical; }
+.status { color: var(--muted); min-height: 1.4em; margin: 0; }
+.states { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.states label { display: flex; flex-direction: column; gap: 2px; color: var(--muted); font-size: 11px; }
+.states input { width: 100%; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: none; padding: 1px; cursor: pointer; }
+@media (max-width: 900px) { .work { grid-template-columns: 1fr; } .side { position: static; max-height: none; } .top { position: static; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="title"><h1>UI Icons</h1><p class="sub">Command-button style icons for the PUDForge editor. <a href="index.html">App icon</a></p></div>
+  <div class="buttons">
+    <button id="svgBtn">Download SVG</button>
+    <button id="zipBtn" title="SVG and PNG files for all icons, states and sizes">Download all (zip)</button>
+  </div>
+  <div class="buttons">
+    <label for="atlasSize" class="sub" style="margin:0">Atlas</label>
+    <select id="atlasSize"><option>16</option><option>20</option><option selected>24</option><option>32</option><option>48</option><option>64</option></select>
+    <button id="atlasBtn">Download atlas PNG</button>
+  </div>
+</header>
+<div class="work">
+  <div class="side">
+    <div class="panel" id="detail"></div>
+    <div class="panel cc"><div class="ccgrid" id="cc"></div></div>
+    <div class="panel"><div class="rail" id="rail"></div></div>
+    <div class="panel light"><div class="rail" id="railLight"></div></div>
+    <p class="status" id="status"></p>
+    <section>
+      <h2>Atlas index for C++</h2>
+      <p class="sub">Paste this next to the atlas PNG. The columns follow this order; the rows are the states.</p>
+      <textarea id="header" spellcheck="false" readonly></textarea>
+      <div class="buttons" style="margin-top:8px"><button id="copyHeader">Copy</button></div>
+    </section>
+  </div>
+  <div class="mainCol">
+    <div id="controls" class="cards"></div>
+    <div id="groups"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+// ---- shapes ---------------------------------------------------------------------
+// Art is SVG in a 32 x 32 box. White paints the symbol, black cuts it out. Later shapes cover
+// earlier ones, so a cut-out can be filled again.
+
+const W = '#fff', K = '#000';
+const F = d => `<path d="${d}" fill="${W}"/>`;
+const XF = d => `<path d="${d}" fill="${K}"/>`;
+const L = (d, w = 3) => `<path d="${d}" fill="none" stroke="${W}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const XL = (d, w = 2) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const O = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${W}"/>`;
+const XO = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${K}"/>`;
+const RING = (cx, cy, r, w = 3) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${W}" stroke-width="${w}"/>`;
+const B = (x, y, w, h, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${W}"/>`;
+const XB = (x, y, w, h, r = 0) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${K}"/>`;
+const BOX = (x, y, w, h, sw = 2.5, dash = '', col = W) =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="none" stroke="${col}" stroke-width="${sw}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+const G = (t, ...a) => `<g transform="${t}">${a.join('')}</g>`;
+const MIRROR = (...a) => G('translate(32 0) scale(-1 1)', ...a);
+const FLIP = (...a) => G('translate(0 32) scale(1 -1)', ...a);
+
+function gear(cx, cy, R, r, n) {
+  const pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = i / n * Math.PI * 2, t = Math.PI / n * 0.55;
+    for (const [ang, rad] of [[a - t, r], [a - t * 0.6, R], [a + t * 0.6, R], [a + t, r]])
+      pts.push((cx + rad * Math.cos(ang)).toFixed(2) + ' ' + (cy + rad * Math.sin(ang)).toFixed(2));
+  }
+  return F('M' + pts.join('L') + 'Z');
+}
+
+// Shared pieces.
+const helmet = F('M7 18C7 10 11 5 16 5C21 5 25 10 25 18V25H20V21H12V25H7Z') + XB(10, 12.5, 12, 4, 1);
+const folder = F('M3 7H12L15 10H29V26H3Z');
+const picture = B(4, 6, 24, 20, 2) + XB(6.5, 8.5, 19, 15) + F('M7.5 22L13 14.5L17 19.5L20 16.5L24.5 22Z') + O(20.5, 12, 2);
+const floppy = F('M4 4H23L28 9V28H4Z') + XB(10, 4, 11, 8) + B(17, 5.5, 2.5, 5) + XB(8, 16, 16, 9, 1);
+const speaker = F('M4 12H9L16 6V26L9 20H4Z');
+const search = RING(13, 13, 8, 3.5) + L('M19.5 19.5L27 27', 4.5);
+const pencil = G('rotate(45 16 16)', B(13, 2, 6, 21), F('M13 23H19L16 29Z'), XB(12, 6.5, 8, 1.6));
+const undo = L('M10 12H19A7 7 0 0 1 19 26H12', 3.5) + F('M3 12L12 4.5V19.5Z');
+const arrowLeft = F('M3 16L14 5V11.5H28V20.5H14V27Z');
+const locRect = BOX(6, 8, 20, 16, 2.5, '4 3') + O(6, 8, 3) + O(26, 8, 3) + O(6, 24, 3) + O(26, 24, 3);
+const trash = B(5, 6, 22, 3, 1) + B(13, 3, 6, 3) + F('M8 10.5H24L22.5 29H9.5Z') + XL('M13 14.5V25M19 14.5V25', 1.8);
+
+// ---- icon list ----------------------------------------------------------------------
+// Groups follow the editor: workspace rail, map toolbar, menus, data tabs and row actions.
+
+const ICONS = [];
+function icon(group, id, label, art) { ICONS.push({ group, id, label, art }); }
+
+icon('Workspaces', 'map', 'Map', F('M3 8L11 4.5L21 8L29 4.5V24.5L21 28L11 24.5L3 28Z') + XL('M11 5V24.5M21 8V27.5', 1.6));
+icon('Workspaces', 'data', 'Data', B(4, 5, 24, 22, 2) + XL('M4 11H28M4 16.5H28M4 22H28M12 11V27', 1.6));
+icon('Workspaces', 'triggers', 'Triggers', F('M18.5 2.5L7 18H14L12 29.5L25.5 12H17.5Z'));
+icon('Workspaces', 'briefing', 'Briefing', F('M4 5H28V21H14L7.5 27.5V21H4Z') + XL('M9 10.5H23M9 15.5H19', 2));
+icon('Workspaces', 'assets', 'Assets', picture);
+icon('Workspaces', 'project', 'Project', folder + XL('M3 13H29', 1.4));
+icon('Workspaces', 'build', 'Build', G('rotate(-40 16 16)', F('M10 5H22L26 9V13H22V10.5H10Z'), B(14.5, 12, 3.5, 17, 1)));
+icon('Workspaces', 'new-project', 'New project', folder + XL('M16 13V23M11 18H21', 2.6));
+
+icon('Modes', 'terrain', 'Terrain', F('M1.5 26L11 9L16.5 18L20.5 12.5L30.5 26Z') + XL('M8 14.5L11 12L13.5 14.5', 1.4));
+icon('Modes', 'units', 'Units', helmet);
+icon('Modes', 'doodads', 'Doodads', F('M16 2.5L25 14.5H20L27 24H5L12 14.5H7Z') + B(14, 23.5, 4, 6));
+icon('Modes', 'locations', 'Locations', locRect);
+
+icon('Tools', 'brush', 'Brush', L('M27 4L15 16', 4) + F('M13.5 14.5L17.5 18.5C15.5 25 10.5 27.5 4.5 27.5C5.5 21.5 8 16.5 13.5 14.5Z'));
+icon('Tools', 'spray', 'Spray', B(8, 11, 11, 18, 2) + B(10.5, 6.5, 6, 4.5) + O(24, 9, 2) + O(29, 5, 2) + O(29, 13, 2));
+icon('Tools', 'fill', 'Fill', G('rotate(45 13 16)', B(6, 9, 14, 14, 1.5)) + XL('M5 16H21', 1.6) + F('M26.5 17C26.5 17 29.5 21.5 29.5 23.5A3 3 0 0 1 23.5 23.5C23.5 21.5 26.5 17 26.5 17Z'));
+icon('Tools', 'replace', 'Replace', L('M6.5 14A9.5 9.5 0 0 1 23.5 9.5', 3.2) + F('M27 3.5V13.5H17Z') + L('M25.5 18A9.5 9.5 0 0 1 8.5 22.5', 3.2) + F('M5 28.5V18.5H15Z'));
+icon('Tools', 'select', 'Select', BOX(4, 4, 18, 18, 2.2, '3.5 2.5') + F('M15 12V29L19 25L22 31L25.5 29.3L22.5 23.5H27.5Z'));
+icon('Tools', 'shape-diamond', 'Diamond', F('M16 3L29 16L16 29L3 16Z'));
+icon('Tools', 'shape-square', 'Square', B(5, 5, 22, 22, 1.5));
+icon('Tools', 'shape-circle', 'Circle', O(16, 16, 12));
+icon('Tools', 'owner', 'Owner', O(16, 10, 6) + F('M5 29C5 21.5 10 18 16 18C22 18 27 21.5 27 29Z'));
+icon('Tools', 'filter', 'Filter', F('M3 5H29L19 17V27L13 30V17Z'));
+
+icon('File', 'new', 'New', F('M7 3H19L26 10V29H7Z') + XL('M19 3V10H26', 1.6));
+icon('File', 'open', 'Open', F('M3 6H11L14 9H25V13H9.5L3 26Z') + F('M9.5 15H30.5L24 27H3Z'));
+icon('File', 'save', 'Save', floppy);
+icon('File', 'save-as', 'Save as', floppy + B(9.5, 19.5, 13, 2.5));
+icon('File', 'close', 'Close', L('M8 8L24 24M24 8L8 24', 4.5));
+icon('File', 'recent', 'Recent', RING(16, 16, 12, 3) + L('M16 9V16L21.5 19.5', 3));
+icon('File', 'generate', 'Generate terrain', F('M1.5 27L10 13L15 21L19 15.5L30.5 27Z') + F('M23 2L24.5 6.5L29 8L24.5 9.5L23 14L21.5 9.5L17 8L21.5 6.5Z'));
+icon('File', 'folder', 'Folder', folder);
+icon('File', 'open-external', 'Open in', L('M14 6H6V26H26V18', 3) + L('M18.5 4.5H27.5V13.5M27 5L15 17', 3));
+
+icon('Edit', 'undo', 'Undo', undo);
+icon('Edit', 'redo', 'Redo', MIRROR(undo));
+icon('Edit', 'cut', 'Cut', RING(9, 23.5, 4, 2.6) + RING(23, 23.5, 4, 2.6) + L('M11.5 20.5L22 3.5M20.5 20.5L10 3.5', 3));
+icon('Edit', 'copy', 'Copy', BOX(4.5, 3.5, 15, 18, 2.5) + XB(10, 8, 20, 23) + B(12, 10, 16, 19, 1.5));
+icon('Edit', 'paste', 'Paste', B(6, 6, 20, 23, 2) + XB(10.5, 3, 11, 6.5, 2) + B(12, 3, 8, 5, 1.5) + XL('M10.5 15H21.5M10.5 20H21.5M10.5 25H17', 1.8));
+icon('Edit', 'duplicate', 'Duplicate', B(3.5, 3.5, 17, 17, 2) + XB(9.5, 9.5, 21, 21, 2.5) + B(12, 12, 17, 17, 2));
+icon('Edit', 'delete', 'Delete', trash);
+icon('Edit', 'select-all', 'Select all', BOX(4, 4, 24, 24, 2.2, '3.5 2.5') + B(10, 10, 12, 12, 1));
+icon('Edit', 'rename', 'Rename', pencil + B(17, 26, 11, 2.5, 1));
+icon('Edit', 'search', 'Quick picker', search);
+// Text format codes in the strings editor (0x12 and 0x13).
+icon('Edit', 'align-right', 'Align right', L('M4 7H28M12 13H28M4 19H28M14 25H28', 3));
+icon('Edit', 'align-center', 'Align center', L('M4 7H28M9 13H23M4 19H28M10 25H22', 3));
+
+icon('View', 'zoom-in', 'Zoom in', search + XL('M9.5 13H16.5M13 9.5V16.5', 2.4));
+icon('View', 'zoom-out', 'Zoom out', search + XL('M9.5 13H16.5', 2.4));
+icon('View', 'actual-size', 'Actual size', F('M5 11L9 7.5H10.5V25H7V11.8Z') + F('M22 11L26 7.5H27.5V25H24V11.8Z') + O(16, 12.5, 2.2) + O(16, 20.5, 2.2));
+icon('View', 'fit', 'Fit map', L('M4 11V4H11M21 4H28V11M28 21V28H21M11 28H4V21', 3) + B(10.5, 10.5, 11, 11, 1));
+icon('View', 'grid', 'Grid', BOX(4.5, 4.5, 23, 23, 2.5) + L('M4.5 12.2H27.5M4.5 19.8H27.5M12.2 4.5V27.5M19.8 4.5V27.5', 2.2));
+icon('View', 'show', 'Show', F('M1.5 16C6.5 8 11.5 6 16 6C20.5 6 25.5 8 30.5 16C25.5 24 20.5 26 16 26C11.5 26 6.5 24 1.5 16Z') + XO(16, 16, 6.5) + O(16, 16, 3.2));
+icon('View', 'log', 'Log', L('M11 8H27M11 16H27M11 24H27', 3) + O(5.5, 8, 2.2) + O(5.5, 16, 2.2) + O(5.5, 24, 2.2));
+icon('View', 'code', 'Code', L('M10.5 9L4 16L10.5 23M21.5 9L28 16L21.5 23', 3.5) + L('M18.5 5.5L13.5 26.5', 3));
+icon('View', 'control-kit', 'Control kit', L('M4 9H28M4 16H28M4 23H28', 2.4) + O(11, 9, 3.8) + O(21, 16, 3.8) + O(14, 23, 3.8));
+
+icon('Playback', 'play', 'Play', F('M9 5L26.5 16L9 27Z'));
+icon('Playback', 'pause', 'Pause', B(7.5, 6, 6, 20, 1) + B(18.5, 6, 6, 20, 1));
+icon('Playback', 'stop', 'Stop', B(7, 7, 18, 18, 1.5));
+icon('Playback', 'to-start', 'To start', B(5.5, 6, 4, 20, 1) + F('M26.5 6L11 16L26.5 26Z'));
+icon('Playback', 'to-end', 'To end', MIRROR(B(5.5, 6, 4, 20, 1), F('M26.5 6L11 16L26.5 26Z')));
+icon('Playback', 'loop', 'Loop', L('M5.5 18V13.5A4.5 4.5 0 0 1 10 9H23', 3) + F('M22 3.5L28.5 9L22 14.5Z') + L('M26.5 14V18.5A4.5 4.5 0 0 1 22 23H9', 3) + F('M10 17.5L3.5 23L10 28.5Z'));
+icon('Playback', 'sound', 'Sound', speaker + L('M20 11A6 6 0 0 1 20 21M23.5 7A11 11 0 0 1 23.5 25', 2.6));
+icon('Playback', 'mute', 'Mute', speaker + L('M20 12L28 20M28 12L20 20', 2.8));
+icon('Playback', 'attack', 'Attack', F('M29 3L27 9L14 22L10 18L23 5Z') + L('M6 16L16 26', 3.5) + L('M9 23L3.5 28.5', 4));
+icon('Playback', 'timeline', 'Timeline', L('M3 22H29', 2.4) + B(6, 9, 4, 13, 1) + B(13, 13, 4, 9, 1) + B(20, 6, 4, 16, 1) + F('M14 24H18L16 28Z'));
+
+icon('Data', 'dat-units', 'Units', helmet);
+icon('Data', 'dat-weapons', 'Weapons', RING(16, 16, 9, 2.6) + L('M16 2V10M16 22V30M2 16H10M22 16H30', 2.6) + O(16, 16, 2.2));
+icon('Data', 'dat-flingy', 'Flingy', F('M2.5 15L29.5 3.5L21 28.5L15 18Z') + XL('M15 18L29 4', 1.6));
+icon('Data', 'dat-sprites', 'Sprites', B(3, 6, 26, 20, 2) + [0, 1, 2, 3, 4].map(i => XB(5.5 + i * 5, 8, 2.6, 2.6) + XB(5.5 + i * 5, 21.4, 2.6, 2.6)).join('') + XB(5, 12.5, 22, 7));
+icon('Data', 'dat-images', 'Images', picture);
+icon('Data', 'dat-upgrades', 'Upgrades', F('M16 3L28.5 13.5V19.5L16 9L3.5 19.5V13.5Z') + F('M16 13L28.5 23.5V29.5L16 19L3.5 29.5V23.5Z'));
+icon('Data', 'dat-tech', 'Tech', [0, 60, 120].map(a => `<ellipse cx="16" cy="16" rx="13" ry="5" fill="none" stroke="${W}" stroke-width="2.3" transform="rotate(${a} 16 16)"/>`).join('') + O(16, 16, 3));
+icon('Data', 'dat-orders', 'Orders', L('M8 4V29', 3) + F('M9.5 5H27L22.5 11L27 17H9.5Z'));
+icon('Data', 'dat-sfx', 'SFX', `<ellipse cx="10" cy="24" rx="5.5" ry="4.5" fill="${W}" transform="rotate(-20 10 24)"/>` + B(13.2, 5, 3, 19) + F('M13.2 5L26 9.5V15L16.2 11.5Z'));
+icon('Data', 'dat-portraits', 'Portraits', B(4, 3.5, 24, 25, 3) + XB(6.5, 6, 19, 20, 1.5) + O(16, 12.5, 4.5) + F('M8.5 26C8.5 21 12 18.5 16 18.5C20 18.5 23.5 21 23.5 26Z'));
+icon('Data', 'dat-strings', 'Strings', F('M5 5H27V11.5H24V8.5H19V24.5H22.5V28H9.5V24.5H13V8.5H8V11.5H5Z'));
+icon('Data', 'dat-buttons', 'Buttons', [0, 1, 2].flatMap(i => [0, 1, 2].map(j => B(3.5 + i * 9, 3.5 + j * 9, 7, 7, 1))).join(''));
+
+icon('Actions', 'add', 'Add', L('M16 5V27M5 16H27', 4.5));
+icon('Actions', 'remove', 'Remove', L('M5 16H27', 4.5));
+icon('Actions', 'check', 'Check', L('M5 17L12.5 24.5L27 8.5', 4.5));
+icon('Actions', 'edit', 'Edit', pencil);
+icon('Actions', 'back', 'Back', arrowLeft);
+icon('Actions', 'forward', 'Forward', MIRROR(arrowLeft));
+icon('Actions', 'move-up', 'Move up', G('rotate(90 16 16)', arrowLeft));
+icon('Actions', 'move-down', 'Move down', G('rotate(-90 16 16)', arrowLeft));
+icon('Actions', 'dropdown', 'Dropdown', L('M7 12L16 21L25 12', 4.5));
+// Small chevrons for the up and down arrows of number boxes.
+icon('Actions', 'chevron-up', 'Up', L('M8 20L16 12L24 20', 4));
+icon('Actions', 'chevron-down', 'Down', L('M8 12L16 20L24 12', 4));
+icon('Actions', 'power', 'Turn on or off', L('M9.5 8.5A10 10 0 1 0 22.5 8.5', 3.5) + L('M16 3.5V15', 3.5));
+icon('Actions', 'error', 'Error', O(16, 16, 13) + XL('M11 11L21 21M21 11L11 21', 3.5));
+icon('Actions', 'warning', 'Warning', F('M16 3L30 28H2Z') + XB(14.5, 11, 3, 9.5, 1) + XO(16, 24, 1.9));
+icon('Actions', 'help', 'Help', O(16, 16, 13) + XL('M12 12.5A4 4 0 1 1 18 16C16.5 16.8 16 17.6 16 19.5', 3) + XO(16, 23.8, 2));
+icon('Actions', 'tag', 'Tag', F('M4 4H16L28.5 16.5L16.5 28.5L4 16Z') + XO(10, 10, 2.6));
+icon('Actions', 'settings', 'Settings', gear(16, 16, 14, 10.5, 8) + XO(16, 16, 4.8));
+icon('Actions', 'feedback', 'Feedback', F('M3 12H8L24 4.5V27.5L8 20H3Z') + B(7.5, 19, 4.5, 9, 1) + L('M27.5 12V20', 2.6));
+icon('Actions', 'update', 'Update', L('M16 3.5V18', 4) + F('M8.5 13H23.5L16 21.5Z') + L('M5 21V27.5H27V21', 3));
+icon('Actions', 'issue', 'Issue', RING(16, 16, 12, 3) + O(16, 16, 4));
+icon('Actions', 'debug', 'Debug', O(16, 8.5, 4.5) + F('M9 12.5H23V20.5A7 7 0 0 1 9 20.5Z') + XL('M16 13.5V27', 1.8) +
+  L('M9 16H4M9 21H4.5M10.5 25L6.5 28.5M23 16H28M23 21H27.5M21.5 25L25.5 28.5', 2.5) + L('M13 5L10 2M19 5L22 2', 2.2));
+
+// ---- clean art ------------------------------------------------------------------------
+// The clean look: a 16 x 16 box for 16 to 24 px. {w} is the line weight setting; all lines
+// use it, so all icons have the same line width. Shapes are outlines; only small marks
+// (dots, handles) are solid. Gaps around shapes (XS with a factor) can be wider. With weight 1, a line on a .5 coordinate covers whole pixels; endpoints on .5
+// with square caps also end on a pixel edge.
+const sw = (k = 1) => k === 1 ? '{w}' : `{w*${k}}`;
+const S = (d, k) => `<path d="${d}" fill="none" stroke="${W}" stroke-width="${sw(k)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const SQ = (d, k) => `<path d="${d}" fill="none" stroke="${W}" stroke-width="${sw(k)}" stroke-linecap="square" stroke-linejoin="miter"/>`;
+const XS = (d, k = 1) => `<path d="${d}" fill="none" stroke="${K}" stroke-width="${sw(k)}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const R = (x, y, w, h, rx = 0, dash = '') =>
+  `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="none" stroke="${W}" stroke-width="{w}"${dash ? ` stroke-dasharray="${dash}" stroke-dashoffset="-0.5"` : ''}/>`;
+const C = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${W}" stroke-width="{w}"/>`;
+const M16 = (...a) => G('translate(16 0) scale(-1 1)', ...a);
+
+const c = {};
+c.folder = S('M1.5 2.5H6L8 4.5H14.5V13.5H1.5Z');
+c.picture = R(1.5, 2.5, 13, 11, 1) + S('M3.5 11.5L6.5 7.5L9.5 10.5L11 9L12.5 11.5') + O(11, 5.5, 1.25);
+c.bust = C(8, 5, 2.5) + S('M2.5 14.5C2.5 11.5 5 9.5 8 9.5C11 9.5 13.5 11.5 13.5 14.5Z');
+c.floppy = S('M2.5 2.5H11.5L13.5 4.5V13.5H2.5Z') + SQ('M5.5 2.5V5.5H10.5V2.5') + R(4.5, 8.5, 7, 5);
+c.search = C(6.5, 6.5, 4.5) + S('M10 10L14.5 14.5');
+c.speaker = S('M1.5 5.5H4.5L8.5 2V14L4.5 10.5H1.5Z');
+c.undo = S('M3 6.5H10A3.5 3.5 0 0 1 10 13.5H6') + S('M6 3.5L3 6.5L6 9.5');
+c.back = S('M6.5 3.5L2.5 7.5L6.5 11.5M2.5 7.5H13.5');
+c.toStart = SQ('M3.5 3.5V12.5') + S('M13.5 3V13L6 8Z');
+c.pencil = S('M11 1.5L14.5 5L5.5 14H2V10.5Z') + S('M9 3.5L12.5 7');
+c.circle = C(8, 8, 6.5);
+c.cursor = 'M7.5 6.5V14.5L9.5 12.5L11 15L12.5 14.3L11.2 11.8H14Z';
+
+const CLEAN = {
+  map: S('M1.5 3.5L5.5 1.5L10.5 3.5L14.5 1.5V12.5L10.5 14.5L5.5 12.5L1.5 14.5Z') + SQ('M5.5 2V12.5M10.5 3.5V14'),
+  data: R(1.5, 2.5, 13, 11) + SQ('M1.5 6.5H14.5M1.5 10.5H14.5M5.5 6.5V13.5'),
+  // Two cogwheels: a large one at the bottom right (cut by the edge) and a small one at the top left, in mesh.
+  triggers: gear(10.8, 10.8, 6, 4.3, 6).replace(`fill="${W}"`, `fill="none" stroke="${W}" stroke-width="{w}" stroke-linejoin="round"`) + C(10.8, 10.8, 1.8)
+    + gear(4, 4, 3.2, 2, 6).replace(`fill="${W}"`, `fill="none" stroke="${W}" stroke-width="{w}" stroke-linejoin="round"`),
+  briefing: S('M1.5 2.5H14.5V11.5H7.5L3.5 14.5V11.5H1.5Z') + SQ('M4.5 5.5H11.5M4.5 8.5H9.5'),
+  assets: c.picture,
+  project: c.folder + SQ('M1.5 6.5H14.5'),
+  build: G('rotate(-45 8 8)', R(3.5, 1.5, 9, 4, 1), R(6.5, 5.5, 3, 9.5, 1)),
+  'new-project': c.folder + SQ('M8.5 6.5V12.5M5.5 9.5H11.5'),
+
+  terrain: S('M1 13.5L5.5 5.5L9 11.5L11 8.5L15 13.5Z'),
+  units: c.bust,
+  doodads: S('M8 1.5L12.5 7.5H10.5L13.5 11.5H2.5L5.5 7.5H3.5Z') + SQ('M8 11.5V14.5'),
+  locations: R(3.5, 3.5, 9, 9, 0, '2 1') + B(2, 2, 3, 3) + B(11, 2, 3, 3) + B(2, 11, 3, 3) + B(11, 11, 3, 3),
+
+  // Brush: drawn upright (handle, ferrule, square head), then turned 45 degrees.
+  brush: G('rotate(45 8 8)', R(6.5, 0, 3, 6.5, 1.5), R(5.5, 6.5, 5, 2), R(4.5, 8.5, 7, 6.5, 0.5), SQ('M8 11.5V15')),
+  // Spray: a can with a solid cap and three dots of paint. Each dot is a 2 x 2 px block on the grid, so it stays sharp at 16 px.
+  spray: R(3.5, 6.5, 6, 8, 1) + B(5, 4, 3, 2) + B(11, 4, 2, 2, 0.5) + B(14, 2, 2, 2, 0.5) + B(14, 6, 2, 2, 0.5),
+  fill: S('M7 3.5L12 8.5L7 13.5L2 8.5Z') + SQ('M2.5 8.5H11.5') + S('M13.5 9C13.5 9 15 11 15 12.5A1.5 1.5 0 0 1 12 12.5C12 11 13.5 9 13.5 9Z'),
+  replace: S('M2.5 7A5.5 5.5 0 0 1 12.5 4.5') + S('M13 1.5V5H9.5') + S('M13.5 9A5.5 5.5 0 0 1 3.5 11.5') + S('M3 14.5V11H6.5'),
+  select: R(1.5, 1.5, 9, 9, 0, '2 1') + XS(c.cursor, 3) + S(c.cursor),
+  'shape-diamond': S('M8 1.5L14.5 8L8 14.5L1.5 8Z'),
+  'shape-square': R(2.5, 2.5, 11, 11),
+  'shape-circle': C(8, 8, 6.5),
+  owner: C(6, 5, 2.5) + S('M1.5 14.5C1.5 11.5 3.5 9.5 6 9.5C7.3 9.5 8.4 9.9 9.2 10.6') + B(10, 10, 5, 5, 1),
+  filter: S('M1.5 2.5H14.5L9.5 8.5V13.5L6.5 15V8.5Z'),
+
+  new: S('M3.5 1.5H9.5L12.5 4.5V14.5H3.5Z') + S('M9.5 1.5V4.5H12.5'),
+  open: S('M1.5 13.5V2.5H6L7.5 4H12.5V6.5') + S('M1.5 13.5L4 7.5H15L12.5 13.5Z'),
+  save: c.floppy,
+  'save-as': c.floppy + SQ('M6.5 10.5H9.5'),
+  close: S('M3.5 3.5L12.5 12.5M12.5 3.5L3.5 12.5'),
+  recent: c.circle + S('M7.5 4.5V8.5L10.5 10.5'),
+  generate: S('M1 14L5 7.5L8 12L10 9.5L14.5 14Z') + S('M12 1L12.8 3.2L15 4L12.8 4.8L12 7L11.2 4.8L9 4L11.2 3.2Z'),
+  folder: c.folder,
+  'open-external': SQ('M6.5 2.5H2.5V13.5H13.5V9.5') + S('M9.5 2.5H13.5V6.5M13.5 2.5L7.5 8.5'),
+
+  undo: c.undo,
+  redo: M16(c.undo),
+  cut: C(4.5, 12, 2) + C(11.5, 12, 2) + S('M5.6 10.3L11.5 1.5M10.4 10.3L4.5 1.5'),
+  copy: R(5.5, 5.5, 9, 9, 1) + S('M3.5 10.5H2.5A1 1 0 0 1 1.5 9.5V2.5A1 1 0 0 1 2.5 1.5H9.5A1 1 0 0 1 10.5 2.5V3.5'),
+  paste: R(2.5, 3.5, 11, 11, 1) + XB(5, 1, 6, 4) + R(5.5, 1.5, 5, 3, 0.5) + SQ('M5.5 8.5H10.5M5.5 11.5H8.5'),
+  duplicate: R(1.5, 1.5, 9, 9, 1) + XB(4, 4, 12, 12) + R(5.5, 5.5, 9, 9, 1) + SQ('M10 8V12M8 10H12'),
+  delete: SQ('M1.5 3.5H14.5') + S('M5.5 3.5V1.5H10.5V3.5') + S('M3.5 3.5L4.5 14.5H11.5L12.5 3.5') + SQ('M6.5 6.5V11.5M9.5 6.5V11.5'),
+  'select-all': R(1.5, 1.5, 13, 13, 0, '2 1') + R(5.5, 5.5, 5, 5),
+  rename: R(1.5, 4.5, 13, 7, 1) + XB(9, 3, 3, 10) + SQ('M10.5 2.5V13.5M8.5 2.5H12.5M8.5 13.5H12.5'),
+  search: c.search,
+
+  'zoom-in': c.search + SQ('M4.5 6.5H8.5M6.5 4.5V8.5'),
+  'zoom-out': c.search + SQ('M4.5 6.5H8.5'),
+  'actual-size': S('M2 5L4 3.5V12.5') + S('M12 5L14 3.5V12.5') + O(8, 6, 1) + O(8, 11, 1),
+  fit: SQ('M1.5 5.5V1.5H5.5M10.5 1.5H14.5V5.5M14.5 10.5V14.5H10.5M5.5 14.5H1.5V10.5') + R(5.5, 5.5, 5, 5),
+  grid: R(1.5, 1.5, 13, 13) + SQ('M5.5 1.5V14.5M10.5 1.5V14.5M1.5 5.5H14.5M1.5 10.5H14.5'),
+  show: S('M1 8C3 5 5.5 3.5 8 3.5C10.5 3.5 13 5 15 8C13 11 10.5 12.5 8 12.5C5.5 12.5 3 11 1 8Z') + C(8, 8, 2.5),
+  log: SQ('M5.5 2.5H14.5M5.5 7.5H14.5M5.5 12.5H14.5') + O(2.5, 2.5, 1) + O(2.5, 7.5, 1) + O(2.5, 12.5, 1),
+  code: S('M5 4L1.5 8L5 12M11 4L14.5 8L11 12') + S('M9.5 2L6.5 14'),
+  'control-kit': SQ('M1.5 3.5H3.5M7.5 3.5H14.5M1.5 8.5H9.5M13.5 8.5H14.5M1.5 13.5H5.5M9.5 13.5H14.5') + R(4.5, 2.5, 2, 2) + R(10.5, 7.5, 2, 2) + R(6.5, 12.5, 2, 2),
+
+  play: S('M4.5 2.5L13 8L4.5 13.5Z'),
+  pause: R(3.5, 2.5, 3, 11, 0.5) + R(9.5, 2.5, 3, 11, 0.5),
+  stop: R(3.5, 3.5, 9, 9, 1),
+  'to-start': c.toStart,
+  'to-end': M16(c.toStart),
+  loop: S('M2.5 9V7.5A3 3 0 0 1 5.5 4.5H13') + S('M10.5 2L13 4.5L10.5 7') + S('M13.5 7V8.5A3 3 0 0 1 10.5 11.5H3') + S('M5.5 9L3 11.5L5.5 14'),
+  sound: c.speaker + S('M10.5 5.5A3 3 0 0 1 10.5 10.5M12.5 3A6 6 0 0 1 12.5 13'),
+  mute: c.speaker + S('M10.5 6L14.5 10M14.5 6L10.5 10'),
+  timeline: SQ('M1.5 13.5H14.5') + SQ('M3.5 7.5V10.5M6.5 3.5V10.5M9.5 5.5V10.5M12.5 8.5V10.5'),
+
+  'dat-units': c.bust,
+  'dat-weapons': C(7.5, 7.5, 5) + SQ('M7.5 0.5V4.5M7.5 10.5V14.5M0.5 7.5H4.5M10.5 7.5H14.5') + B(7, 7, 1, 1),
+  // Flingy: an object with speed (an orb with speed lines).
+  'dat-flingy': C(10.5, 7.5, 4) + S('M2.5 4.5H6M0.5 7.5H5M2.5 10.5H6'),
+  // Sprites: a picture framed twice.
+  'dat-sprites': R(1.5, 1.5, 13, 13, 1.5) + R(4.5, 4.5, 7, 7) + S('M5 11L7 8L8.5 9.5L9.5 8.5L11 11'),
+  // Images: a picture with a timeline under it (images have animations).
+  'dat-images': R(1.5, 1.5, 13, 9, 1) + S('M3.5 8.5L6 5.5L8.5 8L10 6.5L12.5 8.5') + O(11, 4, 1)
+    + SQ('M1.5 13.5H14.5M3.5 12.5V14.5M7.5 12.5V14.5M11.5 12.5V14.5'),
+  'dat-upgrades': S('M2 8.5L8 3.5L14 8.5') + S('M2 13.5L8 8.5L14 13.5'),
+  'dat-tech': [45, 135].map(a => `<ellipse cx="8" cy="8" rx="6.5" ry="2.5" fill="none" stroke="${W}" stroke-width="{w}" transform="rotate(${a} 8 8)"/>`).join('') + O(8, 8, 1.25),
+  'dat-orders': SQ('M3.5 1.5V14.5') + S('M3.5 2.5H13.5L11 5.5L13.5 8.5H3.5'),
+  'dat-sfx': `<ellipse cx="5" cy="12" rx="2.5" ry="2" fill="none" stroke="${W}" stroke-width="{w}" transform="rotate(-20 5 12)"/>` + S('M7.3 11.5V2L13.5 4V7.5L7.3 5.5'),
+  'dat-portraits': R(1.5, 1.5, 13, 13, 1) + C(8, 6.5, 2.5) + S('M4 14.5C4 11.5 5.8 10.5 8 10.5C10.2 10.5 12 11.5 12 14.5'),
+  'dat-strings': SQ('M2.5 4.5V2.5H13.5V4.5M8 2.5V13.5M5.5 13.5H10.5'),
+  'dat-buttons': [1.5, 6.5, 11.5].flatMap(x => [1.5, 6.5, 11.5].map(y => R(x, y, 3, 3, 0.5))).join(''),
+
+  add: SQ('M7.5 2.5V12.5M2.5 7.5H12.5'),
+  remove: SQ('M2.5 7.5H12.5'),
+  check: S('M2.5 8.5L6 12L13.5 4'),
+  edit: c.pencil,
+  back: c.back,
+  forward: G('translate(15 0) scale(-1 1)', c.back),
+  'move-up': G('rotate(90 7.5 7.5)', c.back),
+  'move-down': G('rotate(-90 7.5 7.5)', c.back),
+  dropdown: S('M3.5 6.5L7.5 10.5L11.5 6.5'),
+  'chevron-up': S('M3.5 9.5L7.5 5.5L11.5 9.5'),
+  'chevron-down': S('M3.5 5.5L7.5 9.5L11.5 5.5'),
+  power: S('M4.5 4A5.5 5.5 0 1 0 10.5 4') + SQ('M7.5 1.5V7.5'),
+  // Attack: a sword (blade to a point, cross guard, grip).
+  attack: S('M14.5 1.5L13.5 4.5L7 11L5 9L11.5 2.5Z') + S('M3 8L8 13') + S('M4.5 11.5L1.5 14.5'),
+  'align-right': SQ('M1.5 2.5H14.5M6.5 5.5H14.5M1.5 8.5H14.5M8.5 11.5H14.5'),
+  'align-center': SQ('M1.5 2.5H14.5M4.5 5.5H11.5M1.5 8.5H14.5M5.5 11.5H10.5'),
+  error: c.circle + S('M5.5 5.5L10.5 10.5M10.5 5.5L5.5 10.5'),
+  warning: S('M8 1.5L15 14H1Z') + SQ('M8 6V9.5') + O(8, 11.8, 0.9),
+  help: c.circle + S('M6 6.2A2 2 0 1 1 9 7.8C8.3 8.3 8 8.7 8 9.6') + O(8, 11.8, 0.9),
+  tag: S('M1.5 1.5H8L14.5 8L8 14.5L1.5 8Z') + O(5, 5, 1.25),
+  settings: gear(8, 8, 7, 5.2, 8).replace(`fill="${W}"`, `fill="none" stroke="${W}" stroke-width="{w}" stroke-linejoin="round"`) + C(8, 8, 2),
+  feedback: S('M1.5 5.5H4L12 2V14L4 10.5H1.5Z') + S('M4 10.5L5 14.5H6.5L6 11.4') + SQ('M14.5 6.5V9.5'),
+  update: S('M8 1.5V10') + S('M4.5 6.5L8 10L11.5 6.5') + SQ('M2.5 10.5V13.5H13.5V10.5'),
+  issue: c.circle + O(8, 8, 2.5),
+  debug: C(8, 4.5, 2) + S('M4.5 7.5H11.5V10.5A3.5 3.5 0 0 1 4.5 10.5Z') + SQ('M8 7.5V13.5') + S('M4.5 9H1.5M4.5 11.5H2M5 13.5L3 15M11.5 9H14.5M11.5 11.5H14M11 13.5L13 15') + S('M6.5 2.5L5 1M9.5 2.5L11 1'),
+};
+// ---- icons 95 and on: clean art only ----------------------------------------------------
+// These icons were first drawn into the atlases with other tools (other line widths). Here they have the clean
+// look's rules (lines of {w} on .5 coordinates), so they match the other icons. The StarCraft look gets the same art
+// at 2 times the size.
+const FROM_CLEAN = a => G('scale(2)', a.replace(/\{w(?:\*([\d.]+))?\}/g, (m, k) => String(Math.round(1500 * (k ? Number(k) : 1)) / 1000)));
+const EL = (cx, cy, rx, ry, dash = '') =>
+  `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="${W}" stroke-width="{w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+const GRAY = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#6e6e6e"/>`;
+c.eye = S('M1 8C3 5 5.5 3.5 8 3.5C10.5 3.5 13 5 15 8C13 11 10.5 12.5 8 12.5C5.5 12.5 3 11 1 8Z');
+c.turn = S('M12.8 5.5A5.5 5.5 0 1 1 8 2.5') + F('M7.5 0L11 2.5L7.5 5Z');
+c.mirror = SQ('M8 0.5V15.5') + F('M6 3V13H1Z') + S('M10.5 4.5V12.5H14.5Z');
+c.fog = S('M4 10.5A2.5 2.5 0 0 1 4.5 5.6A3.5 3.5 0 0 1 11.2 5A2.8 2.8 0 0 1 12 10.5Z') + SQ('M1.5 12.5H14.5M3.5 14.5H12.5');
+// PUDForge: pieces of the icons from 141 on (see the end of LATER).
+// Arcs round (8, 8) with an arrowhead at the clockwise end: n arcs, each turned 360/n from the last (the turn tools).
+function turnArcs(n, r = 5.5, gap = 70, head = 2.2) {
+  const span = 360 / n - gap, out = [];
+  for (let k = 0; k < n; k++) {
+    const a0 = (180 + k * 360 / n) * Math.PI / 180, a1 = a0 + span * Math.PI / 180;
+    const p = a => [8 + r * Math.cos(a), 8 + r * Math.sin(a)].map(v => v.toFixed(2));
+    const [x0, y0] = p(a0), [x1, y1] = p(a1);
+    out.push(S(`M${x0} ${y0}A${r} ${r} 0 0 1 ${x1} ${y1}`));
+    const t = [-Math.sin(a1), Math.cos(a1)], nn = [Math.cos(a1), Math.sin(a1)], e = [8 + r * Math.cos(a1), 8 + r * Math.sin(a1)];
+    const pt = (u, v) => (e[0] + u * t[0] + v * nn[0]).toFixed(2) + ' ' + (e[1] + u * t[1] + v * nn[1]).toFixed(2);
+    out.push(F(`M${pt(head * 1.1, 0)}L${pt(-head * 0.35, head)}L${pt(-head * 0.35, -head)}Z`));
+  }
+  return out.join('');
+}
+// A blade of a pinwheel: the shape the turn tools copy round the centre (the first is solid, the copies are lines).
+c.blade = 'M9.5 6.5V1.5L14.5 6.5Z';
+c.mirrorDiag = SQ('M1.5 14.5L14.5 1.5') + F('M1 1H9.5L1 9.5Z') + S('M14.5 7V14.5H7Z');
+// A grass tuft of three blades, its foot at (x, y).
+c.tuft = (x, y) => S(`M${x - 1.5} ${y}L${x - 2.5} ${y - 3}M${x} ${y}V${y - 4}M${x + 1.5} ${y}L${x + 2.5} ${y - 3}`);
+c.foot = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="2" ry="3" fill="${W}"/>` + `<ellipse cx="${x}" cy="${y + 5}" rx="1.6" ry="1.3" fill="${W}"/>`;
+c.bar = (x, y) => S(`M${x} ${y + 4}L${x + 1.5} ${y}H${x + 4.5}L${x + 6} ${y + 4}Z`);
+c.stamp = C(8, 3.5, 2) + SQ('M6.5 5.5V8.5M9.5 5.5V8.5') + R(2.5, 8.5, 11, 3, 1) + SQ('M3.5 14.5H12.5');
+const LATER = [
+  ['Edit', 'align-left', 'Align left', SQ('M1.5 2.5H14.5M1.5 5.5H9.5M1.5 8.5H14.5M1.5 11.5H7.5')],
+  ['Actions', 'chevron-right', 'Right', S('M5.5 3.5L9.5 7.5L5.5 11.5')],
+  ['Actions', 'info', 'Info', c.circle + SQ('M8 7V11.5') + O(8, 4.8, 0.9)],
+  ['Actions', 'pin', 'Pin', S('M5 1.5H11M6.5 1.5V6L4 9.5H12L9.5 6V1.5') + SQ('M8 9.5V14.5')],
+  ['Actions', 'link', 'Link', G('rotate(-45 8 8)', R(0.5, 5.5, 8, 5, 2.5), R(7.5, 5.5, 8, 5, 2.5))],
+  ['Tools', 'line', 'Line', S('M4 12L12 4') + B(2, 11, 3, 3) + B(11, 2, 3, 3)],
+  ['Tools', 'contour', 'Contour', S('M4.5 4C6.5 2 8.5 3.5 10 5.5C11.5 7.5 14.5 7.5 14 10.5C13.5 13 10 12.5 7.5 13C4.5 13.5 1.5 12.5 2 9.5C2.3 7.5 3 5.5 4.5 4Z')],
+  ['Tools', 'polygon', 'Polygon', S('M3 3L12 2L14 11L7 14L2 9Z') + B(2, 2, 2, 2) + B(11, 1, 2, 2) + B(13, 10, 2, 2) + B(6, 13, 2, 2) + B(1, 8, 2, 2)],
+  ['Tools', 'jumble', 'Jumble', [[1, 2, 1, 1], [2, 1, 0, 2], [1, 1, 2, 1], [2, 0, 1, 2]].flatMap((row, r) =>
+    row.map((v, k) => v === 1 ? B(k * 4, r * 4, 3, 3) : v === 2 ? GRAY(k * 4, r * 4, 3, 3) : '')).join('')],
+  ['Tools', 'erase', 'Erase', G('rotate(-45 8 7)', R(2.5, 4.5, 11, 5, 1), B(2.5, 4.5, 4.5, 5, 1)) + SQ('M6.5 14.5H14.5')],
+  ['Tools', 'rect', 'Rectangle', R(2.5, 4.5, 11, 7)],
+  ['Tools', 'rect-fill', 'Filled rectangle', B(2, 4, 12, 8)],
+  ['Tools', 'ellipse', 'Ellipse', EL(8, 8, 6, 4)],
+  ['Tools', 'ellipse-fill', 'Filled ellipse', `<ellipse cx="8" cy="8" rx="6.5" ry="4.5" fill="${W}"/>`],
+  ['Tools', 'diamond', 'Diamond', S('M8 3.5L14.5 8L8 12.5L1.5 8Z')],
+  ['Tools', 'diamond-fill', 'Filled diamond', F('M8 3L15.2 8L8 13L0.8 8Z')],
+  ['Tools', 'bridge', 'Bridge', SQ('M1.5 2.5H14.5M1.5 4.5H14.5M2.5 4.5V13.5M13.5 4.5V13.5') + S('M4.5 13.5V11.5A3.5 3.5 0 0 1 11.5 11.5V13.5')],
+  ['Tools', 'ramp', 'Ramp', S('M1.5 12.5H5.5L10.5 4.5H14.5') + SQ('M10.5 4.5V14.5')],
+  ['Tools', 'wand', 'Magic wand', S('M2 14L9 7')
+    + F('M11 0.8L11.9 4.1L15.2 5L11.9 5.9L11 9.2L10.1 5.9L6.8 5L10.1 4.1Z') + F('M4 1.5L4.5 3L6 3.5L4.5 4L4 5.5L3.5 4L2 3.5L3.5 3Z')
+    + F('M13 10L13.5 11.5L15 12L13.5 12.5L13 14L12.5 12.5L11 12L12.5 11.5Z')],
+  ['Top bar', 'turn-right', 'Turn clockwise', c.turn],
+  ['Top bar', 'turn-left', 'Turn back', M16(c.turn)],
+  ['Top bar', 'mirror-left-right', 'Mirror left and right', c.mirror],
+  ['Top bar', 'mirror-top-bottom', 'Mirror top and bottom', G('rotate(90 8 8)', c.mirror)],
+  ['Modes', 'layers', 'Map layers', S('M8 1.5L14.5 5L8 8.5L1.5 5Z') + S('M1.5 8L8 11.5L14.5 8') + S('M1.5 11L8 14.5L14.5 11')],
+  ['Tools', 'move-all', 'Move', SQ('M7.5 1.5V13.5M1.5 7.5H13.5') + S('M5.5 3.5L7.5 1.5L9.5 3.5M5.5 11.5L7.5 13.5L9.5 11.5M3.5 5.5L1.5 7.5L3.5 9.5M11.5 5.5L13.5 7.5L11.5 9.5')],
+  ['Layers', 'lock', 'Locked', B(3, 7, 10, 8, 1) + S('M5.5 7V5A2.5 2.5 0 0 1 10.5 5V7')],
+  ['Layers', 'unlock', 'Not locked', B(5, 8, 10, 7, 1) + S('M2.5 7V5A2.5 2.5 0 0 1 7.5 5V8')],
+  ['Layers', 'show-off', 'Hidden', c.eye + C(8, 8, 2.5) + XS('M13.5 1.5L2.5 14.5', 3) + S('M13.5 1.5L2.5 14.5')],
+  ['Map', 'pipette', 'Pipette', G('rotate(45 8 8)', O(8, 2.5, 2.2), SQ('M5.5 5.5H10.5'), R(6.5, 5.5, 3, 7), S('M8 12.5V15'))],
+  ['Tools', 'lasso', 'Lasso', EL(8.5, 6, 6, 4, '2 1.5') + S('M4.5 9.5C3 11 5 12 4 14.5')],
+  ['Lists', 'sort', 'Sort', S('M4.5 14.5V1.5M1.5 4.5L4.5 1.5L7.5 4.5') + S('M11.5 1.5V14.5M8.5 11.5L11.5 14.5L14.5 11.5')],
+  ['Terrain', 'pie', 'Pie palette', C(8, 8, 6.5) + S('M8 1.5V14.5M2.37 4.75L13.63 11.25M13.63 4.75L2.37 11.25') + F('M8 8L8 1.5A6.5 6.5 0 0 1 13.63 4.75Z')],
+  ['Map layers', 'move-layer', 'Move layer', F('M8 1L13.5 4.5L8 8L2.5 4.5Z') + S('M1.5 12.5H14.5M3.5 10.5L1.5 12.5L3.5 14.5M12.5 10.5L14.5 12.5L12.5 14.5')],
+  ['Map', 'shuffle', 'Next variation', S('M3.5 15V12L12.5 5V1.5') + XS('M12.5 15V12L3.5 5V1.5', 3) + S('M12.5 15V12L3.5 5V1.5') + S('M1.5 3.5L3.5 1.5L5.5 3.5M10.5 3.5L12.5 1.5L14.5 3.5')],
+  ['Tools', 'fog', 'Paint fog', c.fog],
+  ['Tools', 'fog-erase', 'Erase fog', c.fog + XS('M14 1.5L2 15', 3) + S('M14 1.5L2 15')],
+  ['Workspaces', 'flow', 'AI scripts', S('M8 1.5L11 4.5L8 7.5L5 4.5Z') + SQ('M8 7.5V9.5M3.5 9.5H12.5M3.5 9.5V11.5M12.5 9.5V11.5') + R(1.5, 11.5, 4, 3) + R(10.5, 11.5, 4, 3)],
+  // the Discord symbol (discord.com/branding, unchanged: 64 x 48, scaled to 15 x 11.25 in the middle)
+  ['Actions', 'discord', 'Discord', G('translate(0.5 2.375) scale(0.234375)', F('M40.575 0C39.9562 1.09866 39.4006 2.2352 38.8954 3.397C34.0967 2.67719 29.2096 2.67719 24.3982 3.397C23.9057 2.2352 23.3374 1.09866 22.7186 0C18.2104 0.770324 13.8157 2.12155 9.64839 4.02841C1.38951 16.2652 -0.845688 28.1863 0.265599 39.9432C5.10222 43.517 10.5197 46.2447 16.2909 47.9874C17.5916 46.2447 18.7407 44.3883 19.7257 42.4562C17.8568 41.7616 16.0509 40.8903 14.3208 39.88C14.7755 39.5517 15.2175 39.2107 15.6468 38.8824C25.7873 43.6559 37.5316 43.6559 47.6847 38.8824C48.1141 39.236 48.5561 39.577 49.0107 39.88C47.2806 40.9029 45.4748 41.7616 43.5931 42.4688C44.5781 44.4009 45.7273 46.2573 47.028 48C52.7991 46.2573 58.2167 43.5422 63.0533 39.9684C64.3666 26.3299 60.8055 14.5099 53.6452 4.04104C49.4905 2.13418 45.0959 0.782952 40.5876 0.0252565L40.575 0ZM21.1401 32.7072C18.0209 32.7072 15.4321 29.8785 15.4321 26.3804C15.4321 22.8824 17.9199 20.041 21.1275 20.041C24.3351 20.041 26.886 22.895 26.8354 26.3804C26.7849 29.8658 24.3224 32.7072 21.1401 32.7072ZM42.1788 32.7072C39.047 32.7072 36.4834 29.8785 36.4834 26.3804C36.4834 22.8824 38.9712 20.041 42.1788 20.041C45.3864 20.041 47.9246 22.895 47.8741 26.3804C47.8236 29.8658 45.3611 32.7072 42.1788 32.7072Z'))],
+  // the Generate map page's features to add (a base, high ground, a lake, an RPG area)
+  ['Tools', 'gen-base', 'Add base', S('M1.5 14.5V8.5L5 5.5L8.5 8.5V14.5Z') + SQ('M4 14.5V11.5H6V14.5') + F('M11.5 3.5L14 7L13 14.5H10L9.5 7Z')],
+  ['Tools', 'gen-plateau', 'Add high ground', S('M1 13.5H15') + S('M2.5 13.5L5 6.5H11L13.5 13.5') + S('M7 9.5H9.5')],
+  ['Tools', 'gen-lake', 'Add lake', S('M1.5 5.5C3.5 4 5.5 4 8 5.5S12.5 7 14.5 5.5') + S('M1.5 9C3.5 7.5 5.5 7.5 8 9S12.5 10.5 14.5 9') + S('M1.5 12.5C3.5 11 5.5 11 8 12.5S12.5 14 14.5 12.5')],
+  ['Tools', 'gen-area', 'Add area', R(1.5, 1.5, 13, 13, 6.5, '2.2 2') + F('M8 5.5A2.5 2.5 0 1 1 7.99 5.5Z')],
+  // the Remix brush: two arrows that cross, both to the right (as the shuffle of a music player; the Next variation
+  // icon, shuffle, is the same turned up)
+  ['Tools', 'remix', 'Remix brush', S('M1.5 3.5H4.5L11 12.5H14.5') + XS('M1.5 12.5H4.5L11 3.5H14.5', 3) + S('M1.5 12.5H4.5L11 3.5H14.5') + S('M12.5 1.5L14.5 3.5L12.5 5.5M12.5 10.5L14.5 12.5L12.5 14.5')],
+  // The measure tools (drawn into StarDraft's atlases before they were in this file: art made again to match them).
+  ['Tools', 'ruler', 'Measure', G('rotate(-45 8 8)', R(0.5, 5.5, 15, 5, 0.5), SQ('M3.5 5.5V7.5M6.5 5.5V8.5M9.5 5.5V7.5M12.5 5.5V8.5'))],
+  ['Tools', 'measure-rect', 'Measure rectangle', R(1.5, 5.5, 13, 8, 0, '2 1') + SQ('M1.5 1.5H14.5M1.5 1.5V3.5M5.5 1.5V2.5M10.5 1.5V2.5M14.5 1.5V3.5')],
+  ['Tools', 'measure-polygon', 'Measure polygon', S('M1.5 2.5H14.5L12.5 13.5L3.5 12.5Z') + SQ('M4.5 2.5V4.5M7.5 2.5V5.5M10.5 2.5V4.5')],
+  // ---- PUDForge (141 and on) ----
+  // The terrain panel's Detail row: plain tiles, some detail, all detail (grass tufts on a tile).
+  ['Terrain', 'detail-plain', 'Plain tiles', R(1.5, 1.5, 13, 13, 1)],
+  ['Terrain', 'detail-mixed', 'Mixed tiles', R(1.5, 1.5, 13, 13, 1) + c.tuft(8, 11)],
+  ['Terrain', 'detail-full', 'Detailed tiles', R(1.5, 1.5, 13, 13, 1) + c.tuft(5.5, 7.5) + c.tuft(10.5, 12) + B(10, 4, 2, 2) + B(4, 11, 2, 2)],
+  // The Shade row: light (a sun), dark (a moon), mix (half and half).
+  ['Terrain', 'shade-light', 'Light shade', C(8, 8, 3) + S('M8 1V2.5M8 13.5V15M1 8H2.5M13.5 8H15M3 3L4 4M12 12L13 13M13 3L12 4M3 13L4 12')],
+  ['Terrain', 'shade-dark', 'Dark shade', O(7, 9, 6) + XO(11, 5, 5)],
+  ['Terrain', 'shade-mix', 'Mix shades', C(8, 8, 6.5) + F('M8 1.5A6.5 6.5 0 0 1 8 14.5Z')],
+  // The Mirror row: none (one shape, no copy), the two diagonals, and the turns (two and four copies round the centre).
+  ['Symmetry', 'mirror-none', 'No mirroring', F('M10.5 3V13H4.5Z')],
+  ['Symmetry', 'mirror-diagonal', 'Mirror diagonally (south-west to north-east)', c.mirrorDiag],
+  ['Symmetry', 'mirror-diagonal-2', 'Mirror diagonally (north-west to south-east)', M16(c.mirrorDiag)],
+  ['Symmetry', 'turn-half', 'Turn half way round', F(c.blade) + G('rotate(180 8 8)', S(c.blade)) + B(7, 7, 2, 2)],
+  ['Symmetry', 'turn-quarter', 'Turn in quarters', F(c.blade) + [90, 180, 270].map(a => G(`rotate(${a} 8 8)`, S(c.blade))).join('') + B(7, 7, 2, 2)],
+  ['Symmetry', 'symmetry-centre', 'Symmetry centre', SQ('M8 0.5V3.5M8 12.5V15.5M0.5 8H3.5M12.5 8H15.5') + C(8, 8, 3.5) + B(7, 7, 2, 2)],
+  // Map and units.
+  ['Map', 'resize-map', 'Resize map', R(1.5, 5.5, 9, 9) + XS('M7.5 8.5L14 2', 3) + S('M7.5 8.5L14 2') + S('M9.5 1.5H14.5V6.5')],
+  ['Modes', 'movement', 'Movement', c.foot(5, 4.5) + c.foot(11, 8)],
+  ['Units', 'players', 'Players', C(11, 4.5, 2) + S('M11.5 8.6C13.5 8.9 14.5 10.5 14.5 12.5') + XO(6, 5.5, 3.5) + C(6, 5.5, 2.5) + S('M1.5 14.5C1.5 11.5 3.5 9.5 6 9.5C8.5 9.5 10.5 11.5 10.5 14.5Z')],
+  ['Units', 'place-unit', 'Place units', C(6, 5, 2.5) + S('M1.5 14.5C1.5 11.5 3.5 9.5 6 9.5C7.3 9.5 8.4 9.9 9.2 10.6') + SQ('M12.5 8.5V14.5M9.5 11.5H15.5')],
+  ['Units', 'start-location', 'Start location', SQ('M4.5 1.5V13.5') + F('M5 1.5H13.5L11.5 4.5L13.5 7.5H5Z') + SQ('M1.5 14.5H9.5')],
+  ['Units', 'gold-mine', 'Gold mine', c.bar(1, 10.5) + c.bar(9, 10.5) + c.bar(5, 5.5) + F('M12.5 0.5L13.2 2.3L15 3L13.2 3.7L12.5 5.5L11.8 3.7L10 3L11.8 2.3Z')],
+  ['Units', 'oil', 'Oil', S('M8 1.5C8 1.5 12.5 7 12.5 10A4.5 4.5 0 0 1 3.5 10C3.5 7 8 1.5 8 1.5Z') + S('M6 10.5A2 2 0 0 0 8 12.5')],
+  // File and tools.
+  ['File', 'archive', 'Open from an archive', R(1.5, 2.5, 13, 3) + S('M2.5 5.5V13.5H13.5V5.5') + SQ('M6.5 8.5H9.5')],
+  ['File', 'export-image', 'Export a picture', R(1.5, 4.5, 10, 10, 1) + S('M3.5 12.5L5.5 9.5L7.5 11.5L9.5 9.5') + XS('M8 8L14 2', 3.5) + S('M8 8L14 2') + S('M10 1.5H14.5V6')],
+  ['Terrain', 'stamp', 'Custom terrain', c.stamp],
+  ['Terrain', 'stamp-save', 'Save as custom terrain', R(1.5, 1.5, 8, 8, 0, '2 1') + XB(7, 7, 9, 9) + S('M12 7.5V14M9.5 11.5L12 14L14.5 11.5')],
+  ['View', 'list-view', 'List', SQ('M5.5 3.5H14.5M5.5 8H14.5M5.5 12.5H14.5') + B(1.5, 2.5, 2, 2) + B(1.5, 7, 2, 2) + B(1.5, 11.5, 2, 2)],
+  ['View', 'picture-view', 'Pictures', R(1.5, 1.5, 5, 5) + R(9.5, 1.5, 5, 5) + R(1.5, 9.5, 5, 5) + R(9.5, 9.5, 5, 5)],
+  // Immersive mode: an impact (edits give sounds, shards and a shake).
+  ['View', 'immersive', 'Immersive mode', S([...Array(16)].map((_, k) => { const a = (k / 16 - 0.25) * 2 * Math.PI, r = k % 2 ? 3.2 : 7; return (k ? 'L' : 'M') + (8 + r * Math.cos(a)).toFixed(2) + ' ' + (8 + r * Math.sin(a)).toFixed(2); }).join('') + 'Z')],
+  ['Tools', 'check-map', 'Check map', R(2.5, 1.5, 11, 13, 1) + S('M5 8.5L7 10.5L11 5.5')],
+  ['Tools', 'convert', 'Convert units', S('M2.5 5.5H12.5M10 3L12.5 5.5L10 8') + S('M13.5 10.5H3.5M6 8L3.5 10.5L6 13')],
+];
+for (const [group, id, label, art] of LATER) { icon(group, id, label, FROM_CLEAN(art)); CLEAN[id] = art; }
+
+for (const ic of ICONS) ic.clean = CLEAN[ic.id] ?? '';
+
+// ---- style -------------------------------------------------------------------------
+
+// State sets: the three colours a button uses. StarCraft draws command icons green, yellow
+// on hover and grey when disabled.
+const STATE_SETS = {
+  starcraft: { normal: '#2fe02f', hover: '#f4f43c', disabled: '#787878' },
+  remastered: { normal: '#4cff6a', hover: '#ffffff', disabled: '#5c6a60' },
+  terran: { normal: '#5aa8ff', hover: '#e8f4ff', disabled: '#56606e' },
+  zerg: { normal: '#ff9a3c', hover: '#ffe08a', disabled: '#6e5a4a' },
+  protoss: { normal: '#4fe6ff', hover: '#fff2a0', disabled: '#4e6a72' },
+  'editor dark': { normal: '#c9d3e3', hover: '#ffffff', disabled: '#5f6878' },
+  'editor light': { normal: '#2a3446', hover: '#0a5fd8', disabled: '#a3acba' },
+};
+const STATES = ['normal', 'hover', 'disabled'];
+
+const DEFAULTS = {
+  look: 'clean', weight: 1, shadow: 0,
+  // Pixel-perfect: no smoothing, so each pixel is fully on or off (clean look only). Off by default: then the art
+  // is anti-aliased. Lines on the pixel grid stay sharp; curves and diagonals get grey edge pixels.
+  crisp: false, cut: 110,
+  // Anti-aliased (not pixel-perfect): coverage below soft_lo is empty, above soft_hi is full, between is grey.
+  soft_lo: 40, soft_hi: 150,
+  set: 'starcraft', ...STATE_SETS.starcraft,
+  scale: 0.9,
+  bevel_blur: 0.9, depth: 3, azimuth: 225, elevation: 48, bright: 1.25, ambient: 0.25, shine: 0.6,
+  outline: 1, outline_color: '#000000', outline_alpha: 0.9,
+  glow: 0, glow_radius: 1.6,
+  pixel: false, levels: 4, threshold: 110,
+};
+
+const SCHEMA = [
+  ['Look', [
+    { key: 'look', label: 'Look', type: 'select', options: ['clean', 'starcraft'], plain: true },
+    { key: 'weight', label: 'Line weight', type: 'range', min: 0.75, max: 2, step: 0.25, look: 'clean' },
+    { key: 'shadow', label: 'Shadow', type: 'range', min: 0, max: 1, step: 0.05, look: 'clean' },
+    { type: 'checks', keys: ['crisp'], labels: { crisp: 'Pixel-perfect (no smoothing)' }, look: 'clean' },
+    { key: 'cut', label: 'Pixel cut', type: 'range', min: 40, max: 200, step: 5, look: 'clean' },
+  ]],
+  ['Colours', [
+    { key: 'set', label: 'Colour set', type: 'select', options: Object.keys(STATE_SETS) },
+    { type: 'states' },
+  ]],
+  ['Relief', 'starcraft', [
+    { key: 'depth', label: 'Depth', type: 'range', min: 0, max: 8, step: 0.1 },
+    { key: 'bevel_blur', label: 'Softness', type: 'range', min: 0.2, max: 3, step: 0.05 },
+    { key: 'azimuth', label: 'Light angle', type: 'range', min: 0, max: 360, step: 5 },
+    { key: 'elevation', label: 'Light height', type: 'range', min: 5, max: 85, step: 1 },
+    { key: 'bright', label: 'Brightness', type: 'range', min: 0.3, max: 2.5, step: 0.05 },
+    { key: 'ambient', label: 'Flat light', type: 'range', min: 0, max: 1, step: 0.05 },
+    { key: 'shine', label: 'Shine', type: 'range', min: 0, max: 2, step: 0.05 },
+  ]],
+  ['Outline and glow', 'starcraft', [
+    { key: 'outline', label: 'Outline', type: 'range', min: 0, max: 2.5, step: 0.1 },
+    { key: 'outline_alpha', label: 'Opacity', type: 'range', min: 0, max: 1, step: 0.05 },
+    { key: 'outline_color', label: 'Colour', type: 'color' },
+    { key: 'glow', label: 'Glow', type: 'range', min: 0, max: 2, step: 0.05 },
+    { key: 'glow_radius', label: 'Glow size', type: 'range', min: 0.5, max: 4, step: 0.1 },
+  ]],
+  ['Size and pixels', 'starcraft', [
+    { key: 'scale', label: 'Symbol size', type: 'range', min: 0.6, max: 1, step: 0.01 },
+    { type: 'checks', keys: ['pixel'], labels: { pixel: 'Pixel shades (SD look)' } },
+    { key: 'levels', label: 'Shades', type: 'range', min: 2, max: 8, step: 1 },
+    { key: 'threshold', label: 'Edge cut', type: 'range', min: 1, max: 250, step: 1 },
+  ]],
+];
+
+// ---- rendering ---------------------------------------------------------------------
+
+const fmt = v => (Math.round(v * 1000) / 1000).toString();
+
+function lighten(hex, t) { return mix(hex, '#ffffff', t); }
+function mix(a, b, t) {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16));
+  return '#' + pa.map((v, i) => Math.round(v + (pb[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+function filter(s, colour) {
+  const light = `<feDistantLight azimuth="${s.azimuth}" elevation="${s.elevation}"/>`;
+  const glow = s.glow > 0
+    ? `<feGaussianBlur in="SourceGraphic" stdDeviation="${fmt(s.glow_radius)}" result="g0"/><feComponentTransfer in="g0" result="glow"><feFuncA type="linear" slope="${fmt(s.glow)}"/></feComponentTransfer>` : '';
+  const outline = s.outline > 0 && s.outline_alpha > 0
+    ? `<feMorphology in="SourceAlpha" operator="dilate" radius="${fmt(s.outline)}" result="dil"/><feFlood flood-color="${s.outline_color}" flood-opacity="${fmt(s.outline_alpha)}"/><feComposite in2="dil" operator="in" result="outline"/>` : '';
+  return `<filter id="fx" filterUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40" color-interpolation-filters="sRGB">
+${glow}${outline}
+<feGaussianBlur in="SourceAlpha" stdDeviation="${fmt(s.bevel_blur)}" result="blur"/>
+<feDiffuseLighting in="blur" surfaceScale="${fmt(s.depth)}" diffuseConstant="1" lighting-color="#fff" result="lit">${light}</feDiffuseLighting>
+<feComposite in="SourceGraphic" in2="lit" operator="arithmetic" k1="${fmt(s.bright)}" k2="${fmt(s.ambient)}" k3="0" k4="0" result="shaded"/>
+<feComposite in="shaded" in2="SourceAlpha" operator="in" result="body"/>
+<feSpecularLighting in="blur" surfaceScale="${fmt(s.depth)}" specularConstant="${fmt(s.shine)}" specularExponent="16" lighting-color="${lighten(colour, 0.6)}" result="spec">${light}</feSpecularLighting>
+<feComposite in="spec" in2="SourceAlpha" operator="in" result="spec2"/>
+<feMerge>${glow ? '<feMergeNode in="glow"/>' : ''}${outline ? '<feMergeNode in="outline"/>' : ''}<feMergeNode in="body"/><feMergeNode in="spec2"/></feMerge>
+</filter>`;
+}
+
+// Clean look: flat colour, no relief. A shadow (one pixel down at 16 px) helps on busy backgrounds.
+function cleanSvg(ic, s, colour, size) {
+  const art = artOf(ic).replace(/\{w(?:\*([\d.]+))?\}/g, (m, k) => fmt(s.weight * (k ? Number(k) : 1)));
+  const shadow = s.shadow > 0
+    ? `<filter id="fx" filterUnits="userSpaceOnUse" x="-2" y="-2" width="20" height="20" color-interpolation-filters="sRGB"><feOffset in="SourceAlpha" dy="${fmt(16 / size)}"/><feComponentTransfer><feFuncA type="linear" slope="${fmt(s.shadow)}"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="${size}" height="${size}"><defs>`
+    + `<mask id="m" maskUnits="userSpaceOnUse" x="-2" y="-2" width="20" height="20">${art}</mask>${shadow}`
+    + `</defs><g${shadow ? ' filter="url(#fx)"' : ''}><rect x="-2" y="-2" width="20" height="20" fill="${colour}" mask="url(#m)"/></g></svg>`;
+}
+
+// Theme SVG: the icon without a colour, for the editor to draw in its theme colours. White is
+// ink, black is empty, so the brightness of each pixel is its alpha. It uses only paths, rects,
+// circles and ellipses (no masks or filters), so a small SVG rasterizer such as nanosvg can draw it.
+function themeSvg(ic, s) {
+  const look = s.look === 'clean', box = look ? 16 : 32;
+  const art = artOf(ic).replace(/\{w(?:\*([\d.]+))?\}/g, (m, k) => fmt(s.weight * (k ? Number(k) : 1)));
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}" width="${box}" height="${box}"><rect width="${box}" height="${box}" fill="#000"/>${art}</svg>`;
+}
+
+function iconSvg(ic, s, colour, size = 32) {
+  if (s.look === 'clean') return cleanSvg(ic, s, colour, size);
+  const off = 16 - 16 * s.scale;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}"><defs>`
+    + `<mask id="m" maskUnits="userSpaceOnUse" x="-4" y="-4" width="40" height="40"><g transform="translate(${fmt(off)} ${fmt(off)}) scale(${fmt(s.scale)})">${artOf(ic)}</g></mask>`
+    + filter(s, colour)
+    + `</defs><g filter="url(#fx)"><rect x="-4" y="-4" width="40" height="40" fill="${colour}" mask="url(#m)"/></g></svg>`;
+}
+
+const svgUrl = svg => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+
+function loadImage(url) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('The browser could not draw an icon. Check the icon art for errors.'));
+    img.src = url;
+  });
+}
+
+// Draw one icon into ctx at (x, y). With pixel shades, alpha becomes on or off and the colour
+// snaps to a few shades between dark and light of the state colour.
+async function drawIcon(ctx, ic, s, colour, size, x = 0, y = 0) {
+  const img = await loadImage(svgUrl(iconSvg(ic, s, colour, size)));
+  const clean = s.look === 'clean';
+  if (clean && s.crisp) {
+    // Pixel-perfect: a pixel is on when the smooth render covers it more than "cut" (of 255).
+    // A cut below half keeps one-pixel diagonals joined.
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, size, size);
+    const d = g.getImageData(0, 0, size, size), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < s.cut) { px[i + 3] = 0; continue; }
+      const m = 255 / px[i + 3];
+      for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, px[i + j] * m);
+      px[i + 3] = 255;
+    }
+    g.putImageData(d, 0, 0);
+    ctx.drawImage(cv, x, y);
+    return;
+  }
+  if (clean && s.soft_hi > s.soft_lo) {
+    // Anti-aliased with a firm core: coverage from soft_lo to soft_hi (of 255) becomes 0 to full. A thin diagonal
+    // or curve then has a solid centre and only faint grey edge pixels, not a weak grey line; lines on the pixel
+    // grid stay fully on.
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    const g = cv.getContext('2d'); g.drawImage(img, 0, 0, size, size);
+    const d = g.getImageData(0, 0, size, size), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const a = px[i + 3];
+      if (!a) continue;
+      const na = Math.round(255 * Math.max(0, Math.min(1, (a - s.soft_lo) / (s.soft_hi - s.soft_lo))));
+      for (let j = 0; j < 3; j++) px[i + j] = Math.min(255, Math.round(px[i + j] * 255 / a));
+      px[i + 3] = na;
+    }
+    g.putImageData(d, 0, 0);
+    ctx.drawImage(cv, x, y);
+    return;
+  }
+  if (!s.pixel || clean) { ctx.drawImage(img, x, y, size, size); return; }
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  const g = cv.getContext('2d'); g.drawImage(img, 0, 0, size, size);
+  const d = g.getImageData(0, 0, size, size), px = d.data;
+  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const ramp = [];
+  for (let i = 0; i < s.levels; i++) {
+    const t = s.levels === 1 ? 1 : i / (s.levels - 1);
+    ramp.push(hex(t < 0.65 ? mix(mix(colour, '#000000', 0.8), colour, t / 0.65) : mix(colour, '#ffffff', (t - 0.65) / 0.35 * 0.6)));
+  }
+  const lum = c => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const lumTop = lum(hex(lighten(colour, 0.6))) || 1, outl = hex(s.outline_color);
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3];
+    if (a < s.threshold) { px[i + 3] = 0; continue; }
+    const c = [px[i] * 255 / a, px[i + 1] * 255 / a, px[i + 2] * 255 / a];
+    // Pixels of the outline colour stay the outline colour.
+    const outlineLike = Math.abs(c[0] - outl[0]) + Math.abs(c[1] - outl[1]) + Math.abs(c[2] - outl[2]) < 40;
+    const out = outlineLike ? outl : ramp[Math.max(0, Math.min(s.levels - 1, Math.round(Math.min(1, lum(c) / lumTop) * (s.levels - 1))))];
+    px[i] = out[0]; px[i + 1] = out[1]; px[i + 2] = out[2]; px[i + 3] = 255;
+  }
+  g.putImageData(d, 0, 0);
+  ctx.drawImage(cv, x, y);
+}
+
+async function iconUrl(ic, s, colour, size) {
+  if (s.look === 'clean' ? !s.crisp && !(s.soft_hi > s.soft_lo) : !s.pixel) return svgUrl(iconSvg(ic, s, colour, size));
+  const cv = document.createElement('canvas'); cv.width = cv.height = size;
+  await drawIcon(cv.getContext('2d'), ic, s, colour, size);
+  return cv.toDataURL();
+}
+
+// ---- zip (stored, no compression) ------------------------------------------------------
+
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let off = 0;
+  for (const f of files) {
+    const name = enc.encode(f.name), data = f.data, crc = crc32(data);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint32(14, crc, true);
+    h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true);
+    parts.push(new Uint8Array(h.buffer), name, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true);
+    c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), name);
+    off += 30 + name.length + data.length;
+  }
+  const size = central.reduce((n, p) => n + p.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true);
+  e.setUint32(12, size, true); e.setUint32(16, off, true);
+  return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
+}
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+const canvasBlob = cv => new Promise(r => cv.toBlob(r, 'image/png'));
+
+// ---- UI ------------------------------------------------------------------------------
+
+const $ = id => document.getElementById(id);
+const STORE = 'pudforge-ui-icons-1';
+let style = { ...DEFAULTS };
+let overrides = {};  // id -> art, for icons edited on this page
+let selected = 'map';
+const inputs = {};
+
+const artKey = id => style.look === 'clean' ? 'clean:' + id : id;
+const baseArt = ic => style.look === 'clean' ? ic.clean : ic.art;
+const artOf = ic => overrides[artKey(ic.id)] ?? baseArt(ic);
+const byId = id => ICONS.find(i => i.id === id);
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (s) { style = { ...DEFAULTS, ...s.style }; overrides = s.overrides || {}; selected = byId(s.selected) ? s.selected : selected; }
+  } catch (e) { /* no saved state */ }
+}
+function save() {
+  try { localStorage.setItem(STORE, JSON.stringify({ style, overrides, selected })); } catch (e) { /* storage blocked */ }
+}
+
+function buildControls() {
+  const host = $('controls');
+  for (const entry of SCHEMA) {
+    const [title, look, items] = entry.length === 3 ? entry : [entry[0], null, entry[1]];
+    const card = document.createElement('section'); card.className = 'card'; host.appendChild(card);
+    if (look) card.dataset.look = look;
+    const h = document.createElement('h2'); h.textContent = title; card.appendChild(h);
+    for (const it of items) {
+      if (it.type === 'states') {
+        const box = document.createElement('div'); box.className = 'states';
+        for (const k of STATES) {
+          const l = document.createElement('label'), inp = document.createElement('input');
+          inp.type = 'color'; inp.id = 'k_' + k; l.append(k, inp); box.appendChild(l);
+          inp.addEventListener('input', () => { style[k] = inp.value; style.set = 'custom'; changed(true); });
+          inputs[k] = inp;
+        }
+        card.appendChild(box);
+      } else if (it.type === 'checks') {
+        const box = document.createElement('div'); box.className = 'checks';
+        for (const k of it.keys) {
+          const l = document.createElement('label'), inp = document.createElement('input');
+          inp.type = 'checkbox'; inp.id = 'k_' + k; l.append(inp, it.labels[k]); box.appendChild(l);
+          inp.addEventListener('change', () => { style[k] = inp.checked; changed(); });
+          inputs[k] = inp;
+        }
+        if (it.look) box.dataset.look = it.look;
+        card.appendChild(box);
+      } else {
+        const row = document.createElement('div'); row.className = 'row';
+        const l = document.createElement('label'); l.textContent = it.label; l.htmlFor = 'k_' + it.key;
+        let inp, out = null;
+        if (it.type === 'select') {
+          inp = document.createElement('select');
+          for (const o of it.plain ? it.options : [...it.options, 'custom']) { const op = document.createElement('option'); op.value = op.textContent = o; inp.appendChild(op); }
+          inp.addEventListener('change', () => {
+            if (it.plain) { style[it.key] = inp.value; changed(true); return; }
+            if (inp.value === 'custom') return;
+            style.set = inp.value; Object.assign(style, STATE_SETS[inp.value]); changed(true);
+          });
+        } else if (it.type === 'color') {
+          inp = document.createElement('input'); inp.type = 'color';
+          inp.addEventListener('input', () => { style[it.key] = inp.value; changed(); });
+        } else {
+          inp = document.createElement('input'); inp.type = 'range';
+          inp.min = it.min; inp.max = it.max; inp.step = it.step;
+          out = document.createElement('output');
+          inp.addEventListener('input', () => { style[it.key] = Number(inp.value); out.textContent = inp.value; changed(); });
+        }
+        inp.id = 'k_' + it.key;
+        row.append(l, inp); if (out) row.appendChild(out);
+        if (it.look) row.dataset.look = it.look;
+        card.appendChild(row);
+        inputs[it.key] = inp; if (out) inp._out = out;
+      }
+    }
+  }
+  // Icon art editor.
+  const card = document.createElement('section'); card.className = 'card'; host.appendChild(card);
+  card.innerHTML = `<h2>Edit icon art</h2><p class="sub" id="artHelp"></p>
+<textarea id="art" spellcheck="false"></textarea><div class="buttons" style="margin-top:8px"><button id="artReset">Reset this icon</button><button id="artCopy">Copy all edits</button></div>`;
+  let t = 0;
+  $('art').addEventListener('input', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { overrides[artKey(selected)] = $('art').value; refreshTile(selected); renderDetail(); save(); }, 200);
+  });
+  $('artReset').addEventListener('click', () => { delete overrides[artKey(selected)]; $('art').value = baseArt(byId(selected)); refreshTile(selected); renderDetail(); save(); });
+  $('artCopy').addEventListener('click', () => copyText(JSON.stringify(overrides, null, 1), 'Copied the edited icons.'));
+}
+
+function syncControls() {
+  for (const el of document.querySelectorAll('[data-look]')) el.hidden = el.dataset.look !== style.look;
+  if ($('artHelp')) $('artHelp').textContent = style.look === 'clean'
+    ? 'SVG in a 16 x 16 box. White paints, black cuts out. {w} is the line weight. Changes stay in this browser.'
+    : 'SVG in a 32 x 32 box. White paints, black cuts out. Changes stay in this browser.';
+  for (const [k, inp] of Object.entries(inputs)) {
+    if (inp.type === 'checkbox') inp.checked = !!style[k]; else inp.value = style[k];
+    if (inp._out) inp._out.textContent = style[k];
+  }
+}
+
+const tiles = {};
+function buildGroups() {
+  const host = $('groups');
+  const groups = [...new Set(ICONS.map(i => i.group))];
+  for (const gname of groups) {
+    const sec = document.createElement('section'); sec.className = 'group';
+    sec.innerHTML = `<h2>${gname}</h2>`;
+    const grid = document.createElement('div'); grid.className = 'grid';
+    for (const ic of ICONS.filter(i => i.group === gname)) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tile';
+      b.innerHTML = `<img width="32" height="32" alt=""><span></span>`;
+      b.addEventListener('click', () => select(ic.id));
+      grid.appendChild(b); tiles[ic.id] = b;
+    }
+    sec.appendChild(grid); host.appendChild(sec);
+  }
+}
+
+let renderToken = 0;
+async function refreshTile(id) {
+  const ic = byId(id), b = tiles[id];
+  b.classList.toggle('on', id === selected);
+  b.querySelector('span').innerHTML = ic.label + (overrides[artKey(id)] !== undefined ? ' <span class="edited">(edited)</span>' : '');
+  const im = b.querySelector('img'), px = style.look === 'clean' ? 24 : 32;
+  im.width = im.height = px;
+  try { im.src = await iconUrl(ic, style, id === selected ? style.hover : style.normal, px); }
+  catch (e) { $('status').textContent = `${ic.label}: ${e.message}`; }
+}
+async function refreshTiles() {
+  const token = ++renderToken;
+  for (const ic of ICONS) { if (token !== renderToken) return; await refreshTile(ic.id); }
+}
+
+async function img(ic, colour, size, shown = size, cls = '') {
+  // A zoomed view must show the real pixels, so draw it to a canvas first.
+  let src;
+  if (shown !== size) { const cv = document.createElement('canvas'); cv.width = cv.height = size; await drawIcon(cv.getContext('2d'), ic, style, colour, size); src = cv.toDataURL(); }
+  else src = await iconUrl(ic, style, colour, size);
+  return `<img src="${src}" width="${shown}" height="${shown}" alt=""${cls ? ` class="${cls}"` : ''}>`;
+}
+
+async function renderDetail() {
+  const ic = byId(selected);
+  const clean = style.look === 'clean';
+  const big = await Promise.all(STATES.map(async st => `<div class="cap">${await img(ic, style[st], clean ? 16 : style.pixel ? 32 : 96, 96, 'pix')}<span>${st}${clean ? ' (16 px)' : ''}</span></div>`));
+  const sizes = await Promise.all((clean ? [16, 20, 24, 32] : [16, 20, 24, 32, 48]).map(async s => `<div class="cap">${await img(ic, style.normal, s)}<span>${s}</span></div>`));
+  $('detail').innerHTML = `<h2 style="margin-top:0">${ic.label} <span class="sub">(${ic.id})</span></h2><div class="bigrow">${big.join('')}</div><div class="sizes">${sizes.join('')}</div>`;
+  $('art').value = artOf(ic);
+
+  // Command card: nine icons from the same group, the selected one in hover, the last one disabled.
+  const group = ICONS.filter(i => i.group === ic.group);
+  const nine = [ic, ...group.filter(i => i !== ic), ...ICONS.filter(i => i.group !== ic.group)].slice(0, 9);
+  $('cc').innerHTML = (await Promise.all(nine.map(async (i, n) => `<div class="ccbtn">${await img(i, n === 0 ? style.hover : n === 8 ? style.disabled : style.normal, 32)}</div>`))).join('');
+
+  // Workspace rail as in the editor, on a dark and a light theme.
+  const rail = ICONS.filter(i => i.group === 'Workspaces').slice(0, 6);
+  const railHtml = async (on, normal) => (await Promise.all(rail.map(async i =>
+    `<div class="railbtn${i.id === on ? ' on' : ''}">${await img(i, i.id === on ? style.hover : normal, 24)}<span>${i.label}</span></div>`))).join('');
+  const onId = rail.some(i => i.id === selected) ? selected : 'map';
+  $('rail').innerHTML = await railHtml(onId, style.normal);
+  $('railLight').innerHTML = await railHtml(onId, style.normal);
+}
+
+function headerText(size) {
+  const camel = id => id.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join('');
+  return `// PUDForge UI icons: atlas from tools/icongen/ui-icons.html.
+// Cell ${size} x ${size} px. Row 0 normal, row 1 hover, row 2 disabled. Column = UiIcon value.
+enum class UiIcon : int {
+${ICONS.map((i, n) => `  ${camel(i.id)} = ${n},  // ${i.group}: ${i.label}`).join('\n')}
+  Count = ${ICONS.length},
+};
+constexpr int kUiIconCell = ${size};
+`;
+}
+
+function select(id) {
+  const old = selected; selected = id;
+  refreshTile(old); refreshTile(id); renderDetail(); save();
+}
+
+let pending = 0;
+function changed(sync) {
+  if (sync) syncControls();
+  inputs.set.value = STATE_SETS[style.set] ? style.set : 'custom';
+  if (sync) $('art').value = artOf(byId(selected));
+  cancelAnimationFrame(pending);
+  pending = requestAnimationFrame(() => { refreshTiles(); renderDetail(); save(); });
+}
+
+async function copyText(text, done) {
+  try { await navigator.clipboard.writeText(text); $('status').textContent = done; }
+  catch (e) { $('status').textContent = 'The browser did not allow copying.'; }
+}
+
+async function exportAtlas() {
+  const size = Number($('atlasSize').value);
+  const cv = document.createElement('canvas'); cv.width = size * ICONS.length; cv.height = size * STATES.length;
+  const g = cv.getContext('2d');
+  for (let r = 0; r < STATES.length; r++)
+    for (let c = 0; c < ICONS.length; c++) await drawIcon(g, ICONS[c], style, style[STATES[r]], size, c * size, r * size);
+  download(await canvasBlob(cv), `pudforge-ui-icons-${size}.png`);
+  $('status').textContent = `Saved the ${size} px atlas (${ICONS.length} icons, ${STATES.length} states).`;
+}
+
+async function exportZip() {
+  $('status').textContent = 'Making the zip...';
+  const enc = new TextEncoder(), files = [];
+  for (const st of STATES) for (const ic of ICONS)
+    files.push({ name: `svg/${st}/${ic.id}.svg`, data: enc.encode(iconSvg(ic, style, style[st], 32)) });
+  for (const size of [16, 20, 24, 32, 48]) for (const st of STATES) for (const ic of ICONS) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = size;
+    await drawIcon(cv.getContext('2d'), ic, style, style[st], size);
+    files.push({ name: `png/${size}/${st}/${ic.id}.png`, data: new Uint8Array(await (await canvasBlob(cv)).arrayBuffer()) });
+  }
+  for (const ic of ICONS) files.push({ name: `theme/${ic.id}.svg`, data: enc.encode(themeSvg(ic, style)) });
+  files.push({ name: 'ui_icons.h', data: enc.encode(headerText(24)) });
+  files.push({ name: 'style.json', data: enc.encode(JSON.stringify({ style, overrides }, null, 1)) });
+  download(makeZip(files), 'pudforge-ui-icons.zip');
+  $('status').textContent = `Saved ${files.length} files.`;
+}
+
+function init() {
+  load();
+  buildControls();
+  buildGroups();
+  syncControls();
+  inputs.set.value = STATE_SETS[style.set] ? style.set : 'custom';
+  refreshTiles();
+  renderDetail();
+  $('header').value = headerText(Number($('atlasSize').value));
+  $('atlasSize').addEventListener('change', () => { $('header').value = headerText(Number($('atlasSize').value)); });
+  $('copyHeader').addEventListener('click', () => copyText($('header').value, 'Copied the atlas index.'));
+  $('atlasBtn').addEventListener('click', () => exportAtlas().catch(e => { $('status').textContent = e.message; }));
+  $('zipBtn').addEventListener('click', () => exportZip().catch(e => { $('status').textContent = e.message; }));
+  $('svgBtn').addEventListener('click', () => {
+    download(new Blob([iconSvg(byId(selected), style, style.normal, 32)], { type: 'image/svg+xml' }), `${selected}.svg`);
+    $('status').textContent = `Saved ${selected}.svg.`;
+  });
+}
+
+init();
+</script>
+</body>
+</html>

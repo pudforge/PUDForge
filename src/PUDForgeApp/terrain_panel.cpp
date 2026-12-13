@@ -12,6 +12,7 @@
 #include "app_commands.h"
 #include "button.h"
 #include "dialog.h"
+#include "icon_button.h"
 #include "label.h"
 #include "main_window.h"
 #include "panel.h"
@@ -19,6 +20,7 @@
 #include "slider.h"
 #include "symmetry_window.h"
 #include "text.h"
+#include "tips.h"
 #include "theme.h"
 #include "ui_icons.h"
 
@@ -293,7 +295,7 @@ public:
     struct Seg {
         int icon = -1;
         std::wstring text;
-        int mirror = -1;  // a PF_MIRROR_* drawn as an axis through a square, or kTurnHalf/kTurnQuarter as a ring
+        int mirror = -1;  // a PF_MIRROR_* flag, or kTurnHalf/kTurnQuarter
         std::wstring tip;
         bool on = false;
         bool shown = true;
@@ -326,7 +328,6 @@ public:
             c.popClip();
             const draw::Color ink = s.on ? draw::rgb(255, 255, 255) : t.text;
             if (s.icon >= 0) c.icon(r, s.icon, ink, kit::px(16));
-            else if (s.mirror >= 0) drawMirror(c, r, s.mirror, ink);
             else c.text({r.left + 2, r.top, r.right - 2, r.bottom}, s.text, s.on ? t.onText : t.text, draw::kCenter | draw::kMiddle | draw::kEllipsis);
             if (hasFocus() && vis[size_t(k)] == focus_) c.roundBox({r.left + 1, r.top + 1, r.right - 1, r.bottom - 1}, draw::kNone, t.accent, float(rad));
         }
@@ -422,31 +423,6 @@ private:
             if (segRect(k, int(vis.size())).contains(p)) return vis[size_t(k)];
         return -1;
     }
-    // A square with the axis the map is mirrored across; no axis for none.
-    static void drawMirror(draw::Canvas& c, Rect r, int flag, draw::Color ink) {
-        const int s = kit::px(14);
-        const float x = float(r.left + (r.width() - s) / 2), y = float(r.top + (r.height() - s) / 2), f = float(s);
-        const bool turn = flag == kTurnHalf || flag == kTurnQuarter;
-        if (turn) c.ellipse({int(x), int(y), int(x) + s, int(y) + s}, draw::kNone, ink);
-        else c.smoothFrame({x + 0.5f, y + 0.5f}, f - 1, f - 1, ink, 1.0f);
-        const float m = 0.5f + float(s / 2), w = float(std::max(1, kit::px(2)));
-        using P = draw::Canvas::PointF;
-        if (flag == PF_MIRROR_LEFT_RIGHT) c.smoothLine(P{x + m, y - 2}, P{x + m, y + f + 2}, ink, w);
-        if (flag == PF_MIRROR_TOP_BOTTOM) c.smoothLine(P{x - 2, y + m}, P{x + f + 2, y + m}, ink, w);
-        if (flag == PF_MIRROR_DIAG_SW_NE) c.smoothLine(P{x - 1, y + f + 1}, P{x + f + 1, y - 1}, ink, w);
-        if (flag == PF_MIRROR_DIAG_NW_SE) c.smoothLine(P{x - 1, y - 1}, P{x + f + 1, y + f + 1}, ink, w);
-        // A turn: a ring round the centre with a spoke to each place the edit lands.
-        if (turn) {
-            const float cx = x + m, cy = y + m, rr = f / 2 - 3;
-            c.smoothLine(P{cx, cy}, P{cx, cy - rr}, ink, w);
-            c.smoothLine(P{cx, cy}, P{cx, cy + rr}, ink, w);
-            if (flag == kTurnQuarter) {
-                c.smoothLine(P{cx, cy}, P{cx - rr, cy}, ink, w);
-                c.smoothLine(P{cx, cy}, P{cx + rr, cy}, ink, w);
-            }
-        }
-    }
-
     int hot_ = -1, down_ = -1, focus_ = 0;
 };
 
@@ -676,13 +652,13 @@ protected:
 
     // The mirror row last of the shared rows, so the tab order follows the order on screen.
     void addMirrorRow() {
-        mirror_.segs = {{-1, {}, PF_MIRROR_NONE, L"No mirroring"},
-                        {-1, {}, PF_MIRROR_LEFT_RIGHT, L"Mirror left to right"},
-                        {-1, {}, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
-                        {-1, {}, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
-                        {-1, {}, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
-                        {-1, {}, Segments::kTurnHalf, L"Turn half way round the centre: two copies"},
-                        {-1, {}, Segments::kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
+        mirror_.segs = {{int(UiIcon::MirrorNone), {}, PF_MIRROR_NONE, L"No mirroring"},
+                        {int(UiIcon::MirrorLeftRight), {}, PF_MIRROR_LEFT_RIGHT, L"Mirror left to right"},
+                        {int(UiIcon::MirrorTopBottom), {}, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
+                        {int(UiIcon::MirrorDiagonal), {}, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
+                        {int(UiIcon::MirrorDiagonal2), {}, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
+                        {int(UiIcon::TurnHalf), {}, Segments::kTurnHalf, L"Turn half way round the centre: two copies"},
+                        {int(UiIcon::TurnQuarter), {}, Segments::kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
         // Toggles after the first: the axes and the turns combine, and "none" clears them.
         mirror_.onClick = [this](int i) {
             static const int kFlags[] = {PF_MIRROR_NONE, PF_MIRROR_LEFT_RIGHT, PF_MIRROR_TOP_BOTTOM, PF_MIRROR_DIAG_SW_NE, PF_MIRROR_DIAG_NW_SE};
@@ -767,9 +743,9 @@ protected:
 class TerrainPanel : public BrushPanel {
 public:
     TerrainPanel() {
-        detail_.segs = {{-1, L"Plain", -1, L"Plain terrain tiles"},
-                        {-1, L"Mixed", -1, L"Mixed plain and detailed terrain tiles"},
-                        {-1, L"Detail", -1, L"Detailed terrain tiles"}};
+        detail_.segs = {{int(UiIcon::DetailPlain), {}, -1, L"Plain: plain terrain tiles"},
+                        {int(UiIcon::DetailMixed), {}, -1, L"Mixed: mixed plain and detailed terrain tiles"},
+                        {int(UiIcon::DetailFull), {}, -1, L"Detail: detailed terrain tiles"}};
         detail_.onClick = [this](int i) {
             static const int kPolicy[] = {PF_VARIATION_PLAIN, PF_VARIATION_ANY, PF_VARIATION_DECORATED};
             if (Editor* e = app().ed()) {
@@ -780,9 +756,9 @@ public:
         };
         addRow(detailLabel_, L"Detail", detail_);
         // Three answers to one question: a tick for Mix beside two radios said a stroke could be dark and mixed.
-        shade_.segs = {{-1, L"Light", -1, L"Paint the light shade"},
-                       {-1, L"Dark", -1, L"Paint the dark shade"},
-                       {-1, L"Mix", -1, L"Mix the light and dark shade of the terrain being painted"}};
+        shade_.segs = {{int(UiIcon::ShadeLight), {}, -1, L"Light: paint the light shade"},
+                       {int(UiIcon::ShadeDark), {}, -1, L"Dark: paint the dark shade"},
+                       {int(UiIcon::ShadeMix), {}, -1, L"Mix: mix the light and dark shade of the terrain being painted"}};
         shade_.onClick = [this](int i) {
             if (Editor* e = app().ed()) {
                 // Mix leaves paint_dark alone, so turning Mix off goes back to the shade that was being laid.
@@ -795,11 +771,13 @@ public:
         addRow(shadeLabel_, L"Shade", shade_);
         addMirrorRow();
         // The whole-map terrain edits, beside the brushes that do the same job a tile at a time.
-        replace_.setText(L"Replace…");
-        replace_.setTip(L"Repaint one terrain as another, across the selected tiles or the whole map");
+        replace_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Replace)));
+        replace_.setStyle(kit::IconStyle::Face);
+        replace_.setTip(L"Replace Terrain: repaint one terrain as another, across the selected tiles or the whole map");
         replace_.onClick = [] { app().run("tools.replaceTerrain"); };
-        decorate_.setText(L"Decorate…");
-        decorate_.setTip(L"Scatter a terrain across the selected tiles or the whole map");
+        decorate_.setGlyph(kit::IconGlyph::ofIcon(int(UiIcon::Wand)));
+        decorate_.setStyle(kit::IconStyle::Face);
+        decorate_.setTip(L"Decorate with a Terrain: scatter a terrain across the selected tiles or the whole map");
         decorate_.onClick = [] { app().run("tools.decorateTerrain"); };
         add(replace_, {});
         add(decorate_, {});
@@ -818,11 +796,13 @@ protected:
         placeRow(detailLabel_, detail_, y, x, w);
         placeRow(shadeLabel_, shade_, y, x, w);
     }
-    void placeFoot(int& y, int x, int w) override {
+    void placeFoot(int& y, int x, int) override {
         const int h = kit::px(kit::kButtonH), gap = kit::px(6);
         y += kit::px(2);
-        replace_.setFrame({x, y, x + (w - gap) / 2, y + h});
-        decorate_.setFrame({x + (w - gap) / 2 + gap, y, x + w, y + h});
+        // Square icon buttons under the rows' fields (the width of a row's label in from the edge).
+        const int at = x + kit::px(54), side = kit::px(34);
+        replace_.setFrame({at, y, at + side, y + h});
+        decorate_.setFrame({at + side + gap, y, at + 2 * side + gap, y + h});
         y += h;
     }
 
@@ -869,9 +849,9 @@ protected:
     }
 
     void drawCell(draw::Canvas& c, Rect r, int brush) override {
-        Editor* e = app().ed();
-        // The cell shows the drawing the Shade row has chosen, so a palette on Dark is a picture of what is laid.
-        if (e && e->DarkWanted() && brush < pf_brush_count()) {
+        // The cell shows the drawing the Shade row has chosen, so a palette on Dark is a picture of what is laid. As
+        // sync() saw it: a copy of the panel that is not the active one has a shade of its own.
+        if (shownDark_ && brush < pf_brush_count()) {
             const int terrain = pf_brush_terrain(brush), twin = pf_terrain_other_shade(terrain);
             if (twin != terrain)
                 for (int i = 0; i < pf_brush_count(); ++i)
@@ -921,7 +901,7 @@ protected:
 private:
     kit::Label detailLabel_, shadeLabel_;
     Segments detail_, shade_;
-    kit::Button replace_, decorate_;
+    kit::IconButton replace_, decorate_;
     const pf_tileset_art* art_ = nullptr;
     int tileset_ = -1, customTile_ = -1;
     bool shownDark_ = false;
@@ -941,7 +921,7 @@ public:
 
     std::string id() const override { return "movement"; }
     std::wstring title() const override { return L"Movement"; }
-    int icon() const override { return int(UiIcon::Layers); }
+    int icon() const override { return int(UiIcon::Movement); }
 
 protected:
     Tool brushTool() const override { return Tool::kWalkable; }
@@ -1022,7 +1002,7 @@ void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, s
         };
         items.push_back(std::move(it));
     }
-    kit::Menu::popup(from, at, items, kit::Menu::measure(items));
+    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, L"the palette"));
 }
 
 std::shared_ptr<draw::Bitmap> terrainPicture(const pf_tileset_art* art, int terrain, int tileset) {

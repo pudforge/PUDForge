@@ -1955,7 +1955,9 @@ PF_API int pf_hd_cache_add_terrain(pf_hd_cache *cache, int tileset,
  * The tileset keeps answering everything else — which megatile a tile value
  * means, the palette, the minimap averages — because the HD sheets carry none
  * of that. False when the cache holds nothing for this tileset, which leaves
- * the artwork as it was.
+ * the artwork as it was. A null `cache` takes the Remastered tiles off again,
+ * so a host turning the artwork off need not reopen the tileset every map
+ * holds a pointer to.
  */
 PF_API int pf_tileset_art_use_hd(pf_tileset_art *art, const pf_hd_cache *cache,
                                  int tileset);

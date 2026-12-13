@@ -3877,7 +3877,11 @@ int pf_hd_cache_add_terrain(pf_hd_cache* cache, int tileset, const char* sidecar
 }
 
 int pf_tileset_art_use_hd(pf_tileset_art* art, const pf_hd_cache* cache, int tileset) {
-  if (!art || !cache) return 0;
+  if (!art) return 0;
+  if (!cache) {   // back to the tileset's own artwork
+    art->art->use_hd_tiles({}, 0, 0);
+    return 0;
+  }
   const pf::HdCachedTiles* tiles = cache->cache.tiles(tileset);
   if (!tiles || tiles->pixels.empty()) return 0;
   art->art->use_hd_tiles(tiles->pixels, tiles->size, tiles->count);

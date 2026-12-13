@@ -26,7 +26,11 @@ before the Win32 client is deleted.
 - Panels dock in two columns of tabbed groups, can be dragged between groups
   and columns, dropped on the map's edge to make a column, or dragged out to
   float in a window of their own. `pfe::DockLayout` is the model and is saved in
-  the settings.
+  the settings. A floating window has StarDraft's title strip (close, collapse,
+  duplicate; drag it over a group or an edge to dock it again). The palettes
+  (Terrain, Units, Movement, Custom Terrain) can be duplicated: "terrain#2" is
+  a panel with a pick of its own, and the one touched last drives the map's
+  tools (`pfe::PaletteStates`).
 - Settings are one JSON file: `%APPDATA%\PUDForge\settings.json`,
   `~/Library/Application Support/PUDForge/`, `~/.local/share/PUDForge/`.
 - `PUDForge --snapshot out.png map.pud` draws the main window without showing
@@ -43,6 +47,7 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Status bar: message, hovered tile and unit, zoom, size, tileset, unit count
 - [x] Several maps open at once, in tabs; drag a file onto the window to open it
 - [x] Docking: two columns, tabbed groups, splitters, drag to dock or float, saved
+- [x] Palette copies with their own state (StarDraft's panel_state); floating title strip, dock back by dragging; tab menu: Duplicate, Float, Dock Left/Right, Close
 - [x] Settings JSON; recent files (10)
 - [x] Headless snapshot; `--run <command>` draws the dialogs it opens too
 - [x] Keyboard Shortcuts dialog (filter, record, a taken key moves, reset)
@@ -87,4 +92,9 @@ Done is checked. The reference is the Win32 client on `master`.
 
 ### StarDraft extras
 - [x] Generalized symmetry (rotations, owner remap per copy): `PUDForgeEditor/Symmetry.*`, Edit > Symmetry, Symmetry Options
+- [x] Immersive mode (hidden: the About logo's 20th click unlocks it): edits give sounds, tile shards, dust and a shake; `PUDForgeEditor/edit_watch.*` finds the edits, `PUDForgeApp/immersive.*` plays them
 - [ ] Resize and crop tool, shape tools, stamps, pathing overlay, start page
+
+### Remastered artwork
+- [x] View > Remastered Artwork (Ctrl+Shift+H) and Options > Artwork, greyed with the reason where there is none; import on a thread with progress in the status bar, cache in the settings folder; terrain and sprites drawn at 64 px a tile when zoomed in past 100% (`PUDForgeApp/hd_art.*`, `MapView::composeTilePx`)
+- [ ] The palettes, the unit icons and the minimap in Remastered art; the HD cache's command icons

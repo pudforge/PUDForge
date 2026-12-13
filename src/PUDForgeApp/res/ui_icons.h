@@ -1,4 +1,4 @@
-// StarDraft UI icons. Made by tools/icongen/build.mjs from tools/icongen/ui-icons.html. Do not edit.
+// PUDForge UI icons. Made by tools/icongen/build.mjs from tools/icongen/ui-icons.html. Do not edit.
 // atlas-<size>.png: one row of white icons on transparent, size x size cells; column = UiIcon value.
 // Tint each icon with the theme colour (the alpha is the shape). theme/<id>.svg is the same icon as SVG.
 #pragma once
@@ -144,10 +144,38 @@ enum class UiIcon : int {
   Ruler = 138,  // Tools: Measure
   MeasureRect = 139,  // Tools: Measure rectangle
   MeasurePolygon = 140,  // Tools: Measure polygon
-  Count = 141,
+  DetailPlain = 141,  // Terrain: Plain tiles
+  DetailMixed = 142,  // Terrain: Mixed tiles
+  DetailFull = 143,  // Terrain: Detailed tiles
+  ShadeLight = 144,  // Terrain: Light shade
+  ShadeDark = 145,  // Terrain: Dark shade
+  ShadeMix = 146,  // Terrain: Mix shades
+  MirrorNone = 147,  // Symmetry: No mirroring
+  MirrorDiagonal = 148,  // Symmetry: Mirror diagonally (south-west to north-east)
+  MirrorDiagonal2 = 149,  // Symmetry: Mirror diagonally (north-west to south-east)
+  TurnHalf = 150,  // Symmetry: Turn half way round
+  TurnQuarter = 151,  // Symmetry: Turn in quarters
+  SymmetryCentre = 152,  // Symmetry: Symmetry centre
+  ResizeMap = 153,  // Map: Resize map
+  Movement = 154,  // Modes: Movement
+  Players = 155,  // Units: Players
+  PlaceUnit = 156,  // Units: Place units
+  StartLocation = 157,  // Units: Start location
+  GoldMine = 158,  // Units: Gold mine
+  Oil = 159,  // Units: Oil
+  Archive = 160,  // File: Open from an archive
+  ExportImage = 161,  // File: Export a picture
+  Stamp = 162,  // Terrain: Custom terrain
+  StampSave = 163,  // Terrain: Save as custom terrain
+  ListView = 164,  // View: List
+  PictureView = 165,  // View: Pictures
+  Immersive = 166,  // View: Immersive mode
+  CheckMap = 167,  // Tools: Check map
+  Convert = 168,  // Tools: Convert units
+  Count = 169,
 };
 inline const char* uiIconId(UiIcon i) {
-  static const char* const ids[] = {"map", "data", "triggers", "briefing", "assets", "project", "build", "new-project", "terrain", "units", "doodads", "locations", "brush", "spray", "fill", "replace", "select", "shape-diamond", "shape-square", "shape-circle", "owner", "filter", "new", "open", "save", "save-as", "close", "recent", "generate", "folder", "open-external", "undo", "redo", "cut", "copy", "paste", "duplicate", "delete", "select-all", "rename", "search", "align-right", "align-center", "zoom-in", "zoom-out", "actual-size", "fit", "grid", "show", "log", "code", "control-kit", "play", "pause", "stop", "to-start", "to-end", "loop", "sound", "mute", "attack", "timeline", "dat-units", "dat-weapons", "dat-flingy", "dat-sprites", "dat-images", "dat-upgrades", "dat-tech", "dat-orders", "dat-sfx", "dat-portraits", "dat-strings", "dat-buttons", "add", "remove", "check", "edit", "back", "forward", "move-up", "move-down", "dropdown", "chevron-up", "chevron-down", "power", "error", "warning", "help", "tag", "settings", "feedback", "update", "issue", "debug", "align-left", "chevron-right", "info", "pin", "link", "line", "contour", "polygon", "jumble", "erase", "rect", "rect-fill", "ellipse", "ellipse-fill", "diamond", "diamond-fill", "bridge", "ramp", "wand", "turn-right", "turn-left", "mirror-left-right", "mirror-top-bottom", "layers", "move-all", "lock", "unlock", "show-off", "pipette", "lasso", "sort", "pie", "move-layer", "shuffle", "fog", "fog-erase", "flow", "discord", "gen-base", "gen-plateau", "gen-lake", "gen-area", "remix", "ruler", "measure-rect", "measure-polygon"};
+  static const char* const ids[] = {"map", "data", "triggers", "briefing", "assets", "project", "build", "new-project", "terrain", "units", "doodads", "locations", "brush", "spray", "fill", "replace", "select", "shape-diamond", "shape-square", "shape-circle", "owner", "filter", "new", "open", "save", "save-as", "close", "recent", "generate", "folder", "open-external", "undo", "redo", "cut", "copy", "paste", "duplicate", "delete", "select-all", "rename", "search", "align-right", "align-center", "zoom-in", "zoom-out", "actual-size", "fit", "grid", "show", "log", "code", "control-kit", "play", "pause", "stop", "to-start", "to-end", "loop", "sound", "mute", "attack", "timeline", "dat-units", "dat-weapons", "dat-flingy", "dat-sprites", "dat-images", "dat-upgrades", "dat-tech", "dat-orders", "dat-sfx", "dat-portraits", "dat-strings", "dat-buttons", "add", "remove", "check", "edit", "back", "forward", "move-up", "move-down", "dropdown", "chevron-up", "chevron-down", "power", "error", "warning", "help", "tag", "settings", "feedback", "update", "issue", "debug", "align-left", "chevron-right", "info", "pin", "link", "line", "contour", "polygon", "jumble", "erase", "rect", "rect-fill", "ellipse", "ellipse-fill", "diamond", "diamond-fill", "bridge", "ramp", "wand", "turn-right", "turn-left", "mirror-left-right", "mirror-top-bottom", "layers", "move-all", "lock", "unlock", "show-off", "pipette", "lasso", "sort", "pie", "move-layer", "shuffle", "fog", "fog-erase", "flow", "discord", "gen-base", "gen-plateau", "gen-lake", "gen-area", "remix", "ruler", "measure-rect", "measure-polygon", "detail-plain", "detail-mixed", "detail-full", "shade-light", "shade-dark", "shade-mix", "mirror-none", "mirror-diagonal", "mirror-diagonal-2", "turn-half", "turn-quarter", "symmetry-centre", "resize-map", "movement", "players", "place-unit", "start-location", "gold-mine", "oil", "archive", "export-image", "stamp", "stamp-save", "list-view", "picture-view", "immersive", "check-map", "convert"};
   return ids[static_cast<int>(i)];
 }
 constexpr int kUiIconSizes[] = {16, 20, 24, 32};

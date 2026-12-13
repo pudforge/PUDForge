@@ -4,6 +4,8 @@
 #include <SDL3/SDL_iostream.h>
 #include <SDL3/SDL_stdinc.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <map>
 #include <random>
 #include <string>
@@ -52,10 +54,120 @@ const Clip& clip(Player& p, const std::string& path) {
     return p.clips.emplace(path, std::move(c)).first->second;
 }
 
+bool gSilent = false;
+
+// Immersive mode's mixer: a few streams bound to one device, all in one format, so a sound is a buffer handed to
+// whichever is free. Clips are kept converted to that format, which is also what lets one be cut and faded.
+constexpr int kMixRate = 22050;
+constexpr int kVoices = 8;
+const SDL_AudioSpec kMixSpec{SDL_AUDIO_F32, 1, kMixRate};
+
+struct Mixer {
+    std::string folder;
+    std::map<std::string, std::vector<float>> clips;  // empty: not in the archives
+    SDL_AudioDeviceID device = 0;
+    SDL_AudioStream* voices[kVoices] = {};
+    bool tried = false;
+};
+
+Mixer& mixer() {
+    static Mixer m;
+    return m;
+}
+
+bool openMixer(Mixer& m) {
+    if (m.device) return true;
+    if (m.tried) return false;  // (no device: not asked again each stroke)
+    m.tried = true;
+    m.device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (!m.device) {
+        app().log(L"No audio device: Immersive mode is not heard.", 1);
+        return false;
+    }
+    for (SDL_AudioStream*& v : m.voices) {
+        v = SDL_CreateAudioStream(&kMixSpec, nullptr);
+        if (v) SDL_BindAudioStream(m.device, v);
+    }
+    return true;
+}
+
+const std::vector<float>& mixClip(Mixer& m, const std::string& path) {
+    if (m.folder != app().data.folder()) m.clips.clear(), m.folder = app().data.folder();
+    auto it = m.clips.find(path);
+    if (it != m.clips.end()) return it->second;
+    std::vector<float> out;
+    const std::vector<uint8_t> bytes = app().data.readFile(path);
+    SDL_AudioSpec spec{};
+    Uint8* buf = nullptr;
+    Uint32 len = 0;
+    if (!bytes.empty() && SDL_LoadWAV_IO(SDL_IOFromConstMem(bytes.data(), bytes.size()), true, &spec, &buf, &len)) {
+        Uint8* conv = nullptr;
+        int convLen = 0;
+        if (SDL_ConvertAudioSamples(&spec, buf, int(len), &kMixSpec, &conv, &convLen)) {
+            out.assign(reinterpret_cast<float*>(conv), reinterpret_cast<float*>(conv) + size_t(convLen) / sizeof(float));
+            SDL_free(conv);
+        }
+        SDL_free(buf);
+    }
+    return m.clips.emplace(path, std::move(out)).first->second;
+}
+
+// The free voice, or the one nearest its end.
+void mixPlay(Mixer& m, const float* data, size_t count, float gain, float pitch) {
+    if (!count || !openMixer(m)) return;
+    SDL_AudioStream* best = nullptr;
+    int least = 0;
+    for (SDL_AudioStream* v : m.voices) {
+        if (!v) continue;
+        const int queued = SDL_GetAudioStreamQueued(v);
+        if (!best || queued < least) best = v, least = queued;
+    }
+    if (!best) return;
+    SDL_ClearAudioStream(best);
+    SDL_SetAudioStreamGain(best, gain);
+    SDL_SetAudioStreamFrequencyRatio(best, pitch);
+    SDL_PutAudioStreamData(best, data, int(count * sizeof(float)));
+}
+
 }  // namespace
 
+void setSoundsSilent(bool silent) { gSilent = silent; }
+bool soundsSilent() { return gSilent; }
+
+std::string unitSoundPath(int type, int kind) {
+    if (type < 0) return {};
+    Player& p = player();
+    char path[128] = {};
+    if (pf_unit_sound_path(type, kind, p.pick(p.rng), path, int(sizeof(path))) <= 0) return {};
+    return path;
+}
+
+bool playGameSound(const std::string& path, float gain, float pitch, int fromMs, int forMs) {
+    if (gSilent || path.empty() || !app().data.ready()) return false;
+    Mixer& m = mixer();
+    const std::vector<float>& clip = mixClip(m, path);
+    if (clip.empty()) return false;
+    const size_t from = std::min(clip.size(), size_t(std::max(fromMs, 0)) * kMixRate / 1000);
+    size_t count = clip.size() - from;
+    if (forMs > 0 && size_t(forMs) * kMixRate / 1000 < count) {
+        count = size_t(forMs) * kMixRate / 1000;
+        std::vector<float> cut(clip.begin() + std::ptrdiff_t(from), clip.begin() + std::ptrdiff_t(from + count));
+        const size_t fade = std::min(count / 2, size_t(kMixRate / 20));  // 50 ms, so the cut is no click
+        for (size_t i = 0; i < fade; ++i) cut[count - 1 - i] *= float(i) / float(fade);
+        mixPlay(m, cut.data(), cut.size(), gain, pitch);
+        return true;
+    }
+    mixPlay(m, clip.data() + from, count, gain, pitch);
+    return true;
+}
+
+void playSamples(const std::vector<float>& mono, int rate, float gain) {
+    if (gSilent || mono.empty() || rate <= 0) return;
+    mixPlay(mixer(), mono.data(), mono.size(), gain, float(rate) / float(kMixRate));
+}
+
 void playUnitSound(int type, int kind) {
-    if (type < 0 || !app().number("View/UnitSounds", 0) || !app().data.ready()) return;
+    if (gSilent || type < 0 || !app().number("View/UnitSounds", 0) || !app().data.ready()) return;
     Player& p = player();
     char path[128] = {};
     if (pf_unit_sound_path(type, kind, p.pick(p.rng), path, int(sizeof(path))) <= 0) return;  // not heard doing this

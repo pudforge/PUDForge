@@ -1,4 +1,5 @@
 #include "map_view.h"
+#include "immersive.h"
 #include "radial.h"
 #include "unit_icons.h"
 
@@ -8,6 +9,7 @@
 #include <cmath>
 
 #include "text.h"
+#include "tips.h"
 #include "theme.h"
 
 namespace pfapp {
@@ -26,13 +28,14 @@ uint64_t nowMs() { return SDL_GetTicks(); }
 
 }  // namespace
 
-MapView::MapView() : view_(pf_view_create()) {}
+MapView::MapView() : view_(pf_view_create()), fun_(std::make_unique<EditEffects>()) {}
 
 MapView::~MapView() {
     if (draw::Host* h = host()) {
         if (sprayTimer_) h->cancelTimer(sprayTimer_);
         if (panTimer_) h->cancelTimer(panTimer_);
         if (waterTimer_) h->cancelTimer(waterTimer_);
+        if (funTimer_) h->cancelTimer(funTimer_);
     }
     pf_view_free(view_);
 }
@@ -223,9 +226,11 @@ void MapView::compose(int cx, int cy, Chunk& ch) {
     o.mark_special = e->mark_special_units;
     o.mark_activity = e->show_activity;
     o.vary_facing = app().number("View/VaryFacing", 1);
-    o.tile_px = PF_TILE_PX;
+    const int tp = composedTilePx_ > 0 ? composedTilePx_ : PF_TILE_PX;
+    o.tile_px = tp;
+    // The Remastered sprites go with the Remastered terrain: at the game's own size both are the game's own art.
+    if (tp != PF_TILE_PX && doc_->hdSprites) o.sprites = doc_->hdSprites;
     o.placeholders = 1;
-    const int tp = PF_TILE_PX;
     const int need = pf_map_compose_region(map(), &o, nullptr, 0);
     std::vector<uint32_t> px(size_t(std::max(need, 0)));
     if (need <= 0 || pf_map_compose_region(map(), &o, px.data(), px.size()) < 0) return;
@@ -241,7 +246,27 @@ void MapView::compose(int cx, int cy, Chunk& ch) {
     ch.bmp.opaque = true;
     ch.bmp.changed();
     ch.dirty = false;
-    composedTilePx_ = tp;
+    ch.tilePx = tp;
+}
+
+// The Remastered artwork when it is in and the map is drawn bigger than the game draws it. Not below: there the game's
+// pixel art holds its own against art reduced 6.75 times (docs/hd_art.md, the spike), and a chunk at 64 px a tile is
+// four times the memory of one at 32 for nothing anyone sees.
+int MapView::composeTilePx() const {
+    if (!app().data.hdReady() || pf_view_tile_px(view_) <= PF_TILE_PX) return PF_TILE_PX;
+    const int hd = pf_tileset_art_hd_size(app().art());
+    return hd > 0 ? hd : PF_TILE_PX;
+}
+
+void MapView::ensureHdSprites() {
+    const int gen = app().data.hdGeneration();
+    if (!doc_->hdSprites || doc_->hdGeneration != gen) {
+        if (doc_->hdSprites) pf_sprite_set_free(doc_->hdSprites);
+        doc_->hdSprites = pf_sprite_set_create();
+        doc_->hdGeneration = gen;
+    }
+    // Units appear (a paste, a placement): every compose asks, and a unit already held costs a lookup.
+    if (doc_->hdSprites) app().data.addMissingSprites(map(), doc_->hdSprites, true);
 }
 
 void MapView::paint(draw::Canvas& c) {
@@ -252,26 +277,44 @@ void MapView::paint(draw::Canvas& c) {
         return;
     }
     if (ed()->revision() != lastRevision_) mapChanged();
+    fun_->look(doc_);
+    const draw::Point shake = fun_->shake();
+    c.pushView({shake.x, shake.y, width() + shake.x, height() + shake.y});
     const int px = pf_view_tile_px(view_);
     int x0 = 0, y0 = 0, cols = 0, rows = 0;
     pf_view_region(view_, &x0, &y0, &cols, &rows);
     const int c0 = x0 / kChunkTiles, r0 = y0 / kChunkTiles;
     const int c1 = (x0 + cols - 1) / kChunkTiles, r1 = (y0 + rows - 1) / kChunkTiles;
-    // Pixel art enlarged stays sharp; made smaller it is filtered, or a zoomed-out coast shimmers as it pans.
-    const bool smooth = px < PF_TILE_PX;
+    // A zoom across 100 % with the Remastered artwork in changes the size every chunk is composed at.
+    if (const int tp = composeTilePx(); tp != composedTilePx_) {
+        composedTilePx_ = tp;
+        for (auto& [k, ch] : chunks_) ch.dirty = true;
+    }
+    const bool hd = composedTilePx_ != PF_TILE_PX;
+    bool spritesAsked = false;
+    // Pixel art enlarged stays sharp; made smaller it is filtered, or a zoomed-out coast shimmers as it pans. The
+    // Remastered artwork is painted rather than pixelled, so it is filtered whichever way it is scaled.
+    const bool smooth = hd ? px != composedTilePx_ : px < PF_TILE_PX;
     c.nearest(!smooth);
     for (int r = r0; r <= r1; ++r)
         for (int cc = c0; cc <= c1; ++cc) {
             Chunk& ch = chunks_[{cc, r}];
-            if (ch.dirty) compose(cc, r, ch);
+            if (ch.dirty) {
+                if (hd && !spritesAsked) ensureHdSprites(), spritesAsked = true;
+                compose(cc, r, ch);
+            }
             if (ch.bmp.width() == 0) continue;
-            const int tw = ch.bmp.width() / PF_TILE_PX, th = ch.bmp.height() / PF_TILE_PX;
+            const int tw = ch.bmp.width() / ch.tilePx, th = ch.bmp.height() / ch.tilePx;
             const Rect dst = tileRect(cc * kChunkTiles, r * kChunkTiles, tw, th);
             c.bitmap(ch.bmp, {0, 0, ch.bmp.width(), ch.bmp.height()}, dst, smooth);
         }
     c.nearest(false);
-    // Chunks far off screen are let go: a 128x128 map at full size is 64 MB of pixels.
-    if (chunks_.size() > 96) {
+    const Rect origin = tileRect(0, 0, 1, 1);
+    fun_->draw(c, float(origin.left), float(origin.top), float(px) / float(PF_TILE_PX));
+    c.popView();
+    if (fun_->busy() && !funTimer_ && host()) funTimer_ = host()->timer(16, [this] { funTimer_ = 0, invalidate(); });
+    // Chunks far off screen are let go: a 128x128 map at full size is 64 MB of pixels (256 MB in Remastered art).
+    if (chunks_.size() > (hd ? 24u : 96u)) {
         for (auto it = chunks_.begin(); it != chunks_.end();) {
             const auto [cc, r] = it->first;
             if (cc < c0 - 2 || cc > c1 + 2 || r < r0 - 2 || r > r1 + 2) it = chunks_.erase(it);
@@ -787,7 +830,8 @@ void MapView::setWaterAnimated(bool on) {
 void MapView::waterTick() {
     waterTimer_ = 0;
     if (!waterOn_) return;
-    if (pf_tileset_art* a = app().art(); a && doc_) {
+    // (The Remastered water is a picture, not a palette cycle: nothing to compose again.)
+    if (pf_tileset_art* a = app().art(); a && doc_ && composedTilePx_ == PF_TILE_PX) {
         const int cycle = pf_tileset_art_water_cycle();
         lastWaterPhase_ = cycle > 0 ? (lastWaterPhase_ + 1) % cycle : 0;
         pf_tileset_art_set_water_phase(a, lastWaterPhase_);
@@ -1009,7 +1053,7 @@ void MapView::showContextMenu(draw::Point at) {
     sep();
     add("view.grid");
     add("view.fit");
-    kit::Menu::popup(*this, at, items, kit::Menu::measure(items));
+    contextMenu(*this, at, std::move(items), e->HasSelection() ? L"the selected units" : !e->terrain_selection().empty() ? L"the selected terrain" : L"the map");
 }
 
 }  // namespace pfapp

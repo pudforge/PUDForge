@@ -140,7 +140,7 @@ void TilesetArt::use_hd_tiles(std::vector<uint32_t> pixels, int size, int count)
   // scales from the tileset's own artwork when these do not match it.
   if (size <= 0 || count <= 0 ||
       pixels.size() != size_t(count) * size_t(size) * size_t(size)) {
-    hd_tiles_.clear();
+    std::vector<uint32_t>().swap(hd_tiles_);   // the memory too: this is how it is turned off
     hd_count_ = 0;
     hd_size_ = 0;
     return;

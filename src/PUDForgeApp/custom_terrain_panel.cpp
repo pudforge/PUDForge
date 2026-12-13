@@ -8,12 +8,15 @@
 #include "custom_terrain_ui.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
+#include "icon_button.h"
 #include "main_window.h"
 #include "panel.h"
 #include "scroll_view.h"
 #include "sdl_host.h"
 #include "text.h"
+#include "tips.h"
 #include "theme.h"
+#include "ui_icons.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -40,6 +43,7 @@ public:
     std::vector<std::shared_ptr<draw::Bitmap>> pics;
     int tileset = 0;
     std::wstring hint;
+    std::string armed;  // the name of the custom terrain held (the panel's own; empty: none)
 
     int build(int w) {
         spots_.clear();
@@ -93,8 +97,6 @@ public:
             c.text({kit::px(12), 0, width() - kit::px(12), kit::px(120)}, hint, t.dim, draw::kCenter | draw::kMiddle | draw::kWrap);
             return;
         }
-        Editor* e = app().ed();
-        const std::string armed = e && e->stamping() ? e->stamp().name : std::string();
         for (size_t i = 0; i < spots_.size(); ++i) {
             const Spot& s = spots_[i];
             if (s.item < 0) {
@@ -176,9 +178,9 @@ private:
 class CustomTerrainPanel : public Panel {
 public:
     CustomTerrainPanel()
-        : newFolder_(L"New Folder", kit::Tone::Quiet, [this] { newFolder(); }),
-          sort_(L"", kit::Tone::Quiet, [this] { setNewest(!newest_); }),
-          look_(L"", kit::Tone::Quiet, [this] { setList(!sheet_.list); }) {
+        : newFolder_(kit::IconGlyph::ofIcon(int(UiIcon::NewProject)), kit::IconStyle::Boxed, L"New Folder", [this] { newFolder(); }),
+          sort_(kit::IconGlyph{}, kit::IconStyle::Boxed, L"", [this] { setNewest(!newest_); }),
+          look_(kit::IconGlyph{}, kit::IconStyle::Boxed, L"", [this] { setList(!sheet_.list); }) {
         newest_ = app().number("CustomTerrain/Newest", 0) != 0;
         sheet_.list = app().number("CustomTerrain/List", 0) != 0;
         sheet_.items = &items_;
@@ -195,12 +197,14 @@ public:
 
     std::string id() const override { return "customTerrain"; }
     std::wstring title() const override { return L"Custom Terrain"; }
+    int icon() const override { return int(UiIcon::Stamp); }
 
     void resized() override { place(); }
     void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, kit::theme().panel); }
 
     void documentChanged() override { reload(); }
     void editorChanged() override {
+        noteArmed();
         // The tileset can change in the map window; the folder is read again only then, not on every click.
         if (tilesetNow() != shownTileset_ || customTerrainRevision() != shownRevision_) reload();
         else sheet_.invalidate();
@@ -217,11 +221,21 @@ private:
     }
 
     void labels() {
-        sort_.setText(newest_ ? L"Newest First" : L"By Name");
-        look_.setText(sheet_.list ? L"List" : L"Pictures");
+        // The icon and the tip say the order and the look there are now; a click changes to the other one.
+        sort_.setGlyph(kit::IconGlyph::ofIcon(int(newest_ ? UiIcon::Recent : UiIcon::Sort)));
+        sort_.setTip(newest_ ? L"Newest First (click for By Name)" : L"By Name (click for Newest First)");
+        look_.setGlyph(kit::IconGlyph::ofIcon(int(sheet_.list ? UiIcon::ListView : UiIcon::PictureView)));
+        look_.setTip(sheet_.list ? L"List (click for Pictures)" : L"Pictures (click for List)");
+    }
+
+    // What this panel holds, as the editor has it now (a copy that is not the active one: its own).
+    void noteArmed() {
+        Editor* e = app().ed();
+        sheet_.armed = e && e->stamping() ? e->stamp().name : std::string();
     }
 
     void reload() {
+        noteArmed();
         shownTileset_ = tilesetNow();
         shownRevision_ = customTerrainRevision();
         root_ = customTerrainRoot();
@@ -255,10 +269,9 @@ private:
     void place() {
         const int pad = kit::px(kPad / 2), bh = kit::px(kBarH);
         int x = pad;
-        for (kit::Button* b : {&newFolder_, &sort_, &look_}) {
-            const int w = kit::px(b == &newFolder_ ? 86 : 92);
-            b->setFrame({x, pad, x + w, pad + bh});
-            x += w + pad;
+        for (kit::IconButton* b : {&newFolder_, &sort_, &look_}) {
+            b->setFrame({x, pad, x + bh, pad + bh});
+            x += bh + pad;
         }
         scroll_.setFrame({0, pad * 2 + bh, width(), height()});
         scroll_.refresh();
@@ -346,7 +359,7 @@ private:
         for (auto* m : {&byName, &newest}) items.push_back(*m);
         sep();
         for (auto* m : {&pics, &list}) items.push_back(*m);
-        kit::Menu::popup(sheet_, at, items, kit::Menu::measure(items));
+        contextMenu(sheet_, at, std::move(items), feedbackNameAt(sheet_, at, L"the Custom Terrain panel"));
     }
 
     void rename(const pfe::CustomTerrain& t) {
@@ -383,7 +396,7 @@ private:
         customTerrainChanged();
     }
 
-    kit::Button newFolder_, sort_, look_;
+    kit::IconButton newFolder_, sort_, look_;
     kit::ScrollView scroll_;
     Sheet sheet_;
     std::vector<pfe::CustomTerrain> items_;

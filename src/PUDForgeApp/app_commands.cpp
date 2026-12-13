@@ -54,6 +54,17 @@ std::vector<std::string>& gaps() {
 
 void menuGapBefore(const std::string& idOrMenu) { gaps().push_back(idOrMenu); }
 
+std::wstring commandTip(const std::string& id) {
+    const pfe::Command* c = app().commands.find(id);
+    if (!c) return {};
+    std::wstring label = widen(c->label);
+    label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
+    while (label.size() > 3 && label.compare(label.size() - 3, 3, L"...") == 0) label.resize(label.size() - 3);
+    const auto& keys = app().keymap.keys(c->id);
+    if (!keys.empty()) label += L" (" + widen(pfe::keysText(keys.front())) + L")";
+    return label;
+}
+
 void registerMoreCommands() {
     for (auto add : registrars()) add();
 }
@@ -281,9 +292,16 @@ void registerCommands() {
             [z] { return haveDoc() && view().zoomPercent() == z; }, true);
     def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
         [] { return app().main->barsShown(); });
+    def("view.keyHints", "&Key Hints in the Status Bar", "View", {}, [] { app().main->setKeyHintsShown(!app().main->keyHintsShown()); },
+        always, [] { return app().main->keyHintsShown(); });
+    def("view.mapOnly", "&Map Only", "View", {"F11"}, [] { app().main->setMapOnly(!app().main->mapOnly()); }, always,
+        [] { return app().main->mapOnly(); });
     // Brings the History tab to the front rather than toggling it, so it is also a way to script a look at it.
     def("view.history", "Show the Undo &History", "View/&Panels", {}, [] { app().main->showPanel("history"); }, always);
     def("view.resetLayout", "&Reset the Panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
+    // A second palette of the same kind beside the one in use, with a pick of its own (StarDraft's duplicate box).
+    def("view.duplicatePalette", "&Duplicate the Palette in Use", "View/&Panels", {}, [] { app().main->duplicatePanel(app().main->activePalette()); },
+        haveDoc);
 
     // ---- Symmetry
     // The mirrors first, so the submenu sits here in Edit; the turns, the centre and the options window follow from
@@ -429,8 +447,8 @@ std::vector<kit::MenuGroup> buildMenus() {
                     std::vector<kit::MenuItem> ps;
                     for (auto& p : app().main->panels()) {
                         kit::MenuItem i;
-                        i.label = p->title();
-                        const std::string id = p->id();
+                        i.label = p->name();
+                        const std::string id = p->key();
                         i.checked = !app().main->layoutModel().isHidden(id) &&
                                     (app().main->layoutModel().isDocked(id) || app().main->layoutModel().isFloating(id));
                         i.run = [id] { app().main->togglePanel(id); };

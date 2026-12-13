@@ -7,6 +7,7 @@
 #include "panel.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_icons.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -19,6 +20,7 @@ class MinimapPanel : public Panel {
 public:
     std::string id() const override { return "minimap"; }
     std::wstring title() const override { return L"Minimap"; }
+    int icon() const override { return int(UiIcon::Map); }
     int preferredHeight() const override { return 240; }
     void documentChanged() override { dirty_ = true, invalidate(); }
     void mapChanged(bool) override { dirty_ = true, invalidate(); }
@@ -110,6 +112,7 @@ public:
     }
     std::string id() const override { return "log"; }
     std::wstring title() const override { return L"Log"; }
+    int icon() const override { return int(UiIcon::Log); }
     void resized() override { list_.setFrame({0, 0, width(), height()}); }
     void refresh() override {
         const int n = int(app().logLines().size());

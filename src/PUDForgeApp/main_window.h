@@ -10,6 +10,7 @@
 
 #include "app.h"
 #include "dock_layout.h"
+#include "palette_state.h"
 #include "icon_button.h"
 #include "map_view.h"
 #include "menu.h"
@@ -52,11 +53,44 @@ public:
     void applyLayout();
     bool barsShown() const { return barsShown_; }
     void setBarsShown(bool on);
+    // View > Map Only (F11, StarDraft's SHL-10): the map fills the window; the menus, the bars, the tabs and the docked
+    // panels go (floating panels stay). F11 or Esc (when Esc has nothing else to do) shows them again.
+    bool mapOnly() const { return mapOnly_; }
+    void setMapOnly(bool on);
+    // The key hints in the status bar (what Shift, Ctrl, Alt and the wheel do with the tool in hand).
+    bool keyHintsShown() const { return keyHints_; }
+    void setKeyHintsShown(bool on);
+    // The modifier keys went down or up: the key hints show which are held.
+    void modifiersChanged();
 
     // A tab dragged out of a group: the window follows the pointer and shows where it lands.
     void beginPanelDrag(const std::string& id, draw::Point rootPt);
     void floatPanel(const std::string& id, draw::Point screenPt);
     void dockFloating(const std::string& id);
+    // A floating window dragged by its strip (`local`: the pointer in this window's pixels): the same marks as a tab's
+    // drag, and at the end it docks there (`cancel`: it stays where it is).
+    void floatDragMove(const std::string& id, draw::Point local);
+    void floatDragEnd(const std::string& id, draw::Point local, bool cancel = false);
+    void setFloatCollapsed(const std::string& id, bool on);
+    // The floating windows open again (a snapshot's input window was made after them: they take its mouse then).
+    void reopenFloats();
+    // The pointer on the screen, in this window's pixels.
+    draw::Point screenToLocal() const;
+
+    // Copies of a palette panel ("terrain#2"), each with a pick of its own; Close takes a copy away for good.
+    void duplicatePanel(const std::string& id);
+    void closePanel(const std::string& id);
+    void dockPanel(const std::string& id, pfe::DockSide side);
+    // A panel's menu (its tab's right button, its window's strip): Duplicate, Float, Dock Left, Dock Right, Close.
+    void panelMenu(draw::View& from, draw::Point at, const std::string& id);
+    // The palette whose state is the editor's, marked while another panel of its kind is open.
+    bool isActivePalette(const std::string& id) const;
+    // The palette panel in use: the one touched last, else the original of the editor's mode.
+    std::string activePalette() const;
+    // Refreshes every panel of a kind, each with its own state.
+    void refreshPanels(const std::string& base);
+    // A key from a floating panel's window that no view there took.
+    bool shortcutFrom(const draw::View& window, const draw::KeyEvent& e);
 
     void paint(draw::Canvas& c) override;
     void paintOver(draw::Canvas& c) override;
@@ -69,7 +103,15 @@ private:
     void layout();
     void rebuildDocks();
     pfe::DockTarget targetAt(draw::Point p, draw::Rect& mark) const;
-    bool runShortcut(const draw::KeyEvent& e);
+    bool runShortcut(const draw::KeyEvent& e, const draw::View* window = nullptr);
+    Panel* makeCopy(const std::string& id);
+    void dropCopies();  // the copies the layout no longer holds
+    void closeFloat(FloatFrame& f);
+    void panelTouched(Panel& p);
+    void invalidateTree();
+    // Runs `f` with the panel's own state in the editor (a palette that is not the active one).
+    template <class F>
+    void asItself(Panel& p, F&& f);
 
     ui::kit::MenuBar menuBar_;
     std::unique_ptr<Toolbar> toolbar_;
@@ -78,18 +120,23 @@ private:
     std::unique_ptr<StatusBar> status_;
     std::vector<std::unique_ptr<Panel>> panels_;
     pfe::DockLayout dock_;
+    pfe::PaletteStates palettes_;
     Mode lastMode_ = Mode::kTerrain;
     std::vector<std::unique_ptr<DockGroupView>> groups_;
     std::vector<std::unique_ptr<Splitter>> splitters_;
     std::map<std::string, std::unique_ptr<FloatFrame>> floats_;
     draw::Rect leftCol_, rightCol_, center_;
     bool barsShown_ = true;
+    bool mapOnly_ = false;
+    bool keyHints_ = true;
 
     // A tab drag.
     std::string dragging_;
     pfe::DockTarget dropTarget_;
     draw::Rect dropMark_;
     draw::Point dragPt_;
+    // A floating window dragged by its strip.
+    std::string floatDrag_;
     // The first key of a two-key shortcut, waiting for the second.
     std::optional<pfe::KeyChord> pendingChord_;
 };

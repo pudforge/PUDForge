@@ -1,0 +1,4 @@
+// The app icon first (Explorer, the taskbar and the window take the first icon), then the icon for .pud files.
+// Both are made by tools/icongen/build.mjs and copied here by tools/import_icons.py.
+1 ICON "pudforge.ico"
+2 ICON "pudforge-document.ico"

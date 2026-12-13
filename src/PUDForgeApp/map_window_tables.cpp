@@ -16,6 +16,7 @@
 #include "map_window_pages.h"
 #include "menu.h"
 #include "text.h"
+#include "tips.h"
 #include "theme.h"
 #include "ui_icons.h"
 
@@ -403,7 +404,7 @@ private:
 
 void popupMenu(draw::View& from, draw::Point at, std::vector<kit::MenuItem> items) {
     if (items.empty()) return;
-    kit::Menu::popup(from, at, items, kit::Menu::measure(items));
+    contextMenu(from, at, std::move(items), feedbackNameAt(from, at, L"the Map window"));
 }
 
 // The fields of one subject: a form of numbers, choices and ticks, then the flag ticks under a heading each, in

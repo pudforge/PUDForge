@@ -7,11 +7,13 @@
 
 #include "app_commands.h"
 #include "check_box.h"
+#include "immersive.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
 #include "dropdown.h"
 #include "file_write.h"
 #include "form.h"
+#include "hd_art.h"
 #include "label.h"
 #include "list_view.h"
 #include "text.h"
@@ -400,6 +402,15 @@ void showOptions() {
     // crashes it.
     display.push_back(editorTick("OfferUnusedUnits", L"Offer unused and special units (may crash the game)"));
     kit::Dropdown art({{L"Command icons"}, {L"Unit sprites"}}, std::clamp(app().number("View/UnitArt", 0), 0, 1));
+    // Hidden until the About window's logo unlocks it: shown, but disabled and "Locked".
+    // Offered only where it can do something: on most installs (War2Combat alone) a tick here would change nothing.
+    const bool hdAvailable = hdArtAvailable();
+    kit::CheckBox remastered(L"Remastered artwork when zoomed in", hdArtWanted() && hdAvailable);
+    remastered.setPlainLabel(true);
+    remastered.setEnabled(hdAvailable);
+    kit::CheckBox immersive(L"Immersive mode", immersiveOn());
+    immersive.setPlainLabel(true);
+    immersive.setEnabled(immersiveUnlocked());
 
     kit::Form form;
     form.setLabelWidth(100);
@@ -425,6 +436,15 @@ void showOptions() {
         t.box->onChange = [&t, mark](bool) { mark(t); };
         form.addRow(L"", *t.box);
     }
+    form.addSection(L"Artwork");
+    remastered.setChanged(remastered.on());
+    remastered.onChange = [&](bool on) { remastered.setChanged(on); };
+    form.addRow(L"", remastered, hdAvailable ? kit::RowMark::Normal : kit::RowMark::Disabled);
+    if (!hdAvailable) form.addNote(L"Needs Warcraft II Remastered, which is not installed on this computer.");
+    form.addSection(L"Feedback");
+    immersive.setChanged(immersive.on());
+    immersive.onChange = [&](bool on) { immersive.setChanged(on); };
+    form.addRow(immersiveUnlocked() ? L"" : L"Locked", immersive, immersiveUnlocked() ? kit::RowMark::Normal : kit::RowMark::Disabled);
     const int w = kit::px(470);
     form.setFrame({0, 0, w, 0});
 
@@ -457,6 +477,8 @@ void showOptions() {
             }
         }
     app().setNumber("View/UnitArt", std::max(0, art.value()));
+    if (immersiveUnlocked()) setImmersiveOn(immersive.on());
+    if (hdAvailable && remastered.on() != hdArtWanted()) setHdArt(remastered.on());
     // What a unit looks like, not anything about the map: nothing here marks it changed.
     if (app().main) {
         app().main->mapChanged(false);

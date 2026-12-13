@@ -13,6 +13,8 @@
 
 namespace pfapp {
 
+class EditEffects;
+
 class MapView : public draw::View {
 public:
     using draw::View::compose;  // (compose() below draws a chunk; the text composition handler stays visible)
@@ -66,6 +68,7 @@ private:
     struct Chunk {
         draw::Bitmap bmp;
         bool dirty = true;
+        int tilePx = PF_TILE_PX;  // what it was composed at: the game's 32, or the Remastered artwork's
     };
     static constexpr int kChunkTiles = 16;
     static constexpr int kMargin = 3;  // tiles composed round a chunk, so a big sprite over its edge is whole
@@ -79,6 +82,8 @@ private:
     draw::Rect tileRect(int tx, int ty, int w, int h) const;
     draw::Point centring() const;
     void compose(int cx, int cy, Chunk& ch);
+    int composeTilePx() const;
+    void ensureHdSprites();
     void dirtyTiles(int x, int y, int w, int h);
 
     void press(const draw::MouseEvent& e, int tx, int ty);
@@ -152,6 +157,9 @@ private:
     bool rightConsumed_ = false;
     bool spaceDown_ = false;
     float pinchCarry_ = 1;
+    // Immersive mode's feedback over the map (immersive.cpp), and the timer that paints it while it moves.
+    std::unique_ptr<EditEffects> fun_;
+    int funTimer_ = 0;
 };
 
 }  // namespace pfapp

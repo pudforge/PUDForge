@@ -162,6 +162,7 @@ std::vector<GameInstall> findGameInstalls() {
 GameData::~GameData() {
     for (pf_tileset_art* a : arts_)
         if (a) pf_tileset_art_free(a);
+    if (hd_) pf_hd_cache_free(hd_);
     for (pf_sprite* s : portraits_)
         if (s) pf_sprite_free(s);
     if (strings_) pf_strings_free(strings_);  // (first: freeing one uninstalls it)
@@ -193,6 +194,7 @@ bool GameData::adopt(const std::string& folder) {
     for (pf_sprite*& s : portraits_)
         if (s) pf_sprite_free(s), s = nullptr;
     arts_[0] = probe;
+    if (hd_) pf_tileset_art_use_hd(probe, hd_, 0);
     if (source_) pf_data_source_free(source_);
     source_ = source;
     folder_ = folder;
@@ -220,8 +222,13 @@ bool GameData::searchUsualPlaces() {
 
 pf_tileset_art* GameData::tileset(int tileset) {
     if (!source_ || tileset < 0 || tileset > 3) return nullptr;
-    if (!arts_[size_t(tileset)]) arts_[size_t(tileset)] = pf_tileset_art_open_source(source_, tileset, nullptr);
-    return arts_[size_t(tileset)];
+    pf_tileset_art*& art = arts_[size_t(tileset)];
+    if (!art) {
+        art = pf_tileset_art_open_source(source_, tileset, nullptr);
+        // Drawn *through* the tileset: it still says which megatile a tile value means.
+        if (art && hd_) pf_tileset_art_use_hd(art, hd_, tileset);
+    }
+    return art;
 }
 
 pf_sprite* GameData::openUnitSprite(int unit, int tileset) const {
@@ -246,14 +253,17 @@ const pf_sprite* GameData::portraits(int tileset) {
     return sheet;
 }
 
-int GameData::addMissingSprites(const pf_map* map, pf_sprite_set* set) const {
+int GameData::addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd) const {
     if (!source_ || !map || !set) return 0;
     const int ts = pf_map_tileset(map);
     int added = 0;
     for (int i = 0, n = pf_map_unit_count(map); i < n; ++i) {
         pf_unit u{};
         if (pf_map_unit(map, i, &u) != PF_OK || pf_sprite_set_has(set, u.type, u.owner)) continue;
-        if (pf_sprite* s = openUnitSprite(u.type, ts); s && pf_sprite_set_add(set, u.type, u.owner, s) == PF_OK) ++added;
+        // A unit the Remastered artwork has nothing for (the Circle of Power) is the game's own sprite, not a hole.
+        pf_sprite* s = hd && hd_ ? pf_hd_cache_sprite(hd_, u.type, u.owner, nullptr) : nullptr;
+        if (!s) s = openUnitSprite(u.type, ts);
+        if (s && pf_sprite_set_add(set, u.type, u.owner, s) == PF_OK) ++added;
     }
     return added;
 }
@@ -266,6 +276,191 @@ std::vector<uint8_t> GameData::readFile(const std::string& path) const {
     std::vector<uint8_t> out(bytes, bytes + len);
     std::free(bytes);
     return out;
+}
+
+// ------------------------------------------------- the Remastered artwork
+
+namespace {
+
+bool readWhole(const std::string& path, std::vector<uint8_t>& out) {
+    out.clear();
+    std::ifstream in(pathOf(path), std::ios::binary | std::ios::ate);
+    if (!in) return false;
+    const std::streamoff size = in.tellg();
+    if (size <= 0 || size > (int64_t(512) << 20)) return false;
+    out.resize(size_t(size));
+    in.seekg(0);
+    if (!in.read(reinterpret_cast<char*>(out.data()), size)) return out.clear(), false;
+    return true;
+}
+
+// Written beside and renamed into place: a cache cut off half way would be read back next run as one with holes.
+bool writeWhole(const std::string& path, const uint8_t* bytes, size_t length) {
+    const fs::path to = pathOf(path), part = pathOf(path + ".part");
+    {
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        if (!out || !out.write(reinterpret_cast<const char*>(bytes), std::streamsize(length))) return false;
+    }
+    std::error_code ec;
+    fs::rename(part, to, ec);
+    if (ec) fs::remove(part, ec);
+    return !ec;
+}
+
+// The files in a folder whose names end in `suffix`, sorted: the order decides nothing, but a progress count that
+// walks the sheets in a different order each run looks broken.
+std::vector<std::string> sidecarsIn(const std::string& dir, const std::string& suffix) {
+    std::vector<std::string> out;
+    std::error_code ec;
+    for (fs::directory_iterator it(pathOf(dir), ec), end; !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        const std::string name = utf8Of(it->path().filename());
+        if (name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) out.push_back(dir + "/" + name);
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
+std::string sheetOf(const std::string& sidecar) { return sidecar.substr(0, sidecar.size() - 5) + ".png"; }
+
+// The biggest sheet answers for the set: a patch that changes the artwork changes this, and one that does not leaves
+// the cache alone.
+std::string hdStamp(const std::string& dir) {
+    std::error_code ec;
+    const fs::path probe = pathOf(dir + "/unit/units_human_common_sprites.png");
+    const auto size = fs::file_size(probe, ec);
+    if (ec) return {};
+    const auto when = fs::last_write_time(probe, ec);
+    if (ec) return {};
+    return std::to_string(size) + "-" + std::to_string(int64_t(when.time_since_epoch().count()));
+}
+
+}  // namespace
+
+std::string findHdArtIn(const std::string& dataFolder) {
+    if (dataFolder.empty()) return {};
+    const std::string base = trimmed(dataFolder);
+    std::error_code ec;
+    for (const char* inside : kInside)
+        if (fs::is_directory(pathOf(base + inside + "/Art/hd/unit"), ec)) return base + inside + "/Art/hd";
+    return {};
+}
+
+pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
+    auto cancelled = [&] { return progress && progress->cancel.load(); };
+    auto step = [&] {
+        if (progress) ++progress->done;
+    };
+    // The kept one first, which is the whole point of having written it.
+    std::vector<uint8_t> held;
+    if (!request.cachePath.empty() && readWhole(request.cachePath, held))
+        if (pf_hd_cache* loaded = pf_hd_cache_load(held.data(), held.size(), request.tilePx, request.stamp.c_str(), nullptr)) {
+            if (progress) progress->fromCache = true;
+            return loaded;
+        }
+    held = {};
+
+    const std::string& dir = request.dir;
+    pf_hd_cache* cache = pf_hd_cache_create(request.tilePx, request.stamp.c_str());
+    if (!cache) return nullptr;
+    auto text = [](const std::vector<uint8_t>& v) { return reinterpret_cast<const char*>(v.data()); };
+
+    // Which sheets are worth decoding, asked of the sidecars alone: five of the forty-two unit sheets hold everything
+    // an editor draws, and a sheet is a quarter of a second and 235 MB. The masks are matched to the sprites already
+    // taken, so they can only be asked once those are in; counted here by name.
+    struct Sheet {
+        std::string sidecar;
+        std::vector<uint8_t> json;
+    };
+    std::vector<Sheet> sprites;
+    for (const std::string& sidecar : sidecarsIn(dir + "/unit", "_sprites.json")) {
+        Sheet sh{sidecar, {}};
+        if (!readWhole(sidecar, sh.json) || pf_hd_cache_add_atlas(cache, sidecar.c_str(), text(sh.json), sh.json.size(), nullptr, 0) <= 0)
+            continue;
+        sprites.push_back(std::move(sh));
+    }
+    std::vector<std::string> masks;
+    for (const std::string& sidecar : sidecarsIn(dir + "/unit", "_masks.json")) {
+        const std::string partner = sidecar.substr(0, sidecar.size() - 11) + "_sprites.json";
+        if (std::any_of(sprites.begin(), sprites.end(), [&](const Sheet& sh) { return sh.sidecar == partner; })) masks.push_back(sidecar);
+    }
+    // Named for the artwork rather than the tileset ids, and the last two do not pair the way their names suggest:
+    // bgs_Swamp is the wasteland and bgs_XSwamp is the swamp, which is what the megatile counts say.
+    struct Terrain {
+        const char* file;
+        int tileset;
+    };
+    static const Terrain kTerrain[] = {
+        {"bgs_Forest", PF_TILESET_FOREST}, {"bgs_Ice", PF_TILESET_WINTER}, {"bgs_Swamp", PF_TILESET_WASTELAND}, {"bgs_XSwamp", PF_TILESET_SWAMP}};
+    if (progress) progress->total = int(sprites.size() + masks.size() + std::size(kTerrain));
+
+    std::vector<uint8_t> json, png;
+    for (const Sheet& sh : sprites) {
+        if (cancelled()) return pf_hd_cache_free(cache), nullptr;
+        if (readWhole(sheetOf(sh.sidecar), png))
+            pf_hd_cache_add_atlas(cache, sh.sidecar.c_str(), text(sh.json), sh.json.size(), png.data(), png.size());
+        step();
+    }
+    sprites.clear();
+    // The team colours. Without them every unit is the colour the artwork was rendered in.
+    for (const std::string& sidecar : masks) {
+        if (cancelled()) return pf_hd_cache_free(cache), nullptr;
+        if (readWhole(sidecar, json) && pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), nullptr, 0) > 0 &&
+            readWhole(sheetOf(sidecar), png))
+            pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), png.data(), png.size());
+        step();
+    }
+    for (const Terrain& t : kTerrain) {
+        if (cancelled()) return pf_hd_cache_free(cache), nullptr;
+        const std::string base = dir + "/bgs/" + t.file;
+        if (readWhole(base + ".json", json) && pf_hd_cache_add_terrain(cache, t.tileset, text(json), json.size(), nullptr, 0) > 0 &&
+            readWhole(base + ".png", png))
+            pf_hd_cache_add_terrain(cache, t.tileset, text(json), json.size(), png.data(), png.size());
+        step();
+    }
+    png = {};
+    if (pf_hd_cache_sprite_count(cache) <= 0) return pf_hd_cache_free(cache), nullptr;
+
+    // Kept for next time. A cache that cannot be written is not a failure: the artwork is in memory, and the import
+    // simply happens again next run.
+    size_t length = 0;
+    if (uint8_t* bytes = pf_hd_cache_save(cache, &length)) {
+        if (!request.cachePath.empty()) writeWhole(request.cachePath, bytes, length);
+        pf_buffer_free(bytes);
+    }
+    return cache;
+}
+
+const std::string& GameData::hdFolder() {
+    if (hdLooked_ && hdFolderFor_ == folder_) return hdFolder_;
+    hdLooked_ = true;
+    hdFolderFor_ = folder_;
+    hdFolder_ = findHdArtIn(folder_);
+    // Beside the data in use first; else any Remastered install on this machine. The tilesets are the same megatile
+    // for megatile, so War2Combat's data can be drawn with Remastered's art.
+    if (hdFolder_.empty())
+        for (const GameInstall& g : findGameInstalls())
+            if (hdFolder_ = findHdArtIn(g.path); !hdFolder_.empty()) break;
+    return hdFolder_;
+}
+
+bool GameData::prepareHd(int tilePx, HdRequest& out) {
+    out = HdRequest();
+    if (tilePx <= 0 || hdFolder().empty()) return false;
+    out.dir = hdFolder_;
+    out.tilePx = tilePx;
+    out.stamp = hdStamp(out.dir);
+    return true;
+}
+
+void GameData::adoptHd(pf_hd_cache* cache) {
+    if (hd_ == cache) return;
+    if (hd_) pf_hd_cache_free(hd_);
+    hd_ = cache;
+    ++hdGen_;
+    // A null cache takes the Remastered tiles off: the maps hold these tilesets' pointers, so they are not reopened.
+    for (size_t i = 0; i < arts_.size(); ++i)
+        if (arts_[i]) pf_tileset_art_use_hd(arts_[i], hd_, int(i));
 }
 
 pf_ai_scripts* GameData::openAiScripts() const { return source_ ? pf_ai_scripts_open_source(source_, nullptr) : nullptr; }

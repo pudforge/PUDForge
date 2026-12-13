@@ -6,6 +6,7 @@
 #include "panel.h"
 #include "text.h"
 #include "theme.h"
+#include "ui_icons.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -32,6 +33,7 @@ public:
     }
     std::string id() const override { return "history"; }
     std::wstring title() const override { return L"History"; }
+    int icon() const override { return int(UiIcon::Recent); }
     void resized() override { list_.setFrame({0, 0, width(), height()}); }
     void refresh() override {
         Editor* e = app().ed();

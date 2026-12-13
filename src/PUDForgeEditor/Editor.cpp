@@ -67,6 +67,7 @@ void Editor::SetMap(pf_map* map) {
   stamping_ = false;
   stamp_run_ = false;
   revision_ = clean_revision_ = 0;
+  load_mark_++;
   if (map_) {
     pf_map_set_variation_policy(map_, variation_policy_);
     ApplyPlacementOption();
@@ -426,6 +427,7 @@ void Editor::AfterHistoryStep() {
   // stale: drop a selection that may no longer name the same units.
   ClearSelection();
   Bump();
+  load_mark_++;
 }
 
 // ---------------------------------------------------------------- painting

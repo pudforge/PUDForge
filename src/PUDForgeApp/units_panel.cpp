@@ -7,6 +7,7 @@
 #include "button.h"
 #include "check_box.h"
 #include "dropdown.h"
+#include "icon_button.h"
 #include "menu.h"
 #include "panel.h"
 #include "res/ui_icons.h"
@@ -39,6 +40,7 @@ public:
     std::function<void(int)> onPick;
     std::function<void(int, draw::Point)> onMenu;  // type: -1 when not over a cell
     bool scaled = false;                            // paletteScaled: the cell holds, the width decides the count
+    int owner = 15;                                 // whose colours the cells are in (the panel's player)
 
     void setEntries(std::vector<Entry> e) {
         entries_ = std::move(e);
@@ -85,8 +87,6 @@ public:
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
-        Editor* e = app().ed();
-        const int owner = e ? e->placing_owner : 15;
         for (size_t i = 0; i < entries_.size(); ++i) {
             const Entry& en = entries_[i];
             if (!en.heading.empty()) {
@@ -287,6 +287,7 @@ public:
         }
         grid_.setSelected(e->tool() == Tool::kPlace ? e->placing_type : -1);
         // The cells are in the chosen player's colours.
+        grid_.owner = e->placing_owner;
         grid_.invalidate();
         invalidate();
     }
@@ -325,7 +326,7 @@ private:
     }
 
     kit::Dropdown owner_;
-    kit::Button players_{L"\u2026", kit::Tone::Normal, nullptr};
+    kit::IconButton players_{kit::IconGlyph::ofIcon(int(UiIcon::Players)), kit::IconStyle::Face, L"", nullptr};
     kit::CheckBox allRaces_, unused_;
     // The grid before the scroll view that shows it, so the view goes first and never holds a dead content.
     UnitGrid grid_;

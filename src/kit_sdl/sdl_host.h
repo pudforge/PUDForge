@@ -54,7 +54,8 @@ public:
     // A snapshot's input: SDL's mouse events (`events`, at points in `root`'s pixels; their window id is not read)
     // go through the same path as a window's events (dispatch: the press closes pop-outs, the router's hit test,
     // capture and hover, the pointer that mouse() gives, the modifier keys of SDL_GetModState), as if `root` were in a
-    // window of its own (it is attached to the host). No hover tips open. That window stays (its focus and capture
+    // window of its own (it is attached to the host). A hover tip opens only when its timer comes (snapshotTimers),
+    // over the root in the picture. That window stays (its focus and capture
     // stay for the next input) until snapshotInputEnd(). A dialog or pop-out that a view opens from it is a window
     // with no SDL window too (in its own pixels; snapshotTop gives it), and a runModal of one runs the modal hook
     // (setSnapshotModalHook) for its input; a menu shows over the root in the picture, as before.

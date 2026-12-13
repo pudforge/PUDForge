@@ -37,6 +37,10 @@ struct Document {
     std::string path;      // UTF-8; empty: never saved (a new map, or one from an archive)
     std::string name;      // what the title and the tab say
     pf_sprite_set* sprites = nullptr;
+    // The Remastered sprites, for the map drawn zoomed in (hd_art.cpp); made when first wanted, and again when the
+    // artwork changes (GameData::hdGeneration).
+    pf_sprite_set* hdSprites = nullptr;
+    int hdGeneration = -1;
     // The view's place, kept per map.
     double camX = 0, camY = 0;
     int zoom = 100;  // percent, on the core's ladder

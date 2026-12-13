@@ -24,6 +24,10 @@ struct MoreCommands {
 };
 void registerMoreCommands();
 
+// A command's tooltip: its name and its key from the keymap (the user's key, or none), as "Save (Ctrl+S)" (SHL-115).
+// Every button that runs a command shows this.
+std::wstring commandTip(const std::string& id);
+
 // A line in the menu before this command, or before this submenu (its path: "Units/Neutral").
 void menuGapBefore(const std::string& idOrMenu);
 std::vector<ui::kit::MenuGroup> buildMenus();
