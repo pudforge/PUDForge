@@ -967,6 +967,7 @@ deleted in the same change (`docs/REWRITE.md`).
 ## 5. Sunset: owner actions
 
 Nothing here changes the RuneFoundry repository from this side; these are for the owner, in order.
+The README notice and the final release's body are written, ready to paste, in `docs/runefoundry-sunset/`.
 
 1. **Ship PUDForge with phases 1 to 8** on `master` (a version bump, the Unreleased section of
    `CHANGELOG.md` renamed to it), then announce.
