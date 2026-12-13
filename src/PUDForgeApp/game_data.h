@@ -41,6 +41,10 @@ struct HdRequest {
     std::string stamp;      // what it was built from, so a patched game imports again
     int tilePx = 0;
     int iconW = 0, iconH = 0;  // the command icons' box, twice the game's own; 0: no icons
+    // A mod project's Art/hd, read before the game's file by file (View > Mod Graphics, mods/mod_graphics.h); empty:
+    // the game's alone.
+    std::string overlay;
+    bool unitsOnly = false;  // the unit sheets and their team colours alone: no terrain, no icons
 };
 
 // How far an import has got, for the status bar; `cancel` stops it between two sheets.
@@ -82,9 +86,10 @@ public:
     pf_sprite* openUnitSprite(int unit, int tileset) const;
     // The command-button icon sheet of a tileset, kept.
     const pf_sprite* portraits(int tileset);
-    // Every sprite the map uses that `set` does not hold yet; `hd`: the Remastered sprites where there are any.
+    // Every sprite the map uses that `set` does not hold yet; `hd`: the Remastered sprites where there are any, from
+    // `from` (a mod project's own, View > Mod Graphics) or else the cache in use.
     // @return added
-    int addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd = false) const;
+    int addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd = false, const pf_hd_cache* from = nullptr) const;
     // One file out of the archives (a .wav); empty when it is not there.
     std::vector<uint8_t> readFile(const std::string& path) const;
     // The AI script table, or null. Caller frees.

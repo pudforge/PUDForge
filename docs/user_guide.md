@@ -481,6 +481,8 @@ The rail of a project tab has these workspaces, in this order. **Ctrl+1** to
 | Workspace | Contents |
 |---|---|
 | Map | The map of the project that is open for editing |
+| Data | The map's Units, Upgrades and Restrictions tabs, as in a map's tab |
+| Properties | The map's Map, Players and Statistics tabs, as in a map's tab |
 | Project | The mod's details, the cover, and Build |
 | Files | Every game file and every file of the project |
 | Campaign | The missions: text, recordings, objectives, rules and maps |
@@ -492,13 +494,39 @@ The rail of a project tab has these workspaces, in this order. **Ctrl+1** to
 | AI Scripts | The 84 AI script slots of `ai.bin` |
 | Help | Opens this guide |
 
-**Edit ▸ Undo** and **Redo** work on the project in every workspace except Map:
-first on changes in the page that are not applied, then on the project's
-history. In the Map workspace they work on the map.
+**Edit ▸ Undo** and **Redo** work on the project in every workspace except Map,
+Data and Properties: first on changes in the page that are not applied, then on
+the project's history. In Map, Data and Properties they work on the map.
+
+The commands that edit or show the map (the Map, Units and Select menus, the
+map's View items and the modes on the tool bar) are available only in Map, Data
+and Properties. In the other workspaces they are unavailable, and their tooltip
+says to show the map first. **File ▸ Save** saves the map from any workspace.
 
 **Map.** **Edit Map** in the Campaign workspace, or **Open** on a `.pud` in
-Files, opens a map of the project. A map of the game is copied into the project
-first, so the game's copy does not change.
+Files, opens a map of the project. The strip over the map selects another
+mission or map of the project. A mission that the project has no copy of opens
+from the game; **File ▸ Save** puts a copy in the project, so the game's copy
+does not change.
+
+If an undo in another workspace changes the map that is open (for example, an
+undo of its save), the map opens again as the project now has it. If the map
+has changes that are not saved, you are asked first, because they are lost.
+
+**View ▸ Mod Graphics** draws the map with the project's own unit art: the
+files under `Art/hd/unit` that the project replaces, over the game's. It is on
+by default when the project replaces one of these files. The mod's art is
+Remastered art, so the map shows it with **View ▸ Remastered Artwork** on,
+zoomed in past 100%. The first time, the art is read in the background, which
+can take some seconds; **Stop** turns Mod Graphics off. Terrain, icons and
+placement stay the game's. The choice is kept for each project in your
+settings, not in the project.
+
+**Data** and **Properties.** The same pages as in a map's tab, for the map that
+is open: the unit stats, upgrades and build restrictions of the map, and its
+title, size, tileset, players and statistics. **Apply** puts the changes in the
+map; **File ▸ Save** writes the map to the project. With no map open, the pages
+show the list of the project's maps.
 
 **Project.** The mod's name, version, author, id, website and description, and
 the cover that the Mods window shows (**Choose…** copies a PNG into the

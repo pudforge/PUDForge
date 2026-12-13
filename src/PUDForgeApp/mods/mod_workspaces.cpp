@@ -3,8 +3,11 @@
 
 #include "mods/mod_workspaces.h"
 
+#include "dialogs.h"
 #include "main_window.h"
 #include "mods/mod_package.h"
+#include "mods/project_maps.h"
+#include "recent_files.h"
 #include "text.h"
 #include "ui_text.h"
 #include "workspace_view.h"
@@ -51,12 +54,36 @@ void enableButton(ui::kit::IconButton& b, bool on) {
     if (b.enabled() != on) b.setEnabled(on);
 }
 
+namespace {
+
+// A step that writes the map on screen drops what the map holds that is not saved: asked first (false: stay).
+bool mapStepAllowed(Document& d, const std::vector<std::string>& paths, const std::string& name) {
+    ProjectTab& t = *d.project;
+    if (t.savingMap || !d.map || !d.ed || !mods::stepTouchesMap(paths, t.mapPath)) return true;
+    if (!d.ed->Dirty() && !workspaceEdited(d, pfe::Workspace::Data) && !workspaceEdited(d, pfe::Workspace::Properties)) return true;
+    const int r = ask(pfe::tr(L"Unsaved changes"),
+                      format(pfe::tr(L"%ls changes %ls, which has changes that are not saved. The map is read again from the project, "
+                                     L"and those changes are lost."),
+                             trEnglish(name).c_str(), widen(pfe::fileNameOf(t.mapPath)).c_str()),
+                      {{pfe::tr(L"&Go On"), 1}, {pfe::tr(L"Cancel"), 0, true, true}});
+    return r == 1;
+}
+
+// After the step: the map on screen as the project has it now.
+void mapStepDone(Document& d, const std::vector<std::string>& paths) {
+    if (!d.project->savingMap && d.map && mods::stepTouchesMap(paths, d.project->mapPath)) reloadProjectMap(d);
+}
+
+}  // namespace
+
 bool projectChange(Document& d, const std::string& name, const std::vector<std::string>& paths, const std::function<bool(std::string&)>& run,
                    const std::wstring& done) {
     ProjectTab& t = *d.project;
+    if (!mapStepAllowed(d, paths, name)) return false;
     std::string error;
     const bool ok = t.history->record(t.project, name, paths, [&] { return run(error); });
     ++t.revision;
+    if (ok) mapStepDone(d, paths);
     if (!ok) {
         app().status(format(pfe::tr(L"Could not change the project: %ls"), trEnglish(error.empty() ? "nothing was written" : error).c_str()), 2);
         return false;
@@ -132,7 +159,8 @@ bool applyProjectData(Document& d) {
 
 // ------------------------------------------------------------------ Edit > Undo and Redo
 
-bool projectEditActive() { return activeProjectDoc() && shownWorkspace() != pfe::Workspace::Map; }
+// (the map's own workspaces undo the map, as in a map's tab)
+bool projectEditActive() { return activeProjectDoc() && !pfe::isMapWorkspace(shownWorkspace()); }
 
 bool projectCanStep(bool redo) {
     Document* d = activeProjectDoc();
@@ -156,9 +184,12 @@ void projectStep(bool redo) {
         }
     const std::string name = redo ? t.history->redoName() : t.history->undoName();
     if (name.empty()) return;
+    const std::vector<std::string> paths = redo ? t.history->redoPaths() : t.history->undoPaths();
+    if (!mapStepAllowed(*d, paths, name)) return;
     std::string error;
     const bool ok = redo ? t.history->redo(t.project, error) : t.history->undo(t.project, error);
     ++t.revision;
+    if (ok) mapStepDone(*d, paths);
     if (!ok) {
         app().status(format(redo ? pfe::tr(L"Could not redo %ls: %ls") : pfe::tr(L"Could not undo %ls: %ls"), trEnglish(name).c_str(),
                             trEnglish(error).c_str()),

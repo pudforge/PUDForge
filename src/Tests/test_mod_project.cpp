@@ -121,23 +121,40 @@ ModProject newProject(const Sandbox& s, const std::string& name) {
 
 TEST(a_mod_project_rail_has_its_workspaces_in_order_and_help_last) {
   const auto items = pfe::railItems(pfe::DocKind::ModProject);
-  const pfe::Workspace want[] = {pfe::Workspace::Map,     pfe::Workspace::Project, pfe::Workspace::Files,   pfe::Workspace::Campaign,
-                                 pfe::Workspace::Units,   pfe::Workspace::Upgrades, pfe::Workspace::Icons,  pfe::Workspace::Sprites,
-                                 pfe::Workspace::Media,   pfe::Workspace::AiScripts, pfe::Workspace::Help};
+  const pfe::Workspace want[] = {pfe::Workspace::Map,      pfe::Workspace::Data,      pfe::Workspace::Properties, pfe::Workspace::Project,
+                                 pfe::Workspace::Files,    pfe::Workspace::Campaign,  pfe::Workspace::Units,      pfe::Workspace::Upgrades,
+                                 pfe::Workspace::Icons,    pfe::Workspace::Sprites,   pfe::Workspace::Media,      pfe::Workspace::AiScripts,
+                                 pfe::Workspace::Help};
   CHECK_SAME(items.size(), sizeof want / sizeof want[0]);
   for (size_t i = 0; i < items.size() && i < sizeof want / sizeof want[0]; ++i) CHECK(items[i].ws == want[i]);
   for (const auto& it : items) CHECK(pfe::railItemOf(it.ws) != nullptr);
-  // The first nine by Ctrl+1 to Ctrl+9; AI Scripts last, so the others keep their keys when a map's tab is in front.
-  CHECK(pfe::railItemAt(items, 2)->ws == pfe::Workspace::Project);
-  CHECK(pfe::railItemAt(items, 3)->ws == pfe::Workspace::Files);
-  CHECK_SAME(pfe::railPlaceOf(items, pfe::Workspace::Map), pfe::railPlaceOf(pfe::railItems(pfe::DocKind::Map), pfe::Workspace::Map));
-  // A map's tab has none of the project's workspaces, and the project none of the map's pages.
-  for (const auto& it : pfe::railItems(pfe::DocKind::Map))
-    CHECK(it.ws != pfe::Workspace::Project && it.ws != pfe::Workspace::Files);
-  CHECK(pfe::railPlaceOf(items, pfe::Workspace::Data) == 0 && pfe::railPlaceOf(items, pfe::Workspace::Properties) == 0);
+  // The first nine by Ctrl+1 to Ctrl+9; AI Scripts last. The project's map has the map's pages, at the places (and
+  // keys) they have in a map's tab (SHL-11, SHL-14).
+  const auto map = pfe::railItems(pfe::DocKind::Map);
+  for (pfe::Workspace ws : {pfe::Workspace::Map, pfe::Workspace::Data, pfe::Workspace::Properties})
+    CHECK_SAME(pfe::railPlaceOf(items, ws), pfe::railPlaceOf(map, ws));
+  CHECK(pfe::railItemAt(items, 4)->ws == pfe::Workspace::Project);
+  CHECK(pfe::railItemAt(items, 5)->ws == pfe::Workspace::Files);
+  // A map's tab has none of the project's workspaces.
+  for (const auto& it : map) CHECK(it.ws != pfe::Workspace::Project && it.ws != pfe::Workspace::Files);
   // Every command is its own.
   for (size_t i = 0; i < items.size(); ++i)
     for (size_t k = i + 1; k < items.size(); ++k) CHECK(std::strcmp(items[i].command, items[k].command) != 0);
+}
+
+TEST(the_maps_commands_are_for_the_workspaces_that_show_the_map) {
+  // Map, Data and Properties show the tab's map; every other workspace of a project gray the map's commands, as their
+  // keys are by scope (MOD_PROJECTS.md 3.6).
+  int map = 0;
+  for (int i = 0; i < int(pfe::Workspace::Count); ++i)
+    if (pfe::isMapWorkspace(pfe::Workspace(i))) ++map;
+  CHECK_SAME(map, 3);
+  CHECK(pfe::isMapWorkspace(pfe::Workspace::Map) && pfe::isMapWorkspace(pfe::Workspace::Data) && pfe::isMapWorkspace(pfe::Workspace::Properties));
+  for (pfe::Workspace ws : {pfe::Workspace::Project, pfe::Workspace::Files, pfe::Workspace::Campaign, pfe::Workspace::Units, pfe::Workspace::AiScripts,
+                            pfe::Workspace::Help})
+    CHECK(!pfe::isMapWorkspace(ws));
+  // Every map page is in one of them.
+  for (int p = 0; p < pfe::kMapPageCount; ++p) CHECK(pfe::isMapWorkspace(pfe::placeOfMapPage(p).ws));
 }
 
 TEST(the_workspaces_of_later_phases_are_there_but_not_built) {

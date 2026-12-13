@@ -361,11 +361,13 @@ into the content folder at the first save (copy on write, "Copy and edit" withou
 seeded from the vault's original as RF does. Build restrictions are edited there, on the Map
 window's Restrictions page, because they live in the map's `ALOW`.
 
-**View > Mod Graphics** (StarDraft VIEW-72 to VIEW-76): in a mod project's Map workspace, the map
-can be drawn with the project's own art and names, by putting the content folder in front of the
-game's data as a directory source (`pf_data_source_add_directory`). Default on when the project
-replaces a sprite, icon or the language file; the choice is kept per project in the user's settings,
-not in the `.w2proj`. Placement rules always use the game's data (VIEW-75).
+**View > Mod Graphics** (StarDraft VIEW-72 to VIEW-76): in a mod project's tab, the map is drawn with
+the project's own unit art. A Remastered mod replaces the sheets under `Art/hd`, which the map draws
+with View > Remastered Artwork on and zoomed in past 100%, so the project's art is a second Remastered
+cache: the unit sheets and their team colours cut from the project's `Art/hd` over the game's, one
+file at a time (`mods/mod_graphics.*`). Default on when the project replaces a file under
+`Art/hd/unit`; the choice is kept per project in the user's settings (`ModGraphics/<project path>`),
+not in the `.w2proj`. Terrain, icons and placement rules stay the game's (VIEW-74, VIEW-75).
 
 ### 3.6 Workspaces and the rail (StarDraft SHL-11 to SHL-17, SHL-42, SHL-57 to SHL-62)
 
@@ -380,7 +382,7 @@ so the order is tested. The mod project's row is there and empty until phase 5 f
 | Tab | Rail, top down |
 |---|---|
 | A map | Map, Data, Properties, AI Scripts, Help |
-| A mod project | **Map**, **Project**, **Files**, **Campaign**, **Units**, **Upgrades**, **Icons**, **Sprites**, **Media**, **AI Scripts**, Help |
+| A mod project | **Map**, Data, Properties (the project's map), **Project**, **Files**, **Campaign**, **Units**, **Upgrades**, **Icons**, **Sprites**, **Media**, **AI Scripts**, Help |
 | Start page, New page | Help only (SHL-13, SHL-76) |
 
 AI Scripts is last before Help, as in StarDraft (SHL-14: "AI Scripts is the last item, so that the
@@ -390,6 +392,7 @@ back (SHL-42, DAT-7).
 | Workspace | RuneFoundry tab | StarDraft model |
 |---|---|---|
 | **Map** | (RF handed maps to an external editor) | The Map workspace; PRJ-70, PRJ-75, VIEW-72 |
+| Data, Properties | (none) | The map tab's: the project's map's unit table, upgrades, restrictions (`ALOW`), properties, players and statistics, at the places they have in a map's tab (SHL-11: an EUD project's rail has its map's Properties) |
 | **Project** | Mod details (name, version, author, id, description, website, cover), plus the build output, the last build's problems and Save & test's target mission | The Project page (PRJ-21, PRJ-42, PRJ-86) |
 | **Files** | Files: the game tree, "In this mod", Copy and edit, Replace, Reset, JSON table, preview | Assets "All files" (`assets.md`) |
 | **Campaign** | Campaign: missions, briefings, speech, objectives, scenario rules, acts, pictures, closing screens, Reset this mission | A list, a form, and a references panel, as the Data workspace (DAT-9) |
@@ -404,9 +407,17 @@ The top bar (SHL-57 to SHL-62) in a mod project: after the usual icons, **Build*
 and **Save & test** (Windows only; gray with the reason elsewhere). While a build or an apply runs
 both are gray and Build says "Building" (SHL-59, PRJ-39).
 
-**Undo.** The Map workspace undoes the map (the core's history). The other workspaces undo the
-project's history (3.3). As AST-35 does for its lists and the map, Edit > Undo takes the newest step
-of the workspace that shows.
+**Undo.** The Map, Data and Properties workspaces undo the map (the core's history). The other
+workspaces undo the project's history (3.3). As AST-35 does for its lists and the map, Edit > Undo
+takes the newest step of the workspace that shows. A step of the project's history that writes the
+map on screen (an undo of its save, Reset, a unit table written into the project's maps) reads the
+map again; when the map has changes that are not saved, it asks first.
+
+**The map's commands** (the Map, Units, Select and View menus' map items, the tool bar's modes) are
+for the workspaces that show the map: Map, Data and Properties. In the project's other workspaces
+they are gray in the menus, the tool bar and Find Command, with "Show the project's map first", as
+their keys are by scope (`App::canRun`, `pfe::isMapWorkspace`). File > Save and Save As write the map
+from any workspace.
 
 ### 3.7 New, Open and Import (StarDraft SHL-64 to SHL-75, PRJ-84 to PRJ-86, PRJ-95 to PRJ-104)
 
@@ -879,26 +890,45 @@ writes to the game folder or the vault. Where it differs from the plan or from R
   first save is the copy (copy on write), and a map saved as the game has it is not kept. Save As
   writes a copy elsewhere and the tab keeps the project's map. Switching maps and closing the tab
   ask the save question.
-- Not done in the Map workspace: an undo of a map save in another workspace does not reload the map
-  that shows, and the map commands in the menus are not gray while another workspace shows (their
-  keys are, by scope).
-- Not done: **View > Mod Graphics** (VIEW-72 to VIEW-76). The design above (the content folder as a
-  directory source in front of the game's) does not reach the art a mod replaces: the classic
-  sprites the map draws at 100% and below come from the DOS archives (`MAINDAT.WAR`) through
-  `GameData`'s one `pf_data_source`, and Remastered mods do not replace those; a mod replaces the
-  Remastered sheets under `Art/hd`, which the map draws only with View > Remastered Artwork on, from
-  the one `pf_hd_cache` that `buildHdArt` makes for every tab. What it needs:
-  1. `HdRequest` with an overlay folder: `buildHdArt` reads each sheet's `.json` and `.png` from the
-     project's `Art/hd` first, then the game's (the sheets RF edits: units, buildings, the HUD).
-  2. A cache per project tab, built on a thread like the Remastered import (`hd_art.cpp`'s job and
-     progress pill), never written to the shared `hd-<px>.cache` file, and made again when the
-     project's revision changes a sheet.
-  3. `GameData::addMissingSprites` and `MapView`'s HD sprite set taking the cache to read from (the
-     tab's when Mod Graphics is on, else the game's), and the minimap following the map view.
-  4. The command, kept per project in the user's settings (`ModGraphics/<project path>`), default on
-     when the project replaces a sheet. Terrain stays the game's: the tileset art is shared by every
-     tab (`pf_map_set_tileset_art`), and a per-tab tileset is a further step. Placement rules keep
-     the game's data (VIEW-75) and are not touched.
+- The project's map has the map tab's Data and Properties workspaces (units, upgrades, restrictions;
+  properties, players, statistics), second and third on the rail as in a map's tab, so Ctrl+2 and
+  Ctrl+3 are the same in both; the project's own workspaces follow. With no map they show the Map
+  workspace's picker. Apply puts a page's changes in the map as undo steps; Save writes the map into
+  the project. Switching maps and closing the tab ask about pages that are not applied, then about
+  the map. Edit > Undo there undoes the map.
+- A step of the project's history that writes the map on screen reads the map again (the view keeps
+  its place): an undo or redo of its save from another workspace, Files' Reset, a unit table written
+  into the project's maps. With unsaved changes to the map it asks first (`stepTouchesMap`,
+  `ProjectHistory::undoPaths`, `reloadProjectMap`).
+- The map's commands are gray in the menus, the tool bar and Find Command while a workspace other
+  than Map, Data or Properties shows (`App::canRun` asks each command with the map aside; the keys
+  were already scoped). File > Save, Save As and Close are the tab's and stay.
+- **View > Mod Graphics** (VIEW-72 to VIEW-76). The content folder as a directory source in front of
+  the game's would not reach the art a mod replaces: the classic sprites the map draws at 100% and
+  below come from the DOS archives (`MAINDAT.WAR`), which Remastered mods do not replace; a mod
+  replaces the Remastered sheets under `Art/hd`, which the map draws with View > Remastered Artwork
+  on. So:
+  1. `HdRequest::overlay`: `buildHdArt` reads each sheet's `.json` and `.png` from the project's
+     `Art/hd` when it has that file, else the game's, each file on its own (a sheet whose pixels
+     changed keeps only its PNG, DAT-88); a sheet is known to the cache by its game name, so the
+     masks still pair. `unitsOnly` cuts the unit sheets and their masks alone.
+     `pfe::mods::hdSheetNames` and `hdSheetFile` (tested).
+  2. A cache per project tab (`ProjectTab::modArt`, `PUDForgeApp/mods/mod_graphics.cpp`), cut on a
+     thread with the import's pill (Stop turns Mod Graphics off), never kept in the shared
+     `hd-<px>.cache` (no cache path), and cut again when the project's unit art changes
+     (`unitArtStamp`: the files with their sizes and times, read when the history moves) or the
+     game's cache changes. The last cut draws while the next is made.
+  3. `GameData::addMissingSprites` takes the cache to read from; `MapView::ensureHdSprites` gives
+     the tab's when Mod Graphics is on and the project has unit art (else the game's), and makes the
+     sprite set again when the cut changes (`Document::hdModGeneration`). The minimap draws a
+     tile's colour and a unit's dot, no sprites, so it has nothing to follow.
+  4. The command, kept per project in the user's settings (`ModGraphics/<project path>`, compared as
+     PRJ-77 compares paths; `modGraphicsSetting`), default on when the project replaces a file under
+     `Art/hd/unit` (`modGraphicsDefault`). Terrain and icons stay the game's: the tileset art is
+     shared by every tab (`pf_map_set_tileset_art`), and a per-tab tileset is a further step.
+     Placement rules keep the game's data (VIEW-75) and are not touched.
+  Not done: the classic sprites at 100% and below stay the game's (a Remastered mod has none), and
+  a sheet changed with the file manager is seen at the next step of the project's history.
 - `w2r_probe` (`missions`, `counters`, `rule`) is built with MSVC and not shipped; it opens the game
   with read rights only and its process refuses writes.
 - Unverified: nothing here has run against a live game. The engine, the reads and the table writes

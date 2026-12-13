@@ -532,6 +532,14 @@ Path=D:\Games\Warcraft II</pre>
 <td>The map of the project that is open for editing</td>
 </tr>
 <tr>
+<td>Data</td>
+<td>The map's Units, Upgrades and Restrictions tabs, as in a map's tab</td>
+</tr>
+<tr>
+<td>Properties</td>
+<td>The map's Map, Players and Statistics tabs, as in a map's tab</td>
+</tr>
+<tr>
 <td>Project</td>
 <td>The mod's details, the cover, and Build</td>
 </tr>
@@ -572,8 +580,12 @@ Path=D:\Games\Warcraft II</pre>
 <td>Opens this guide</td>
 </tr>
 </tbody></table>
-<p><strong>Edit ▸ Undo</strong> and <strong>Redo</strong> work on the project in every workspace except Map: first on changes in the page that are not applied, then on the project's history. In the Map workspace they work on the map.</p>
-<p><strong>Map.</strong> <strong>Edit Map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. A map of the game is copied into the project first, so the game's copy does not change.</p>
+<p><strong>Edit ▸ Undo</strong> and <strong>Redo</strong> work on the project in every workspace except Map, Data and Properties: first on changes in the page that are not applied, then on the project's history. In Map, Data and Properties they work on the map.</p>
+<p>The commands that edit or show the map (the Map, Units and Select menus, the map's View items and the modes on the tool bar) are available only in Map, Data and Properties. In the other workspaces they are unavailable, and their tooltip says to show the map first. <strong>File ▸ Save</strong> saves the map from any workspace.</p>
+<p><strong>Map.</strong> <strong>Edit Map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. The strip over the map selects another mission or map of the project. A mission that the project has no copy of opens from the game; <strong>File ▸ Save</strong> puts a copy in the project, so the game's copy does not change.</p>
+<p>If an undo in another workspace changes the map that is open (for example, an undo of its save), the map opens again as the project now has it. If the map has changes that are not saved, you are asked first, because they are lost.</p>
+<p><strong>View ▸ Mod Graphics</strong> draws the map with the project's own unit art: the files under <code>Art/hd/unit</code> that the project replaces, over the game's. It is on by default when the project replaces one of these files. The mod's art is Remastered art, so the map shows it with <strong>View ▸ Remastered Artwork</strong> on, zoomed in past 100%. The first time, the art is read in the background, which can take some seconds; <strong>Stop</strong> turns Mod Graphics off. Terrain, icons and placement stay the game's. The choice is kept for each project in your settings, not in the project.</p>
+<p><strong>Data</strong> and <strong>Properties.</strong> The same pages as in a map's tab, for the map that is open: the unit stats, upgrades and build restrictions of the map, and its title, size, tileset, players and statistics. <strong>Apply</strong> puts the changes in the map; <strong>File ▸ Save</strong> writes the map to the project. With no map open, the pages show the list of the project's maps.</p>
 <p><strong>Project.</strong> The mod's name, version, author, id, website and description, and the cover that the Mods window shows (<strong>Choose…</strong> copies a PNG into the project). <strong>Apply</strong> writes the details to the project file; <strong>Revert</strong> discards them. Under the fields are the problems that would stop a build. The workspace also shows the project's folder (<strong>Show Folder</strong>) and the result of the last build.</p>
 <p><strong>Files.</strong> Every game file and every file of the project, once each. Type words in the search box to find a file; <strong>In this mod</strong> shows only the project's files. With a file selected:</p>
 <ul>

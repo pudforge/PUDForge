@@ -48,8 +48,9 @@ section therefore covers all the commits after the previous tag.
 - Mod projects make mods for Warcraft II Remastered. File, New Mod Project.
 - RuneFoundry is now part of PUDForge. Its projects, mods and backup vault
   carry over.
-- A mod project has the workspaces Project, Files, Campaign, Units, Upgrades,
-  Icons, Sprites, Media and AI Scripts.
+- A mod project has the workspaces Data, Properties, Project, Files, Campaign,
+  Units, Upgrades, Icons, Sprites, Media and AI Scripts.
+- View, Mod Graphics shows a mod project's map with the mod's unit art.
 - File, Build .w2mod makes the mod. Ctrl+B.
 - File, Save and Test plays the mod in the game. Ctrl+F5.
 - Game, Mods installs, applies and plays mods.

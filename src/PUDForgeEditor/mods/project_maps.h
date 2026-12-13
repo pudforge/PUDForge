@@ -29,6 +29,9 @@ std::vector<ProjectMap> projectMaps(const ModProject& project, const pf_game_str
 int findProjectMap(const std::vector<ProjectMap>& maps, const std::string& path);
 // Two game paths name the same file (case and slashes ignored, as the game reads them).
 bool sameGamePath(const std::string& a, const std::string& b);
+// A step of the project's history (its paths) writes the map the Map workspace shows (`shown`; empty: none), so the map
+// on screen must be read again: an undo of its save from another workspace, a reset, a unit table written into it.
+bool stepTouchesMap(const std::vector<std::string>& paths, const std::string& shown);
 
 // A file inside the project's content folder as its game path ("Campaign/Human/HUMAN05.PUD"); empty when the file is
 // not in it.

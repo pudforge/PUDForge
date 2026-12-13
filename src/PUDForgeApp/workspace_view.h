@@ -29,6 +29,9 @@ bool workspaceEdited(Document& d, pfe::Workspace ws);
 // Leaving a map (closing its tab, or the program) with changes that are not applied: apply them, or not, or stay.
 // False: stay.
 bool confirmUnapplied(Document& d);
+// The tab's map goes or is read again (a mod project's map switched or reloaded): the window and the map pages let go
+// of it; the pages read the next map when they show.
+void forgetMapPages(Document& d);
 // The tooltip of a rail item: what it is, and its key (Ctrl+1 to Ctrl+9 by its place).
 std::wstring railTip(const std::vector<pfe::RailItem>& items, size_t i);
 

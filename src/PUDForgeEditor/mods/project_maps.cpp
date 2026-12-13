@@ -62,6 +62,13 @@ int findProjectMap(const std::vector<ProjectMap>& maps, const std::string& path)
 
 bool sameGamePath(const std::string& a, const std::string& b) { return lower(slashed(a)) == lower(slashed(b)); }
 
+bool stepTouchesMap(const std::vector<std::string>& paths, const std::string& shown) {
+    if (shown.empty()) return false;
+    for (const std::string& p : paths)
+        if (sameGamePath(p, shown)) return true;
+    return false;
+}
+
 std::string contentPathOf(const ModProject& project, const fs::path& file) {
     std::error_code ec;
     const fs::path root = fs::weakly_canonical(project.contentRoot(), ec);

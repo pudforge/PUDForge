@@ -7,7 +7,7 @@ namespace pfe {
 namespace {
 
 const RailItem kMap{Workspace::Map, "workspace.map", "map", L"Map", L"Map: the terrain and the units"};
-const RailItem kData{Workspace::Data, "workspace.data", "data", L"Data", L"Data: the unit stats, the upgrades and what each player may build"};
+const RailItem kData{Workspace::Data, "workspace.data", "data", L"Data", L"Data: the map's unit stats and upgrades, and what each player may build"};
 const RailItem kProperties{Workspace::Properties, "workspace.properties", "tag", L"Properties",
                            L"Properties: the map's title, size and tileset, the players and the statistics"};
 const RailItem kAiScripts{Workspace::AiScripts, "workspace.ai", "flow", L"AI Scripts", L"AI Scripts: what each computer player does"};
@@ -32,9 +32,9 @@ struct Rail {
 const std::vector<Rail>& rails() {
     static const std::vector<Rail> r = {
         {DocKind::Map, {&kMap, &kData, &kProperties, &kAiScripts}},
-        // docs/MOD_PROJECTS.md 3.6. Every item is there from the start, built or not, so that none changes its place
-        // (and its Ctrl+ key) when a later phase fills it.
-        {DocKind::ModProject, {&kMap, &kProject, &kFiles, &kCampaign, &kUnits, &kUpgrades, &kIcons, &kSprites, &kMedia, &kAiScripts}},
+        // docs/MOD_PROJECTS.md 3.6. The project's map has the map's pages at the map's places (Ctrl+2, Ctrl+3), as an
+        // EUD project's has in StarDraft (SHL-11); the project's own follow, AI Scripts last.
+        {DocKind::ModProject, {&kMap, &kData, &kProperties, &kProject, &kFiles, &kCampaign, &kUnits, &kUpgrades, &kIcons, &kSprites, &kMedia, &kAiScripts}},
     };
     return r;
 }
@@ -45,6 +45,8 @@ bool workspaceBuilt(DocKind kind, Workspace ws) {
     (void)kind, (void)ws;  // (every workspace is built: phase 7 was the last; a later one starts gray here)
     return true;
 }
+
+bool isMapWorkspace(Workspace ws) { return ws == Workspace::Map || ws == Workspace::Data || ws == Workspace::Properties; }
 
 std::vector<RailItem> railItems(DocKind kind, bool covered) {
     std::vector<RailItem> out;

@@ -5,6 +5,7 @@
 #include "symmetry_window.h"
 #include "display_card.h"
 #include "unit_icons.h"
+#include "mods/project_tab.h"
 
 #include <SDL3/SDL_timer.h>
 
@@ -454,13 +455,17 @@ int MapView::composeTilePx() const {
 
 void MapView::ensureHdSprites() {
     const int gen = app().data.hdGeneration();
-    if (!doc_->hdSprites || doc_->hdGeneration != gen) {
+    // A mod project's own unit art with View > Mod Graphics on (mods/mod_graphics.cpp), else the game's.
+    int modGen = 0;
+    const pf_hd_cache* own = modGraphicsArt(*doc_, modGen);
+    if (!doc_->hdSprites || doc_->hdGeneration != gen || doc_->hdModGeneration != modGen) {
         if (doc_->hdSprites) pf_sprite_set_free(doc_->hdSprites);
         doc_->hdSprites = pf_sprite_set_create();
         doc_->hdGeneration = gen;
+        doc_->hdModGeneration = modGen;
     }
     // Units appear (a paste, a placement): every compose asks, and a unit already held costs a lookup.
-    if (doc_->hdSprites) app().data.addMissingSprites(map(), doc_->hdSprites, true);
+    if (doc_->hdSprites) app().data.addMissingSprites(map(), doc_->hdSprites, true, own);
 }
 
 void MapView::paint(draw::Canvas& c) {

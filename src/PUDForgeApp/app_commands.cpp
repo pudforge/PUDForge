@@ -157,8 +157,14 @@ void openMap() {
     app().openPath(path);
 }
 
+// The tab's map, in whatever workspace shows: a project's Save writes its map into the project from any of them.
+Document* tabMap() {
+    Document* d = app().activeDoc();
+    return d && d->map ? d : nullptr;
+}
+
 void saveAs() {
-    Document* d = app().doc();
+    Document* d = tabMap();
     if (d && d->project) return void(saveProjectMapCopy(*d));  // (the tab keeps the project's map: mods/project_map.cpp)
     if (!d || !offerStartLocations(*d)) return;
     const std::string path = saveFileDialog(d->name.find('.') == std::string::npos ? d->name + ".pud" : d->name);
@@ -166,7 +172,7 @@ void saveAs() {
 }
 
 void save() {
-    Document* d = app().doc();
+    Document* d = tabMap();
     if (!d) return;
     if (d->project) return void(saveProjectMap(*d));  // into the project, a step of its history
     if (d->path.empty()) return saveAs();
@@ -197,9 +203,9 @@ void registerCommands() {
     def("file.generate", "&Generate a Map...", "File", {"Ctrl+G"}, [] { showGenerate(); }, always);
     def("file.open", "&Open...", "File", {"Ctrl+O"}, openMap, always);
     def("file.archive", "Open from an &Archive...", "File", {}, [] { showOpenFromArchive(); }, [] { return app().data.ready(); });
-    def("file.save", "&Save", "File", {"Ctrl+S"}, save);
-    def("file.saveAs", "Save &As...", "File", {"Ctrl+Shift+S"}, saveAs);
-    def("file.close", "&Close", "File", {"Ctrl+W"}, [] { app().closeDocument(app().active); });
+    def("file.save", "&Save", "File", {"Ctrl+S"}, save, [] { return tabMap() != nullptr; });
+    def("file.saveAs", "Save &As...", "File", {"Ctrl+Shift+S"}, saveAs, [] { return tabMap() != nullptr; });
+    def("file.close", "&Close", "File", {"Ctrl+W"}, [] { app().closeDocument(app().active); }, [] { return app().activeDoc() != nullptr; });
     def("file.exit", "E&xit", "File", {"Alt+F4"}, [] { app().requestQuit(); }, always);
 
     // ---- Edit

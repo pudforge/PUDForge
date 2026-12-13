@@ -1314,7 +1314,7 @@ TEST(a_shore_building_keeps_its_middle_in_the_water) {
  */
 TEST(the_unit_name_block_stops_before_the_upgrades) {
   CHECK_EQ(pf::kFirstUpgradeString - pf::kFirstUnitString, 105);
-  CHECK(pf::kFirstUnitString + pf::kUnitCount > pf::kFirstUpgradeString);
+  static_assert(pf::kFirstUnitString + pf::kUnitCount > pf::kFirstUpgradeString, "the unit ids run into the upgrade strings");
 
   // The ids the game does not name, which are the ones the bound protects.
   for (int unit = 105; unit < pf::kUnitCount; unit++) {

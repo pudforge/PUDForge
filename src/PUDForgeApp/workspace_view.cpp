@@ -136,14 +136,14 @@ void showWorkspace(pfe::Workspace ws) {
 }
 
 bool workspaceEdited(Document& d, pfe::Workspace ws) {
-    if (d.project) return projectWorkspaceEdited(d, ws);
+    if (d.project && projectWorkspaceEdited(d, ws)) return true;
     if (!d.workspaces) return false;
     pollEdited(*d.workspaces);
     return d.workspaces->state.edited(ws);
 }
 
 bool confirmUnapplied(Document& d) {
-    if (!d.workspaces || d.project) return true;  // (a mod project asks in confirmProjectDiscard)
+    if (!d.workspaces || !d.map) return true;  // (a mod project's own pages ask in confirmProjectDiscard)
     DocWorkspaces& w = *d.workspaces;
     pollEdited(w);
     std::wstring names;
@@ -162,6 +162,15 @@ bool confirmUnapplied(Document& d) {
     if (r == 0) return false;
     if (r == 1) mapwin::applyPages(d, pages);
     return true;
+}
+
+void forgetMapPages(Document& d) {
+    if (app().main) app().main->forgetDocument(&d);  // (the window lets go of the map and the pages first)
+    if (!d.workspaces) return;
+    for (int p = 0; p < pfe::kMapPageCount; ++p) {
+        d.workspaces->pages[p].reset();
+        d.workspaces->state.forget(p);
+    }
 }
 
 std::wstring railTip(const std::vector<pfe::RailItem>& items, size_t i) {
@@ -342,7 +351,7 @@ WorkspaceView::WorkspaceView() {
     add(revert_, {});
 }
 
-int WorkspaceView::footerH() const { return pfe::mapPagesOf(ws_).empty() && !ownPage() ? 0 : kit::px(kBarH); }
+int WorkspaceView::footerH() const { return (pfe::mapPagesOf(ws_).empty() || !doc_ || !doc_->map) && !ownPage() ? 0 : kit::px(kBarH); }
 
 WorkspacePage* WorkspaceView::ownPage() const { return doc_ && doc_->project ? dynamic_cast<WorkspacePage*>(content_) : nullptr; }
 
@@ -364,8 +373,9 @@ void WorkspaceView::sync(bool remake) {
     const pfe::Workspace ws = d ? of(*d).state.shown() : pfe::Workspace::Map;
     draw::View* want = nullptr;
     std::vector<kit::Tab> tabs;
-    if (d && d->project) {
-        want = projectWorkspace(*d, ws);
+    if (d && d->project && !(d->map && !pfe::mapPagesOf(ws).empty())) {
+        // (a project's map pages with no map: the Map workspace's page, which picks one)
+        want = projectWorkspace(*d, pfe::mapPagesOf(ws).empty() ? ws : pfe::Workspace::Map);
     } else if (d && ws == pfe::Workspace::AiScripts) {
         DocWorkspaces& w = of(*d);
         if (!w.ai) {

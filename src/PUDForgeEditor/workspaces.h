@@ -15,7 +15,7 @@ namespace pfe {
 enum class DocKind { None, Map, ModProject };
 
 // Every workspace a rail can show. A map's are Map, Data, Properties and AI Scripts; Help is in every rail. A mod
-// project's come after them (docs/MOD_PROJECTS.md): keep the order, a workspace's number is kept in no file.
+// project's tab has the map's Map, Data and Properties (its map) and its own, which come after them (docs/MOD_PROJECTS.md): keep the order, a workspace's number is kept in no file.
 enum class Workspace {
     Map,
     Data,        // the map's unit stats, upgrades and restrictions (the Map window's Units, Upgrades, Restrictions)
@@ -48,6 +48,10 @@ struct RailItem {
 // Whether a workspace of a kind of tab has its page yet (false: the page says what it will hold; phase 7 of
 // docs/MOD_PROJECTS.md fills Campaign). A mod project's AI Scripts is the project's ai.bin, not the map's viewer.
 bool workspaceBuilt(DocKind kind, Workspace ws);
+
+// The workspaces that show the map of the tab: Map and the map's pages (Data, Properties). In a mod project's tab the
+// map's commands are for these only, as the map's keys are (MOD_PROJECTS.md 3.6); elsewhere they are gray.
+bool isMapWorkspace(Workspace ws);
 
 // The rail's items for the active tab, in their order: Help is the last, at the bottom. With no document, or while the
 // start page covers it (`covered`), only Help (SHL-13).

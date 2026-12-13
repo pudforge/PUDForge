@@ -226,7 +226,7 @@ private:
         const auto& t = kit::theme();
         const Row& row = all_[size_t(rows_[size_t(i)])];
         const pfe::Command* cmd = app().commands.find(row.id);
-        const bool can = cmd && cmd->canRun(), on = cmd && cmd->isChecked();
+        const bool can = cmd && app().canRun(cmd->id), on = cmd && cmd->isChecked();
         const Rect box{r.left + kit::px(2), r.top + kit::px(2), r.right - kit::px(2), r.bottom - kit::px(2)};
         if (s.selected) c.roundBox(box, t.sel, t.sel, float(kit::px(6)));
         else if (s.hot) c.roundBox(box, t.rowHot, t.rowHot, float(kit::px(6)));
@@ -276,7 +276,7 @@ void showFindCommand() {
     if (pick.chosen.empty()) return;
     const pfe::Command* c = app().commands.find(pick.chosen);
     if (!c) return;
-    if (!c->canRun()) return app().refused(c->id);
+    if (!app().canRun(c->id)) return app().refused(c->id);
     app().run(c->id);
 }
 

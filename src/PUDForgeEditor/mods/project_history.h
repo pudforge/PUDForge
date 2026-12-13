@@ -41,6 +41,9 @@ class ProjectHistory {
     // The step an undo or a redo would take ("Replace Art/unit.png"); empty: none.
     std::string undoName() const { return canUndo() ? steps_[at_ - 1].name : std::string(); }
     std::string redoName() const { return canRedo() ? steps_[at_].name : std::string(); }
+    // The game paths an undo or a redo would write (empty: none), so a page that shows one of them reads it again.
+    std::vector<std::string> undoPaths() const { return canUndo() ? pathsOf(steps_[at_ - 1]) : std::vector<std::string>(); }
+    std::vector<std::string> redoPaths() const { return canRedo() ? pathsOf(steps_[at_]) : std::vector<std::string>(); }
     bool undo(ModProject& project, std::string& error);
     bool redo(ModProject& project, std::string& error);
     size_t size() const { return steps_.size(); }
@@ -57,6 +60,11 @@ class ProjectHistory {
         std::string name;
         std::vector<FileState> before, after;
     };
+    static std::vector<std::string> pathsOf(const Step& s) {
+        std::vector<std::string> out;
+        for (const FileState& f : s.after) out.push_back(f.path);
+        return out;
+    }
     bool capture(const ModProject& project, const std::string& path, FileState& out);
     bool restore(ModProject& project, const std::vector<FileState>& states, std::string& error) const;
     void dropFiles(const Step& s);

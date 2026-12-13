@@ -400,9 +400,25 @@ void App::run(const std::string& id) {
     if (!commands.run(id)) return;
 }
 
+bool App::mapAside() {
+    Document* d = activeDoc();
+    return d && d->project && d->map && !pfe::isMapWorkspace(shownWorkspace());
+}
+
+bool App::canRun(const std::string& id) {
+    const pfe::Command* c = commands.find(id);
+    if (!c) return false;
+    if (!mapAside()) return c->canRun();
+    ++mapAside_;
+    const bool can = c->canRun();
+    --mapAside_;
+    return can;
+}
+
 std::wstring App::whyNot(const std::string& id) {
     const pfe::Command* c = commands.find(id);
-    if (!c || c->canRun()) return {};
+    if (!c || canRun(id)) return {};
+    if (c->canRun()) return pfe::tr(L"Show the project's map first: Map in the rail (Ctrl+1)");
     // (the reasons are English UTF-8 beside their commands, as the labels are: translated here, where they are shown)
     if (std::string r = c->reason(); !r.empty()) {
         const std::wstring en = widen(r);
@@ -436,7 +452,7 @@ ui::kit::MenuItem App::item(const std::string& id) {
     m.label.erase(std::remove(m.label.begin(), m.label.end(), L'&'), m.label.end());
     const auto& keys = keymap.keys(id);
     m.shortcut = widen(!keys.empty() ? pfe::keysText(keys.front()) : c->shortcut);
-    m.enabled = c->canRun();
+    m.enabled = canRun(id);
     if (!m.enabled) m.tip = whyNot(id);
     m.checked = c->isChecked();
     m.radio = c->radio;

@@ -194,12 +194,13 @@ private:
     kit::Label where_;
 };
 
-// The tab's map put away: its editor and sprites go with it.
+// The tab's map put away: its editor, its sprites and the pages made from it go with it.
 void dropMap(Document& d) {
+    forgetMapPages(d);
     d.ed.reset();
     if (d.sprites) pf_sprite_set_free(d.sprites), d.sprites = nullptr;
     if (d.hdSprites) pf_sprite_set_free(d.hdSprites), d.hdSprites = nullptr;
-    d.hdGeneration = -1;
+    d.hdGeneration = d.hdModGeneration = -1;
     if (d.map) pf_map_free(d.map), d.map = nullptr;
     d.placed = false;
     d.recentUnits.clear();
@@ -210,7 +211,9 @@ std::wstring mapName(const std::string& gamePath) { return widen(pfe::fileNameOf
 }  // namespace
 
 bool confirmProjectMapDiscard(Document& d) {
-    if (!d.project || !d.map || !d.ed || !d.ed->Dirty()) return true;
+    if (!d.project || !d.map || !d.ed) return true;
+    if (!confirmUnapplied(d)) return false;  // (the Data and Properties pages first: Apply puts them in the map)
+    if (!d.ed->Dirty()) return true;
     const int r = ask(pfe::tr(L"Unsaved changes"),
                       format(pfe::tr(L"Save the changes to %ls in the project?"), mapName(d.project->mapPath).c_str()),
                       {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do&n't save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
@@ -259,6 +262,34 @@ bool showProjectMap(Document& d, const std::string& gamePath) {
     return true;
 }
 
+bool reloadProjectMap(Document& d) {
+    if (!d.project || !d.map || d.project->mapPath.empty()) return false;
+    ProjectTab& t = *d.project;
+    std::string bytes;
+    bool own = false;
+    pf_status st = PF_OK;
+    pf_map* m = mods::readProjectOrStock(t.project, projectGameFiles(), t.mapPath, bytes, own) && !bytes.empty()
+                    ? pf_map_open(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), &st)
+                    : nullptr;
+    if (!m) {
+        app().status(format(pfe::tr(L"Could not read %ls again: the map on screen is the one from before"), mapName(t.mapPath).c_str()), 2);
+        return false;
+    }
+    // The view keeps its place: it is the same map, as the project now has it.
+    const bool placed = d.placed;
+    const double camX = d.camX, camY = d.camY;
+    const int zoom = d.zoom;
+    dropMap(d);
+    app().attachMap(d, m, d.name + "/" + t.mapPath);
+    d.placed = placed, d.camX = camX, d.camY = camY, d.zoom = zoom;
+    if (app().main) {
+        app().main->documentsChanged();
+        app().main->workspaceChanged();
+    }
+    app().updateTitle();
+    return true;
+}
+
 bool saveProjectMap(Document& d) {
     if (!d.project || !d.map || d.project->mapPath.empty()) return false;
     ProjectTab& t = *d.project;
@@ -275,11 +306,13 @@ bool saveProjectMap(Document& d) {
     const std::string path = t.mapPath;
     const bool first = !t.project.hasOverride(path);
     // A map saved as the game has it is no change: the project keeps no copy of it (DAT-88).
-    if (!projectChange(d, "Save " + pfe::fileNameOf(path), {path}, [&](std::string& error) {
+    t.savingMap = true;
+    const bool saved = projectChange(d, "Save " + pfe::fileNameOf(path), {path}, [&](std::string& error) {
             bool kept = false;
             return mods::writeOrDropOverride(t.project, projectGameFiles(), path, bytes, kept, error);
-        }, {}))
-        return false;
+        }, {});
+    t.savingMap = false;
+    if (!saved) return false;
     d.ed->MarkClean();
     app().status(first && t.project.hasOverride(path) ? format(pfe::tr(L"Saved %ls: the project has its own copy now"), mapName(path).c_str())
                                                       : format(pfe::tr(L"Saved %ls in the project"), mapName(path).c_str()));

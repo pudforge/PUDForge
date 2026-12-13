@@ -34,6 +34,8 @@ public:
     virtual void focusFirst() {}
 };
 
+struct ModArt;  // mods/mod_graphics.cpp
+
 // What a mod project tab holds (Document::project).
 struct ProjectTab {
     pfe::mods::ModProject project;
@@ -55,6 +57,10 @@ struct ProjectTab {
     bool building = false;
     // The map the Map workspace shows (Document::map), as its game path; empty: none (project_map.cpp).
     std::string mapPath;
+    // A save of that map is the step being written: the map on screen is its source, not to be read again.
+    bool savingMap = false;
+    // View > Mod Graphics: the project's own unit art, cut on a thread (mods/mod_graphics.cpp).
+    std::shared_ptr<ModArt> modArt;
     ~ProjectTab();
 };
 
@@ -121,6 +127,9 @@ std::unique_ptr<WorkspacePage> makeCampaignWorkspace(Document& d);
 // stock map is read from the game and goes in the project at its first save (copy on write).
 // Shows `gamePath` there; asks the save question for the map it replaces. False: it did not (cancelled, unreadable).
 bool showProjectMap(Document& d, const std::string& gamePath);
+// A step of the project's history wrote the map that shows (an undo of its save, a reset, a unit table): it is read
+// again from the project, or the game's when the project has none now; the view keeps its place. False: unreadable.
+bool reloadProjectMap(Document& d);
 // File > Save in a project tab: the map into the project, one step of its history.
 bool saveProjectMap(Document& d);
 // File > Save As in a project tab: a copy of the map elsewhere; the tab keeps the project's.
@@ -135,6 +144,13 @@ std::unique_ptr<draw::View> makeProjectMapBar();
 bool projectMapBarShown();
 // The Map workspace while no map is picked: the dropdown and what it does.
 std::unique_ptr<draw::View> makeProjectMapPage(Document& d);
+
+// View > Mod Graphics (mod_graphics.cpp): whether the tab's map is drawn with the project's own unit art (the user's
+// choice for the project, else on when the project has some), and that art: the Remastered sprites cut from the
+// project's Art/hd over the game's, for the map view's sprites (null: the game's cache; also while the first cut is
+// made). `generation` changes with each cut, so a holder of sprites cut from it knows they are stale (0: none).
+bool modGraphicsOn(Document& d);
+const pf_hd_cache* modGraphicsArt(Document& d, int& generation);
 
 // File > New Mod Project: the New page over the start page (SHL-73 to SHL-75); `start` 0 empty, 1 a RuneFoundry
 // project, 2 a .w2mod.

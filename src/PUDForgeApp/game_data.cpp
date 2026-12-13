@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 
+#include "mods/mod_graphics.h"
 #include "text.h"
 
 #ifdef _WIN32
@@ -253,16 +254,17 @@ const pf_sprite* GameData::portraits(int tileset) {
     return sheet;
 }
 
-int GameData::addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd) const {
+int GameData::addMissingSprites(const pf_map* map, pf_sprite_set* set, bool hd, const pf_hd_cache* from) const {
     if (!source_ || !map || !set) return 0;
     const int ts = pf_map_tileset(map);
+    const pf_hd_cache* cache = from ? from : hd_;
     int added = 0;
     for (int i = 0, n = pf_map_unit_count(map); i < n; ++i) {
         pf_unit u{};
         if (pf_map_unit(map, i, &u) != PF_OK || pf_sprite_set_has(set, u.type, u.owner)) continue;
         // A unit the Remastered artwork has nothing for (the Circle of Power) is the game's own sprite, not a hole.
         // The tileset's own where the sheets have one: a winter keep has snow on it.
-        pf_sprite* s = hd && hd_ ? pf_hd_cache_tileset_sprite(hd_, u.type, ts, u.owner, nullptr) : nullptr;
+        pf_sprite* s = hd && cache ? pf_hd_cache_tileset_sprite(cache, u.type, ts, u.owner, nullptr) : nullptr;
         if (!s) s = openUnitSprite(u.type, ts);
         if (s && pf_sprite_set_add(set, u.type, u.owner, s) == PF_OK) ++added;
     }
@@ -308,20 +310,6 @@ bool writeWhole(const std::string& path, const uint8_t* bytes, size_t length) {
     return !ec;
 }
 
-// The files in a folder whose names end in `suffix`, sorted: the order decides nothing, but a progress count that
-// walks the sheets in a different order each run looks broken.
-std::vector<std::string> sidecarsIn(const std::string& dir, const std::string& suffix) {
-    std::vector<std::string> out;
-    std::error_code ec;
-    for (fs::directory_iterator it(pathOf(dir), ec), end; !ec && it != end; it.increment(ec)) {
-        if (!it->is_regular_file(ec)) continue;
-        const std::string name = utf8Of(it->path().filename());
-        if (name.size() > suffix.size() && name.compare(name.size() - suffix.size(), suffix.size(), suffix) == 0) out.push_back(dir + "/" + name);
-    }
-    std::sort(out.begin(), out.end());
-    return out;
-}
-
 std::string sheetOf(const std::string& sidecar) { return sidecar.substr(0, sidecar.size() - 5) + ".png"; }
 
 // The biggest sheet answers for the set: a patch that changes the artwork changes this, and one that does not leaves
@@ -365,6 +353,17 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
     pf_hd_cache* cache = pf_hd_cache_create(request.tilePx, request.stamp.c_str());
     if (!cache) return nullptr;
     auto text = [](const std::vector<uint8_t>& v) { return reinterpret_cast<const char*>(v.data()); };
+    // A sheet is known by its name in the game's folder (the masks are matched to the sprites by it); its bytes come
+    // from the overlay when the project has that file (pfe::mods::hdSheetFile).
+    const fs::path gameArt = pathOf(dir), overlayArt = request.overlay.empty() ? fs::path() : pathOf(request.overlay);
+    auto unitSheets = [&](const char* suffix) {
+        std::vector<std::string> out;
+        for (const std::string& name : pfe::mods::hdSheetNames(gameArt, overlayArt, "unit", suffix)) out.push_back(dir + "/unit/" + name);
+        return out;
+    };
+    auto fileOf = [&](const std::string& path) {
+        return utf8Of(pfe::mods::hdSheetFile(gameArt, overlayArt, path.substr(dir.size() + 1)));
+    };
 
     // Which sheets are worth decoding, asked of the sidecars alone: five of the forty-two unit sheets hold everything
     // an editor draws, and a sheet is a quarter of a second and 235 MB. The masks are matched to the sprites already
@@ -374,14 +373,14 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
         std::vector<uint8_t> json;
     };
     std::vector<Sheet> sprites;
-    for (const std::string& sidecar : sidecarsIn(dir + "/unit", "_sprites.json")) {
+    for (const std::string& sidecar : unitSheets("_sprites.json")) {
         Sheet sh{sidecar, {}};
-        if (!readWhole(sidecar, sh.json) || pf_hd_cache_add_atlas(cache, sidecar.c_str(), text(sh.json), sh.json.size(), nullptr, 0) <= 0)
+        if (!readWhole(fileOf(sidecar), sh.json) || pf_hd_cache_add_atlas(cache, sidecar.c_str(), text(sh.json), sh.json.size(), nullptr, 0) <= 0)
             continue;
         sprites.push_back(std::move(sh));
     }
     std::vector<std::string> masks;
-    for (const std::string& sidecar : sidecarsIn(dir + "/unit", "_masks.json")) {
+    for (const std::string& sidecar : unitSheets("_masks.json")) {
         const std::string partner = sidecar.substr(0, sidecar.size() - 11) + "_sprites.json";
         if (std::any_of(sprites.begin(), sprites.end(), [&](const Sheet& sh) { return sh.sidecar == partner; })) masks.push_back(sidecar);
     }
@@ -393,13 +392,14 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
     };
     static const Terrain kTerrain[] = {
         {"bgs_Forest", PF_TILESET_FOREST}, {"bgs_Ice", PF_TILESET_WINTER}, {"bgs_Swamp", PF_TILESET_WASTELAND}, {"bgs_XSwamp", PF_TILESET_SWAMP}};
-    const bool icons = request.iconW > 0 && request.iconH > 0;
-    if (progress) progress->total = int(sprites.size() + masks.size() + std::size(kTerrain)) + (icons ? 2 : 0);
+    const bool icons = request.iconW > 0 && request.iconH > 0 && !request.unitsOnly;
+    const size_t terrains = request.unitsOnly ? 0 : std::size(kTerrain);
+    if (progress) progress->total = int(sprites.size() + masks.size() + terrains) + (icons ? 2 : 0);
 
     std::vector<uint8_t> json, png;
     for (const Sheet& sh : sprites) {
         if (cancelled()) return pf_hd_cache_free(cache), nullptr;
-        if (readWhole(sheetOf(sh.sidecar), png))
+        if (readWhole(fileOf(sheetOf(sh.sidecar)), png))
             pf_hd_cache_add_atlas(cache, sh.sidecar.c_str(), text(sh.json), sh.json.size(), png.data(), png.size());
         step();
     }
@@ -407,8 +407,8 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
     // The team colours. Without them every unit is the colour the artwork was rendered in.
     for (const std::string& sidecar : masks) {
         if (cancelled()) return pf_hd_cache_free(cache), nullptr;
-        if (readWhole(sidecar, json) && pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), nullptr, 0) > 0 &&
-            readWhole(sheetOf(sidecar), png))
+        if (readWhole(fileOf(sidecar), json) && pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), nullptr, 0) > 0 &&
+            readWhole(fileOf(sheetOf(sidecar)), png))
             pf_hd_cache_add_masks(cache, sidecar.c_str(), text(json), json.size(), png.data(), png.size());
         step();
     }
@@ -426,6 +426,7 @@ pf_hd_cache* buildHdArt(const HdRequest& request, HdProgress* progress) {
             step();
         }
     for (const Terrain& t : kTerrain) {
+        if (request.unitsOnly) break;
         if (cancelled()) return pf_hd_cache_free(cache), nullptr;
         const std::string base = dir + "/bgs/" + t.file;
         if (readWhole(base + ".json", json) && pf_hd_cache_add_terrain(cache, t.tileset, text(json), json.size(), nullptr, 0) > 0 &&

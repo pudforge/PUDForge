@@ -19,6 +19,8 @@
 #include "mods/ai_blocks.h"
 #include "mods/art_edits.h"
 #include "mods/campaign_art.h"
+#include "mods/mod_graphics.h"
+#include "mods/path_safety.h"
 #include "mods/project_maps.h"
 #include "mods/dat_table.h"
 #include "mods/mod_project.h"
@@ -664,4 +666,92 @@ TEST(a_map_in_the_content_folder_names_its_project) {
   std::error_code ec;
   CHECK(fs::equivalent(found, s.project.projectPath, ec));
   CHECK(!projectHolding(s.root / "loose.pud", found));
+}
+
+// ------------------------------------------------------------------ the project's map and Mod Graphics
+
+TEST(an_undo_of_a_map_save_names_the_map_so_the_map_on_screen_reads_it_again) {
+  Sandbox s;
+  ProjectHistory history;
+  std::string error;
+  const std::string map = "Campaign/Human/HUMAN03.PUD";
+  CHECK(history.record(s.project, "Save HUMAN03.PUD", {map}, [&] { return s.project.writeOverride(map, "first", error); }));
+  CHECK(history.record(s.project, "Replace Rez/a.bin", {"Rez/a.bin"}, [&] { return s.project.writeOverride("Rez/a.bin", "x", error); }));
+  // The newest step is not the map's: an undo of it leaves the map alone.
+  CHECK(!stepTouchesMap(history.undoPaths(), map));
+  CHECK(history.undo(s.project, error));
+  // The save is, whatever the letter case and slashes the workspace has the path in.
+  CHECK(stepTouchesMap(history.undoPaths(), "campaign\\human\\human03.pud"));
+  CHECK(!stepTouchesMap(history.undoPaths(), ""));
+  CHECK(!stepTouchesMap(history.undoPaths(), "Campaign/Human/HUMAN04.PUD"));
+  CHECK(history.undo(s.project, error));
+  CHECK(!s.project.hasOverride(map));
+  CHECK(history.undoPaths().empty());
+  CHECK(stepTouchesMap(history.redoPaths(), map));
+}
+
+TEST(mod_graphics_is_on_by_default_only_for_a_project_with_unit_art) {
+  Sandbox s;
+  std::string error;
+  CHECK(!modGraphicsDefault(s.project));
+  // Other art (the HUD, the terrain) and other files are not the map's units.
+  CHECK(s.project.writeOverride("Art/hd/HUD/Portrait-face.png", "x", error));
+  CHECK(s.project.writeOverride("Art/hd/bgs/bgs_Ice.png", "x", error));
+  CHECK(s.project.writeOverride("Rez/unitdata.dat", "x", error));
+  CHECK(!modGraphicsDefault(s.project));
+  const std::string before = unitArtStamp(s.project);
+  CHECK(s.project.writeOverride("Art/hd/unit/units_human_common_sprites.png", "pixels", error));
+  CHECK(modGraphicsDefault(s.project));
+  CHECK_EQ(unitArtOverrides(s.project).size(), size_t(1));
+  // A sheet the project changes changes the stamp, so the cache is made again; the same files give the same stamp.
+  const std::string after = unitArtStamp(s.project);
+  CHECK(after != before);
+  CHECK((unitArtStamp(s.project)) == (after));
+  CHECK(s.project.writeOverride("Art/hd/unit/units_human_common_sprites.png", "other pixels", error));
+  CHECK(unitArtStamp(s.project) != after);
+}
+
+TEST(mod_graphics_is_one_setting_for_a_project_however_it_was_named) {
+  Sandbox s;
+  const std::string key = modGraphicsSetting(s.project.projectPath);
+  CHECK(key.rfind("ModGraphics/", 0) == 0);
+  CHECK(key.find('\\') == std::string::npos);
+  CHECK((modGraphicsSetting(s.project.projectDirectory() / "." / "Test.w2proj")) == (key));
+  CHECK(modGraphicsSetting(s.project.projectDirectory() / "Other.w2proj") != key);
+#ifdef _WIN32
+  std::string upper = pathUtf8(s.project.projectPath);
+  for (char& c : upper)
+    if (c >= 'a' && c <= 'z') c = char(c - 'a' + 'A');
+  CHECK((modGraphicsSetting(u8path(upper))) == (key));
+#endif
+}
+
+TEST(the_projects_art_is_read_over_the_games_one_file_at_a_time) {
+  Sandbox s;
+  std::error_code ec;
+  // A game's Art/hd and a project's, in the sandbox: nothing here reads or writes the real install.
+  const fs::path game = s.root / "game-hd", own = s.project.contentRoot() / "Art" / "hd";
+  fs::create_directories(game / "unit", ec);
+  fs::create_directories(own / "unit", ec);
+  const auto put = [](const fs::path& p, const char* text) {
+    std::ofstream f(p, std::ios::binary);
+    f << text;
+  };
+  put(game / "unit" / "a_sprites.json", "game a");
+  put(game / "unit" / "a_sprites.png", "game a png");
+  put(game / "unit" / "b_sprites.json", "game b");
+  put(game / "unit" / "b_masks.json", "game b masks");
+  put(game / "unit" / "readme.txt", "x");
+  // The project changed a's pixels only (its frame table is the game's, so it keeps none), and has a sheet of its own.
+  put(own / "unit" / "A_sprites.png", "own a png");
+  put(own / "unit" / "c_sprites.json", "own c");
+  const std::vector<std::string> names = hdSheetNames(game, own, "unit", "_sprites.json");
+  CHECK_EQ(names.size(), size_t(3));
+  CHECK(names[0] == std::string("a_sprites.json") && names[1] == std::string("b_sprites.json") && names[2] == std::string("c_sprites.json"));
+  CHECK_EQ(hdSheetNames(game, {}, "unit", "_sprites.json").size(), size_t(2));
+  CHECK_EQ(hdSheetNames(game, own, "unit", "_masks.json").size(), size_t(1));
+  CHECK(hdSheetFile(game, own, "unit/a_sprites.json") == game / "unit" / "a_sprites.json");
+  CHECK(fs::equivalent(hdSheetFile(game, own, "unit/A_sprites.png"), own / "unit" / "A_sprites.png", ec));
+  CHECK(hdSheetFile(game, own, "unit/c_sprites.json") == own / "unit" / "c_sprites.json");
+  CHECK(hdSheetFile(game, {}, "unit/c_sprites.json") == game / "unit" / "c_sprites.json");
 }

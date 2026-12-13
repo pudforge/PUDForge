@@ -44,6 +44,7 @@ struct Document {
     // artwork changes (GameData::hdGeneration).
     pf_sprite_set* hdSprites = nullptr;
     int hdGeneration = -1;
+    int hdModGeneration = -1;  // the project's own art they were cut from (View > Mod Graphics); 0: the game's
     // The view's place, kept per map.
     double camX = 0, camY = 0;
     int zoom = 100;  // percent, on the core's ladder
@@ -88,10 +89,11 @@ public:
     // --- documents
     std::vector<std::unique_ptr<Document>> docs;
     int active = -1;
-    // The active map: null while the active tab is a mod project, so everything that edits a map is gray there.
+    // The active map: null while the active tab is a mod project with no map, so everything that edits a map is gray
+    // there.
     Document* doc() {
         Document* d = activeDoc();
-        return d && d->map ? d : nullptr;
+        return d && d->map && !mapAside_ ? d : nullptr;
     }
     // The active tab, a map or a mod project.
     Document* activeDoc() { return active >= 0 && active < int(docs.size()) ? docs[size_t(active)].get() : nullptr; }
@@ -144,6 +146,12 @@ public:
     pfe::Commands commands;
     pfe::Keymap keymap;
     void run(const std::string& id);
+    // Whether a command can run now, as the menus, the tool bar, Find Command and the keys show it. A mod project's tab
+    // that shows a workspace other than its map's (Map, Data, Properties) grays the map's commands there, as their keys
+    // are by scope (MOD_PROJECTS.md 3.6): a command that can run only with the map is one the map's absence grays.
+    bool canRun(const std::string& id);
+    // The active tab is a mod project that has its map aside: another workspace shows.
+    bool mapAside();
     // Why a command cannot run now, as what to do (StarDraft's UX-41): its own reason, else "open a map" while none is
     // open. Empty while it can run, or when there is no more to say than the gray item.
     std::wstring whyNot(const std::string& id);
@@ -176,6 +184,7 @@ public:
     void runLater();
 
 private:
+    int mapAside_ = 0;  // canRun asks a command with the map aside: doc() is null meanwhile
     std::unique_ptr<pfe::Settings> settings_;
     std::wstring status_;
     int statusLevel_ = 0;

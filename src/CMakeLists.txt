@@ -186,6 +186,7 @@ add_executable(pf_tests
   PUDForgeEditor/mods/art_edits.cpp
   PUDForgeEditor/mods/campaign_art.cpp
   PUDForgeEditor/mods/project_maps.cpp
+  PUDForgeEditor/mods/mod_graphics.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
@@ -266,7 +267,8 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/mods/ai_blocks.cpp
   PUDForgeEditor/mods/art_edits.cpp
   PUDForgeEditor/mods/campaign_art.cpp
-  PUDForgeEditor/mods/project_maps.cpp)
+  PUDForgeEditor/mods/project_maps.cpp
+  PUDForgeEditor/mods/mod_graphics.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)

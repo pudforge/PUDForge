@@ -486,7 +486,7 @@ public:
         const bool names = width() >= namedWidth();
         for (int k = 0; k < kCount; ++k) {
             const pfe::Command* cmd = app().commands.find(seg(k).command);
-            const bool active = cmd && cmd->isChecked(), can = cmd && cmd->canRun();
+            const bool active = cmd && cmd->isChecked(), can = cmd && app().canRun(cmd->id);
             const bool down = held_ == k && inside_, hot = hot_ == k && can;
             const Rect r = segmentRect(k);
             c.pushClip(r);
@@ -536,7 +536,7 @@ public:
             if (pick) {
                 const std::string id = seg(k).command;
                 const pfe::Command* cmd = app().commands.find(id);
-                if (cmd && !cmd->canRun()) app().refused(id);
+                if (cmd && !app().canRun(id)) app().refused(id);
                 else app().run(id);
             }
             return true;
@@ -612,7 +612,7 @@ public:
             const pfe::Command* c = app().commands.find(entries_[i].command);
             if (!c) continue;
             buttons_[i]->setTip(commandTip(c->id));
-            buttons_[i]->setEnabled(c->canRun());
+            buttons_[i]->setEnabled(app().canRun(c->id));
             buttons_[i]->setOn(c->isChecked());
         }
         const bool pasting = app().ed() && app().ed()->pasting() && !(app().main && app().main->startShown());
@@ -1628,7 +1628,7 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
         const pfe::KeyChord first = *std::exchange(pendingChord_, std::nullopt);
         for (const pfe::KeyCommand* c : app().keymap.second(first, *chord)) {
             const pfe::Command* cmd = app().commands.find(c->id);
-            if (cmd && !cmd->canRun()) app().refused(c->id);
+            if (cmd && !app().canRun(c->id)) app().refused(c->id);
             else app().run(c->id);
             return true;
         }
@@ -1647,7 +1647,7 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
     for (const pfe::KeyCommand* c : app().keymap.single(*chord)) {
         if (c->scope == pfe::KeyScope::Map && !mapWs) continue;  // (the Map workspace's keys: not on a page, SHL-130)
         const pfe::Command* cmd = app().commands.find(c->id);
-        if (cmd && cmd->canRun()) {
+        if (cmd && app().canRun(c->id)) {
             app().run(c->id);
             return true;
         }
@@ -1656,7 +1656,7 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
     // A command's own shortcut text when the keymap does not know it (the Zoom submenu's).
     for (const pfe::Command& cmd : app().commands.all()) {
         if (cmd.shortcut.empty() || app().keymap.command(cmd.id)) continue;
-        if (auto k = pfe::parseShortcut(cmd.shortcut); k && *k == *chord && cmd.canRun()) {
+        if (auto k = pfe::parseShortcut(cmd.shortcut); k && *k == *chord && app().canRun(cmd.id)) {
             app().run(cmd.id);
             return true;
         }
