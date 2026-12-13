@@ -62,9 +62,10 @@ Done is checked. The reference is the Win32 client on `master`.
 
 ### Panels
 - [x] Minimap (click and drag to move the view, wheel to zoom), Log
-- [ ] Terrain: brushes, custom tile picker, detail, shape, sizes, mirrors, shade, Replace, Decorate
+- [x] Terrain: brushes, custom tile picker, detail, shape, sizes, mirrors, shade, Replace, Decorate
+- [ ] Terrain palette's own right-click menu (columns)
 - [ ] Units: player, palette by race, inspector
-- [ ] Movement
+- [x] Movement
 
 ### Dialogs
 - [ ] New map, Generate (sliders, seed, mirrors, preview)
