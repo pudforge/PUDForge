@@ -161,22 +161,34 @@ MapView::Viewport MapView::viewport() const {
 }
 
 bool MapView::tileAt(draw::Point p, int& tx, int& ty) const {
-    return doc_ && pf_view_tile_at(view_, p.x, p.y, &tx, &ty) != 0;
+    const draw::Point o = centring();
+    return doc_ && pf_view_tile_at(view_, p.x - o.x, p.y - o.y, &tx, &ty) != 0;
 }
 
 bool MapView::cornerAt(draw::Point p, int& cx, int& cy) const {
     if (!doc_) return false;
     const double px = std::max(1, pf_view_tile_px(view_));
     // Rounded from the pointer's pixels: which of a tile's four corners was meant is the whole question.
-    cx = int(std::lround(pf_view_scroll_x(view_) + p.x / px));
-    cy = int(std::lround(pf_view_scroll_y(view_) + p.y / px));
+    const draw::Point o = centring();
+    cx = int(std::lround(pf_view_scroll_x(view_) + (p.x - o.x) / px));
+    cy = int(std::lround(pf_view_scroll_y(view_) + (p.y - o.y) / px));
     return cx >= 0 && cy >= 0 && cx <= pf_map_width(map()) && cy <= pf_map_height(map());
+}
+
+draw::Point MapView::centring() const {
+    // The core keeps a map smaller than the window at its top left corner; here it sits in the middle, where the eye
+    // looks for it.
+    if (!doc_) return {};
+    const int px = pf_view_tile_px(view_);
+    return {std::max(0, (width() - pf_map_width(map()) * px) / 2), std::max(0, (height() - pf_map_height(map()) * px) / 2)};
 }
 
 Rect MapView::tileRect(int tx, int ty, int w, int h) const {
     const int px = pf_view_tile_px(view_);
     int ox = 0, oy = 0;
     pf_view_origin(view_, 0, 0, &ox, &oy);
+    const draw::Point c = centring();
+    ox += c.x, oy += c.y;
     return {ox + tx * px, oy + ty * px, ox + (tx + w) * px, oy + (ty + h) * px};
 }
 
@@ -368,6 +380,7 @@ void MapView::drawOverlays(draw::Canvas& c) {
             pf_map_unit_footprint(m, u.type, &fw, &fh);
             c.frame(tileRect(u.x + movePendingX_, u.y + movePendingY_, fw, fh), kRefused, 2);
         }
+    drawReach(c);
     // The axes a mirrored edit reflects across: with symmetry on, an edit lands where the pointer is not.
     if (e->mirrors != PF_MIRROR_NONE) {
         const int w = pf_map_width(m), h = pf_map_height(m);
@@ -720,6 +733,71 @@ void MapView::sprayTick() {
 }
 
 void MapView::panTick() {}
+
+void MapView::setWaterAnimated(bool on) {
+    waterOn_ = on;
+    if (waterTimer_ && host()) host()->cancelTimer(waterTimer_), waterTimer_ = 0;
+    if (on && host()) waterTimer_ = host()->timer(kWaterTickMs, [this] { waterTick(); });
+    if (!on) {
+        // The palette back where the artwork had it, or every later capture is a different sea.
+        lastWaterPhase_ = 0;
+        if (pf_tileset_art* a = app().art()) pf_tileset_art_set_water_phase(a, 0);
+        redrawAll();
+    }
+}
+
+void MapView::waterTick() {
+    waterTimer_ = 0;
+    if (!waterOn_) return;
+    if (pf_tileset_art* a = app().art(); a && doc_) {
+        const int cycle = pf_tileset_art_water_cycle();
+        lastWaterPhase_ = cycle > 0 ? (lastWaterPhase_ + 1) % cycle : 0;
+        pf_tileset_art_set_water_phase(a, lastWaterPhase_);
+        // The map did not change, but its picture did. Only what is on screen is composed again.
+        redrawAll();
+    }
+    if (host()) waterTimer_ = host()->timer(kWaterTickMs, [this] { waterTick(); });
+}
+
+namespace {
+// The index of a UDTA field by name: the table describes the format, so it is the same answer forever.
+int udtaField(const char* want) {
+    for (int i = 0; i < pf_udta_field_count(); ++i)
+        if (const char* n = pf_udta_field_name(i); n && std::string(n) == want) return i;
+    return -1;
+}
+}  // namespace
+
+void MapView::drawReach(draw::Canvas& c) {
+    Editor* e = ed();
+    if (!showReach || !e || e->selected().empty()) return;
+    static const int kSight = udtaField("sight"), kRange = udtaField("attackRange");
+    if (kSight < 0 || kRange < 0) return;
+    // The map's own table where it carries one: a map that gives its towers more range should draw the range it gives.
+    const bool fromMap = pf_map_has_unit_data(map()) != 0;
+    auto field = [&](int which, int type) {
+        return int(fromMap ? pf_map_unit_field(map(), which, type, 0) : pf_udta_default_field(which, type, 0));
+    };
+    const int px = pf_view_tile_px(view_);
+    for (int index : e->selected()) {
+        pf_unit u{};
+        if (pf_map_unit(map(), index, &u) != PF_OK) continue;
+        int fw = 1, fh = 1;
+        pf_map_unit_footprint(map(), u.type, &fw, &fh);
+        const Rect foot = tileRect(u.x, u.y, fw, fh);
+        const float cx = (foot.left + foot.right) / 2.0f, cy = (foot.top + foot.bottom) / 2.0f;
+        // The footprint counts: a 4x4 keep shoots further than its centre suggests.
+        const float edge = std::max(fw, fh) * px / 2.0f;
+        if (const int sight = field(kSight, u.type); sight > 0) {
+            const float r = sight * px + edge;
+            c.smoothArc({cx - r, cy - r}, 2 * r, 2 * r, 0, 360, draw::rgb(200, 200, 200), 1.0f);
+        }
+        if (const int range = field(kRange, u.type); range > 1) {
+            const float r = range * px + edge;
+            c.smoothArc({cx - r, cy - r}, 2 * r, 2 * r, 0, 360, kWhite, std::max(1.0f, px / 16.0f));
+        }
+    }
+}
 
 void MapView::wheel(const draw::MouseEvent& e) {
     Editor* ed_ = ed();

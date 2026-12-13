@@ -10,3 +10,4 @@ vid/
 # see the corpus note in CLAUDE.md.
 reference/
 build-app/
+build-*/

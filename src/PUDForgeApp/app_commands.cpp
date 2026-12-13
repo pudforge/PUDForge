@@ -238,6 +238,17 @@ void registerCommands() {
         haveDoc, [] { return haveDoc() && E().mark_special_units; });
     def("view.activity", "&Active and Passive", "View", {"A"}, [] { E().show_activity = !E().show_activity, changed(); }, haveDoc,
         [] { return haveDoc() && E().show_activity; }, false, pfe::KeyScope::Map);
+    def("view.water", "Animate the &Water", "View", {}, [] {
+            view().setWaterAnimated(!view().waterAnimated());
+            app().setNumber("View/AnimateWater", view().waterAnimated());
+        },
+        always, [] { return view().waterAnimated(); });
+    def("view.reach", "Sight and Range of the S&elected Units", "View", {}, [] {
+            view().showReach = !view().showReach;
+            app().setNumber("View/Reach", view().showReach);
+            view().invalidate();
+        },
+        always, [] { return view().showReach; });
     def("view.fit", "&Fit the Map", "View/&Zoom", {"0"}, [] { view().fit(), app().viewChanged(); }, haveDoc, {}, false, pfe::KeyScope::Map);
     def("view.zoomSel", "Zoom to the &Selection", "View/&Zoom", {}, [] {
             const pfwin::TileRect r = E().SelectionBounds();

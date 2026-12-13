@@ -795,8 +795,6 @@ void MainWindow::menusChanged() { menuBar_.setMenus(buildMenus()); }
 
 // ------------------------------------------------------------------ keys
 
-namespace {
-
 std::optional<pfe::KeyChord> chordOf(const draw::KeyEvent& e) {
     pfe::KeyChord k;
     k.ctrl = (e.mods & draw::kCtrl) != 0;
@@ -833,8 +831,6 @@ std::optional<pfe::KeyChord> chordOf(const draw::KeyEvent& e) {
     if (e.numberRow >= 1 && e.numberRow <= 10) k.key = std::string(1, char('0' + e.numberRow % 10));
     return k;
 }
-
-}  // namespace
 
 bool MainWindow::runShortcut(const draw::KeyEvent& e) {
     if (!e.down || e.rightAlt) return false;

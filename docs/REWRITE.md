@@ -44,8 +44,8 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Several maps open at once, in tabs; drag a file onto the window to open it
 - [x] Docking: two columns, tabbed groups, splitters, drag to dock or float, saved
 - [x] Settings JSON; recent files (10)
-- [x] Headless snapshot
-- [ ] Keyboard Shortcuts dialog (the keymap is ready)
+- [x] Headless snapshot; `--run <command>` draws the dialogs it opens too
+- [x] Keyboard Shortcuts dialog (filter, record, a taken key moves, reset)
 - [ ] Undo history panel (needs step names from the core)
 - [ ] Pie palette and quick pick (Space, Q)
 
@@ -56,7 +56,8 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Place (with drag runs), erase, eyedropper (Ctrl+click), paste armed with R/F/M and 1-8
 - [x] Brush outline, placement and paste ghosts as outlines, symmetry axes
 - [ ] Sprites in the ghosts (placement, paste, refused move)
-- [ ] Sight and range rings; animated water; unit sounds
+- [x] Sight and range rings; animated water
+- [ ] Unit sounds
 - [ ] Double-click opens the unit's properties
 
 ### Panels

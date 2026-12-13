@@ -16,7 +16,7 @@ if(MSVC)
   # /MT rather than /MD: the difference between "unzip and run" and "install
   # the Visual C++ redistributable first", and the second one loses people.
   # It has to be set before any target is declared rather than on the client
-  # alone â€” the runtime is recorded in every object file, and linking a /MD
+  # alone — the runtime is recorded in every object file, and linking a /MD
   # core into a /MT executable is a hard LNK2038 rather than a warning.
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
@@ -28,9 +28,9 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 if(MSVC)
   # /utf-8: the sources are UTF-8 and have no BOM, and MSVC reads a BOM-less
   # file as the system ANSI code page. GCC assumes UTF-8, so this only ever
-  # breaks here â€” and it breaks silently, in the output rather than the build.
-  # The terrain panel's shape and mirror glyphs (L"â—", L"â†”") reached the screen
-  # as "Ã¢â€”" and "Ã¢â€ â€" until this line existed. It sets the execution charset
+  # breaks here — and it breaks silently, in the output rather than the build.
+  # The terrain panel's shape and mirror glyphs (L"●", L"↔") reached the screen
+  # as "â—" and "â†”" until this line existed. It sets the execution charset
   # too, which is what the core already assumes: every narrow literal it hands
   # across the C ABI is UTF-8 and every client calls FromUtf8 on it.
   add_compile_options(/W4 /permissive- /utf-8)
@@ -96,23 +96,25 @@ add_executable(pf_tests
   Tests/test_api.cpp
   Tests/test_editor.cpp
   Tests/test_update.cpp
+  Tests/test_dock.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
   PUDForgeEditor/UpdateFeed.cpp
+  PUDForgeEditor/dock_layout.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update)
+foreach(group format terrain units art api editor update dock)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
 
-# The corpus group is 85 % of the suite's runtime â€” it walks every shipped map
-# several times over â€” so as one job it sets the floor for a parallel run no
+# The corpus group is 85 % of the suite's runtime — it walks every shipped map
+# several times over — so as one job it sets the floor for a parallel run no
 # matter how many cores are free. Split into shards it runs alongside itself.
 # The count is one number so shards always tile the group exactly.
 set(PF_CORPUS_SHARDS 3)
@@ -129,7 +131,7 @@ endforeach()
 # the wasm build are cross-platform and this is the only Windows-only target.
 #
 # Builds two ways: MSVC on Windows, or cross-compiled from anywhere with
-# cmake/mingw-w64.cmake â€” which is how it was first compiled, run and debugged,
+# cmake/mingw-w64.cmake — which is how it was first compiled, run and debugged,
 # under Wine, before ever touching a Windows machine. That file says how.
 option(PF_BUILD_CLASSIC "Build the retired Win32 client (PUDForgeWin)" OFF)
 if (WIN32 AND PF_BUILD_CLASSIC)
@@ -145,7 +147,7 @@ if (WIN32 AND PF_BUILD_CLASSIC)
   # Rebuilt whenever the PNG is newer, so drawing an icon and pressing build
   # is the whole of the work. Before this the conversion was a script somebody
   # had to remember, which meant the exe could ship yesterday's drawing while
-  # the PNG in the tree showed today's â€” a stale artefact that looks exactly
+  # the PNG in the tree showed today's — a stale artefact that looks exactly
   # like a bug in the loader.
   #
   # Converted rather than embedded raw because rc.exe understands .ico and
@@ -267,11 +269,11 @@ if (WIN32 AND PF_BUILD_CLASSIC)
   # NOMINMAX for the same reason: windows.h defines min and max as macros, so
   # every std::max( in the client parses as a macro call with a stray '::' in
   # front of it. MinGW's headers leave them out, so this only ever breaks on
-  # MSVC â€” and it breaks in every file that reaches for <algorithm>.
+  # MSVC — and it breaks in every file that reaches for <algorithm>.
   target_compile_definitions(PUDForgeWin PRIVATE UNICODE _UNICODE NOMINMAX)
   # The resource scripts are UTF-8 and both resource compilers assume the
   # system codepage unless told. Without this an em dash in Strings.rc reaches
-  # the screen as three characters â€” which is what the palette headings and the
+  # the screen as three characters — which is what the palette headings and the
   # title bar did the moment their text moved out of the .cpp files, where the
   # C++ compiler had been reading them as UTF-8 all along.
   if (MSVC)
@@ -304,7 +306,7 @@ if (WIN32 AND PF_BUILD_CLASSIC)
     # PUDForge.rc embeds the manifest itself, as resource 1, which is the only
     # way MinGW can do it. MSVC's linker generates one as well and then refuses
     # to merge two: CVT1100, duplicate resource. Keep the one that is checked
-    # in â€” it is the same file both toolchains read â€” and turn the other off.
+    # in — it is the same file both toolchains read — and turn the other off.
     target_link_options(PUDForgeWin PRIVATE /MANIFEST:NO)
   endif()
   if (MINGW)

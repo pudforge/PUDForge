@@ -40,7 +40,9 @@ public:
 
     int hoverX() const { return hoverX_; }
     int hoverY() const { return hoverY_; }
-    bool animateWater = false;
+    void setWaterAnimated(bool on);
+    bool waterAnimated() const { return waterOn_; }
+    bool showReach = false;  // sight and range of the selected units
 
     // Leave the tool in hand (placement, a brush): Esc and a right click. true: something was left.
     bool leaveActiveTool();
@@ -69,6 +71,7 @@ private:
     bool tileAt(draw::Point p, int& tx, int& ty) const;
     bool cornerAt(draw::Point p, int& cx, int& cy) const;
     draw::Rect tileRect(int tx, int ty, int w, int h) const;
+    draw::Point centring() const;
     void compose(int cx, int cy, Chunk& ch);
     void dirtyTiles(int x, int y, int w, int h);
 
@@ -94,6 +97,9 @@ private:
     int lastRevision_ = -1;
     int lastWaterPhase_ = 0;
     int waterTimer_ = 0;
+    bool waterOn_ = false;
+    void waterTick();
+    void drawReach(draw::Canvas& c);
 
     Drag drag_ = Drag::None;
     draw::Point pressAt_{}, pointer_{};

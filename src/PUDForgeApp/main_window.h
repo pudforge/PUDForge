@@ -93,4 +93,7 @@ private:
     std::optional<pfe::KeyChord> pendingChord_;
 };
 
+// The chord a key press is, as the keymap names it; nothing for a key no shortcut can have.
+std::optional<pfe::KeyChord> chordOf(const draw::KeyEvent& e);
+
 }  // namespace pfapp

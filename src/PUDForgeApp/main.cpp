@@ -4,6 +4,8 @@
 // usage: PUDForge [map.pud ...] [--data <folder>] [--snapshot <out.png>] [--size <w>x<h>] [--scale <s>]
 //   --snapshot: draws the main window once without showing it, writes the picture and exits (no settings are read
 //   or written, so a snapshot is the same on every machine).
+//   --run <command id>: with --snapshot, runs the command before the picture (repeatable). A dialog it opens is drawn
+//   to <out>-<n>.png (its own size) and closed, so every dialog can be checked without a window.
 
 #include <SDL3/SDL.h>
 
@@ -83,7 +85,7 @@ bool askForGame(App& a) {
 int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     std::string snapshot, dataFolder;
-    std::vector<std::string> files;
+    std::vector<std::string> files, runs;
     int width = 1400, height = 900;
     float scaleArg = 0;
     for (int i = 1; i < argc; ++i) {
@@ -93,6 +95,7 @@ int main(int argc, char** argv) {
         else if (a == "--size") std::sscanf(next().c_str(), "%dx%d", &width, &height);
         else if (a == "--scale") scaleArg = float(std::atof(next().c_str()));
         else if (a == "--data") dataFolder = next();
+        else if (a == "--run") runs.push_back(next());
         else if (a == "--version") return std::printf("PUDForge %s\n", PF_APP_VERSION_STR), 0;
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
@@ -136,6 +139,26 @@ int main(int argc, char** argv) {
             // Two frames: the first fills the font atlas with the glyphs the text needs; the second is the picture.
             host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
             a.runLater();
+            int dialogs = 0;
+            host.setSnapshotModalHook([&](draw::View& content) {
+                const int w = std::max(200, content.width()), h = std::max(120, content.height());
+                SDL_GPUTextureCreateInfo di = ti;
+                di.width = uint32_t(w), di.height = uint32_t(h);
+                SDL_GPUTexture* dt = SDL_CreateGPUTexture(device, &di);
+                if (!dt) return false;
+                const std::string out = snapshot.substr(0, snapshot.rfind('.')) + "-" + std::to_string(++dialogs) + ".png";
+                host.snapshot(content, dt, w, h, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+                host.snapshot(content, dt, w, h, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+                std::printf("%s %s\n", writeSnapshot(device, dt, w, h, out) ? "wrote" : "could not write", out.c_str());
+                SDL_WaitForGPUIdle(device);
+                SDL_ReleaseGPUTexture(device, dt);
+                return false;
+            });
+            // A window of the snapshot's own, so a dialog opened from it is one too (runModal then asks the hook).
+            if (!runs.empty()) host.snapshotInput(win, width, height, {});
+            for (const std::string& id : runs)
+                if (!a.commands.run(id)) std::fprintf(stderr, "--run %s: no such command, or it cannot run now\n", id.c_str());
+            a.runLater();
             host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
             const bool ok = writeSnapshot(device, tex, width, height, snapshot);
             std::printf("%s %s\n", ok ? "wrote" : "could not write", snapshot.c_str());
@@ -145,6 +168,8 @@ int main(int argc, char** argv) {
         } else {
             if (!host.show(win, L"PUDForge", width, height)) return std::fprintf(stderr, "could not open a window\n"), 1;
             win.applyLayout();
+            win.mapView().showReach = a.number("View/Reach", 0) != 0;
+            if (a.number("View/AnimateWater", 0)) win.mapView().setWaterAnimated(true);
             a.updateTitle();
             if (!a.data.ready() && !askForGame(a)) {
                 code = 1;
