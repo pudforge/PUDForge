@@ -9,6 +9,7 @@
 
 #include <chrono>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -21,8 +22,12 @@ class StartPage : public ui::draw::View {
 public:
     // The recent list or the game data changed: the rows are read again at the next paint.
     void refresh();
-    // Shown again: from the top, the first card.
+    // Shown again: from the top, the first card (and a page over it goes).
     void reset();
+    // A page over the start page (File > New Mod Project's New page, SHL-73); null: none.
+    void setCover(std::unique_ptr<ui::draw::View> page);
+    ui::draw::View* cover() const { return cover_.get(); }
+    void resized() override;
 
     void paint(ui::draw::Canvas& c) override;
     bool mouse(const ui::draw::MouseEvent& e) override;
@@ -60,6 +65,7 @@ private:
     int card_ = 0;   // the card the keys are on
     int focusRow_ = -1;  // the recent row the keys are on (-1: the cards)
     int scroll_ = 0, contentH_ = 0;
+    std::unique_ptr<ui::draw::View> cover_;
 };
 
 }  // namespace pfapp

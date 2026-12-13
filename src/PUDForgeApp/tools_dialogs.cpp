@@ -124,57 +124,84 @@ std::wstring aiText(int (*fn)(const pf_ai_scripts*, int, char*, int), const pf_a
 
 // Read-only: a PUD stores the script *number*, not the script, so this shows the game's own table, which is what makes
 // "what does AI 12 actually do" answerable.
+class AiScriptsPane : public AiScriptsView {
+public:
+    explicit AiScriptsPane(pf_ai_scripts* scripts) : scripts_(scripts), count_(scripts ? pf_ai_scripts_count(scripts) : 0) {
+        list_.setCount(count_);
+        list_.label = [](int i) {
+            const char* name = pf_ai_name(i);
+            return format(L"%3d  %ls", i, name ? widen(name).c_str() : L"");
+        };
+        for (kit::TextField* f : {&summary_, &listing_}) f->setMultiline(true), f->setReadOnly(true);
+        summary_.setWrap(true);
+        listing_.setWrap(false);
+        listing_.setFont({draw::Face::Mono});
+        list_.onSelect = [this] { show(); };
+        add(list_, {});
+        add(summary_, {});
+        add(listing_, {});
+        if (!scripts_) {
+            none_.setWrap(true);
+            none_.setTone(kit::LabelTone::Dim);
+            none_.setText(pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first."));
+            add(none_, {});
+        }
+        select(0);
+    }
+    ~AiScriptsPane() override {
+        if (scripts_) pf_ai_scripts_free(scripts_);
+    }
+    void resized() override {
+        const int lw = kit::px(220), g = kit::px(12), sh = kit::px(110);
+        list_.setFrame({0, 0, lw, height()});
+        summary_.setFrame({lw + g, 0, width(), sh});
+        listing_.setFrame({lw + g, sh + kit::px(8), width(), height()});
+        none_.setFrame({0, 0, width(), kit::px(60)});
+        list_.setVisible(scripts_ != nullptr), summary_.setVisible(scripts_ != nullptr), listing_.setVisible(scripts_ != nullptr);
+    }
+    // At the script asked for (the Players page's): where somebody goes when the two lines there are not enough.
+    void select(int script) override {
+        if (count_ <= 0) return;
+        const int at = script >= 0 && script < count_ ? script : 0;
+        list_.selectOnly(at), list_.ensureVisible(at), show();
+    }
+    void focusList() override { list_.focus(); }
+
+private:
+    void show() {
+        const int i = list_.cursor();
+        if (i < 0 || i >= count_) return;
+        summary_.setText(aiText(&pf_ai_script_summary, scripts_, i));
+        listing_.setText(aiText(&pf_ai_script_listing, scripts_, i));
+        // From the top: setText leaves the caret, and the view, at the end.
+        summary_.scrollToLine(0);
+        listing_.scrollToLine(0);
+    }
+    pf_ai_scripts* scripts_;
+    int count_;
+    kit::ListView list_;
+    kit::TextField summary_, listing_;
+    kit::Label none_;
+};
+
 }  // namespace
 
-void showAiScripts(int start) {
+std::unique_ptr<AiScriptsView> makeAiScriptsView() { return std::make_unique<AiScriptsPane>(app().data.ready() ? app().data.openAiScripts() : nullptr); }
+
+// With a map open, the AI Scripts workspace (workspace_view.cpp); with none, a window of its own.
+void showAiScriptsWindow(int start) {
     pf_ai_scripts* scripts = app().data.openAiScripts();
     if (!scripts) {
         message(pfe::tr(L"AI Scripts"), pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first."));
         return;
     }
-    const int count = pf_ai_scripts_count(scripts);
-    kit::ListView list;
-    list.setCount(count);
-    list.label = [](int i) {
-        const char* name = pf_ai_name(i);
-        return format(L"%3d  %ls", i, name ? widen(name).c_str() : L"");
-    };
-    kit::TextField summary, listing;
-    for (kit::TextField* f : {&summary, &listing}) f->setMultiline(true), f->setReadOnly(true);
-    summary.setWrap(true);
-    listing.setWrap(false);
-    listing.setFont({draw::Face::Mono});
-    auto show = [&] {
-        const int i = list.cursor();
-        if (i < 0 || i >= count) return;
-        summary.setText(aiText(&pf_ai_script_summary, scripts, i));
-        listing.setText(aiText(&pf_ai_script_listing, scripts, i));
-        // From the top: setText leaves the caret, and the view, at the end.
-        summary.scrollToLine(0);
-        listing.scrollToLine(0);
-    };
-    list.onSelect = show;
-    Pane pane;
-    pane.add(list, {});
-    pane.add(summary, {});
-    pane.add(listing, {});
-    pane.place = [&](Pane& p) {
-        const int lw = kit::px(220), g = kit::px(12), sh = kit::px(110);
-        list.setFrame({0, 0, lw, p.height()});
-        summary.setFrame({lw + g, 0, p.width(), sh});
-        listing.setFrame({lw + g, sh + kit::px(8), p.width(), p.height()});
-    };
-    // At the script asked for (the Players page's): where somebody goes when the two lines there are not enough.
-    if (count > 0) {
-        const int at = start >= 0 && start < count ? start : 0;
-        list.selectOnly(at), list.ensureVisible(at), show();
-    }
+    AiScriptsPane pane(scripts);
+    pane.select(start);
     kit::Dialog d;
     d.setContent(pane);
     d.setResizable(true);
     d.setButtons({{pfe::tr(L"Close"), 0, true, true}});
     runDialog(d, L"AI Scripts", kit::px(820), kit::px(500));
-    pf_ai_scripts_free(scripts);
 }
 
 namespace {
@@ -297,6 +324,7 @@ void showExportPng() {
 void gameDataChanged() {
     forgetUnitIcons();
     for (auto& d : app().docs) {
+        if (!d->map) continue;  // (a mod project tab)
         if (d->sprites) pf_sprite_set_free(d->sprites);
         d->sprites = pf_sprite_set_create();
         if (d->sprites) app().data.addMissingSprites(d->map, d->sprites);
@@ -405,7 +433,7 @@ void showGameData() { chooseGameData(false); }
 void addToolsCommands() {
     auto always = [] { return true; };
     defineCommand("tools.convert", "&Convert Units...", "Tools", {}, showConvertUnits, haveDoc);
-    defineCommand("tools.ai", "AI &Scripts...", "Tools", {}, [] { showAiScripts(); }, [] { return app().data.ready(); });
+    defineCommand("tools.ai", "AI &Scripts", "Tools", {}, [] { showAiScripts(); }, [] { return app().data.ready(); });
     defineCommand("tools.png", "&Export to a PNG...", "Tools", {}, showExportPng, haveDoc);
     defineCommand("tools.log", "&Log", "Tools", {"Ctrl+L"}, [] {
         if (app().main) app().main->showPanel("log");

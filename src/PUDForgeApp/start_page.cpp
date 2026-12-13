@@ -32,6 +32,7 @@ const CardDef kCards[] = {
     {"file.open", UiIcon::Open, L"Open", L"A map (.pud) from your computer."},
     {"file.generate", UiIcon::Generate, L"Generate", L"A new map with land, water, gold and start locations made for you."},
     {"file.archive", UiIcon::Archive, L"Open from Archive", L"A map from inside the game's own files."},
+    {"file.newModProject", UiIcon::NewProject, L"Mod Project", L"A mod for Warcraft II Remastered: its files, rules and pictures."},
 };
 constexpr int kCardCount = int(sizeof kCards / sizeof kCards[0]);
 
@@ -68,7 +69,19 @@ void StartPage::refresh() {
     invalidate();
 }
 
+void StartPage::setCover(std::unique_ptr<draw::View> page) {
+    if (cover_) remove(*cover_);
+    cover_ = std::move(page);
+    if (cover_) add(*cover_, {0, 0, width(), height()});
+    invalidate();
+}
+
+void StartPage::resized() {
+    if (cover_) cover_->setFrame({0, 0, width(), height()});
+}
+
 void StartPage::reset() {
+    setCover(nullptr);
     scroll_ = 0;
     card_ = 0;
     focusRow_ = -1;
@@ -96,6 +109,10 @@ const StartPage::Spot* StartPage::spotAt(draw::Point p) const {
 }
 
 void StartPage::paint(draw::Canvas& c) {
+    if (cover_) {
+        spots_.clear();  // (the page over it paints all of it, and takes the mouse)
+        return;
+    }
     const kit::Theme& t = kit::theme();
     readRows();
     spots_.clear();
@@ -155,7 +172,11 @@ void StartPage::paint(draw::Canvas& c) {
             c.text({r.left + inPad, ty, r.right - inPad, r.bottom - inPad}, kCards[k].text, on ? t.dim : t.faint, draw::kWrap);
             if (focused) kit::paintFocusRing(c, r);
             if (on) spots_.push_back({r, [k] { runCard(k); }, commandTip(kCards[k].command), std::wstring(L"the ") + kCards[k].name + L" card"});
-            else spots_.push_back({r, nullptr, pfe::tr(L"Choose the Warcraft II folder first: a map is drawn with the game's artwork"), std::wstring(L"the ") + kCards[k].name + L" card"});
+            else {
+                const std::wstring why = app().whyNot(kCards[k].command);
+                spots_.push_back({r, nullptr, why.empty() ? std::wstring(pfe::tr(L"Choose the Warcraft II folder first: a map is drawn with the game's artwork")) : why,
+                                  std::wstring(L"the ") + kCards[k].name + L" card"});
+            }
         }
         y += cardH + kit::px(32);
     }
@@ -183,7 +204,9 @@ void StartPage::paint(draw::Canvas& c) {
             if (focused) kit::paintFocusRing(c, r);
             spots_.push_back({r, [this, i] { openRow(i); }, widen(row.path), pfe::tr(L"the recent map ") + widen(row.name), int(i)});
             const int iy = (r.top + r.bottom - is) / 2;
-            c.icon({r.left + kit::px(8), iy, r.left + kit::px(8) + is, iy + is}, int(UiIcon::Map), row.found ? t.dim : t.faint, is);
+            // (a mod project's file: its own icon)
+            const bool project = row.path.size() > 7 && pfe::fileNameOf(row.path).find(".w2proj") != std::string::npos;
+            c.icon({r.left + kit::px(8), iy, r.left + kit::px(8) + is, iy + is}, int(project ? UiIcon::Project : UiIcon::Map), row.found ? t.dim : t.faint, is);
             // The remove button: under the mouse, and always on a row that is not found.
             const int bw = kit::px(kit::kIconBox);
             const Rect rm{r.right - kit::px(4) - bw, r.top + (lineH - bw) / 2, r.right - kit::px(4), r.top + (lineH - bw) / 2 + bw};
@@ -309,6 +332,7 @@ bool StartPage::mouse(const draw::MouseEvent& e) {
 // Left and Right move between the cards, Enter and Space open one; Down and Up go through the recent rows (Delete
 // removes the row).
 bool StartPage::key(const draw::KeyEvent& e) {
+    if (cover_) return false;
     if (!e.down || (e.mods & (draw::kCtrl | draw::kAlt))) return false;
     const int n = int(rows_.size());
     switch (e.key) {

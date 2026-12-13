@@ -57,6 +57,42 @@
                 <string>io.github.pudforge.pud</string>
             </array>
         </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Warcraft II mod project</string>
+            <key>CFBundleTypeRole</key>
+            <string>Editor</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>w2proj</string>
+            </array>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>io.github.pudforge.w2proj</string>
+            </array>
+        </dict>
+        <dict>
+            <key>CFBundleTypeName</key>
+            <string>Warcraft II Remastered mod</string>
+            <key>CFBundleTypeRole</key>
+            <string>Viewer</string>
+            <key>LSHandlerRank</key>
+            <string>Owner</string>
+            <key>CFBundleTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>CFBundleTypeExtensions</key>
+            <array>
+                <string>w2mod</string>
+            </array>
+            <key>LSItemContentTypes</key>
+            <array>
+                <string>io.github.pudforge.w2mod</string>
+            </array>
+        </dict>
     </array>
     <key>UTExportedTypeDeclarations</key>
     <array>
@@ -76,6 +112,44 @@
                 <key>public.filename-extension</key>
                 <array>
                     <string>pud</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>io.github.pudforge.w2proj</string>
+            <key>UTTypeDescription</key>
+            <string>Warcraft II mod project</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.json</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>w2proj</string>
+                </array>
+            </dict>
+        </dict>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>io.github.pudforge.w2mod</string>
+            <key>UTTypeDescription</key>
+            <string>Warcraft II Remastered mod</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.zip-archive</string>
+            </array>
+            <key>UTTypeIconFile</key>
+            <string>${MACOSX_BUNDLE_ICON_FILE}</string>
+            <key>UTTypeTagSpecification</key>
+            <dict>
+                <key>public.filename-extension</key>
+                <array>
+                    <string>w2mod</string>
                 </array>
             </dict>
         </dict>

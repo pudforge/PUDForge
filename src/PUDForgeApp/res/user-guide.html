@@ -92,6 +92,7 @@
 <li><a href="#symmetry">Symmetry</a></li>
 <li><a href="#selections">Selections</a></li>
 <li><a href="#copy-and-paste">Copy and paste</a></li>
+<li><a href="#workspaces">Workspaces</a></li>
 <li><a href="#map-properties">Map properties</a></li>
 <li><a href="#navigation">Navigation</a></li>
 <li><a href="#checking-a-map">Checking a map</a></li>
@@ -374,40 +375,75 @@ Path=D:\Games\Warcraft II</pre>
 </tbody></table>
 <p>A fragment stores corner terrains rather than tile values, which is what allows it to be rotated without the artwork facing the wrong way. A selection with holes keeps its holes, and the map shows through where the paste will not write.</p>
 <p><strong>Edit ▸ Blend a Paste into Its Surroundings</strong> controls whether the seam is refitted into the terrain it lands on. Disable it to move a fragment unchanged; enable it to graft a fragment into a coastline.</p>
-<h2 id="map-properties">Map properties</h2>
-<p>The map properties window has six tabs. <strong>Ctrl+Shift+P Y U G N I</strong> opens a specific tab directly.</p>
+<h2 id="workspaces">Workspaces</h2>
+<p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+5</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace Rail</strong> hides the rail.</p>
 <table><thead><tr>
-<th>Tab</th>
+<th>Workspace</th>
 <th>Contents</th>
 </tr></thead><tbody>
 <tr>
 <td>Map</td>
+<td>The map and its panels</td>
+</tr>
+<tr>
+<td>Data</td>
+<td>The Units, Upgrades and Restrictions tabs</td>
+</tr>
+<tr>
+<td>Properties</td>
+<td>The Map, Players and Statistics tabs</td>
+</tr>
+<tr>
+<td>AI Scripts</td>
+<td>The AI script table the map's players refer to</td>
+</tr>
+<tr>
+<td>Help</td>
+<td>Opens this guide</td>
+</tr>
+</tbody></table>
+<p>The panels show only in the Map workspace. Each map tab keeps its own workspace and its own changes.</p>
+<h2 id="map-properties">Map properties</h2>
+<p>The map's settings are six tabs in two workspaces. <strong>Ctrl+Shift+P Y U G N I</strong> opens a specific tab directly.</p>
+<table><thead><tr>
+<th>Tab</th>
+<th>Workspace</th>
+<th>Contents</th>
+</tr></thead><tbody>
+<tr>
+<td>Map</td>
+<td>Properties</td>
 <td>Description, tileset and size, including resizing</td>
 </tr>
 <tr>
 <td>Players</td>
+<td>Properties</td>
 <td>Race, controller, starting resources and AI script, per slot</td>
 </tr>
 <tr>
+<td>Statistics</td>
+<td>Properties</td>
+<td>A summary of the map's contents</td>
+</tr>
+<tr>
 <td>Units</td>
+<td>Data</td>
 <td>Every statistic of every unit type (<code>UDTA</code>)</td>
 </tr>
 <tr>
 <td>Upgrades</td>
+<td>Data</td>
 <td>Costs, research times and icons (<code>UGRD</code>)</td>
 </tr>
 <tr>
 <td>Restrictions</td>
+<td>Data</td>
 <td>What each player may build, cast or research (<code>ALOW</code>)</td>
-</tr>
-<tr>
-<td>Statistics</td>
-<td>A summary of the map's contents</td>
 </tr>
 </tbody></table>
 <p>Two rules apply to all six tabs:</p>
 <ul>
-<li>Each tab edits a copy and writes nothing until <strong>OK</strong>. Each tab that changed becomes its own undo step, so undoing a change to the players does not undo a change made to the unit data first.</li>
+<li>Each tab edits a copy and writes nothing until <strong>Apply</strong>. <strong>Revert</strong> discards the copy. A tab with changes that are not applied shows a dot, and so does its workspace in the rail. Each tab that changed becomes its own undo step, so undoing a change to the players does not undo a change made to the unit data first. Closing the map with changes that are not applied asks whether to apply them.</li>
 <li>A value that differs from the game default is marked in colour, and its list row carries a star. Right-clicking a row restores it. This works on a single field or on a whole unit.</li>
 </ul>
 <p>The Units, Upgrades and Restrictions tabs each carry a <strong>Use the game default</strong> checkbox. Ticking it removes the map's own copy of that section, so the map uses the game's table. Clearing it gives the map an editable copy to change.</p>
@@ -471,8 +507,8 @@ Path=D:\Games\Warcraft II</pre>
 <td>Replace units of one type with another, across the map or within the selection</td>
 </tr>
 <tr>
-<td>AI Scripts…</td>
-<td>The AI script table the map's players refer to</td>
+<td>AI Scripts</td>
+<td>The AI Scripts workspace (a window when no map is open)</td>
 </tr>
 <tr>
 <td>Export to a PNG…</td>

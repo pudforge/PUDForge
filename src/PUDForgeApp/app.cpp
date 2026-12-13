@@ -12,6 +12,7 @@
 #include "dialogs.h"
 #include "file_write.h"
 #include "main_window.h"
+#include "mods/project_tab.h"
 #include "panel.h"
 #include "native_shell.h"
 #include "options.h"
@@ -21,6 +22,7 @@
 #include "terrain_panel.h"
 #include "text.h"
 #include "ui_text.h"
+#include "workspace_view.h"
 
 namespace pfapp {
 
@@ -51,6 +53,8 @@ std::string dataDir() {
 }
 
 Document::~Document() {
+    project.reset();
+    workspaces.reset();  // (the pages hold the map)
     ed.reset();
     if (sprites) pf_sprite_set_free(sprites);
     if (hdSprites) pf_sprite_set_free(hdSprites);
@@ -132,6 +136,8 @@ void App::adoptMap(pf_map* map, const std::string& path, const std::string& name
 }
 
 bool App::openPath(const std::string& path) {
+    // A mod project (its file or its folder) or a .w2mod (mods/project_tab.cpp).
+    if (const int r = openModPath(path); r >= 0) return r != 0;
     // An open map is shown again rather than opened twice: two editors on one file save over each other.
     for (size_t i = 0; i < docs.size(); ++i)
         if (!docs[i]->path.empty() && pathOf(docs[i]->path) == pathOf(path)) {
@@ -158,6 +164,7 @@ bool App::openDropped(const std::string& path) {
     // Only a map opens; any other file says why rather than a parse error about bytes it never was (SHL-51).
     std::string ext = path.size() > 4 ? path.substr(path.size() - 4) : std::string();
     for (char& ch : ext) ch = char(std::tolower(static_cast<unsigned char>(ch)));
+    if (isModPath(path)) return openPath(path);
     std::error_code ec;
     if (ext != ".pud" || std::filesystem::is_directory(pathOf(path), ec)) {
         status(format(pfe::tr(L"Did not open %ls: the file is not a Warcraft II map (.pud)"), widen(nameOf(path)).c_str()), 1);
@@ -219,6 +226,8 @@ bool App::save(Document& d, const std::string& path) {
 }
 
 bool App::confirmDiscard(Document& d) {
+    if (d.project) return confirmProjectDiscard(d);
+    if (!confirmUnapplied(d)) return false;
     if (!d.ed->Dirty()) return true;
     const int r = ask(pfe::tr(L"Unsaved changes"), format(pfe::tr(L"Save the changes to %ls?"), widen(d.name).c_str()),
                       {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do&n't save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
@@ -267,7 +276,8 @@ void App::mapEdited() {
 }
 
 void App::attachArt() {
-    for (auto& d : docs) pf_map_set_tileset_art(d->map, data.tileset(pf_map_tileset(d->map)));
+    for (auto& d : docs)
+        if (d->map) pf_map_set_tileset_art(d->map, data.tileset(pf_map_tileset(d->map)));
 }
 
 void App::mapStroke() {
@@ -370,12 +380,13 @@ std::wstring App::logText(const LogLine& l) {
 void App::updateTitle() {
     if (!host || !main) return;
     std::wstring title = L"PUDForge";
-    Document* d = doc();
+    Document* d = activeDoc();
+    const bool dirty = d && (d->ed ? d->ed->Dirty() : projectDirty(*d));
     // (macOS: the title bar's edited dot says it, not a star; native_shell.h)
-    if (d) title = widen(d->name) + (d->ed->Dirty() && !nativeMenuBar() ? L" *" : L"") + L" - PUDForge";
+    if (d) title = widen(d->name) + (dirty && !nativeMenuBar() ? L" *" : L"") + L" - PUDForge";
     if (SDL_Window* w = host->sdlWindow(*main)) {
         SDL_SetWindowTitle(w, narrow(title).c_str());
-        nativeDocumentChanged(w, d ? d->path : std::string(), d && d->ed->Dirty());
+        nativeDocumentChanged(w, d ? d->path : std::string(), dirty);
     }
 }
 

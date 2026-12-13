@@ -40,6 +40,8 @@
 #include "immersive.h"
 #include "hd_art.h"
 #include "main_window.h"
+#include "mods/mods_app.h"
+#include "mods/project_tab.h"
 #include "native_shell.h"
 #include "sdl_host.h"
 #include "single_instance.h"
@@ -96,6 +98,7 @@ int main(int argc, char** argv) {
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     if (int code = 0; runRenderCli(argc, argv, code)) return code;  // --render, --tilesheet, --help, --version: no window
     if (wantsInstallUpdate(argc, argv)) return runInstallUpdate(argc, argv);  // (an update's elevated half: updates.h)
+    if (wantsModApply(argc, argv)) return runModApply(argc, argv);  // (an apply's elevated half: mods/mods_app.h)
     std::string snapshot, dataFolder;
     std::vector<std::string> files, runs;
     std::vector<std::pair<float, float>> hovers;
@@ -197,6 +200,7 @@ int main(int argc, char** argv) {
         }
         if (snapshot.empty()) installCrashHandler();
         importWin32Settings(a);  // the first run on Windows: the Win32 client's settings
+        importRuneFoundrySettings(a);  // and RuneFoundry's, once (mods/project_tab.cpp)
         // A snapshot is a picture: it plays nothing.
         setSoundsSilent(!snapshot.empty());
         if (immersive && !snapshot.empty()) forceImmersive();

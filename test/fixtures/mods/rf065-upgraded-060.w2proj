@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "editorVersion": "0.6.5-alpha",
+  "id": "oldproj",
+  "name": "Old Project",
+  "version": "1.0.0",
+  "author": "",
+  "description": "",
+  "website": "",
+  "contentFolder": "Old-content",
+  "previewImage": "",
+  "lastGameRoot": "",
+  "objectives": {},
+  "thresholds": {},
+  "scenarios": {
+    "4": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 1,
+            "Counter": "buildings",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": [
+          {
+            "Match": 1,
+            "Conditions": [
+              {
+                "Kind": 8,
+                "Op": 0,
+                "Count": 3,
+                "Heroes": 0,
+                "FinishedOnly": false,
+                "Invert": false,
+                "Latch": false
+              }
+            ],
+            "Groups": []
+          }
+        ]
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Player": 0,
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    }
+  }
+}

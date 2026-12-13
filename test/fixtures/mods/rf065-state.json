@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "gameRoot": "C:\\Program Files (x86)\\Warcraft II Remastered",
+  "mods": [
+    {
+      "id": "sample-mod",
+      "name": "Sample Mod",
+      "version": "1.2.3",
+      "author": "pudforge",
+      "description": "Quote \u0022 \u0026 \u003Ctag\u003E \u0027apos\u0027 \u002B back\\slash \u0060tick\u0060 \u00E9 \u6F22 \uD83D\uDE00 tab\t nl\n del\u007F bell\u0007 /slash",
+      "builtWith": "0.6.5-alpha",
+      "addedUtc": "2026-12-02T08:00:00Z",
+      "enabled": true,
+      "providedPaths": [
+        "Rez/ai.bin",
+        "Campaign/Human/level01h.pud"
+      ]
+    },
+    {
+      "id": "old",
+      "name": "Old",
+      "version": "",
+      "author": "",
+      "description": "",
+      "builtWith": "",
+      "addedUtc": "2026-10-02T08:00:00.5Z",
+      "enabled": false,
+      "providedPaths": []
+    }
+  ],
+  "applied": {
+    "Rez/ai.bin": {
+      "path": "Rez/ai.bin",
+      "moddedSha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "originalSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "hadOriginal": true
+    },
+    "Campaign/Human/level01h.pud": {
+      "path": "Campaign/Human/level01h.pud",
+      "moddedSha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "hadOriginal": false
+    }
+  },
+  "owners": {
+    "Rez/ai.bin": "sample-mod",
+    "Campaign/Human/level01h.pud": "sample-mod"
+  }
+}

@@ -303,25 +303,45 @@ write.
 refitted into the terrain it lands on. Disable it to move a fragment unchanged;
 enable it to graft a fragment into a coastline.
 
+## Workspaces
+
+The rail at the left edge of the window shows the workspaces of the map in the
+active tab. **Ctrl+1** to **Ctrl+5** open them in order, and **View ▸
+Workspaces** lists them. **View ▸ Workspace Rail** hides the rail.
+
+| Workspace | Contents |
+|---|---|
+| Map | The map and its panels |
+| Data | The Units, Upgrades and Restrictions tabs |
+| Properties | The Map, Players and Statistics tabs |
+| AI Scripts | The AI script table the map's players refer to |
+| Help | Opens this guide |
+
+The panels show only in the Map workspace. Each map tab keeps its own
+workspace and its own changes.
+
 ## Map properties
 
-The map properties window has six tabs. **Ctrl+Shift+P Y U G N I** opens a
-specific tab directly.
+The map's settings are six tabs in two workspaces. **Ctrl+Shift+P Y U G N I**
+opens a specific tab directly.
 
-| Tab | Contents |
-|---|---|
-| Map | Description, tileset and size, including resizing |
-| Players | Race, controller, starting resources and AI script, per slot |
-| Units | Every statistic of every unit type (`UDTA`) |
-| Upgrades | Costs, research times and icons (`UGRD`) |
-| Restrictions | What each player may build, cast or research (`ALOW`) |
-| Statistics | A summary of the map's contents |
+| Tab | Workspace | Contents |
+|---|---|---|
+| Map | Properties | Description, tileset and size, including resizing |
+| Players | Properties | Race, controller, starting resources and AI script, per slot |
+| Statistics | Properties | A summary of the map's contents |
+| Units | Data | Every statistic of every unit type (`UDTA`) |
+| Upgrades | Data | Costs, research times and icons (`UGRD`) |
+| Restrictions | Data | What each player may build, cast or research (`ALOW`) |
 
 Two rules apply to all six tabs:
 
-- Each tab edits a copy and writes nothing until **OK**. Each tab that changed
-  becomes its own undo step, so undoing a change to the players does not undo a
-  change made to the unit data first.
+- Each tab edits a copy and writes nothing until **Apply**. **Revert** discards
+  the copy. A tab with changes that are not applied shows a dot, and so does
+  its workspace in the rail. Each tab that changed becomes its own undo step,
+  so undoing a change to the players does not undo a change made to the unit
+  data first. Closing the map with changes that are not applied asks whether
+  to apply them.
 - A value that differs from the game default is marked in colour, and its list
   row carries a star. Right-clicking a row restores it. This works on a single
   field or on a whole unit.
@@ -406,7 +426,7 @@ The seed makes a result reproducible: the same values produce the same map.
 | Command | Function |
 |---|---|
 | Convert Units… | Replace units of one type with another, across the map or within the selection |
-| AI Scripts… | The AI script table the map's players refer to |
+| AI Scripts | The AI Scripts workspace (a window when no map is open) |
 | Export to a PNG… | Render the map to an image file |
 | Log… (Ctrl+L) | Every message the editor has produced this session |
 | Select Warcraft II Data… | Change the game installation |

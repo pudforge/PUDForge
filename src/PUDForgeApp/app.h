@@ -30,8 +30,10 @@ using pfwin::Mode;
 using pfwin::Tool;
 
 class MainWindow;
+struct DocWorkspaces;  // workspace_view.cpp
+struct ProjectTab;     // mods/project_tab.h
 
-// One open map.
+// One open map, or a mod project (`project` set, no map: docs/MOD_PROJECTS.md 3.5).
 struct Document {
     pf_map* map = nullptr;
     std::unique_ptr<Editor> ed;
@@ -50,6 +52,10 @@ struct Document {
     bool blank = false;
     // The units last picked for this map, newest first (the Units palette's Recent row; pfe::recentPicked).
     std::vector<int> recentUnits;
+    // The workspace that shows and the map pages' working copies (workspace_view.cpp): each tab its own.
+    std::shared_ptr<DocWorkspaces> workspaces;
+    // A mod project tab's project and pages (mods/project_tab.h); null for a map.
+    std::shared_ptr<ProjectTab> project;
     ~Document();
 };
 
@@ -82,7 +88,13 @@ public:
     // --- documents
     std::vector<std::unique_ptr<Document>> docs;
     int active = -1;
-    Document* doc() { return active >= 0 && active < int(docs.size()) ? docs[size_t(active)].get() : nullptr; }
+    // The active map: null while the active tab is a mod project, so everything that edits a map is gray there.
+    Document* doc() {
+        Document* d = activeDoc();
+        return d && d->map ? d : nullptr;
+    }
+    // The active tab, a map or a mod project.
+    Document* activeDoc() { return active >= 0 && active < int(docs.size()) ? docs[size_t(active)].get() : nullptr; }
     Editor* ed() {
         Document* d = doc();
         return d ? d->ed.get() : nullptr;

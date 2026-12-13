@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "editorVersion": "0.6.5-alpha",
+  "id": "oldproj",
+  "name": "Old Project",
+  "version": "1.0.0",
+  "author": "",
+  "description": "",
+  "website": "",
+  "contentFolder": "content",
+  "previewImage": "",
+  "lastGameRoot": "C:\\Games",
+  "objectives": {
+    "31": 256
+  },
+  "thresholds": {},
+  "scenarios": {}
+}

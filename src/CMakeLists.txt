@@ -77,6 +77,32 @@ add_library(pudforge STATIC
   PUDForgeCore/png_decode.cpp
   PUDForgeCore/hd_art.cpp
   PUDForgeCore/capi.cpp
+  PUDForgeCore/w2r/deflate.cpp
+  PUDForgeCore/w2r/zip.cpp
+  PUDForgeCore/w2r/sha256.cpp
+  PUDForgeCore/w2r/capi_w2r_files.cpp
+  PUDForgeCore/w2r/art_json.cpp
+  PUDForgeCore/w2r/art_image.cpp
+  PUDForgeCore/w2r/atlas_write.cpp
+  PUDForgeCore/w2r/sprite_index.cpp
+  PUDForgeCore/w2r/icons.cpp
+  PUDForgeCore/w2r/sprite_grid.cpp
+  PUDForgeCore/w2r/pcx.cpp
+  PUDForgeCore/w2r/wav.cpp
+  PUDForgeCore/w2r/media.cpp
+  PUDForgeCore/w2r/campaign.cpp
+  PUDForgeCore/w2r/ai_bin.cpp
+  PUDForgeCore/w2r/ai_link.cpp
+  PUDForgeCore/w2r/ai_text.cpp
+  PUDForgeCore/w2r/dat.cpp
+  PUDForgeCore/w2r/strings.cpp
+  PUDForgeCore/w2r/exe_tables.cpp
+  PUDForgeCore/w2r/capi_w2r_data.cpp
+  PUDForgeCore/overrides/ai_tables.cpp
+  PUDForgeCore/overrides/dat_hints.cpp
+  PUDForgeCore/overrides/w2r_objectives.cpp
+  PUDForgeCore/overrides/w2r_addresses.cpp
+  PUDForgeCore/capi_w2r_art.cpp
 )
 target_include_directories(pudforge
   PUBLIC  PUDForgeCore/include
@@ -106,6 +132,11 @@ add_executable(pf_tests
   Tests/test_shell.cpp
   Tests/test_cli.cpp
   Tests/test_unit_tools.cpp
+  Tests/test_w2r_data.cpp
+  Tests/test_mod_formats.cpp
+  Tests/test_w2r_art.cpp
+  Tests/test_mod_project.cpp
+  Tests/test_mod_install.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
@@ -118,17 +149,40 @@ add_executable(pf_tests
   PUDForgeEditor/pathing.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
+  PUDForgeEditor/workspaces.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
   PUDForgeEditor/win32_settings.cpp
   PUDForgeEditor/render_cli.cpp
+  PUDForgeEditor/mods/sprite_folder.cpp
+  PUDForgeEditor/mods/format_release.cpp
+  PUDForgeEditor/mods/net_json.cpp
+  PUDForgeEditor/mods/path_safety.cpp
+  PUDForgeEditor/mods/scenario_rules.cpp
+  PUDForgeEditor/mods/mod_manifest.cpp
+  PUDForgeEditor/mods/project_migrations.cpp
+  PUDForgeEditor/mods/mod_project.cpp
+  PUDForgeEditor/mods/mod_package.cpp
+  PUDForgeEditor/mods/install_state.cpp
+  PUDForgeEditor/mods/vault.cpp
+  PUDForgeEditor/mods/rf_settings.cpp
+  PUDForgeEditor/mods/json_tree.cpp
+  PUDForgeEditor/mods/project_history.cpp
+  PUDForgeEditor/mods/project_doc.cpp
+  PUDForgeEditor/mods/rf_settings_import.cpp
+  PUDForgeEditor/mods/hashing.cpp
+  PUDForgeEditor/mods/install_plan.cpp
+  PUDForgeEditor/mods/install_apply.cpp
+  PUDForgeEditor/mods/vault_lock.cpp
+  PUDForgeEditor/mods/game_launch.cpp
 )
 target_link_libraries(pf_tests PRIVATE pudforge)
 target_include_directories(pf_tests PRIVATE PUDForgeCore)
+target_include_directories(pf_tests PRIVATE PUDForgeEditor)  # (the mods library's own includes: "json.h", "mods/...")
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli)
+foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli w2r_art mods mod_project mod_install)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -359,10 +413,32 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/pathing.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
+  PUDForgeEditor/workspaces.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
   PUDForgeEditor/win32_settings.cpp
-  PUDForgeEditor/render_cli.cpp)
+  PUDForgeEditor/render_cli.cpp
+  PUDForgeEditor/mods/sprite_folder.cpp
+  PUDForgeEditor/mods/format_release.cpp
+  PUDForgeEditor/mods/net_json.cpp
+  PUDForgeEditor/mods/path_safety.cpp
+  PUDForgeEditor/mods/scenario_rules.cpp
+  PUDForgeEditor/mods/mod_manifest.cpp
+  PUDForgeEditor/mods/project_migrations.cpp
+  PUDForgeEditor/mods/mod_project.cpp
+  PUDForgeEditor/mods/mod_package.cpp
+  PUDForgeEditor/mods/install_state.cpp
+  PUDForgeEditor/mods/vault.cpp
+  PUDForgeEditor/mods/rf_settings.cpp
+  PUDForgeEditor/mods/json_tree.cpp
+  PUDForgeEditor/mods/project_history.cpp
+  PUDForgeEditor/mods/project_doc.cpp
+  PUDForgeEditor/mods/rf_settings_import.cpp
+  PUDForgeEditor/mods/hashing.cpp
+  PUDForgeEditor/mods/install_plan.cpp
+  PUDForgeEditor/mods/install_apply.cpp
+  PUDForgeEditor/mods/vault_lock.cpp
+  PUDForgeEditor/mods/game_launch.cpp)
 target_include_directories(pudforge_editor PUBLIC PUDForgeEditor)
 target_link_libraries(pudforge_editor PUBLIC pudforge)
 target_compile_features(pudforge_editor PUBLIC cxx_std_20)
@@ -455,7 +531,7 @@ if (PF_BUILD_APP)
     target_compile_options(pf_kit_sdl PRIVATE /W3)
   endif()
 
-  file(GLOB pf_app_sources CONFIGURE_DEPENDS PUDForgeApp/*.cpp)
+  file(GLOB pf_app_sources CONFIGURE_DEPENDS PUDForgeApp/*.cpp PUDForgeApp/mods/*.cpp)
   # res/lang/languages.cpp: the translation tables, made by scripts/ui_lang_gen.py from res/lang/*.tsv (checked in;
   # the test ui_lang_gen says when it is stale).
   add_executable(PUDForgeApp WIN32 MACOSX_BUNDLE ${pf_app_sources} PUDForgeApp/res/lang/languages.cpp)

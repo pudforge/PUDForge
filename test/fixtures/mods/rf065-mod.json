@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "id": "sample-mod",
+  "name": "Sample Mod",
+  "version": "1.2.3",
+  "author": "pudforge",
+  "description": "Quote \u0022 \u0026 \u003Ctag\u003E \u0027apos\u0027 \u002B back\\slash \u0060tick\u0060 \u00E9 \u6F22 \uD83D\uDE00 tab\t nl\n del\u007F bell\u0007 /slash",
+  "website": "https://example.com/mod?a=1\u0026b=2",
+  "createdUtc": "2026-12-01T10:20:30.123Z",
+  "builtAgainst": "C:\\Games\\Warcraft II Remastered",
+  "builtWith": "0.6.5-alpha",
+  "files": [
+    {
+      "path": "Art/hd/unit/big.bin",
+      "sha256": "ff583b9ea446b9a2f6b800a7928323b9c27321eee597369ca13cc5a6126938dc",
+      "size": 100000,
+      "isNew": true
+    },
+    {
+      "path": "Art/\u00FCn\u00EF.png",
+      "sha256": "ceb31d4697a6ea6c5b1f1c11d5e80712847b7d989d9b337eaaa24eea470708a2",
+      "size": 2,
+      "isNew": true
+    },
+    {
+      "path": "Campaign/Human/level01h.pud",
+      "sha256": "06f37acb7887cd7193febfef525a077b6438520ac5cb2719e17eeb508b393a90",
+      "size": 434,
+      "isNew": true
+    },
+    {
+      "path": "Rez/ai.bin",
+      "sha256": "9f64a747e1b97f131fabb6b447296c9b6f0201e79fb3c5356e6c77e89b6a806a",
+      "size": 4,
+      "isNew": false,
+      "baseSha256": "31609426297325bdb28c86ab3ceeed4a3c438966733fd61b8aea00ee8b23b7bc"
+    }
+  ],
+  "objectives": {
+    "31": 256,
+    "5": 7
+  },
+  "thresholds": {
+    "33": 4097
+  },
+  "scenarios": {
+    "4": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "farm",
+            "Op": 0,
+            "Count": 4,
+            "Heroes": 0,
+            "FinishedOnly": true,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Player": -1,
+            "Counter": "refinery",
+            "Op": 2,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": [
+          {
+            "Match": 1,
+            "Conditions": [
+              {
+                "Kind": 4,
+                "Player": 3,
+                "Op": 0,
+                "Count": 2,
+                "Heroes": 1,
+                "FinishedOnly": false,
+                "Invert": true,
+                "Latch": true
+              }
+            ]
+          }
+        ]
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": []
+      }
+    },
+    "0": {
+      "Victory": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Player": 1,
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ]
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": []
+      }
+    }
+  },
+  "scenarioVersion": 2,
+  "TotalSize": 100440
+}

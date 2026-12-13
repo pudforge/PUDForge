@@ -7,6 +7,7 @@
 
 #include "constants.hpp"
 #include "mpq.hpp"
+#include "w2r/ai_bin.hpp"
 
 namespace pf {
 namespace {
@@ -157,11 +158,8 @@ AiScripts::Walk AiScripts::walk(int index) const {
         }
         break;
       }
-      case AiOp::kDo: {
-        const uint8_t item = data_[size_t(pc) + 1];
-        if (item != kItemNothing && item != kItemEndOfPhase) out.builds.push_back(item);
+      case AiOp::kWait:
         break;
-      }
       case AiOp::kSleep:
         out.sleeps++;
         out.ticks += int64_t(u16(size_t(pc) + 1)) | (int64_t(u16(size_t(pc) + 3)) << 16);
@@ -366,9 +364,9 @@ std::string AiScripts::listing(int index) const {
                       var ? var->name : "?", data_[size_t(pc) + 2]);
         break;
       }
-      case AiOp::kDo:
-        std::snprintf(buf, sizeof(buf), "%6d  make %s", pc,
-                      item_name(data_[size_t(pc) + 1]).c_str());
+      case AiOp::kWait:
+        std::snprintf(buf, sizeof(buf), "%6d  %s", pc,
+                      w2r::ai_wait_name(data_[size_t(pc) + 1]).c_str());
         break;
       case AiOp::kSleep:
         std::snprintf(buf, sizeof(buf), "%6d  sleep %lld ticks", pc,

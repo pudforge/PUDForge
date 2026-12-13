@@ -2,6 +2,7 @@
 // The small questions every part of the program asks: a message, a choice of buttons, a file or a folder. The file
 // dialogs are the system's own (SDL's), and each call waits for the answer with the program still drawing.
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -36,7 +37,16 @@ std::string pickFolder(const std::string& folder = {});
 
 extern const std::vector<FileFilter> kPudFilters;
 
-// Tools > AI Scripts, at script `start` (the Players page opens it at the script a player has).
+// Tools > AI Scripts, at script `start` (the Players page opens it at the script a player has): the AI Scripts
+// workspace of the map open, or with no map a window (showAiScriptsWindow).
 void showAiScripts(int start = 0);
+void showAiScriptsWindow(int start = 0);
+// The AI scripts' list and listing (tools_dialogs.cpp), in the AI Scripts workspace or a window.
+class AiScriptsView : public ui::draw::View {
+public:
+    virtual void select(int script) = 0;
+    virtual void focusList() = 0;
+};
+std::unique_ptr<AiScriptsView> makeAiScriptsView();
 
 }  // namespace pfapp

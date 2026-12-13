@@ -15,6 +15,7 @@
 #include "text.h"
 #include "ui_text.h"
 #include "unit_icons.h"
+#include "workspace_view.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -143,7 +144,12 @@ void copyOrCut(bool cut, Editor::Grab what) {
 
 void openMap() {
     const std::string last = app().text("File/Folder");
-    const std::string path = openFileDialog(kPudFilters, last);
+    // (a map, or a mod project's .w2proj: docs/MOD_PROJECTS.md 3.7)
+    static const std::vector<FileFilter> filters = {{"Maps and mod projects (*.pud, *.w2proj)", "pud;PUD;w2proj"},
+                                                    {"Warcraft II maps (*.pud)", "pud;PUD"},
+                                                    {"Mod projects (*.w2proj)", "w2proj"},
+                                                    {"All files", "*"}};
+    const std::string path = openFileDialog(filters, last);
     if (path.empty()) return;
     const size_t slash = path.find_last_of("\\/");
     if (slash != std::string::npos) app().setText("File/Folder", path.substr(0, slash));
@@ -441,7 +447,7 @@ void registerCommands() {
 
 std::vector<kit::MenuGroup> buildMenus() {
     // The menus in the order of the bar; each command is in its menu in the order it was added.
-    static const char* const kBar[] = {"File", "Edit", "View", "Map", "Units", "Select", "Tools", "Help"};
+    static const char* const kBar[] = {"File", "Edit", "View", "Map", "Units", "Select", "Tools", "Game", "Help"};
     std::vector<kit::MenuGroup> out;
     auto sep = [] {
         kit::MenuItem s;
@@ -499,6 +505,14 @@ std::vector<kit::MenuGroup> buildMenus() {
                 recent.sub.push_back(none);
             }
             auto exitAt = std::find_if(g.items.begin(), g.items.end(), [](const kit::MenuItem& i) { return i.label == L"Exit"; });
+            // Exit last: the commands other files add come after it in the list (the mod project's).
+            if (exitAt != g.items.end() && exitAt + 1 != g.items.end()) {
+                kit::MenuItem exit = *exitAt;
+                exitAt = g.items.erase(exitAt);
+                if (exitAt != g.items.begin() && (exitAt - 1)->separator) exitAt = g.items.erase(exitAt - 1);
+                g.items.push_back(exit);
+                exitAt = g.items.end() - 1;
+            }
             exitAt = g.items.insert(exitAt, sep());
             exitAt = g.items.insert(exitAt, recent);
             g.items.insert(exitAt, sep());
@@ -530,6 +544,25 @@ std::vector<kit::MenuGroup> buildMenus() {
                     m.sub = ps;
                     m.enabled = true;
                 }
+            // The rail's items of the active tab, in its order, each with its key (Ctrl+1 to Ctrl+9 by place, SHL-14).
+            kit::MenuItem ws;
+            ws.label = L"Workspaces";
+            const std::vector<pfe::RailItem> items = activeRailItems();
+            const pfe::Workspace on = shownWorkspace();
+            for (size_t i = 0; i < items.size(); ++i) {
+                kit::MenuItem it;
+                it.label = items[i].label;
+                const auto& keys = app().keymap.keys(pfe::railKeyCommand(int(i) + 1));
+                if (!keys.empty()) it.shortcut = widen(pfe::keysText(keys.front()));
+                it.checked = activeDocKind() != pfe::DocKind::None && items[i].ws == on && items[i].ws != pfe::Workspace::Help;
+                it.radio = true;
+                it.tip = railTip(items, i);
+                const std::string id = items[i].command;
+                it.run = [id] { app().later([id] { app().run(id); }); };
+                ws.sub.push_back(it);
+            }
+            auto at = std::find_if(g.items.begin(), g.items.end(), [](const kit::MenuItem& i) { return i.label == L"Panels"; });
+            g.items.insert(at, ws);
         }
         if (!g.items.empty()) out.push_back(std::move(g));
     }

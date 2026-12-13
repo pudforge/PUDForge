@@ -192,7 +192,9 @@ SKIP_FILES = {"src/PUDForgeApp/cli_render.cpp", "src/PUDForgeApp/crash.cpp", "sr
 
 def extract(repo):
     out = []
-    for p in sorted((repo / "src/PUDForgeApp").glob("*.cpp")) + sorted((repo / "src/PUDForgeApp").glob("*.h")):
+    app = repo / "src/PUDForgeApp"
+    # (mods/: the Mod Project document and the Mods window, docs/MOD_PROJECTS.md)
+    for p in sorted(app.glob("*.cpp")) + sorted(app.glob("*.h")) + sorted(app.glob("mods/*.cpp")) + sorted(app.glob("mods/*.h")):
         rel = str(p.relative_to(repo)).replace("\\", "/")
         if rel in SKIP_FILES:
             continue

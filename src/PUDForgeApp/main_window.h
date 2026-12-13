@@ -25,6 +25,8 @@ class Splitter;
 class Toolbar;
 class StatusBar;
 class FloatFrame;
+class RailView;
+class WorkspaceView;
 
 class MainWindow : public draw::View {
 public:
@@ -52,6 +54,12 @@ public:
     void showStart(bool on);
     bool startShown() const { return startShown_ && !app().docs.empty(); }
     StartPage& startPage() { return start_; }
+
+    // The rail of workspaces at the left edge (StarDraft's SHL-11), and the workspace that shows in the document area:
+    // the Map (the map and its panels) or a page (workspace_view.*). View > Workspace Rail hides the rail.
+    void workspaceChanged();
+    bool railShown() const { return railShown_; }
+    void setRailShown(bool on);
 
     // The panels.
     void showPanel(const std::string& id);
@@ -126,6 +134,9 @@ private:
     MapView map_;
     StartPage start_;
     bool startShown_ = false;
+    std::unique_ptr<RailView> rail_;
+    std::unique_ptr<WorkspaceView> work_;
+    bool railShown_ = true;
     std::unique_ptr<StatusBar> status_;
     std::vector<std::unique_ptr<Panel>> panels_;
     pfe::DockLayout dock_;

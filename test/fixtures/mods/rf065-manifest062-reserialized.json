@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "id": "oldmod",
+  "name": "Old Mod",
+  "version": "0.1.0",
+  "author": "someone",
+  "description": "",
+  "website": "",
+  "createdUtc": "2026-09-23T18:00:38Z",
+  "builtAgainst": "C:\\Games",
+  "builtWith": "",
+  "files": [
+    {
+      "path": "Rez/ai.bin",
+      "sha256": "823b612d63994d3cacb37d0613ef6fcb5c175e169de0d058dcd8700fec122a29",
+      "size": 4,
+      "isNew": false
+    }
+  ],
+  "objectives": {},
+  "thresholds": {
+    "33": 4097
+  },
+  "scenarios": {
+    "31": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "25",
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      },
+      "Defeat": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Counter": "units",
+            "Op": 1,
+            "Count": 0,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": []
+      }
+    }
+  },
+  "scenarioVersion": 2,
+  "TotalSize": 4
+}

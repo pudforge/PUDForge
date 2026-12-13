@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "w2r/deflate.hpp"  // (crc32 and adler32, which PNG chunks and zlib streams carry)
+
 namespace pf {
 
 /// Encode RGBA pixels, 8 bits per channel, row-major from the top left.
@@ -25,9 +27,6 @@ std::vector<uint8_t> encode_png(const uint32_t* rgba, int width, int height);
 /// tests, which check the stream is well-formed independently of the PNG
 /// container around it.
 std::vector<uint8_t> zlib_compress(const uint8_t* data, size_t length);
-
-uint32_t crc32(const uint8_t* data, size_t length, uint32_t seed = 0);
-uint32_t adler32(const uint8_t* data, size_t length);
 
 /// Decode a PNG into the same packed RGBA `encode_png` takes, writing the
 /// dimensions to `width` and `height` when they are given. Empty when the

@@ -187,6 +187,18 @@ UdtaFieldKind udta_field_kind(int field);
 /// built only from the named ones.
 const UdtaOption* udta_field_options(int field, int* count);
 
+/// How an editor should treat a field: hand-written, in overrides/dat_hints.cpp.
+/// The multiplier from stored value to shown value (unit costs are in tens).
+int udta_field_scale(int field);
+/// False for the art tables, which are frame numbers rather than balance.
+bool udta_field_editable(int field);
+/// A sentence saying what the field does where its name does not; or null.
+const char* udta_field_help(int field);
+/// False for the option bits whose name fits the retail data badly.
+bool udta_option_certain(int field, uint32_t value);
+bool ugrd_field_editable(int field);
+const char* ugrd_field_help(int field);
+
 /// `UGRD` has the same struct-of-arrays shape, so it reuses UdtaSegment.
 extern const UdtaSegment kUgrdSegments[];
 extern const int kUgrdSegmentCount;

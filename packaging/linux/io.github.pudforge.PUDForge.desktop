@@ -7,4 +7,4 @@ Icon=io.github.pudforge.PUDForge
 StartupWMClass=io.github.pudforge.PUDForge
 Terminal=false
 Categories=Game;Development;
-MimeType=application/x-warcraft2-map;
+MimeType=application/x-warcraft2-map;application/x-warcraft2-mod-project;application/x-warcraft2-mod;

@@ -50,7 +50,8 @@ int savedOption(const Editor::Option& o) {
 
 void setOption(const Editor::Option& o, int v) {
     app().setNumber(std::string("Editor/") + o.name, v);
-    for (auto& d : app().docs) o.set(*d->ed, v);
+    for (auto& d : app().docs)
+        if (d->ed) o.set(*d->ed, v);
 }
 
 // Forgets the settings file's every value, so a setting added later cannot be the one thing a reset forgets to forget,

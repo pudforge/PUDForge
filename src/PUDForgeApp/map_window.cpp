@@ -1,9 +1,10 @@
-// The map window and its small pages: the map's properties and size, the players, the statistics. The three table
-// pages (units, upgrades, restrictions) are in map_window_tables.cpp.
+// The map's small pages: the map's properties and size, the players, the statistics; and Apply. The three table
+// pages (units, upgrades, restrictions) are in map_window_tables.cpp; the workspaces that show them in
+// workspace_view.cpp.
 //
-// Cancel means cancel: each page reads the map when the window opens and keeps its own copy, and nothing goes back
-// until OK. Editing live and undoing on Cancel would look the same until the user pressed Ctrl+Z and lost an edit made
-// before the window opened.
+// Revert means revert: each page reads the map when it is made and keeps its own copy, and nothing goes back until
+// Apply. Editing live and undoing on Revert would look the same until the user pressed Ctrl+Z and lost an edit made
+// before the page opened.
 
 #include "map_window.h"
 
@@ -16,7 +17,6 @@
 #include "dialogs.h"
 #include "main_window.h"
 #include "map_window_pages.h"
-#include "tab_strip.h"
 #include "text.h"
 #include "theme.h"
 #include "ui_text.h"
@@ -679,7 +679,7 @@ public:
         // On the script the row is showing, not at the top of the listing: the note under it says what the script does
         // in a few lines, and this is where somebody goes when that is not enough (the Win32 client's button by the
         // dropdown).
-        aiOpen_.setText(pfe::tr(L"View AI Scripts..."));
+        aiOpen_.setText(pfe::tr(L"View AI Scripts"));
         aiOpen_.onClick = [this] {
             if (table_.rows.empty()) return;
             showAiScripts(table_.rows[size_t(std::clamp(table_.current, 0, int(table_.rows.size()) - 1))]->rawAi);
@@ -732,6 +732,10 @@ public:
         for (const auto& r : table_.rows)
             if (differs(*r)) return true;
         return false;
+    }
+    void selectRow(int slot) override {
+        for (size_t i = 0; i < table_.rows.size(); ++i)
+            if (table_.rows[i]->slot == slot) table_.setCurrent(int(i));
     }
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) override {
         // Asked before the checkpoint: an undo step that undoes nothing would only be pressed through.
@@ -898,96 +902,21 @@ private:
     kit::ListView list_;
 };
 
-// ------------------------------------------------------------------ window
-//
-// Six pages of one window, because a mapper setting a map up moves between them constantly: one window with six tabs
-// is one open-edit-close cycle where six dialogs were six.
-
-class MapWindow : public draw::View {
-public:
-    MapWindow(pf_map* map, int page, int row) {
-        pages_.push_back(makePropertiesPage(map));
-        pages_.push_back(makePlayersPage(map, page == kPagePlayers ? row : 0));
-        pages_.push_back(makeUnitsPage(map, icons_, page == kPageUnits ? row : 0));
-        pages_.push_back(makeUpgradesPage(map, icons_));
-        pages_.push_back(makeRestrictionsPage(map));
-        pages_.push_back(makeStatisticsPage(map));
-        tabs_.movable = false;
-        tabs_.setTabs({{pfe::tr(L"Map")}, {pfe::tr(L"Players")}, {pfe::tr(L"Units")}, {pfe::tr(L"Upgrades")}, {pfe::tr(L"Restrictions")}, {pfe::tr(L"Statistics")}});
-        tabs_.onSelect = [this](int i) { show(i); };
-        add(tabs_, {});
-        for (auto& p : pages_) add(*p, {}), p->setVisible(false);
-        current_ = std::clamp(page, 0, int(pages_.size()) - 1);
-        tabs_.select(current_);
-        pages_[size_t(current_)]->setVisible(true);
-    }
-
-    void resized() override {
-        const int W = width(), H = height(), th = kit::px(32);
-        tabs_.setFrame({0, 0, W, th});
-        for (auto& p : pages_) p->setFrame({0, th + kit::px(14), W, H});
-        if (!shownOnce_ && W > 0) shownOnce_ = true, pages_[size_t(current_)]->shown();
-    }
-    void paint(draw::Canvas& c) override {
-        // Each page's tab has the changed dot while the page holds what OK would write (VIEW-67); asked at each paint,
-        // which every edit brings (setChanged repaints only on a change).
-        for (size_t i = 0; i < pages_.size(); ++i) tabs_.setChanged(int(i), pages_[i]->edited());
-        c.fill({0, 0, width(), height()}, kit::theme().bg);
-    }
-
-    const std::vector<std::unique_ptr<Page>>& pages() const { return pages_; }
-    int current() const { return current_; }
-
-private:
-    void show(int i) {
-        if (i < 0 || i >= int(pages_.size())) return;
-        pages_[size_t(current_)]->setVisible(false);
-        current_ = i;
-        pages_[size_t(i)]->setVisible(true);
-        pages_[size_t(i)]->shown();
-    }
-
-    Icons icons_;
-    kit::TabStrip tabs_;
-    std::vector<std::unique_ptr<Page>> pages_;
-    int current_ = 0;
-    bool shownOnce_ = false;
-};
-
 }  // namespace
 
 std::unique_ptr<Page> makePropertiesPage(pf_map* map) { return std::make_unique<PropertiesPage>(map); }
 std::unique_ptr<Page> makePlayersPage(pf_map* map, int startSlot) { return std::make_unique<PlayersPage>(map, startSlot); }
 std::unique_ptr<Page> makeStatisticsPage(pf_map* map) { return std::make_unique<StatisticsPage>(map); }
 
-}  // namespace pfapp::mapwin
-
-namespace pfapp {
-
-void showMapWindow(int page, int row) {
-    Document* d = app().doc();
-    if (!d || !app().main) return;
-    pf_map* map = d->map;
-    Editor& e = *d->ed;
-    mapwin::MapWindow win(map, page, row);
-    ui::kit::Dialog dlg;
-    dlg.setContent(win);
-    dlg.setButtons({{pfe::tr(L"OK"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
-    dlg.setResizable(true);
-    // The size the user gave it last, at 100 %.
-    const int w100 = std::max(720, app().number("MapWindow/Width", 1000)), h100 = std::max(480, app().number("MapWindow/Height", 680));
-    dlg.closing = [&] {
-        const int dpi = std::max(1, ui::kit::theme().dpi);
-        if (dlg.width() > 0) app().setNumber("MapWindow/Width", dlg.width() * 96 / dpi), app().setNumber("MapWindow/Height", dlg.height() * 96 / dpi);
-    };
-    if (dlg.run(*app().main, L"Map", {ui::kit::px(w100), ui::kit::px(h100)}) != 1) return;
-
+int applyPages(Document& d, const std::vector<Page*>& pages) {
+    pf_map* map = d.map;
+    Editor& e = *d.ed;
     // Each page in turn, each its own undo step: "undo the unit table I just changed" and "undo the players I just
     // changed" are two different things a person means. The last note wins the status bar; the log keeps them all.
     std::wstring note, one;
     int changed = 0;
-    mapwin::Outcome out;
-    for (const auto& p : win.pages()) {
+    Outcome out;
+    for (Page* p : pages) {
         one.clear();
         const int n = p->apply(map, e, one, out);
         if (n > 0) {
@@ -1002,24 +931,26 @@ void showMapWindow(int page, int row) {
         if (race != PF_RACE_HUMAN && race != PF_RACE_ORC) continue;
         const Editor::BulkResult r = e.SwitchPlayerRace(player, race);
         if (r.changed == 0 && r.kept == 0) continue;
-        note = format(pfe::tr(L"%ls is now %ls, so %d units swapped; %d had no counterpart and were left alone"), mapwin::playerName(player).c_str(),
+        note = format(pfe::tr(L"%ls is now %ls, so %d units swapped; %d had no counterpart and were left alone"), playerName(player).c_str(),
                       race == PF_RACE_ORC ? pfe::tr(L"Orc") : pfe::tr(L"Human"), r.changed, r.kept);
         app().log(note);
     }
     if (changed > 0 || out.resizeFailed) {
-        if (out.tilesetChanged && d->sprites) {
+        if (out.tilesetChanged && d.sprites) {
             // The sprites are the tileset's own (winter buildings are white).
-            pf_sprite_set_free(d->sprites);
-            d->sprites = pf_sprite_set_create();
-            if (d->sprites) app().data.addMissingSprites(map, d->sprites);
+            pf_sprite_set_free(d.sprites);
+            d.sprites = pf_sprite_set_create();
+            if (d.sprites) app().data.addMissingSprites(map, d.sprites);
         }
         e.MarkMapChanged();
         if (out.resized) {
             // Both selections are rectangles of a grid that no longer exists, and the view's size is the old one.
             e.ClearSelection();
             e.ClearTerrainSelection();
-            app().main->mapView().setDocument(nullptr);
-            app().main->documentsChanged();
+            if (app().doc() == &d) {
+                app().main->mapView().setDocument(nullptr);
+                app().main->documentsChanged();
+            }
         }
         app().mapEdited();
         if (out.resized) app().editorChanged();
@@ -1029,6 +960,7 @@ void showMapWindow(int page, int row) {
     // Louder than the rest: a refused resize is the one thing asked for that did not happen.
     if (out.resizeFailed) note = pfe::tr(L"The map could not be resized");
     app().status(note, out.droppedUnits > 0 || out.resizeFailed ? 1 : 0);
+    return changed;
 }
 
-}  // namespace pfapp
+}  // namespace pfapp::mapwin

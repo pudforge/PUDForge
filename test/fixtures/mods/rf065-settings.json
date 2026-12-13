@@ -1,0 +1,15 @@
+{
+  "gameRoot": "C:\\Games\\Warcraft II Remastered",
+  "lastProject": "D:\\Mods\\Sample\\Sample.w2proj",
+  "recentProjects": [
+    "D:\\Mods\\Sample\\Sample.w2proj",
+    "D:\\Mods\\Other\\Other.w2proj"
+  ],
+  "launchMethod": 1,
+  "ticksPerSecond": 60,
+  "campaignLocale": "Strings/enUS.json",
+  "mapEditor": "D:\\Tools\\PUDForge.exe",
+  "lastAiScript": -1,
+  "theme": "dark",
+  "campaignRulesConsent": "allow"
+}

@@ -2512,4 +2512,15 @@ PF_API uint32_t pf_terrain_flat_colour(int terrain, int tileset);
 } /* extern "C" */
 #endif
 
+/* The Remastered formats, a header each (docs/MOD_PROJECTS.md 3.2). */
+#include "w2r_zip.h"
+#include "w2r_hash.h"
+#include "w2r_atlas.h"
+#include "w2r_media.h"
+#include "w2r_campaign.h"
+#include "w2r_ai.h"
+#include "w2r_dat.h"
+#include "w2r_text.h"
+#include "w2r_exe.h"
+
 #endif /* PUDFORGE_H */

@@ -101,6 +101,7 @@ Done is checked. The reference is the Win32 client on `master`.
 - [x] Keyboard Shortcuts dialog (filter, record, a taken key moves, reset)
 - [x] Undo history panel; every step has a name (core `pf_map_history_*`); Edit > Undo names the step
 - [x] Terrain ring (tap Space; Space+drag still pans) and Find a Unit (Q)
+- [x] StarDraft's rail of workspaces (SHL-11 to SHL-17): Map, Data, Properties, AI Scripts, Help; Ctrl+1..9; the map pages as non-modal pages with Apply and Revert (VIEW-67). The items per document kind are `pfe::railItems` (`PUDForgeEditor/workspaces.*`); the views `PUDForgeApp/workspace_view.*`
 
 ### Map view
 - [x] Chunked compose, pan (middle button, Space+drag, arrows, wheel, trackpad), zoom (Ctrl+wheel, pinch, keys, ladder)
@@ -124,7 +125,7 @@ Done is checked. The reference is the Win32 client on `master`.
 ### Dialogs
 - [x] New map, Generate (sliders, seed, mirrors, preview)
 - [x] Open from an archive
-- [x] Map window: Properties, Players, Units (UDTA), Upgrades (UGRD), Restrictions (ALOW), Statistics
+- [x] Map window: Properties, Players, Units (UDTA), Upgrades (UGRD), Restrictions (ALOW), Statistics; now the Data and Properties workspaces
 - [x] Place start locations, randomize light and dark, Check map
 - [x] Convert units, AI scripts, Export PNG, Options, Select Warcraft II data
 - [x] About, User guide, Check for updates, Report an issue

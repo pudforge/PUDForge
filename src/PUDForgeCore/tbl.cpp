@@ -1,5 +1,7 @@
 #include "tbl.hpp"
 
+#include <algorithm>
+
 namespace pf {
 namespace {
 
@@ -88,6 +90,68 @@ const std::string& Tbl::flat(int index) const {
   static const std::string kNone;
   if (index < 0 || index >= int(flat_.size())) return kNone;
   return flat_[size_t(index)];
+}
+
+std::string utf8_to_cp1252(const std::string& text) {
+  std::string out;
+  out.reserve(text.size());
+  size_t i = 0;
+  while (i < text.size()) {
+    const uint8_t c = uint8_t(text[i]);
+    uint32_t code = c;
+    size_t len = 1;
+    if (c >= 0xF0) { code = c & 0x07; len = 4; }
+    else if (c >= 0xE0) { code = c & 0x0F; len = 3; }
+    else if (c >= 0xC0) { code = c & 0x1F; len = 2; }
+    else if (c >= 0x80) { code = 0xFFFD; }   // a stray continuation byte
+    if (i + len > text.size()) { code = 0xFFFD; len = text.size() - i; }
+    else {
+      for (size_t k = 1; k < len; k++) code = (code << 6) | (uint8_t(text[i + k]) & 0x3F);
+    }
+    i += len;
+    if (code < 0x80 || (code >= 0xA0 && code <= 0xFF)) {
+      out.push_back(char(code));
+      continue;
+    }
+    char byte = '?';
+    for (int k = 0; k < 32; k++) {
+      if (kHighRange[k] == code) byte = char(0x80 + k);
+    }
+    out.push_back(byte);
+  }
+  return out;
+}
+
+bool tbl_write(const std::vector<std::string>& strings, std::vector<uint8_t>& out,
+               std::string& error) {
+  if (strings.size() > 0xFFFF) {
+    error = "A TBL holds at most 65535 strings.";
+    return false;
+  }
+  std::vector<std::string> encoded;
+  encoded.reserve(strings.size());
+  const size_t header = 2 + strings.size() * 2;
+  size_t total = header;
+  for (const std::string& one : strings) {
+    encoded.push_back(utf8_to_cp1252(one));
+    total += encoded.back().size() + 1;
+  }
+  if (total > 0xFFFF) {
+    error = "The strings total " + std::to_string(total) +
+            " bytes; a TBL addresses offsets with 16 bits, so it cannot exceed 65535.";
+    return false;
+  }
+  out.assign(total, 0);
+  out[0] = uint8_t(encoded.size());
+  out[1] = uint8_t(encoded.size() >> 8);
+  size_t cursor = header;
+  for (size_t i = 0; i < encoded.size(); i++) {
+    out[2 + i * 2] = uint8_t(cursor);
+    out[3 + i * 2] = uint8_t(cursor >> 8);
+    std::copy(encoded[i].begin(), encoded[i].end(), out.begin() + long(cursor));
+    cursor += encoded[i].size() + 1;   // the terminator is already zero
+  }
+  return true;
 }
 
 }  // namespace pf

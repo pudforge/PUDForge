@@ -1,5 +1,6 @@
 // .pud files open with PUDForge (StarDraft's apps/common/file_types.h; RND-64, RND-66), only when the user says so:
-// Tools > Open .pud Files with PUDForge, and one question after the first run's setup. Nothing is registered silently.
+// Tools > Open .pud, .w2proj and .w2mod Files with PUDForge, and one question after the first run's setup. Nothing is
+// registered silently. A .w2proj opens its mod project; a .w2mod goes to the Mods window (docs/MOD_PROJECTS.md 3.9).
 //
 // Windows: HKCU\Software\Classes (this Windows user, no administrator), with the exe's second icon
 // (res/pudforge-document.ico) on the files. Linux and the BSDs: a .desktop file and a MIME type in ~/.local/share
@@ -35,6 +36,9 @@ namespace pfapp {
 namespace {
 
 constexpr char kProgId[] = "PUDForge.Map";
+// The mod project's file and the mod (RuneFoundry's formats, which PUDForge opens now).
+constexpr char kProjectProgId[] = "PUDForge.ModProject";
+constexpr char kModProgId[] = "PUDForge.Mod";
 
 #ifdef _WIN32
 
@@ -75,7 +79,7 @@ bool userChoiceElsewhere() {
 bool pudFilesOpenHere() {
     const std::wstring command = L"\"" + exePath() + L"\" \"%1\"";
     return classesValue(L".pud") == widen(kProgId) && _wcsicmp(classesValue(widen(kProgId) + L"\\shell\\open\\command").c_str(), command.c_str()) == 0 &&
-           !userChoiceElsewhere();
+           classesValue(L".w2proj") == widen(kProjectProgId) && classesValue(L".w2mod") == widen(kModProgId) && !userChoiceElsewhere();
 }
 
 // True: a double-click opens PUDForge now. False with `why`: it could not, or Windows keeps the user's own choice.
@@ -86,6 +90,20 @@ bool registerPudFiles(std::wstring& why) {
     ok &= putClasses(id + L"\\shell\\open\\command", L"\"" + exe + L"\" \"%1\"");
     ok &= putClasses(L".pud\\OpenWithProgids", L"", id.c_str(), REG_NONE);
     ok &= putClasses(L".pud", id);
+    // .w2proj and .w2mod the same way, each with its own name.
+    const struct {
+        const char* progId;
+        const wchar_t* ext;
+        const wchar_t* name;
+    } more[] = {{kProjectProgId, L".w2proj", L"Warcraft II mod project"}, {kModProgId, L".w2mod", L"Warcraft II Remastered mod"}};
+    for (const auto& m : more) {
+        const std::wstring mid = widen(m.progId);
+        ok &= putClasses(mid, pfe::tr(m.name));
+        ok &= putClasses(mid + L"\\DefaultIcon", L"\"" + exe + L"\",1");
+        ok &= putClasses(mid + L"\\shell\\open\\command", L"\"" + exe + L"\" \"%1\"");
+        ok &= putClasses(std::wstring(m.ext) + L"\\OpenWithProgids", L"", mid.c_str(), REG_NONE);
+        ok &= putClasses(m.ext, mid);
+    }
     SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
     if (!ok) {
         why = pfe::tr(L"Windows did not let PUDForge write its file type.");
@@ -118,6 +136,8 @@ fs::path dataHome() {
 
 constexpr char kDesktopId[] = "io.github.pudforge.PUDForge.desktop";
 constexpr char kMime[] = "application/x-warcraft2-map";
+constexpr char kProjectMime[] = "application/x-warcraft2-mod-project";
+constexpr char kModMime[] = "application/x-warcraft2-mod";
 
 bool pudFilesOpenHere() {
     std::ifstream in(dataHome() / "applications" / kDesktopId);
@@ -149,11 +169,17 @@ bool registerPudFiles(std::wstring& why) {
     // (the same two files as packaging/linux, with this program's path)
     std::ofstream(home / "applications" / kDesktopId) << "[Desktop Entry]\nType=Application\nName=PUDForge\nComment=Warcraft II map editor\n"
                                                          "Exec=" << quoted(exe) << " %f\nIcon=io.github.pudforge.PUDForge\nStartupWMClass=io.github.pudforge.PUDForge\nTerminal=false\n"
-                                                         "Categories=Game;Development;\nMimeType=" << kMime << ";\n";
+                                                         "Categories=Game;Development;\nMimeType=" << kMime << ";" << kProjectMime << ";" << kModMime << ";\n";
     std::ofstream(home / "mime" / "packages" / "io.github.pudforge.PUDForge.xml")
         << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"
            "  <mime-type type=\"" << kMime << "\">\n    <comment>Warcraft II map</comment>\n"
            "    <icon name=\"io.github.pudforge.PUDForge-map\"/>\n    <glob pattern=\"*.pud\" case-sensitive=\"false\"/>\n"
+           "  </mime-type>\n"
+           "  <mime-type type=\"" << kProjectMime << "\">\n    <comment>Warcraft II mod project</comment>\n"
+           "    <sub-class-of type=\"application/json\"/>\n    <glob pattern=\"*.w2proj\" case-sensitive=\"false\"/>\n"
+           "  </mime-type>\n"
+           "  <mime-type type=\"" << kModMime << "\">\n    <comment>Warcraft II Remastered mod</comment>\n"
+           "    <sub-class-of type=\"application/zip\"/>\n    <glob pattern=\"*.w2mod\" case-sensitive=\"false\"/>\n"
            "  </mime-type>\n</mime-info>\n";
     // The icons, when they came with the program (icons/hicolor beside it).
     // (from the program's own folder, not exePath's: an AppImage has them inside)
@@ -164,7 +190,8 @@ bool registerPudFiles(std::wstring& why) {
     const std::string mimeDir = (home / "mime").string(), appDir = (home / "applications").string();
     std::system(("update-mime-database " + quoted(mimeDir) + " >/dev/null 2>&1").c_str());
     std::system(("update-desktop-database " + quoted(appDir) + " >/dev/null 2>&1").c_str());
-    std::system((std::string("xdg-mime default ") + kDesktopId + " " + kMime + " >/dev/null 2>&1").c_str());
+    for (const char* mime : {kMime, kProjectMime, kModMime})
+        std::system((std::string("xdg-mime default ") + kDesktopId + " " + mime + " >/dev/null 2>&1").c_str());
     if (!pudFilesOpenHere()) {
         why = pfe::tr(L"The file type could not be written to ~/.local/share/applications.");
         return false;
@@ -183,15 +210,15 @@ bool canRegister() { return false; }  // (Info.plist)
 #endif
 
 void askAndRegister() {
-    if (!confirm(pfe::tr(L"Open .pud Files with PUDForge"),
-                 pfe::tr(L"Open Warcraft II maps (.pud) with PUDForge when you double-click them?\n\nThis changes the file type for your user only. "
-                 L"Tools > Open .pud Files with PUDForge asks again later."),
+    if (!confirm(pfe::tr(L"Open Files with PUDForge"),
+                 pfe::tr(L"Open Warcraft II maps (.pud), mod projects (.w2proj) and mods (.w2mod) with PUDForge when you double-click them?\n\n"
+                 L"This changes the file types for your user only. Tools > Open .pud, .w2proj and .w2mod Files with PUDForge asks again later."),
                  pfe::tr(L"Open with PUDForge")))
         return;
     std::wstring why;
-    if (registerPudFiles(why)) app().status(pfe::tr(L"Made .pud files open with PUDForge"));
+    if (registerPudFiles(why)) app().status(pfe::tr(L"Made .pud, .w2proj and .w2mod files open with PUDForge"));
     else {
-        message(pfe::tr(L"Open .pud Files with PUDForge"), why, true);
+        message(pfe::tr(L"Open Files with PUDForge"), why, true);
 #ifdef _WIN32
         if (userChoiceElsewhere()) SDL_OpenURL("ms-settings:defaultapps");
 #endif
@@ -200,7 +227,7 @@ void askAndRegister() {
 }
 
 void addFileTypeCommands() {
-    defineCommand("tools.fileTypes", "Open .pud &Files with PUDForge...", "Tools", {}, askAndRegister, [] { return canRegister(); },
+    defineCommand("tools.fileTypes", "Open .pud, .w2proj and .w2mod &Files with PUDForge...", "Tools", {}, askAndRegister, [] { return canRegister(); },
                   [] { return canRegister() && !app().settingsOff && pudFilesOpenHere(); });  // (a snapshot reads no registry)
 }
 MoreCommands registerFileTypes(addFileTypeCommands);

@@ -1,0 +1,16 @@
+{
+  "sprite": "Peon (forest)",
+  "atlas": "Art/hd/unit/units_forest.json",
+  "prefix": "peon_",
+  "canvas": {
+    "w": 72,
+    "h": 72
+  },
+  "columns": 5,
+  "rows": 5,
+  "frames": 25,
+  "sheet": "peon.png",
+  "mask": null,
+  "maskFrames": 0,
+  "note": "Keep the grid: same cell size, same number of cells, one row per facing. Everything inside a cell is yours. Straight (non-premultiplied) alpha."
+}

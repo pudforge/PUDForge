@@ -20,7 +20,7 @@ namespace pf {
 
 class DataSource;
 
-enum class AiOp : uint8_t { kVar, kGoto, kSleep, kDo };
+enum class AiOp : uint8_t { kVar, kGoto, kSleep, kWait };
 
 struct AiOpcode {
   uint8_t code;
@@ -109,7 +109,6 @@ class AiScripts {
     int air_size = 0, air_parties = 0;
     /// Highest value each force variable is ever set to.
     uint8_t force[0x100] = {};
-    std::vector<uint8_t> builds;    ///< item codes in the order `do` asks for them
   };
   Walk walk(int index) const;
   std::string item_name(uint8_t code) const;

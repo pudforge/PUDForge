@@ -8,3 +8,5 @@
 *.bin binary
 *.pud binary
 *.manifest text eol=crlf
+# RuneFoundry 0.6.5 wrote these with CRLF; the mods tests compare them byte for byte.
+test/fixtures/mods/** -text

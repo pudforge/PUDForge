@@ -12,6 +12,7 @@
 #include "../PUDForgeEditor/crash_report.h"
 #include "../PUDForgeEditor/instance_text.h"
 #include "../PUDForgeEditor/recent_files.h"
+#include "../PUDForgeEditor/workspaces.h"
 
 TEST_GROUP("shell")
 
@@ -144,4 +145,100 @@ TEST(crash_reports_are_asked_about_until_they_are_done) {
   pfe::deleteOldCrashReports(root, 30);  // (all were just written: none goes)
   CHECK_SAME(pfe::unsentCrashReports(root).size(), size_t(2));
   fs::remove_all(root, ec);
+}
+
+// The rail (StarDraft's SHL-11 to SHL-15) and the map pages' working copies (VIEW-67).
+
+TEST(a_map_rail_has_its_workspaces_in_order_and_help_last) {
+  const auto items = pfe::railItems(pfe::DocKind::Map);
+  CHECK_SAME(items.size(), size_t(5));
+  CHECK(items[0].ws == pfe::Workspace::Map);
+  CHECK(items[1].ws == pfe::Workspace::Data);
+  CHECK(items[2].ws == pfe::Workspace::Properties);
+  CHECK(items[3].ws == pfe::Workspace::AiScripts);
+  CHECK(items.back().ws == pfe::Workspace::Help);
+  for (const auto& it : items) CHECK(pfe::railItemOf(it.ws) != nullptr);
+}
+
+TEST(with_no_map_or_under_the_start_page_the_rail_has_only_help) {
+  for (const auto& items : {pfe::railItems(pfe::DocKind::None), pfe::railItems(pfe::DocKind::Map, true), pfe::railItems(pfe::DocKind::ModProject, true)}) {
+    CHECK_SAME(items.size(), size_t(1));
+    CHECK(items[0].ws == pfe::Workspace::Help);
+  }
+}
+
+TEST(ctrl_and_a_digit_opens_the_item_at_that_place) {
+  CHECK_SAME(pfe::railKeyCommand(1), std::string("view.rail1"));
+  CHECK_SAME(pfe::railKeyCommand(9), std::string("view.rail9"));
+  CHECK(pfe::railKeyCommand(0).empty() && pfe::railKeyCommand(10).empty());
+  CHECK_SAME(pfe::railKeyPlace("view.rail3"), 3);
+  CHECK_SAME(pfe::railKeyPlace("view.rail10"), 0);
+  CHECK_SAME(pfe::railKeyPlace("view.grid"), 0);
+  const auto items = pfe::railItems(pfe::DocKind::Map);
+  CHECK(pfe::railItemAt(items, 2)->ws == pfe::Workspace::Data);
+  CHECK(pfe::railItemAt(items, 5)->ws == pfe::Workspace::Help);
+  CHECK(pfe::railItemAt(items, 6) == nullptr && pfe::railItemAt(items, 0) == nullptr);
+  CHECK_SAME(pfe::railPlaceOf(items, pfe::Workspace::Properties), 3);
+  // With no map, Help is Ctrl+1, and the map's places have nothing.
+  const auto none = pfe::railItems(pfe::DocKind::None);
+  CHECK(pfe::railItemAt(none, 1)->ws == pfe::Workspace::Help);
+  CHECK(pfe::railItemAt(none, 2) == nullptr);
+}
+
+TEST(each_map_page_has_one_place_in_a_workspace) {
+  int seen = 0;
+  for (pfe::Workspace ws : {pfe::Workspace::Data, pfe::Workspace::Properties}) {
+    const auto pages = pfe::mapPagesOf(ws);
+    for (size_t tab = 0; tab < pages.size(); ++tab) {
+      const pfe::PagePlace p = pfe::placeOfMapPage(pages[tab]);
+      CHECK(p.ws == ws);
+      CHECK_SAME(p.tab, int(tab));
+      ++seen;
+    }
+  }
+  CHECK_SAME(seen, int(pfe::kMapPageCount));
+  CHECK(pfe::mapPagesOf(pfe::Workspace::Map).empty());
+  CHECK(pfe::mapPagesOf(pfe::Workspace::AiScripts).empty());
+}
+
+TEST(a_map_page_opens_its_workspace_at_its_tab_and_help_is_never_shown) {
+  pfe::Workspaces w;
+  CHECK(w.shown() == pfe::Workspace::Map);
+  w.showPage(pfe::kMapPagePlayers);
+  CHECK(w.shown() == pfe::Workspace::Properties);
+  CHECK_SAME(w.tab(pfe::Workspace::Properties), 1);
+  w.showPage(pfe::kMapPageRestrictions);
+  CHECK(w.shown() == pfe::Workspace::Data);
+  CHECK_SAME(w.tab(pfe::Workspace::Data), 2);
+  CHECK_SAME(w.tab(pfe::Workspace::Properties), 1);  // (each workspace keeps its tab)
+  w.show(pfe::Workspace::Help);
+  CHECK(w.shown() == pfe::Workspace::Data);
+  w.setTab(pfe::Workspace::Data, 7);
+  CHECK_SAME(w.tab(pfe::Workspace::Data), 2);
+}
+
+TEST(a_page_with_edits_marks_its_workspace_until_applied_or_reverted) {
+  pfe::Workspaces w;
+  CHECK(!w.edited(pfe::Workspace::Data));
+  w.setEdited(pfe::kMapPageUnits, true);  // (not made: nothing to mark)
+  CHECK(!w.edited(pfe::kMapPageUnits));
+  w.read(pfe::kMapPageUnits, 4);
+  w.read(pfe::kMapPagePlayers, 4);
+  w.setEdited(pfe::kMapPageUnits, true);
+  CHECK(w.edited(pfe::Workspace::Data));
+  CHECK(!w.edited(pfe::Workspace::Properties));
+  CHECK(w.anyEdited());
+  // The map changed (an undo): the page with edits keeps them, the other reads the map again.
+  CHECK(!w.stale(pfe::kMapPageUnits, 5));
+  CHECK(w.stale(pfe::kMapPagePlayers, 5));
+  CHECK(!w.stale(pfe::kMapPagePlayers, 4));
+  CHECK(!w.stale(pfe::kMapPageUpgrades, 5));  // (never made: nothing to read again)
+  // Apply: the page reads the map it changed.
+  w.read(pfe::kMapPageUnits, 6);
+  CHECK(!w.edited(pfe::Workspace::Data));
+  // Revert: the page goes and is made again when it shows.
+  w.setEdited(pfe::kMapPageUnits, true);
+  w.forget(pfe::kMapPageUnits);
+  CHECK(!w.made(pfe::kMapPageUnits));
+  CHECK(!w.anyEdited());
 }

@@ -1,4 +1,5 @@
 #include "main_window.h"
+#include "mods/project_tab.h"
 
 #include <SDL3/SDL.h>
 
@@ -17,6 +18,7 @@
 #include "ui_text.h"
 #include "ui_icons.h"
 #include "updates.h"
+#include "workspace_view.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -24,6 +26,7 @@ using draw::Rect;
 
 namespace {
 constexpr int kMenuH = 28, kToolH = 38, kTabsH = 30, kStatusH = 26, kHeaderH = 30, kSplit = 5, kDragSlop = 6;
+constexpr int kRailW = 64;  // StarDraft's SHL-2
 // A floating panel's title strip (StarDraft's PanelStripView), and the panels a user can make copies of.
 constexpr int kStripH = 26;
 const std::vector<std::string> kCopyable = {"terrain", "units", "movement", "customTerrain"};
@@ -739,15 +742,19 @@ public:
 
 // ------------------------------------------------------------------ the window
 
-MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::make_unique<StatusBar>()) {
+MainWindow::MainWindow()
+    : toolbar_(std::make_unique<Toolbar>()), rail_(std::make_unique<RailView>()), work_(std::make_unique<WorkspaceView>()),
+      status_(std::make_unique<StatusBar>()) {
     for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeUnitsListPanel, makeHistoryPanel, makeLogPanel,
                       makeCustomTerrainPanel})
         if (auto p = make()) panels_.push_back(std::move(p));
     add(menuBar_, {});
     add(*toolbar_, {});
     add(docTabs_, {});
+    add(*rail_, {});
     add(map_, {});
     add(start_, {});
+    add(*work_, {});
     add(*status_, {});
     docTabs_.scrolls = true;  // (many maps: the tabs scroll and the active one comes into view, SHL-44)
     docTabs_.onSelect = [](int i) { app().activate(i); };
@@ -768,6 +775,7 @@ MainWindow::MainWindow() : toolbar_(std::make_unique<Toolbar>()), status_(std::m
     const char* shotLayout = app().settingsOff ? std::getenv("PUDFORGE_DOCK_LAYOUT") : nullptr;
     dock_ = pfe::DockLayout::fromText(shotLayout ? std::string(shotLayout) : app().text("Dock/Layout"));
     barsShown_ = app().number("View/Bars", 1) != 0;
+    railShown_ = app().number("View/Rail", 1) != 0;
     keyHints_ = app().number("View/KeyHints", 1) != 0;
     std::vector<std::string> known;
     for (auto& p : panels_) known.push_back(p->id());
@@ -997,7 +1005,11 @@ void MainWindow::layout() {
     if (groups_.empty() && (!dock_.left.groups.empty() || !dock_.right.groups.empty())) rebuildDocks();
     // Map only: the map is the window; the rest waits, hidden, as it was.
     menuBar_.setVisible(!mapOnly_ && !nativeMenuBar());  // (macOS: the system's menu bar has the menus)
-    for (auto& g : groups_) g->setVisible(!mapOnly_);
+    // The docked panels are the Map workspace's (StarDraft's layout.inc: mapWs); another workspace fills the area.
+    const bool mapWs = mapAreaShown();
+    for (auto& g : groups_) g->setVisible(!mapOnly_ && mapWs);
+    rail_->setVisible(!mapOnly_ && railShown_);
+    work_->setVisible(!mapOnly_ && !mapWs);
     if (mapOnly_) {
         for (auto& s : splitters_) remove(*s);
         splitters_.clear();
@@ -1022,21 +1034,42 @@ void MainWindow::layout() {
     const int bottom = barsShown_ ? h - kit::px(kStatusH) : h;
     status_->setVisible(barsShown_);
     status_->setFrame({0, bottom, w, h});
-    const int sp = kit::px(kSplit);
-    // The columns, each no wider than leaves the map a third of the window.
-    auto colW = [&](const pfe::DockColumn& c) { return c.groups.empty() ? 0 : std::min(kit::px(c.width), w / 3); };
-    const int lw = colW(dock_.left), rw = colW(dock_.right);
-    leftCol_ = {0, y, lw, bottom};
-    rightCol_ = {w - rw, y, w, bottom};
-    center_ = {lw ? lw + sp : 0, y, rw ? w - rw - sp : w, bottom};
+    // The open maps' tabs over the whole width whenever a map is open: the + after them shows the start page (SHL-45);
+    // under them the rail at the left edge and the workspace (SHL-1).
+    const bool tabs = !app().docs.empty();
+    docTabs_.setVisible(tabs);
+    if (tabs) {
+        docTabs_.setFrame({0, y, w, y + kit::px(kTabsH)});
+        y += kit::px(kTabsH);
+    }
+    const int railW = railShown_ ? kit::px(kRailW) : 0;
+    rail_->setFrame({0, y, railW, bottom});
     for (auto& s : splitters_) remove(*s);
     splitters_.clear();
+    if (!mapWs) {
+        center_ = {railW, y, w, bottom};
+        leftCol_ = rightCol_ = {};
+        work_->setFrame(center_);
+        work_->sync(false);
+        map_.setVisible(false);
+        start_.setVisible(false);
+        invalidate();
+        return;
+    }
+    const int sp = kit::px(kSplit);
+    // The columns, each no wider than leaves the map a third of the window.
+    const int areaW = w - railW;
+    auto colW = [&](const pfe::DockColumn& c) { return c.groups.empty() ? 0 : std::min(kit::px(c.width), areaW / 3); };
+    const int lw = colW(dock_.left), rw = colW(dock_.right);
+    leftCol_ = {railW, y, railW + lw, bottom};
+    rightCol_ = {w - rw, y, w, bottom};
+    center_ = {lw ? railW + lw + sp : railW, y, rw ? w - rw - sp : w, bottom};
     auto addSplitter = [&](bool vertical, Rect r, std::function<void(int)> drag) {
         auto s = std::make_unique<Splitter>(vertical, std::move(drag), [this] { saveLayout(); });
         add(*s, r);
         splitters_.push_back(std::move(s));
     };
-    if (lw) addSplitter(true, {lw, y, lw + sp, bottom}, [this](int d) {
+    if (lw) addSplitter(true, {railW + lw, y, railW + lw + sp, bottom}, [this](int d) {
             dock_.left.width = std::clamp(dock_.left.width + d * 96 / kit::theme().dpi, 160, 900);
             layout();
         });
@@ -1092,14 +1125,7 @@ void MainWindow::layout() {
             }
         }
     }
-    // The open maps' tabs whenever a map is open: the + after them shows the start page (SHL-45).
-    const bool tabs = !app().docs.empty();
-    docTabs_.setVisible(tabs);
-    Rect work = center_;
-    if (tabs) {
-        docTabs_.setFrame({center_.left, center_.top, center_.right, center_.top + kit::px(kTabsH)});
-        work.top += kit::px(kTabsH);
-    }
+    const Rect work = center_;
     map_.setFrame(work);
     // The start page in the map's place: no map open, or asked for over one.
     const bool start = app().docs.empty() || startShown_;
@@ -1363,10 +1389,37 @@ void MainWindow::setBarsShown(bool on) {
 
 void MainWindow::setMapOnly(bool on) {
     if (mapOnly_ == on) return;
+    // (the map only: from another workspace, the Map's)
+    if (on && shownWorkspace() != pfe::Workspace::Map) showWorkspace(pfe::Workspace::Map);
     mapOnly_ = on;
     layout();
     menusChanged();
     if (on) app().status(pfe::tr(L"Map only. Press F11 or Esc to show the menus and panels again."));
+}
+
+void MainWindow::workspaceChanged() {
+    mapOnly_ = false;  // (another workspace ends Map only, SHL-10)
+    const bool mapWs = mapAreaShown();
+    // The keys go where the user went: a page's, or the map's (a hidden view keeps no keys).
+    const draw::View* f = app().host ? app().host->focusedView(*this) : nullptr;
+    layout();
+    work_->sync(true);
+    rail_->invalidate();
+    if (mapWs) {
+        if (!f || work_->isAncestorOf(*f)) map_.focus();
+    } else if (!f || f == &map_ || !work_->isAncestorOf(*f)) {
+        work_->focusPage();
+    }
+    toolbar_->refresh();
+    menusChanged();
+    status_->invalidate();
+}
+
+void MainWindow::setRailShown(bool on) {
+    railShown_ = on;
+    app().setNumber("View/Rail", on);
+    layout();
+    menusChanged();
 }
 
 void MainWindow::setKeyHintsShown(bool on) {
@@ -1407,7 +1460,7 @@ void MainWindow::documentsChanged() {
         kit::Tab t;
         t.text = widen(d->name);
         t.closable = true;
-        t.changed = d->ed->Dirty();
+        t.changed = d->ed ? d->ed->Dirty() : projectDirty(*d);
         t.tip = widen(d->path.empty() ? d->name : d->path);
         tabs.push_back(t);
     }
@@ -1422,17 +1475,20 @@ void MainWindow::documentsChanged() {
 }
 
 void MainWindow::forgetDocument(Document* d) {
+    work_->forget(d);
     if (app().doc() == d) map_.setDocument(nullptr);
     palettes_.forgetDoc(d);
 }
 
 void MainWindow::mapChanged(bool full) {
     map_.mapChanged();
+    work_->mapChanged();
+    rail_->invalidate();
     for (auto& p : panels_) asItself(*p, [&] { p->mapChanged(full); });
     if (full) {
         toolbar_->refresh();
         menusChanged();
-        if (app().active >= 0 && app().active < docTabs_.count()) docTabs_.setChanged(app().active, app().doc()->ed->Dirty());
+        if (app().doc() && app().active < docTabs_.count()) docTabs_.setChanged(app().active, app().doc()->ed->Dirty());
         app().updateTitle();
     }
     status_->invalidate();
@@ -1578,7 +1634,9 @@ bool MainWindow::runShortcut(const draw::KeyEvent& e, const draw::View* window) 
         return true;
     }
     std::string gray;  // the first command of the key that cannot run now (SHL-22: the key says why)
+    const bool mapWs = mapAreaShown();
     for (const pfe::KeyCommand* c : app().keymap.single(*chord)) {
+        if (c->scope == pfe::KeyScope::Map && !mapWs) continue;  // (the Map workspace's keys: not on a page, SHL-130)
         const pfe::Command* cmd = app().commands.find(c->id);
         if (cmd && cmd->canRun()) {
             app().run(c->id);

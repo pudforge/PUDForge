@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "editorVersion": "0.6.5-alpha",
+  "id": "sample-mod",
+  "name": "Sample Mod",
+  "version": "1.2.3",
+  "author": "pudforge",
+  "description": "Quote \u0022 \u0026 \u003Ctag\u003E \u0027apos\u0027 \u002B back\\slash \u0060tick\u0060 \u00E9 \u6F22 \uD83D\uDE00 tab\t nl\n del\u007F bell\u0007 /slash",
+  "website": "https://example.com/mod?a=1\u0026b=2",
+  "contentFolder": "Sample-content",
+  "previewImage": "cover.png",
+  "lastGameRoot": "C:\\Games\\Warcraft II Remastered",
+  "objectives": {
+    "31": 256,
+    "5": 7
+  },
+  "thresholds": {
+    "33": 4097
+  },
+  "scenarios": {
+    "4": {
+      "Victory": {
+        "Match": 0,
+        "Conditions": [
+          {
+            "Kind": 9,
+            "Counter": "farm",
+            "Op": 0,
+            "Count": 4,
+            "Heroes": 0,
+            "FinishedOnly": true,
+            "Invert": false,
+            "Latch": false
+          },
+          {
+            "Kind": 1,
+            "Player": -1,
+            "Counter": "refinery",
+            "Op": 2,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ],
+        "Groups": [
+          {
+            "Match": 1,
+            "Conditions": [
+              {
+                "Kind": 4,
+                "Player": 3,
+                "Op": 0,
+                "Count": 2,
+                "Heroes": 1,
+                "FinishedOnly": false,
+                "Invert": true,
+                "Latch": true
+              }
+            ]
+          }
+        ]
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": []
+      }
+    },
+    "0": {
+      "Victory": {
+        "Match": 1,
+        "Conditions": [
+          {
+            "Kind": 2,
+            "Player": 1,
+            "Op": 0,
+            "Count": 1,
+            "Heroes": 0,
+            "FinishedOnly": false,
+            "Invert": false,
+            "Latch": false
+          }
+        ]
+      },
+      "Defeat": {
+        "Match": 0,
+        "Conditions": []
+      }
+    }
+  }
+}

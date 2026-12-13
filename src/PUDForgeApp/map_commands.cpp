@@ -100,12 +100,12 @@ void open(int page) {
 }
 
 void addMapCommands() {
-    defineCommand("map.properties", "Map &Properties...", "Map", {"Ctrl+Shift+P"}, [] { open(kPageMap); });
-    defineCommand("map.players", "Pla&yer Properties...", "Map", {"Ctrl+Shift+Y"}, [] { open(kPagePlayers); });
-    defineCommand("map.units", "&Unit Properties...", "Map", {"Ctrl+Shift+U"}, [] { open(kPageUnits); });
-    defineCommand("map.upgrades", "Up&grade Properties...", "Map", {"Ctrl+Shift+G"}, [] { open(kPageUpgrades); });
-    defineCommand("map.restrictions", "Restrictio&ns...", "Map", {"Ctrl+Shift+N"}, [] { open(kPageRestrictions); });
-    defineCommand("map.statistics", "Map Stat&istics...", "Map", {"Ctrl+Shift+I", "Ctrl+I"}, [] { open(kPageStatistics); });
+    defineCommand("map.properties", "Map &Properties", "Map", {"Ctrl+Shift+P"}, [] { open(kPageMap); });
+    defineCommand("map.players", "Pla&yer Properties", "Map", {"Ctrl+Shift+Y"}, [] { open(kPagePlayers); });
+    defineCommand("map.units", "&Unit Properties", "Map", {"Ctrl+Shift+U"}, [] { open(kPageUnits); });
+    defineCommand("map.upgrades", "Up&grade Properties", "Map", {"Ctrl+Shift+G"}, [] { open(kPageUpgrades); });
+    defineCommand("map.restrictions", "Restrictio&ns", "Map", {"Ctrl+Shift+N"}, [] { open(kPageRestrictions); });
+    defineCommand("map.statistics", "Map Stat&istics", "Map", {"Ctrl+Shift+I", "Ctrl+I"}, [] { open(kPageStatistics); });
     defineCommand("map.placeStarts", "Place &Start Locations", "Map", {}, placeStarts);
     defineCommand("map.randomShades", "Randomize &Light and Dark", "Map", {}, randomizeShades);
     defineCommand("map.check", "&Check Map", "Map", {}, [] { app().later(checkMap); });

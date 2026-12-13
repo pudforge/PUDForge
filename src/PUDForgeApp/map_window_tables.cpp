@@ -627,6 +627,12 @@ public:
     }
 
     void shown() override { list_.ensureVisible(at_); }
+    void selectRow(int i) override {
+        if (i < 0 || i >= m_->count()) return;
+        list_.selectOnly(i);
+        list_.ensureVisible(i);
+        select(i);
+    }
 
     void resized() override {
         const int W = width(), H = height(), gap = kit::px(8), bh = kit::px(kit::kButtonH);

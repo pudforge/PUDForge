@@ -106,7 +106,7 @@ function. New-app command ids are the `defineCommand` ids.
 | Feature | Win32 source | Status | What to do |
 |---|---|---|---|
 | Convert Units (from, into, only the selection) | `IDM_TOOLS_CONVERT`, `IDD_CONVERT_UNITS` | HAVE | `tools.convert` |
-| AI Scripts (list, summary, listing) | `IDM_TOOLS_AI_SCRIPTS`, `IDD_AI_SCRIPTS` | HAVE | `tools.ai` |
+| AI Scripts (list, summary, listing) | `IDM_TOOLS_AI_SCRIPTS`, `IDD_AI_SCRIPTS` | HAVE | `tools.ai`: the AI Scripts workspace; with no map open, a window |
 | Export to a PNG (units, grid, only the rectangle, scale) | `IDM_TOOLS_EXPORT_PNG`, `IDD_EXPORT_PNG` | HAVE | `tools.png` |
 | Log (Ctrl+L): dialog with Copy all and Clear | `IDM_TOOLS_LOG`, `IDD_LOG` | HAVE | Log panel's right-click menu: Copy All (the whole log) and Clear. Ctrl+C is the map's Copy while the keymap has it |
 | Select Warcraft II Data | `IDM_TOOLS_GAME_FOLDER`, `IDD_GAME_SETUP` | HAVE | `tools.data` (list of installs, Browse) |
@@ -130,17 +130,17 @@ function. New-app command ids are the `defineCommand` ids.
 
 | Feature | Win32 source | Status | What to do |
 |---|---|---|---|
-| One window with six tabs, OK commits all, Cancel discards | `IDD_MAP_SHEETS` | HAVE | `map_window.cpp` |
+| One window with six tabs, OK commits all, Cancel discards | `IDD_MAP_SHEETS` | HAVE | The six pages are the Data (Units, Upgrades, Restrictions) and Properties (Map, Players, Statistics) workspaces of the rail, not a modal window (StarDraft's VIEW-67): Apply commits the workspace's changed pages, Revert discards (`workspace_view.cpp`, pages in `map_window*.cpp`) |
 | Properties: description with character count and refusal of characters the game cannot show | `IDD_MAP_PROPERTIES` | HAVE | |
 | Properties: tileset change repaints with nearest terrain | `IDC_MAP_TILESET` | HAVE | |
 | Properties: resize, new size, 9-way anchor, units lost note, OILM trigger warning | `IDC_RESIZE_*` | HAVE | plus `map.resize` tool (Ctrl+Shift+R) |
 | Players: every slot's owner, race (converts units), gold, lumber, oil, AI script, unit count | `IDD_PLAYERS` | HAVE | table layout |
-| Players: AI script note, and a button that opens AI Scripts at that script | `Dialogs.cpp BuildPlayerForm activate_side` | HAVE | "View AI Scripts..." beside the note opens `showAiScripts(start)` at the row's script |
+| Players: AI script note, and a button that opens AI Scripts at that script | `Dialogs.cpp BuildPlayerForm activate_side` | HAVE | "View AI Scripts" beside the note opens the AI Scripts workspace (`showAiScripts(start)`) at the row's script |
 | Units (UDTA): use game defaults, Reset All, Import, Export, changed mark, right-click reset of a unit or field | `IDD_UNIT_DATA` | HAVE | `map_window_tables.cpp` |
 | Upgrades (UGRD): same set | `IDD_UPGRADES` | HAVE | |
 | Restrictions (ALOW): defaults, Import, Export, What, per player, allow all / none | `IDD_RESTRICTIONS` | HAVE | grid with a whole-row tick instead of the two buttons |
 | Statistics | `IDD_MAP_STATS` | HAVE | |
-| Open on a given page and row (from the inspector, units panel, players button) | `OpenMapSheets(page, row)` | HAVE | `showMapWindow(page, row)` |
+| Open on a given page and row (from the inspector, units panel, players button) | `OpenMapSheets(page, row)` | HAVE | `showMapWindow(page, row)`: the page's workspace and tab, on that row |
 
 ## Dialogs
 

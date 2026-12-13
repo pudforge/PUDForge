@@ -74,4 +74,14 @@ class Tbl {
 /// thing in the archives written in it.
 std::string cp1252_to_utf8(const char* bytes, size_t length);
 
+/// The way back. A character cp1252 has no byte for becomes '?': the game
+/// draws nothing better, and refusing a whole table over one glyph helps no one.
+std::string utf8_to_cp1252(const std::string& text);
+
+/// A table from UTF-8 strings: the count, the offsets, the strings. False when
+/// it cannot be addressed, which is past 65535 strings or bytes, since every
+/// offset is 16 bits.
+bool tbl_write(const std::vector<std::string>& strings, std::vector<uint8_t>& out,
+               std::string& error);
+
 }  // namespace pf

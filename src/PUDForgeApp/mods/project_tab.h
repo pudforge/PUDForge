@@ -1,0 +1,105 @@
+#pragma once
+// A Mod Project tab (docs/MOD_PROJECTS.md 3.5 to 3.7; StarDraft's PRJ-1 to PRJ-17, PRJ-70 to PRJ-86, SHL-42 to
+// SHL-55): a Document with a project and no map. The rules are window-free in PUDForgeEditor/mods/project_doc.*; this
+// is what the tab holds and the pages that show it (project_tab.cpp: opening, the tab, the commands; project_page.cpp:
+// the Project workspace and Build; files_workspace.cpp: Files; new_project_page.cpp; import_wizard.cpp).
+
+#include <filesystem>
+#include <functional>
+#include <map>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "app.h"
+#include "mods/mod_project.h"
+#include "mods/project_doc.h"
+#include "mods/project_history.h"
+#include "mods/vault.h"
+#include "view.h"
+#include "workspaces.h"
+
+namespace pfapp {
+
+// A workspace page with a working copy: Apply writes it, Revert drops it (the bar at the bottom of the workspace, and
+// the rail's dot while it holds changes; VIEW-67).
+class WorkspacePage : public draw::View {
+public:
+    virtual bool edited() const = 0;
+    virtual void apply() = 0;
+    virtual void revert() = 0;
+    // Apply's tooltip: what it writes.
+    virtual std::wstring applyTip() const = 0;
+    // The keys to the page.
+    virtual void focusFirst() {}
+};
+
+// What a mod project tab holds (Document::project).
+struct ProjectTab {
+    pfe::mods::ModProject project;
+    std::unique_ptr<pfe::mods::ProjectHistory> history;
+    // The workspaces' pages, made when they first show.
+    std::unique_ptr<WorkspacePage> projectPage;
+    std::unique_ptr<draw::View> filesPage, mapPage;
+    std::map<int, std::unique_ptr<draw::View>> comingPages;
+    // The last build (the Project workspace shows it).
+    std::string lastBuild;                  // the .w2mod written; empty: none yet
+    std::vector<std::string> lastProblems;  // what refused it, one line each
+    bool building = false;
+    ~ProjectTab();
+};
+
+// The Warcraft II Remastered install that mod projects work on (its root, with x86/Data): the one the game data is
+// read from, else the Remastered artwork's. Empty: none (the Mod Project card is gray).
+std::filesystem::path remasteredRoot();
+// The backup vault RuneFoundry and PUDForge keep stock files in, when there is one on this computer (read only here).
+const pfe::mods::Vault* modVault();
+
+// A .w2proj, a project folder or a .w2mod.
+bool isModPath(const std::string& utf8Path);
+// Opens a .w2proj or a project folder (its tab, or the tab it has already), or hands a .w2mod to the Mods window.
+// -1: the path is none of them (App::openPath goes on with a map).
+int openModPath(const std::string& utf8Path);
+// A .w2mod opened or dropped: the Mods window's install flow (phase 4 sets it; until then the import is offered).
+std::function<bool(const std::string&)>& modPackageOpener();
+// Adopts a project as a new tab, in its Project workspace.
+void adoptProject(pfe::mods::ModProject project);
+
+// The tab's page for a workspace (WorkspaceView shows it).
+draw::View* projectWorkspace(Document& d, pfe::Workspace ws);
+// A workspace of the tab holds changes not applied (the rail's dot).
+bool projectWorkspaceEdited(Document& d, pfe::Workspace ws);
+// The tab has changes that are not written (the tab's dot, the title's star).
+bool projectDirty(const Document& d);
+// Closing the tab or the program with changes not written: write them, or not, or stay. False: stay.
+bool confirmProjectDiscard(Document& d);
+// The tab's name: "Mod name (mod project)" (SHL-43).
+std::string projectTabName(const pfe::mods::ModProject& p);
+// The details changed (Apply): the tab's name and the title follow.
+void projectRenamed(Document& d);
+
+// The pages (their files).
+std::unique_ptr<WorkspacePage> makeProjectPage(Document& d);
+std::unique_ptr<draw::View> makeFilesWorkspace(Document& d);
+// A JSON file as a table of keys and values (the Files workspace's preview of a .json).
+std::unique_ptr<draw::View> makeJsonTable(Document& d, const std::string& gamePath, const std::filesystem::path& file, bool editable);
+// A file's preview (file_preview.cpp): a picture, a table, text or what it is; `show` changes the file it shows.
+std::unique_ptr<draw::View> makeFilePreview(Document& d);
+void showFilePreview(draw::View& preview, const std::string& gamePath);
+
+// Build .w2mod (Ctrl+B): the save question for the details, the steps on a thread, the problems in the Log.
+void buildProject(Document& d);
+
+// File > New Mod Project: the New page over the start page (SHL-73 to SHL-75); `start` 0 empty, 1 a RuneFoundry
+// project, 2 a .w2mod.
+void showNewProjectPage(int start = 0);
+void closeNewProjectPage();
+std::unique_ptr<draw::View> makeNewProjectPage(int start);
+void focusNewProjectPage(draw::View& page);
+// File > Import a Project: the wizard (Project, Parts, Summary; PRJ-96). `source` empty: the first step asks.
+void showImportWizard(const std::string& source = {}, const pfe::mods::NewProjectChoice* target = nullptr);
+
+// RuneFoundry's settings, once, on the first run that finds them (3.9; rf_settings_import.h).
+void importRuneFoundrySettings(App& a);
+
+}  // namespace pfapp

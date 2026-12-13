@@ -1,6 +1,7 @@
 #pragma once
-// The map window's pages (map_window.cpp, map_window_tables.cpp). Each page reads the map when it is made, edits its
-// own copy, and writes it back only in apply(), which the window calls for every page after OK.
+// The map pages (map_window.cpp, map_window_tables.cpp), shown in the Data and Properties workspaces
+// (workspace_view.cpp). Each page reads the map when it is made, edits its own copy, and writes it back only in
+// apply(), which the workspace's Apply calls (StarDraft's VIEW-67).
 
 #include <cstdint>
 #include <functional>
@@ -75,7 +76,7 @@ private:
     std::map<int, std::unique_ptr<draw::Bitmap>> cache_;
 };
 
-// What OK did beyond the map's bytes: the window tells the views.
+// What Apply did beyond the map's bytes: the workspace tells the views.
 struct Outcome {
     bool resized = false, tilesetChanged = false;
     int droppedUnits = 0;
@@ -90,9 +91,15 @@ public:
     virtual int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) = 0;
     // The page became the one shown (the first time: after the window has its size).
     virtual void shown() {}
-    // The page holds changes that OK would write (its tab shows the changed dot, StarDraft's VIEW-67).
+    // The page holds changes that Apply would write (its tab shows the changed dot, StarDraft's VIEW-67).
     virtual bool edited() const { return false; }
+    // Puts the page on a row: the player in a slot (Players), the unit type (Units).
+    virtual void selectRow(int) {}
 };
+
+// Writes the pages' changes to the map of `d`, each page its own undo step, and tells the views and the status bar.
+// Returns how many pages changed the map.
+int applyPages(Document& d, const std::vector<Page*>& pages);
 
 std::unique_ptr<Page> makePropertiesPage(pf_map* map);
 std::unique_ptr<Page> makePlayersPage(pf_map* map, int startSlot);

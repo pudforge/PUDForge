@@ -8,9 +8,13 @@
 // The opcode *numbers* are not in that specification and were recovered from
 // `ai.bin` by keeping the arrangements under which all 83 shipped scripts
 // decode with nothing left over, which pins four of them — see
-// reference/docs/game-data.md. `wait`, `rate` and `item` occur in no shipped script and
-// so have no number; a script using one stops the decoder rather than being
-// guessed at, since a wrong width desynchronises everything after it.
+// reference/docs/game-data.md. 0x03 was first read as `do <item>`; the game's
+// interpreter says otherwise: on a false condition it steps back one
+// instruction and sleeps a tick (0x4ca2d0), so it is `wait <condition>`, the
+// reading the ai.bin editor (w2r/ai_bin.hpp) also uses. `rate` and `item`
+// occur in no shipped script and so have no number; a script using one stops
+// the decoder rather than being guessed at, since a wrong width desynchronises
+// everything after it.
 
 #include "../ai_script.hpp"
 
@@ -20,7 +24,7 @@ const AiOpcode kAiOpcodes[] = {
     {0x00, AiOp::kVar, 3},
     {0x01, AiOp::kGoto, 3},
     {0x02, AiOp::kSleep, 5},
-    {0x03, AiOp::kDo, 2},
+    {0x03, AiOp::kWait, 2},
 };
 const int kAiOpcodeCount = int(sizeof(kAiOpcodes) / sizeof(kAiOpcodes[0]));
 
