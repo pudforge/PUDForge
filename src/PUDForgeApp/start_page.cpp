@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <map>
 
 #include "app.h"
 #include "app_commands.h"
@@ -37,6 +40,41 @@ const CardDef kCards[] = {
 constexpr int kCardCount = int(sizeof kCards / sizeof kCards[0]);
 
 constexpr char kGitHubUrl[] = "https://github.com/pudforge/PUDForge";
+
+// The recent maps as a grid of pictures (true) or as rows (false); kept as "Start/RecentGrid".
+bool recentGrid() { return app().number("Start/RecentGrid", 1) != 0; }
+
+// A recent map's picture: the whole map at one pixel a tile, with the game's colors when the game data is there.
+// Kept per path and file date, so a map saved since is drawn again; a file that cannot be read has none.
+std::shared_ptr<draw::Bitmap> mapThumbnail(const std::string& path, std::time_t saved) {
+    struct Entry {
+        std::time_t saved = 0;
+        bool art = false;
+        std::shared_ptr<draw::Bitmap> bmp;
+    };
+    static std::map<std::string, Entry> cache;
+    const bool art = app().data.ready();
+    auto it = cache.find(path);
+    if (it != cache.end() && it->second.saved == saved && it->second.art == art) return it->second.bmp;
+    Entry e{saved, art, nullptr};
+    std::ifstream in(pathOf(path), std::ios::binary);
+    const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    pf_status st{};
+    if (pf_map* m = bytes.empty() ? nullptr : pf_map_open(bytes.data(), bytes.size(), &st)) {
+        const int w = pf_map_width(m), h = pf_map_height(m);
+        if (w > 0 && h > 0) {
+            auto bmp = std::make_shared<draw::Bitmap>(w, h);
+            pf_map_compose_minimap(m, art ? app().data.tileset(pf_map_tileset(m)) : nullptr, bmp->pixels(), size_t(w) * size_t(h));
+            for (int i = 0; i < w * h; ++i) bmp->pixels()[i] |= 0xFF000000u;
+            bmp->opaque = true;
+            bmp->changed();
+            e.bmp = std::move(bmp);
+        }
+        pf_map_free(m);
+    }
+    cache[path] = e;
+    return e.bmp;
+}
 
 bool cardEnabled(int k) {
     const pfe::Command* c = app().commands.find(kCards[k].command);
@@ -185,17 +223,84 @@ void StartPage::paint(draw::Canvas& c) {
     {
         const draw::Font headFont = c.font(draw::FontDesc{draw::Face::Ui, kit::px(15), true});
         const draw::Font was = c.setFont(headFont);
-        c.text({x1, y, x2, y + kit::px(24)}, L"Recent", t.text, draw::kMiddle);
+        c.text({x1, y, x2, y + kit::px(24)}, pfe::tr(L"Recent"), t.text, draw::kMiddle);
         c.setFont(was);
+        // List or pictures: two joined buttons at the right of the heading.
+        const bool grid = recentGrid();
+        grid_ = grid;
+        {
+            const int bw = kit::px(28), bh = kit::px(24);
+            for (int k = 0; k < 2; ++k) {
+                const Rect br{x2 - (2 - k) * bw, y, x2 - (1 - k) * bw, y + bh};
+                const bool on = (k == 1) == grid, over = hot(br);
+                if (on || over) c.roundBox(br, on ? t.sel : t.ctlHot, on ? t.accentLine : draw::kNone, float(kit::px(kit::kRadius)));
+                c.icon(br, int(k ? UiIcon::PictureView : UiIcon::ListView), on ? t.text : t.dim, kit::px(16));
+                spots_.push_back({br, [k] {
+                                      app().setNumber("Start/RecentGrid", k);
+                                      if (app().main) app().main->invalidate();
+                                  },
+                                  k ? pfe::tr(L"Show the recent maps as pictures") : pfe::tr(L"Show the recent maps as a list"),
+                                  pfe::tr(L"the recent maps' view buttons")});
+            }
+        }
         y += kit::px(28);
         c.fill({x1, y, x2, y + 1}, t.border);
         y += kit::px(6);
         const int lineH = kit::px(32), is = kit::px(16);
         if (rows_.empty()) {
-            c.text({x1 + kit::px(8), y, x2, y + lineH}, L"None", t.dim, draw::kMiddle);
+            c.text({x1 + kit::px(8), y, x2, y + lineH}, pfe::tr(L"None"), t.dim, draw::kMiddle);
             y += lineH;
         }
-        for (size_t i = 0; i < rows_.size(); ++i) {
+        if (grid && !rows_.empty()) {
+            // A picture each, its name under it and the date (or "Not found") under that.
+            const int cellW = kit::px(150), cgap = kit::px(12), inPad = kit::px(8);
+            cols_ = std::max(1, (colW + cgap) / (cellW + cgap));
+            const int cw = (colW - (cols_ - 1) * cgap) / cols_;
+            const int picH = cw - 2 * inPad, ch = inPad + picH + kit::px(6) + kit::px(20) + kit::px(18) + inPad;
+            y += kit::px(6);
+            for (size_t i = 0; i < rows_.size(); ++i) {
+                const pfe::RecentRow& row = rows_[i];
+                const int col = int(i) % cols_, line = int(i) / cols_;
+                const Rect r{x1 + col * (cw + cgap), y + line * (ch + cgap), x1 + col * (cw + cgap) + cw, y + line * (ch + cgap) + ch};
+                rowRects_.push_back(r);
+                const bool over = hot(r), focused = hasFocus() && kit::keyboardFocus() && focusRow_ == int(i);
+                c.roundBox(r, over ? t.ctlHot : t.ctl, over ? t.borderHot : t.border, float(kit::px(kit::kRadius)));
+                if (focused) kit::paintFocusRing(c, r);
+                spots_.push_back({r, [this, i] { openRow(i); }, widen(row.path), pfe::tr(L"the recent map ") + widen(row.name), int(i)});
+                const Rect pic{r.left + inPad, r.top + inPad, r.right - inPad, r.top + inPad + picH};
+                const bool project = pfe::fileNameOf(row.path).find(".w2proj") != std::string::npos;
+                std::shared_ptr<draw::Bitmap> bmp = row.found && !project ? mapThumbnail(row.path, row.saved) : nullptr;
+                if (bmp) {
+                    // The map's shape kept, in the middle of the square.
+                    const int bw = bmp->width(), bh = bmp->height();
+                    const int dw = bw >= bh ? pic.width() : pic.width() * bw / bh, dh = bh >= bw ? pic.height() : pic.height() * bh / bw;
+                    const Rect d{pic.left + (pic.width() - dw) / 2, pic.top + (pic.height() - dh) / 2, pic.left + (pic.width() + dw) / 2,
+                                 pic.top + (pic.height() + dh) / 2};
+                    c.bitmap(*bmp, {0, 0, bw, bh}, d);
+                    c.frame({d.left - 1, d.top - 1, d.right + 1, d.bottom + 1}, t.border);
+                } else {
+                    c.fill(pic, t.panel);
+                    const int big = kit::px(40);
+                    c.icon(pic, int(project ? UiIcon::Project : UiIcon::Map), row.found ? t.dim : t.faint, big);
+                }
+                int ty = pic.bottom + kit::px(6);
+                c.text({r.left + inPad, ty, r.right - inPad, ty + kit::px(20)}, widen(row.name), row.found ? t.text : t.dim, draw::kMiddle | draw::kEllipsis);
+                ty += kit::px(20);
+                const std::wstring date = row.found ? widen(pfe::recentDate(row.saved)) : pfe::tr(L"Not found");
+                c.text({r.left + inPad, ty, r.right - inPad, ty + kit::px(18)}, date, row.found ? t.dim : t.warn, draw::kMiddle | draw::kEllipsis);
+                if (over || !row.found) {
+                    const int rb = kit::px(kit::kIconBox);
+                    const Rect rm{pic.right - rb - kit::px(4), pic.top + kit::px(4), pic.right - kit::px(4), pic.top + kit::px(4) + rb};
+                    const bool overRm = hot(rm);
+                    c.roundBox(rm, overRm ? t.badFill : t.panel, draw::kNone, float(kit::px(kit::kRadius)));
+                    c.icon(rm, int(UiIcon::Close), overRm ? t.bad : t.dim, kit::px(16));
+                    spots_.push_back({rm, [this, i] { removeRow(i); }, pfe::tr(L"Remove from list"), L"the recent map " + widen(row.name), int(i), true});
+                }
+            }
+            const int lines = (int(rows_.size()) + cols_ - 1) / cols_;
+            y += lines * (ch + cgap) - cgap;
+        }
+        for (size_t i = 0; i < (grid ? 0 : rows_.size()); ++i) {
             const pfe::RecentRow& row = rows_[i];
             const Rect r{x1, y, x2, y + lineH};
             rowRects_.push_back(r);
@@ -224,7 +329,7 @@ void StartPage::paint(draw::Canvas& c) {
                 const bool overRm = hot(rm);
                 if (overRm) c.roundBox(rm, t.badFill, draw::kNone, float(kit::px(kit::kRadius)));
                 c.icon(rm, int(UiIcon::Close), overRm ? t.bad : t.dim, kit::px(16));
-                Spot s{rm, [this, i] { removeRow(i); }, L"Remove from the list", L"the recent map " + widen(row.name), int(i), true};
+                Spot s{rm, [this, i] { removeRow(i); }, pfe::tr(L"Remove from list"), L"the recent map " + widen(row.name), int(i), true};
                 spots_.push_back(std::move(s));
             }
             y += lineH;
@@ -246,6 +351,7 @@ void StartPage::paint(draw::Canvas& c) {
             x = r.right + kit::px(4);
         };
         link(pfe::tr(L"User guide"), UiIcon::Help, [] { app().later([] { app().run("help.guide"); }); }, commandTip("help.guide"));
+        link(L"Discord", UiIcon::Discord, [] { openUrl(kDiscordUrl); }, pfe::tr(L"Join the PUDForge server on Discord"));
         link(L"GitHub", UiIcon::Link, [] { openUrl(kGitHubUrl); }, pfe::tr(L"Open PUDForge's page on GitHub"));
         link(pfe::tr(L"Report issue"), UiIcon::Feedback, [] { app().later([] { app().run("help.report"); }); },
              pfe::tr(L"Report a problem or an idea, also from any right-click menu"));
@@ -338,13 +444,18 @@ bool StartPage::key(const draw::KeyEvent& e) {
     switch (e.key) {
     case draw::Key::Left:
     case draw::Key::Right:
+        // In the pictures, Left and Right go through the maps.
+        if (grid_ && focusRow_ >= 0) {
+            focusRow_ = std::clamp(focusRow_ + (e.key == draw::Key::Left ? -1 : 1), 0, std::max(0, n - 1));
+            break;
+        }
         focusRow_ = -1;
         card_ = std::clamp(card_ + (e.key == draw::Key::Left ? -1 : 1), 0, kCardCount - 1);
         break;
     case draw::Key::Down:
-        if (n) focusRow_ = std::min(focusRow_ + 1, n - 1);
+        if (n) focusRow_ = focusRow_ < 0 ? 0 : std::min(focusRow_ + (grid_ ? cols_ : 1), n - 1);
         break;
-    case draw::Key::Up: focusRow_ = std::max(focusRow_ - 1, -1); break;
+    case draw::Key::Up: focusRow_ = focusRow_ < (grid_ ? cols_ : 1) ? -1 : focusRow_ - (grid_ ? cols_ : 1); break;
     case draw::Key::Enter:
     case draw::Key::Space:
         if (focusRow_ >= 0) openRow(size_t(focusRow_));

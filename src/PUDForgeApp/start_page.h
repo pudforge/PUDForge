@@ -2,8 +2,8 @@
 // The start page (StarDraft's SHL-64 to SHL-72, apps/editor/core/views_start.inc): what the map's place shows while no
 // map is open, and over an open map after File > Start Page or the + after the tabs (until a card, Esc, a tab or an
 // open). The game data in use at the top (Change...; a warning with Browse... when there is none), the four ways to a
-// map as cards (New Map, Open, Generate, Open from an Archive), the recent maps (newest first; "Not found" last, with
-// its remove button), and at the bottom the user guide, GitHub, Report an Issue and the version.
+// map as cards (New map, Open, Generate, Open from archive), the recent maps as pictures or rows (newest first; "Not
+// found" last, with its remove button), and at the bottom the user guide, Discord, GitHub, Report issue and the version.
 //
 // It paints itself and keeps what each paint put under the mouse (spots_): a card, a row, its remove button, a link.
 
@@ -65,6 +65,8 @@ private:
     int card_ = 0;   // the card the keys are on
     int focusRow_ = -1;  // the recent row the keys are on (-1: the cards)
     int scroll_ = 0, contentH_ = 0;
+    bool grid_ = false;  // the recent maps as pictures (as last painted)
+    int cols_ = 1;       // pictures in a row (as last painted)
     std::unique_ptr<ui::draw::View> cover_;
 };
 

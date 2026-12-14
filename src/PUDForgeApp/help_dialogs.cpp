@@ -533,6 +533,7 @@ void addHelpCommands() {
     defineCommand("help.guide", "&User guide", "Help", {"F1"}, openGuide, always);
     defineCommand("help.update", "&Check for updates…", "Help", {}, checkForUpdatesNow, [] { return !updateCheckRunning(); });
     defineCommand("help.report", "&Report issue…", "Help", {}, [] { reportIssue({}); }, always);
+    defineCommand("help.discord", "&Discord", "Help", {}, [] { openUrl(kDiscordUrl); }, always);
 }
 MoreCommands registerHelp(addHelpCommands);
 

@@ -61,11 +61,12 @@ files where it does not. There is no unpacking step in either case.
 
 | Area | Contents |
 |---|---|
+| Start page | With no map open: the game data in use, the ways to a map, the recent maps (as pictures or as a list: the two buttons beside **Recent**), and links to this guide, Discord, GitHub and **Report issue** |
 | Menu bar and toolbar | Commands, and the zoom control at the right of the toolbar |
 | Terrain panel | The terrain palette and brush settings |
 | Map | The editing surface |
 | Minimap | The whole map, and the visible region marked on it |
-| Units panel | The player selector and the unit palette |
+| Units panel | The player selector, the search box, the filter button (units from all races, unused and special units; also on the palette's right-click menu) and the unit palette |
 | Status bar | Seven cells of state, described below |
 
 Every element except the map can be hidden from the **View** menu. The map

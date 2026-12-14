@@ -69,5 +69,7 @@ int pickFromList(const std::wstring& title, const std::vector<std::wstring>& ite
 
 // A page or a local file (file:///...) in the system's browser.
 inline bool openUrl(const std::string& url) { return SDL_OpenURL(url.c_str()); }
+// The PUDForge server on Discord (the start page's link and Help > Discord).
+constexpr char kDiscordUrl[] = "https://discord.gg/eAfbGcznb";
 
 }  // namespace pfapp

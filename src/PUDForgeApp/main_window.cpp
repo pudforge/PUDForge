@@ -945,7 +945,9 @@ void MainWindow::layout() {
     menuBar_.setVisible(!mapOnly_ && !nativeMenuBar());  // (macOS: the system's menu bar has the menus)
     // The docked panels are the Map workspace's (StarDraft's layout.inc: mapWs); another workspace fills the area.
     const bool mapWs = mapAreaShown();
-    for (auto& g : groups_) g->setVisible(!mapOnly_ && mapWs);
+    // The start page has the area to itself: the panels are a map's, and with none they would show "None".
+    const bool docked = mapWs && !app().docs.empty() && !startShown_;
+    for (auto& g : groups_) g->setVisible(!mapOnly_ && docked);
     rail_->setVisible(!mapOnly_ && railShown_);
     work_->setVisible(!mapOnly_ && !mapWs);
     if (mapOnly_) {
@@ -998,7 +1000,7 @@ void MainWindow::layout() {
     const int sp = kit::px(kSplit);
     // The columns, each no wider than leaves the map a third of the window.
     const int areaW = w - railW;
-    auto colW = [&](const pfe::DockColumn& c) { return c.groups.empty() ? 0 : std::min(kit::px(c.width), areaW / 3); };
+    auto colW = [&](const pfe::DockColumn& c) { return c.groups.empty() || !docked ? 0 : std::min(kit::px(c.width), areaW / 3); };
     const int lw = colW(dock_.left), rw = colW(dock_.right);
     leftCol_ = {railW, y, railW + lw, bottom};
     rightCol_ = {w - rw, y, w, bottom};

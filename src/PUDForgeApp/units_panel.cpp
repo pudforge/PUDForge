@@ -187,15 +187,12 @@ public:
             app().editorChanged();
         };
         owner_.setTip(pfe::tr(L"The player the next unit is for (1 to 8 on the map)"));
-        allRaces_.setLabel(pfe::tr(L"Show units from all races"));
-        allRaces_.setTip(pfe::tr(L"Off: the selected player's race, plus neutral units and heroes. Handing a unit to the other race converts it."));
-        allRaces_.onChange = [](bool on) {
-            if (Editor* e = app().ed()) e->show_all_races = on, app().editorChanged();
-        };
-        unused_.setLabel(pfe::tr(L"Offer unused and special units"));
-        unused_.setTip(pfe::tr(L"Offer unused and special units (some crash the game)"));
-        unused_.onChange = [](bool on) {
-            if (Editor* e = app().ed()) e->offer_unused_units = on, app().editorChanged();
+        // The two filters were check boxes over the palette; they are seldom changed, so they live in the menu of
+        // the filter button and of the palette's right click, and the button is lit while either is on.
+        filter_.setTip(pfe::tr(L"Which units the palette offers"));
+        filter_.onClick = [this] {
+            const Rect r = filter_.frame();
+            paletteMenu(*this, {r.left, r.bottom}, id(), [this] { sizeGrid(); grid_.invalidate(); }, filterItems());
         };
         grid_.onPick = [](int type) {
             Editor* e = app().ed();
@@ -213,10 +210,12 @@ public:
             if (type >= 0) {
                 const char* name = pf_unit_name(type);
                 items.resize(1);
-                items[0].label = format(pfe::tr(L"%ls Unit Properties"), name ? widen(name).c_str() : L"");
+                items[0].label = format(pfe::tr(L"%ls unit properties"), name ? widen(name).c_str() : L"");
                 items[0].enabled = app().commands.find("map.units") != nullptr;
                 items[0].run = [type] { app().later([type] { showMapWindow(kPageUnits, type); }); };
             }
+            if (!items.empty()) items.push_back({}), items.back().separator = true;
+            for (kit::MenuItem& it : filterItems()) items.push_back(std::move(it));
             paletteMenu(grid_, at, id(), [this] { sizeGrid(); grid_.invalidate(); }, std::move(items));
         };
         players_.setTip(pfe::tr(L"Player properties"));
@@ -246,9 +245,8 @@ public:
         }
         add(owner_, {});
         add(players_, {});
-        add(allRaces_, {});
-        add(unused_, {});
         add(search_, {});
+        add(filter_, {});
         add(scroll_, {});
     }
 
@@ -260,8 +258,24 @@ public:
     // The sizing menu from the margin round the palette too, as from the palette's own background.
     bool mouse(const draw::MouseEvent& m) override {
         if (m.kind != draw::MouseKind::Down || m.button != 1 || !app().doc()) return false;
-        paletteMenu(*this, m.pt, id(), [this] { sizeGrid(); grid_.invalidate(); });
+        paletteMenu(*this, m.pt, id(), [this] { sizeGrid(); grid_.invalidate(); }, filterItems());
         return true;
+    }
+    // Show units from all races, and offer unused and special units: the editor's, so each map keeps its own.
+    static std::vector<kit::MenuItem> filterItems() {
+        Editor* e = app().ed();
+        std::vector<kit::MenuItem> items(2);
+        items[0].label = pfe::tr(L"Units from all races");
+        items[0].tip = pfe::tr(L"Off: the selected player's race, plus neutral units and heroes");
+        items[0].checked = e && e->show_all_races;
+        items[0].enabled = e != nullptr;
+        items[0].run = [] { if (Editor* e = app().ed()) e->show_all_races = !e->show_all_races, app().editorChanged(); };
+        items[1].label = pfe::tr(L"Unused and special units");
+        items[1].tip = pfe::tr(L"Units the game does not use. Some crash the game.");
+        items[1].checked = e && e->offer_unused_units;
+        items[1].enabled = e != nullptr;
+        items[1].run = [] { if (Editor* e = app().ed()) e->offer_unused_units = !e->offer_unused_units, app().editorChanged(); };
+        return items;
     }
     void layout() {
         const int pad = kit::px(8), row = kit::px(kit::kFieldH), w = std::max(0, width() - 2 * pad);
@@ -275,11 +289,8 @@ public:
         owner_.setFrame({pad, y, pad + w - (props ? row + kit::px(4) : 0), y + row});
         players_.setFrame({pad + w - row, y, pad + w, y + row});
         y += row + kit::px(6);
-        allRaces_.setFrame({pad, y, pad + w, y + kit::px(20)});
-        y += kit::px(22);
-        unused_.setFrame({pad, y, pad + w, y + kit::px(20)});
-        y += kit::px(26);
-        search_.setFrame({pad, y, pad + w, y + row});
+        search_.setFrame({pad, y, pad + w - row - kit::px(4), y + row});
+        filter_.setFrame({pad + w - row, y, pad + w, y + row});
         y += row + kit::px(6);
         scroll_.setFrame({0, y, width(), std::max(y, height())});
         sizeGrid();
@@ -315,7 +326,7 @@ public:
     void refresh() override {
         Editor* e = app().ed();
         const bool on = e != nullptr;
-        owner_.setVisible(on), players_.setVisible(on), allRaces_.setVisible(on), unused_.setVisible(on), scroll_.setVisible(on);
+        owner_.setVisible(on), players_.setVisible(on), filter_.setVisible(on), scroll_.setVisible(on);
         search_.setVisible(on);
         for (int i = 0; i < kToolCount; ++i) {
             tools_[i].setVisible(on);
@@ -344,8 +355,7 @@ public:
         const auto& slots = playerSlots();
         const auto at = std::find(slots.begin(), slots.end(), e->placing_owner);
         owner_.setValue(at == slots.end() ? 0 : int(at - slots.begin()));
-        allRaces_.setOn(e->show_all_races);
-        unused_.setOn(e->offer_unused_units);
+        filter_.setOn(e->show_all_races || e->offer_unused_units);
 
         // Which cells there are depends on the chosen player's race and the two options; rebuilding only when one of
         // them moved, since this runs after every edit.
@@ -453,7 +463,7 @@ private:
     kit::IconButton tools_[kToolCount];
     kit::Dropdown owner_;
     kit::IconButton players_{kit::IconGlyph::ofIcon(int(UiIcon::Players)), kit::IconStyle::Face, L"", nullptr};
-    kit::CheckBox allRaces_, unused_;
+    kit::IconButton filter_{kit::IconGlyph::ofIcon(int(UiIcon::Filter)), kit::IconStyle::Face, L"", nullptr};
     kit::TextField search_;
     std::vector<int> recentShown_;
     // The grid before the scroll view that shows it, so the view goes first and never holds a dead content.

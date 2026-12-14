@@ -371,7 +371,7 @@ bool chooseGameData(bool required) {
                              : pfe::tr(L"Selecting an installation reloads the artwork now. Closing this keeps the one already in use."),
                     kit::LabelTone::Dim);
     note.setWrap(true);
-    kit::Link guide(pfe::tr(L"How to set up PUDForge (User Guide)"), [] { app().run("help.guide"); });
+    kit::Link guide(pfe::tr(L"How to set up PUDForge (user guide)"), [] { app().run("help.guide"); });
     kit::ListView list;
     list.setColumns({{pfe::tr(L"Installation"), 190}, {pfe::tr(L"Folder"), 0}});
     list.cell = [&](int i, size_t k) { return widen(k == 0 ? found[size_t(i)].label : found[size_t(i)].path); };
