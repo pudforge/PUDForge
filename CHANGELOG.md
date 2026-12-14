@@ -82,6 +82,8 @@ section therefore covers all the commits after the previous tag.
 - The mode tabs are on the panels. Each mode's tools are in its panel, not
   in the tool bar.
 - Settings are in Tools, Options, not in the menus.
+- Options has the tabs and layout of StarDraft: General, Appearance,
+  Keyboard shortcuts, Map, Mods and Folders. Each row has a name.
 - Similar tools share one button in the Terrain and Movement panels. Click
   its corner to see the others.
 - A release has a Windows zip, a macOS app and a Linux AppImage and tar.

@@ -695,7 +695,7 @@ a game update it does not write until a new PUDForge knows the new build;
 everything else in the mod still applies.
 
 **Game ▸ Campaign Rules Permission…** shows the question at any time.
-**Tools ▸ Options… ▸ General** shows the remembered answer, and **Ask Again**
+**Tools ▸ Options… ▸ Mods** shows the remembered answer, and **Ask again**
 forgets it.
 
 ## Coming from RuneFoundry
@@ -740,19 +740,29 @@ The two programs use the same backup vault and never apply at the same time.
 
 ## Options
 
-**Tools ▸ Options…** contains three groups.
+**Tools ▸ Options…** (Ctrl+,) has six tabs. A change applies at once.
 
-**Terrain.** Whether painting adjusts the surrounding terrain, whether a paste
-blends into its surroundings, and whether units the terrain no longer supports
-are kept rather than removed.
+**General.** What opens on start, the program for map files, the language, the
+volume, unit sounds, what holding the middle button does (drag the map or pan
+toward the pointer), updates, crash reports, and **Reset all settings**.
 
-**Unit placement.** Three overrides: allow illegal positions, allow units on
-top of each other, and allow units on the map edge. A fourth setting marks
-special units on the map. All are off by default.
+**Appearance.** The theme, the accent color, unit artwork as command-button
+icons or as sprites, varied facing, the status bar's key hints and
+diagnostics, and the Remastered artwork with its tile size.
 
-**Unit display.** Unit artwork as command-button icons or as sprites, varied
-facing, the game's unit sounds, whether the palette lists every race or only
-the selected player's, and whether it offers the unused and special units.
+**Keyboard shortcuts.** Opens the shortcut editor.
+
+**Map.** Smooth zoom and pan. Whether painting adjusts the surrounding
+terrain, whether a paste blends into its surroundings, whether units the
+terrain no longer supports are kept, and what the magic wand matches. The unit
+placement overrides (illegal positions, units on top of each other), marking
+special units, whether the Units panel lists every race, and whether it offers
+the unused and special units. Whether a save asks about missing start
+locations.
+
+**Mods.** The remembered answer about changing a running game.
+
+**Folders.** The Warcraft II folder in use, and the settings file.
 
 The unused and special units are the ones an editor normally holds back: the
 slots the game has no unit for, the corpses and rubble the game makes while it
@@ -792,7 +802,7 @@ report off the list for good; closing the window asks again next time.
 
 ## Resetting the editor
 
-**Tools ▸ Options… ▸ Reset Everything** discards everything PUDForge has
+**Tools ▸ Options… ▸ General ▸ Reset all settings** discards everything PUDForge has
 stored: the options, the window size and layout, the view settings, the list of
 recent maps, and the game installation path. The command lists what will be
 discarded and asks for confirmation.

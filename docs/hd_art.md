@@ -8,7 +8,7 @@ record of what has been measured so nobody has to measure it twice.
 **It is off until asked for.** There is no build gate: the core module is
 portable and always built, and the editor (`src/PUDForgeApp`) carries it always
 (`PUDForgeApp/hd_art.cpp`,
-View > Remastered Artwork, Ctrl+Shift+H, and Options > Artwork). It imports on a
+View > Remastered Artwork, Ctrl+Shift+H, and Options > Appearance > Graphics). It imports on a
 thread with the sheets counted in the status bar, keeps the cache in the
 settings folder (`hd-64.cache`, or `hd-96.cache` for the other size Options
 offers), and draws the Remastered terrain and sprites on the map only when it
@@ -240,7 +240,7 @@ Each ends somewhere shippable. Estimates are focused days.
       sprite by its own name, so a winter Town Hall is `human/s_thall` beside
       `human/thall`, and `pf_hd_cache_tileset_sprite` asks for the tileset's
       first. 101 sprites, all one frame.
-- [x] **96 px a tile.** Options > Artwork offers 64 or 96; each size has its
+- [x] **96 px a tile.** Options > Appearance > Graphics offers 64 or 96; each size has its
       own cache file. Above 100% the map composes at the size in use.
 
 ## Decisions already taken

@@ -683,7 +683,7 @@ Path=D:\Games\Warcraft II</pre>
 </ul>
 <p>Read the question before you answer. Warcraft II Remastered includes Blizzard's Warden anti-cheat and signs in to Battle.net. Changing a running Blizzard game is against the end-user agreement, and the risk is to your Battle.net account.</p>
 <p>PUDForge writes nothing unless the game is the exact build that it knows. After a game update it does not write until a new PUDForge knows the new build; everything else in the mod still applies.</p>
-<p><strong>Game ▸ Campaign Rules Permission…</strong> shows the question at any time. <strong>Tools ▸ Options… ▸ General</strong> shows the remembered answer, and <strong>Ask Again</strong> forgets it.</p>
+<p><strong>Game ▸ Campaign Rules Permission…</strong> shows the question at any time. <strong>Tools ▸ Options… ▸ Mods</strong> shows the remembered answer, and <strong>Ask again</strong> forgets it.</p>
 <h2 id="coming-from-runefoundry">Coming from RuneFoundry</h2>
 <p>RuneFoundry is now part of PUDForge: the Launcher is the Mods window and the Editor is the mod project. You can keep RuneFoundry installed while you move. The two programs use the same backup vault and never apply at the same time.</p>
 <ul>
@@ -725,10 +725,13 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 </tbody></table>
 <h2 id="options">Options</h2>
-<p><strong>Tools ▸ Options…</strong> contains three groups.</p>
-<p><strong>Terrain.</strong> Whether painting adjusts the surrounding terrain, whether a paste blends into its surroundings, and whether units the terrain no longer supports are kept rather than removed.</p>
-<p><strong>Unit placement.</strong> Three overrides: allow illegal positions, allow units on top of each other, and allow units on the map edge. A fourth setting marks special units on the map. All are off by default.</p>
-<p><strong>Unit display.</strong> Unit artwork as command-button icons or as sprites, varied facing, the game's unit sounds, whether the palette lists every race or only the selected player's, and whether it offers the unused and special units.</p>
+<p><strong>Tools ▸ Options…</strong> (Ctrl+,) has six tabs. A change applies at once.</p>
+<p><strong>General.</strong> What opens on start, the program for map files, the language, the volume, unit sounds, what holding the middle button does (drag the map or pan toward the pointer), updates, crash reports, and <strong>Reset all settings</strong>.</p>
+<p><strong>Appearance.</strong> The theme, the accent color, unit artwork as command-button icons or as sprites, varied facing, the status bar's key hints and diagnostics, and the Remastered artwork with its tile size.</p>
+<p><strong>Keyboard shortcuts.</strong> Opens the shortcut editor.</p>
+<p><strong>Map.</strong> Smooth zoom and pan. Whether painting adjusts the surrounding terrain, whether a paste blends into its surroundings, whether units the terrain no longer supports are kept, and what the magic wand matches. The unit placement overrides (illegal positions, units on top of each other), marking special units, whether the Units panel lists every race, and whether it offers the unused and special units. Whether a save asks about missing start locations.</p>
+<p><strong>Mods.</strong> The remembered answer about changing a running game.</p>
+<p><strong>Folders.</strong> The Warcraft II folder in use, and the settings file.</p>
 <p>The unused and special units are the ones an editor normally holds back: the slots the game has no unit for, the corpses and rubble the game makes while it runs, and the two campaign workers. Leave this off unless you need them. Five of the slots have no unit behind them, and a map that places one stops the game. Walls stay out of the palette either way, because walls are terrain here.</p>
 <p>Everything in this window is kept between sessions.</p>
 <h2 id="updates">Updates</h2>
@@ -739,7 +742,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>Every right-click menu ends with <strong>Report an Issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
 <p>When PUDForge stops because of an error, it keeps a report in <code>%LOCALAPPDATA%\PUDForge\crashes</code>. At the next start it asks whether to send it; <strong>Show the report</strong> shows exactly what goes. <strong>Do Not Send</strong> keeps the report off the list for good; closing the window asks again next time.</p>
 <h2 id="resetting-the-editor">Resetting the editor</h2>
-<p><strong>Tools ▸ Options… ▸ Reset Everything</strong> discards everything PUDForge has stored: the options, the window size and layout, the view settings, the list of recent maps, and the game installation path. The command lists what will be discarded and asks for confirmation.</p>
+<p><strong>Tools ▸ Options… ▸ General ▸ Reset all settings</strong> discards everything PUDForge has stored: the options, the window size and layout, the view settings, the list of recent maps, and the game installation path. The command lists what will be discarded and asks for confirmation.</p>
 <p>No map file is affected and the open map stays open. The defaults apply from the next start, and the editor asks again which installation to use.</p>
 <h2 id="keyboard-reference">Keyboard reference</h2>
 <p>Every key the editor accepts. <strong>F1</strong> opens this guide.</p>

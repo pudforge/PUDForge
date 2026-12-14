@@ -504,7 +504,7 @@ In `PUDForgeApp/mods/game_process_win.cpp` and `game_watch.cpp`; the logic in th
 - **Consent.** Before the first write, a dialog (RF's `CampaignRulesConsent` text, ported) explains
   that the game is signed in to Battle.net and runs Warden, what is written, and that the risk is to
   the player's account. Answers: Allow, Do not allow; remembered as `"allow"` or `"skip"` in
-  PUDForge's settings, empty means ask. Options > General shows it and can reset it. Declining
+  PUDForge's settings, empty means ask. Options > Mods shows it and can reset it. Declining
   applies the files and skips only the memory writes. There is no default of yes.
 - **Objectives and thresholds**: one 2-byte write per changed slot, at launch, through a write handle
   opened for that moment.
@@ -853,7 +853,7 @@ writes to the game folder or the vault. Where it differs from the plan or from R
   both the exact build (`pf_w2r_build_known` of the executable's SHA-256) and the player's "allow"
   writes; every other write is refused and counted. An unknown build is refused before anyone is
   asked. The consent is PUDForge's own (`Mods/CampaignRulesConsent`), asked with Skip as the
-  default button, remembered only when the player ticks it; Options > General shows it and Ask Again
+  default button, remembered only when the player ticks it; Options > Mods shows it and Ask again
   forgets it; Game > Campaign Rules Permission shows the question on its own. RF's answer is never
   taken.
 - The watcher writes the objective and target tables one 2-byte slot at a time, after comparing
