@@ -116,6 +116,9 @@ public:
     void resized() override { layout(); }
     bool closeRequested() override;
 
+    // A docked panel's fitHeight changed: lay the columns out again.
+    void panelFitChanged() { layout(); }
+
 private:
     void layout();
     void rebuildDocks();

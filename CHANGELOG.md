@@ -77,6 +77,7 @@ section therefore covers all the commits after the previous tag.
 **Changed**
 
 - Menus, buttons, titles and undo steps use sentence case and "…", by StarDraft's text rules. Some names are shorter: **Copy terrain**, **Generate map**, **Report issue**, **Release notes**, **Install mod**.
+- The editor is tighter: the Terrain panel takes only the height it needs and the Units palette gets the rest. Bars and panel headers are lower, and the palettes show 5 terrains and 5 units in a row.
 - The settings are in a JSON file. The settings of PUDForge 0.1.80 and earlier
   come over at the first start.
 - Help, Check for Updates installs the Windows zip.

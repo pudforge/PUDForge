@@ -159,7 +159,7 @@ public:
         }
         // One type: the button names it. Several: there is no one sheet row to name.
         typeProps_.setVisible(types.size() == 1 && app().commands.find("map.units") != nullptr);
-        typeProps_.setText(format(L"%ls Unit Properties", name ? widen(name).c_str() : L"unknown"));
+        typeProps_.setText(format(pfe::tr(L"%ls unit properties"), name ? widen(name).c_str() : pfe::tr(L"Unknown")));
         layout();
         invalidate();
     }

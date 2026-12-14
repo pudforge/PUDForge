@@ -31,7 +31,7 @@ using draw::Rect;
 
 namespace {
 
-constexpr int kCellPreferred = 56;  // at 100 %: four across in the panel's usual width, big enough to tell a Knight from a Paladin
+constexpr int kCellPreferred = 48;  // at 100 %: five across in the panel's usual width, big enough to tell a Knight from a Paladin
 constexpr int kCellScaled = 44;     // a 38-pixel portrait at its own size, inside the selected cell's band
 constexpr int kFewest = 3, kMost = 6;
 constexpr int kGap = 3;

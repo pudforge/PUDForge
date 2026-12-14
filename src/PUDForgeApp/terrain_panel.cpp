@@ -312,7 +312,7 @@ private:
 
     std::vector<Entry> entries_;
     std::vector<Rect> rects_;
-    int lo_ = 3, hi_ = 5, cell100_ = 64;
+    int lo_ = 4, hi_ = 6, cell100_ = 56;
     bool fixed_ = false;
     int selected_ = -1, hot_ = -1;
 };
@@ -530,7 +530,7 @@ private:
 class BrushPanel : public Panel {
 public:
     BrushPanel() {
-        grid_.setColumns(3, 5, 64);
+        grid_.setColumns(4, 6, 56);
         grid_.drawCell = [this](draw::Canvas& c, Rect r, int id) { drawCell(c, r, id); };
         grid_.onPick = [this](int id) { picked(id); };
         grid_.onMenu = [this](draw::Point at) { sizingMenu(grid_, at); };
@@ -798,7 +798,7 @@ protected:
         if (scaled == scaled_) return;
         scaled_ = scaled;
         if (scaled) grid_.setFixedCell(40);
-        else grid_.setColumns(3, 5, 64);
+        else grid_.setColumns(4, 6, 56);
         place();
     }
     bool scaled_ = false;
@@ -808,6 +808,12 @@ protected:
     int rowsHeight(int w) const {
         const int c = coverHeight(w);
         return tools_.heightFor(w) + rowGap() + (c > 0 ? c : rowH()) + rowGap() + (options_.items.empty() ? 0 : options_.heightFor(w) + rowGap());
+    }
+
+    int fitHeight(int width) const override {
+        const int pad = kit::px(8), w = width - 2 * pad;
+        if (w <= 0) return 0;
+        return 2 * pad + grid_.heightFor(w) + kit::px(4) + kit::px(22) + kit::px(8) + rowsHeight(w);
     }
 
     void place() {
@@ -859,7 +865,14 @@ protected:
         options_.setFrame({pad, y, pad + w, y + options_.heightFor(w)});
         cover();
         invalidate();
+        // A row came or went: the group's height follows (after this layout, never inside it).
+        if (const int fit = fitHeight(width()); fit != lastFit_) {
+            const bool first = lastFit_ < 0;
+            lastFit_ = fit;
+            if (!first) app().later([] { if (app().main) app().main->panelFitChanged(); });
+        }
     }
+    int lastFit_ = -1;
 
     kit::ScrollView scroll_;
     Grid grid_;

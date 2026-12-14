@@ -27,7 +27,7 @@ namespace kit = ui::kit;
 using draw::Rect;
 
 namespace {
-constexpr int kMenuH = 28, kToolH = 38, kTabsH = 30, kStatusH = 26, kHeaderH = 30, kSplit = 5, kDragSlop = 6;
+constexpr int kMenuH = 28, kToolH = 34, kTabsH = 28, kStatusH = 24, kHeaderH = 28, kSplit = 5, kDragSlop = 6;
 constexpr int kRailW = 64;  // StarDraft's SHL-2
 // A floating panel's title strip (StarDraft's PanelStripView), and the panels a user can make copies of.
 constexpr int kStripH = 26;
@@ -1032,9 +1032,18 @@ void MainWindow::layout() {
             if (i >= n - 1 || g.height > 0 || g.panels.size() != 1 || g.panels.front() != "minimap") return 0;
             return std::clamp(kit::px(kHeaderH) + minimapHeightFor(area.width()), kit::px(kHeaderH + 40), std::max(kit::px(kHeaderH + 40), total / 2));
         };
+        // A group whose panel knows its content's height, not dragged and not the last: that height, at most two thirds.
+        auto fitted = [&](int i) {
+            const pfe::DockGroup& g = col.groups[size_t(i)];
+            if (i >= n - 1 || g.height > 0 || g.panels.empty()) return 0;
+            const Panel* p = panel(g.panels[size_t(std::clamp(g.selected, 0, int(g.panels.size()) - 1))]);
+            const int fit = p ? p->fitHeight(area.width()) : 0;
+            return fit > 0 ? std::min(kit::px(kHeaderH) + fit, total * 2 / 3) : 0;
+        };
+        auto natural = [&](int i) { const int s = shaped(i); return s ? s : fitted(i); };
         for (int i = 0; i < n; ++i) {
             if (col.groups[size_t(i)].height > 0 && i < n - 1) fixed += kit::px(col.groups[size_t(i)].height);
-            else if (const int sh = shaped(i)) fixed += sh;
+            else if (const int sh = natural(i)) fixed += sh;
             else ++auto_;
         }
         const int share = auto_ ? std::max(kit::px(60), (total - fixed) / auto_) : 0;
@@ -1043,7 +1052,7 @@ void MainWindow::layout() {
             for (auto& g : groups_)
                 if (g->side() == side && g->index() == i) gv = g.get();
             const pfe::DockGroup& grp = col.groups[size_t(i)];
-            int gh = grp.height > 0 && i < n - 1 ? kit::px(grp.height) : shaped(i) ? shaped(i) : share;
+            int gh = grp.height > 0 && i < n - 1 ? kit::px(grp.height) : natural(i) ? natural(i) : share;
             if (i == n - 1) gh = area.bottom - gy;
             gh = std::max(gh, kit::px(kHeaderH + 20));
             if (gv) gv->setFrame({area.left, gy, area.right, std::min(area.bottom, gy + gh)}), gv->place();

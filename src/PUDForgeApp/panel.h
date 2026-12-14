@@ -29,6 +29,9 @@ public:
     virtual void refresh() { invalidate(); }
     // The size the panel would like in a group of its own (at 100 %); 0: any.
     virtual int preferredHeight() const { return 0; }
+    // The pixels the content needs at `width` (0: it takes any height). A docked group that was not dragged takes no
+    // more than this, so the space below a short palette goes to the next group rather than to a gap.
+    virtual int fitHeight(int /*width*/) const { return 0; }
 
     // A copy (Duplicate) is a panel of the same kind with a number: "terrain#2" in the layout, "Terrain 2" on its tab.
     // id() and title() are the kind's; key() and name() are this panel's.
