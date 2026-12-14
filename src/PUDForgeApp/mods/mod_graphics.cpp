@@ -210,7 +210,7 @@ Document* activeProject() {
 }
 
 void addModGraphicsCommands() {
-    defineCommand("view.modGraphics", "&Mod Graphics", "View", {}, [] {
+    defineCommand("view.modGraphics", "&Mod graphics", "View", {}, [] {
             if (Document* d = activeProject()) setWanted(*d, !modGraphicsOn(*d));
         },
         [] { return activeProject() != nullptr; }, [] { return activeProject() && modGraphicsOn(*activeProject()); });

@@ -1,0 +1,3 @@
+# Accepted exceptions to scripts/ui_text_lint.py, one a line: the check, the file, the text, then the reason.
+# The About window's credits are a list of names joined from several literals; the lexer sees the first part only.
+last-stop | src/PUDForgeApp/help_dialogs.cpp | 'PUDForge is a Warcraft II map editor.\n\nAcknowledgements and thanks to:\n\nDaniel Lemberg, Simon Pelsser and Lasse Jensen: ' | the credits continue in the next literal

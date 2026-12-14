@@ -590,7 +590,7 @@ void showNewMapAt(bool generate) {
     onGenerate = !generate;  // (so showPage takes the page as a change, and the choices go across once)
     blank.content().setVisible(false), gen.content().setVisible(false);
     showPage(generate);
-    const int result = runDialog(d, L"New Map", gen.contentW(), headH + gen.contentH());
+    const int result = runDialog(d, L"New map", gen.contentW(), headH + gen.contentH());
     was.generate = onGenerate;
     was.gen = gen.settings();
     was.size = onGenerate ? gen.settings().size : blank.size();

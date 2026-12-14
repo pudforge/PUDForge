@@ -223,7 +223,7 @@ public:
     bool pending() const override { return !edits_.empty() || defaults != defaultsBefore; }
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
-        ed.Checkpoint("Unit Data");
+        ed.Checkpoint("Unit data");
         // A map with no section gets one, seeded from the game's table, which is what it was using already.
         if (!edits_.empty() && !pf_map_has_unit_data(map)) pf_map_add_unit_data(map);
         // The page showed the game's table while the tick was on, because that is what the game read. Turning it off
@@ -349,7 +349,7 @@ public:
     bool pending() const override { return !edits_.empty() || defaults != defaultsBefore; }
     int apply(pf_map* map, Editor& ed, std::wstring& note) override {
         if (edits_.empty() && defaults == defaultsBefore) return 0;
-        ed.Checkpoint("Upgrade Data");
+        ed.Checkpoint("Upgrade data");
         if (!edits_.empty() && !pf_map_has_upgrade_data(map)) pf_map_add_upgrade_data(map);
         if (defaultsBefore && !defaults) pf_map_reset_upgrade_data(map);  // see UnitModel::apply
         for (const auto& [key, v] : edits_) pf_map_set_upgrade_field(map, key[0], key[1], v);
@@ -392,16 +392,16 @@ public:
         defaults_.setOn(m_->defaults);
         defaults_.onChange = [this](bool on) { m_->defaults = on; };
         add(defaults_, {});
-        resetAll_.setText(L"Reset All...");
+        resetAll_.setText(L"Reset all\x2026");
         resetAll_.onClick = [this] { resetAll(); };
-        import_.setText(L"Import...");
+        import_.setText(L"Import\x2026");
         import_.onClick = [this] {
             if (importSection(map_, m_->component)) {
                 m_->dropEdits();
                 view_.reread();
             }
         };
-        export_.setText(L"Export...");
+        export_.setText(L"Export\x2026");
         export_.onClick = [this] { exportSection(map_, m_->component); };
         resetAll_.setTip(pfe::tr(L"Put every ") + m_->plural.substr(0, m_->plural.size() - 1) + pfe::tr(L" back to the values Warcraft II uses"));
         add(resetAll_, {});
@@ -451,7 +451,7 @@ private:
         const int n = m_->changedCount();
         if (n <= 0) return message(m_->title, pfe::tr(L"Nothing to reset. This map already uses the values Warcraft II uses."));
         // Cancel is the default: this throws away every change the map makes to the table.
-        if (ask(m_->title, m_->resetAllQuestion(n), {{pfe::tr(L"&Reset All"), 1}, {pfe::tr(L"Cancel"), 0, true, true}}) != 1) return;
+        if (ask(m_->title, m_->resetAllQuestion(n), {{pfe::tr(L"&Reset all"), 1}, {pfe::tr(L"Cancel"), 0, true, true}}) != 1) return;
         m_->resetAll();
         view_.reread();
     }
@@ -657,7 +657,7 @@ public:
             }
         };
         add(defaultsBox_, {});
-        import_.setText(L"Import...");
+        import_.setText(L"Import\x2026");
         import_.onClick = [this] {
             if (!importSection(map_, PF_COMPONENT_ALOW)) return;
             // The whole table was replaced: read it again, `before_` too, or OK would write the old ticks back.
@@ -665,7 +665,7 @@ public:
             fillBlocks();
             grid_.invalidate();
         };
-        export_.setText(L"Export...");
+        export_.setText(L"Export\x2026");
         export_.onClick = [this] { exportSection(map_, PF_COMPONENT_ALOW); };
         add(import_, {});
         add(export_, {});
@@ -740,7 +740,7 @@ public:
             ed.Checkpoint("Restrictions");
             // The game's defaults are the absence of the section, not a section holding the open table.
             pf_map_clear_restrictions(map);
-            note = pfe::tr(L"Restrictions removed; the map uses the game defaults");
+            note = pfe::tr(L"Restrictions removed. The map uses the game defaults.");
             return 1;
         }
         int touched = 0;

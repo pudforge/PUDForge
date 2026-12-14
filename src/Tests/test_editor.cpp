@@ -282,19 +282,19 @@ TEST(history_names_follow_undo_and_redo) {
 
   CHECK_EQ(ed.HistoryCount(), 3);
   CHECK_EQ(ed.HistoryPosition(), 3);
-  CHECK(ed.HistoryName(0) == std::string("Paint Terrain"));
+  CHECK(ed.HistoryName(0) == std::string("Paint terrain"));
   CHECK(ed.HistoryName(1) == std::string("Place ") + pf_unit_name(0));
-  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+  CHECK(ed.HistoryName(2) == std::string("Move 2 units"));
 
   // Undone steps keep their names and their order, and redo brings them back.
   CHECK(ed.Undo());
   CHECK(ed.Undo());
   CHECK_EQ(ed.HistoryPosition(), 1);
   CHECK(ed.HistoryName(1) == std::string("Place ") + pf_unit_name(0));
-  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+  CHECK(ed.HistoryName(2) == std::string("Move 2 units"));
   CHECK(ed.Redo());
   CHECK_EQ(ed.HistoryPosition(), 2);
-  CHECK(ed.HistoryName(2) == std::string("Move 2 Units"));
+  CHECK(ed.HistoryName(2) == std::string("Move 2 units"));
   CHECK_EQ(pf_map_history_name(map, 3, nullptr, 0), -1);
   pf_map_free(map);
 }
@@ -345,7 +345,7 @@ TEST(a_new_edit_after_undo_drops_the_redo_names) {
   CHECK(ed.DeleteSelected());
   CHECK_EQ(ed.HistoryCount(), 3);
   CHECK_EQ(ed.HistoryPosition(), 3);
-  CHECK(ed.HistoryName(2) == std::string("Delete Unit"));
+  CHECK(ed.HistoryName(2) == std::string("Delete unit"));
   pf_map_free(map);
 }
 
@@ -3088,7 +3088,7 @@ TEST(a_shape_is_one_undo_step_named_after_it) {
   CHECK(ed.PaintShape(ShapeKind::kEllipseFilled, 30, 30, 40, 40).painted > 0);
   CHECK_EQ(terrain_at(map, 35, 35), int(PF_TERRAIN_FOREST));
   CHECK_EQ(terrain_at(map, 30, 30), int(PF_TERRAIN_GROUND_LIGHT));
-  CHECK(ed.HistoryName(0) == "Filled Ellipse");
+  CHECK(ed.HistoryName(0) == "Filled ellipse");
   CHECK_EQ(ed.HistoryCount(), 1);
   // Wholly off the map: nothing painted and no step.
   CHECK_EQ(ed.PaintShape(ShapeKind::kLine, -9, -9, -2, -2).painted, 0);
@@ -3406,7 +3406,7 @@ TEST(polygon_and_contour_paint_closed_paths) {
   CHECK_EQ(r.painted, 25);
   CHECK_EQ(terrain_at(map, 12, 12), int(PF_TERRAIN_FOREST));
   CHECK_EQ(ed.HistoryCount(), 1);
-  CHECK(ed.HistoryName(0) == "Filled Polygon");
+  CHECK(ed.HistoryName(0) == "Filled polygon");
   // The symmetry's copies.
   ed.mirrors = PF_MIRROR_LEFT_RIGHT;
   const std::vector<double> tri{2.5, 30.5, 6.5, 30.5, 2.5, 34.5};
@@ -3427,7 +3427,7 @@ TEST(moving_the_selected_tiles_is_one_step_and_fits_their_edges) {
   CHECK_EQ(ed.MoveBackfillTerrain(), int(PF_TERRAIN_GROUND_LIGHT));
   CHECK_EQ(ed.MoveTerrainSelection(10, 0), 25);
   CHECK_EQ(ed.HistoryCount(), steps + 1);
-  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Move Tiles");
+  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Move tiles");
   CHECK_EQ(terrain_at(map, 30, 20), int(PF_TERRAIN_FOREST));
   CHECK_EQ(terrain_at(map, 20, 20), int(PF_TERRAIN_GROUND_LIGHT));
   CHECK(ed.TerrainSelected(28, 18));
@@ -3456,7 +3456,7 @@ TEST(variations_step_and_follow_the_selection) {
   CHECK(next != tile);
   CHECK_EQ(next >> 4, tile >> 4);
   CHECK_EQ(ed.HistoryCount(), 1);
-  CHECK(ed.HistoryName(0) == "Change Variation");
+  CHECK(ed.HistoryName(0) == "Change variation");
   CHECK(ed.StepVariation(5, 5, -1));
   CHECK_EQ(pf_map_tile_at(map, 5, 5), tile);
   // Under a mirror the copy steps too.

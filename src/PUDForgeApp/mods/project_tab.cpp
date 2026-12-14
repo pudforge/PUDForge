@@ -104,13 +104,13 @@ const wchar_t* workspaceWill(pfe::Workspace ws) {
 bool askUpgrade(const fs::path& file, const mods::ProjectUpgradeCheck& check) {
     const std::wstring name = widen(utf8Of(file.filename()));
     const std::wstring bak = name + L"." + widen(check.fileVersion.empty() ? std::string("0.6.2-or-earlier") : check.fileVersion) + L".bak";
-    const int r = ask(pfe::tr(L"Upgrade the Project"),
+    const int r = ask(pfe::tr(L"Upgrade project"),
                       format(pfe::tr(L"%ls was saved by RuneFoundry %ls. PUDForge opens it in the current format and keeps the "
                                      L"file as it was beside it, as %ls.\n\nThe release that wrote it cannot open the upgraded "
                                      L"project. To keep working in RuneFoundry, use File > Import a Project instead: it makes "
                                      L"a copy."),
                              name.c_str(), widen(check.fileVersionText()).c_str(), bak.c_str()),
-                      {{pfe::tr(L"&Upgrade and Open"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Upgrade and open"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     return r == 1;
 }
 
@@ -184,7 +184,7 @@ int openModPath(const std::string& path) {
     if (mods::isModPackageFile(p)) {
         // Installing is the Mods window's (Game > Mods); without it, the package can start a project.
         if (auto& open = modPackageOpener()) return open(path) ? 1 : 0;
-        const int r = ask(pfe::tr(L"Open a Mod"),
+        const int r = ask(pfe::tr(L"Open mod"),
                           format(pfe::tr(L"%ls is a mod for Warcraft II Remastered. Make a new mod project from it?"), widen(utf8Of(p.filename())).c_str()),
                           {{pfe::tr(L"&Import"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
         if (r == 1) showImportWizard(path);
@@ -287,7 +287,7 @@ bool confirmProjectDiscard(Document& d) {
                       format(details && !projectDataEdited(d) ? pfe::tr(L"The details of %ls have changes that are not applied.\n\nApply them to the project?")
                                                               : pfe::tr(L"%ls has changes that are not applied.\n\nApply them to the project?"),
                              widen(d.name).c_str()),
-                      {{pfe::tr(L"&Apply"), 1, true}, {pfe::tr(L"Do&n't apply"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Apply"), 1, true}, {pfe::tr(L"Do &not apply"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
     if (r == 1) {
         if (details) d.project->projectPage->apply();
@@ -339,18 +339,18 @@ void showProjectFolder() {
 }
 
 void addProjectCommands() {
-    defineCommand("file.newModProject", "New Remastered &Mod Project...", "File", {}, [] { showNewProjectPage(0); }, canMakeProject);
+    defineCommand("file.newModProject", "New Remastered &mod project…", "File", {}, [] { showNewProjectPage(0); }, canMakeProject);
     commandWhyNot("file.newModProject", [] { return std::string(kNeedRemastered); });
-    defineCommand("file.importProject", "&Import a Remastered Mod Project...", "File", {}, [] { showImportWizard(); }, canMakeProject);
+    defineCommand("file.importProject", "&Import Remastered mod project…", "File", {}, [] { showImportWizard(); }, canMakeProject);
     commandWhyNot("file.importProject", [] { return std::string(kNeedRemastered); });
-    defineCommand("project.build", "&Build .w2mod...", "File", {"Ctrl+B"}, [] {
+    defineCommand("project.build", "&Build .w2mod…", "File", {"Ctrl+B"}, [] {
             if (Document* d = activeProject()) buildProject(*d);
         },
         [] { return activeProject() && !activeProject()->project->building; });
     commandWhyNot("project.build", [] {
         return activeProject() ? std::string("A build is running: wait for it to end") : std::string("Open a mod project first");
     });
-    defineCommand("project.folder", "Show Project &Folder", "File", {}, showProjectFolder, [] { return activeProject() != nullptr; });
+    defineCommand("project.folder", "Show project &folder", "File", {}, showProjectFolder, [] { return activeProject() != nullptr; });
     commandWhyNot("project.folder", [] { return std::string("Open a mod project first"); });
     menuGapBefore("file.newModProject");
     menuGapBefore("project.build");

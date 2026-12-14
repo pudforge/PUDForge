@@ -60,7 +60,7 @@ public:
             {&name_, L"Name", L"The mod's name, as the Mods window shows it"},
             {&version_, L"Version", L"Three numbers, as 1.2.0: a new version replaces the old one"},
             {&author_, L"Author", L"Who made the mod"},
-            {&id_, L"Id", L"The mod's id: lower-case letters, digits and dashes. Keep it when you make a new version"},
+            {&id_, L"Id", L"The mod's id: lower-case letters, digits and dashes. Keep it for each new version."},
             {&website_, L"Website", L"Where players find out more (optional)"},
             {&description_, L"Description", L"What the mod changes, for players"},
         };
@@ -76,8 +76,8 @@ public:
         problems_.setTone(kit::LabelTone::Warn);
         add(problems_, {});
 
-        coverPick_.setText(pfe::tr(L"Choose..."));
-        coverPick_.setTip(pfe::tr(L"Choose the picture the Mods window shows for the mod (PNG)"));
+        coverPick_.setText(pfe::tr(L"Select\x2026"));
+        coverPick_.setTip(pfe::tr(L"Select the picture the Mods window shows for the mod (PNG)"));
         coverPick_.onClick = [this] { app().later([this] { chooseCover(); }); };
         coverRemove_.setText(pfe::tr(L"Remove"));
         coverRemove_.setTip(pfe::tr(L"Build the mod with no picture"));
@@ -92,12 +92,12 @@ public:
         folder_.setPath(true);
         folder_.setTone(kit::LabelTone::Dim);
         add(folder_, {});
-        showFolder_.setText(pfe::tr(L"Show Folder"));
+        showFolder_.setText(pfe::tr(L"Show folder"));
         showFolder_.setTip(commandTip("project.folder"));
         showFolder_.onClick = [] { app().later([] { app().run("project.folder"); }); };
         add(showFolder_, {});
 
-        build_.setText(pfe::tr(L"Build .w2mod..."));
+        build_.setText(pfe::tr(L"Build .w2mod\x2026"));
         build_.setTone(kit::Tone::Primary);
         build_.setTip(commandTip("project.build"));
         build_.onClick = [] { app().later([] { app().run("project.build"); }); };
@@ -335,7 +335,7 @@ void buildProjectTo(Document& d, std::string dest, std::function<void(const std:
     // Step 1: the details as they show (PRJ-28: the steps in order, the first that fails is named).
     if (projectDirty(d)) {
         const int r = ask(pfe::tr(L"Build"), pfe::tr(L"The details have changes that are not applied. Apply them before the build?"),
-                          {{pfe::tr(L"&Apply and Build"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
+                          {{pfe::tr(L"&Apply and build"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
         if (r != 1) return;
         d.project->projectPage->apply();
         if (projectDirty(d)) return;

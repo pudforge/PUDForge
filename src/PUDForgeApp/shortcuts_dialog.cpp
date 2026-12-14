@@ -27,7 +27,7 @@ namespace {
 std::wstring plainLabel(const pfe::Command& c) {
     std::wstring s = widen(c.label);
     s.erase(std::remove(s.begin(), s.end(), L'&'), s.end());
-    if (s.size() > 3 && s.compare(s.size() - 3, 3, L"...") == 0) s.resize(s.size() - 3);
+    while (!s.empty() && s.back() == L'\x2026') s.pop_back();
     return pfe::tr(s);  // (the label in the language in use: docs/REWRITE.md, "Strings")
 }
 
@@ -102,7 +102,7 @@ public:
             if (const std::string id = current(); !id.empty()) app().keymap.reset(id), changed();
         };
         resetAll_.onClick = [this] {
-            if (confirm(pfe::tr(L"Keyboard Shortcuts"), pfe::tr(L"Give every command its own keys again?"), pfe::tr(L"Reset All"))) app().keymap.resetAll(), changed();
+            if (confirm(pfe::tr(L"Keyboard shortcuts"), pfe::tr(L"Give every command its own keys again?"), pfe::tr(L"Reset all"))) app().keymap.resetAll(), changed();
         };
         recorder_.got = [this](pfe::KeyChord k) { take(k); };
         recorder_.cancelled = [this] { stopRecording(); };
@@ -161,7 +161,7 @@ private:
         add_.setEnabled(!id.empty());
         clear_.setEnabled(!id.empty() && !app().keymap.keys(id).empty());
         reset_.setEnabled(!id.empty() && app().keymap.changed(id));
-        if (note_.text().empty() || !noteHolds_) note_.setText(id.empty() ? L"Choose a command, then Add Key and press the key." : L"");
+        if (note_.text().empty() || !noteHolds_) note_.setText(id.empty() ? pfe::tr(L"Select a command, then Add key and press the key.") : L"");
         noteHolds_ = false;
     }
 
@@ -209,7 +209,7 @@ private:
         if (std::find(keys.begin(), keys.end(), seq) == keys.end()) keys.push_back(seq);
         app().keymap.setKeys(id, keys);
         changed();
-        if (!lost.empty()) note(widen(pfe::keysText(seq)) + pfe::tr(L" was the key of ") + lost + pfe::tr(L"; it is not any more."));
+        if (!lost.empty()) note(widen(pfe::keysText(seq)) + pfe::tr(L" was the key of ") + lost + pfe::tr(L". It is not any more."));
     }
 
     void note(std::wstring t) {
@@ -220,10 +220,10 @@ private:
     kit::TextField filter_;
     kit::ListView list_;
     kit::Label note_{L"", kit::LabelTone::Dim};
-    kit::Button add_{L"Add Key", kit::Tone::Normal, {}};
-    kit::Button clear_{L"Remove Keys", kit::Tone::Normal, {}};
+    kit::Button add_{L"Add key", kit::Tone::Normal, {}};
+    kit::Button clear_{L"Remove keys", kit::Tone::Normal, {}};
     kit::Button reset_{L"Default", kit::Tone::Normal, {}};
-    kit::Button resetAll_{L"Reset All", kit::Tone::Quiet, {}};
+    kit::Button resetAll_{L"Reset all", kit::Tone::Quiet, {}};
     Recorder recorder_;
     std::vector<std::string> rows_;
     bool noteHolds_ = false;
@@ -235,11 +235,11 @@ void showShortcuts() {
     d.setContent(v);
     d.setResizable(true);
     d.setButtons({{pfe::tr(L"Close"), 0, true, true}});
-    d.run(*app().main, L"Keyboard Shortcuts", {kit::px(720), kit::px(560)});
+    d.run(*app().main, L"Keyboard shortcuts", {kit::px(720), kit::px(560)});
 }
 
 void addCommands() {
-    defineCommand("tools.shortcuts", "&Keyboard Shortcuts...", "Tools", {}, [] { showShortcuts(); }, [] { return true; });
+    defineCommand("tools.shortcuts", "&Keyboard shortcuts…", "Tools", {}, [] { showShortcuts(); }, [] { return true; });
 }
 
 MoreCommands reg(addCommands);

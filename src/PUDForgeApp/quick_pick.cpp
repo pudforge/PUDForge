@@ -310,10 +310,10 @@ void showQuickPick() {
 
 void addCommands() {
     menuGapBefore("view.quickPick");
-    defineCommand("view.quickPick", "&Quick Picker...", "View", {"Q"}, [] { app().later(showQuickPick); }, haveDocument, {}, false,
+    defineCommand("view.quickPick", "&Quick picker…", "View", {"Q"}, [] { app().later(showQuickPick); }, haveDocument, {}, false,
                   pfe::KeyScope::Map);
     // Space held: the mode's pie palette until Space goes up (radial.cpp); from the menu, the ring stays up.
-    defineCommand("view.terrainRing", "Terrain &Ring", "View", {"Space"}, terrainRingCommand, haveDocument, {}, false,
+    defineCommand("view.terrainRing", "Terrain &ring", "View", {"Space"}, terrainRingCommand, haveDocument, {}, false,
                   pfe::KeyScope::Map);
 }
 

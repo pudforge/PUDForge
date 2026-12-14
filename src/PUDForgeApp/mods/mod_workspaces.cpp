@@ -65,7 +65,7 @@ bool mapStepAllowed(Document& d, const std::vector<std::string>& paths, const st
                       format(pfe::tr(L"%ls changes %ls, which has changes that are not saved. The map is read again from the project, "
                                      L"and those changes are lost."),
                              trEnglish(name).c_str(), widen(pfe::fileNameOf(t.mapPath)).c_str()),
-                      {{pfe::tr(L"&Go On"), 1}, {pfe::tr(L"Cancel"), 0, true, true}});
+                      {{pfe::tr(L"&Go on"), 1}, {pfe::tr(L"Cancel"), 0, true, true}});
     return r == 1;
 }
 

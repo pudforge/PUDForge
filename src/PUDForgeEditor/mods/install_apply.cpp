@@ -119,7 +119,7 @@ bool Installer::addPackage(const fs::path& package, std::string& modId, std::str
     if (!ModPackage::open(package, pkg, error)) return false;
     const std::vector<std::string> problems = pkg.verifyPayload();
     if (!problems.empty()) {
-        error = "Package failed verification:";
+        error = "Package did not pass verification:";
         for (const std::string& p : problems) error += "\n  - " + p;
         return false;
     }
@@ -268,7 +268,7 @@ ApplyResult Installer::apply(const std::function<void(const ApplyProgress&)>& pr
     for (const PlanStep& step : plan.steps) {
         if (cancel && cancel->load()) {
             result.cancelled = true;
-            return fail("Cancelled. The game folder was put back as it was.");
+            return fail("Canceled. The game folder was put back as it was.");
         }
         if (progress) progress({done, total, step.path});
         ++done;

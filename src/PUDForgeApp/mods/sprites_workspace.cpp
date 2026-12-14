@@ -44,7 +44,7 @@ public:
         list_.setEmptyHint(pfe::tr(L"None"));
         add(list_, {});
         workspaceButton(*this, export_, int(UiIcon::ExportImage), L"Export the sprite's frames to a folder as one picture to draw in", [this] { exportArt(); });
-        workspaceButton(*this, import_, int(UiIcon::Open), L"Import a folder that Export Art made, into every era that draws the sprite", [this] { importArt(); });
+        workspaceButton(*this, import_, int(UiIcon::Open), L"Import a folder that Export art made, into every era that draws the sprite", [this] { importArt(); });
         workspaceButton(*this, restore_, int(UiIcon::Undo), L"Put the game's own frames back", [this] { restore(); });
         head_.setFont(draw::FontDesc{draw::Face::Ui, kit::px(15), true});
         add(head_, {});

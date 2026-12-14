@@ -531,7 +531,7 @@ bool exportSprite(const ModProject& project, const GameFiles& game, const Sprite
     SpriteExport out;
     if (!exportSpriteFolder(folder, sprite.path, sprite.group, sprite.prefix, files, out, error)) return false;
     written = std::to_string(out.frames) + " frames in " + std::to_string(out.columns) + " columns and " + std::to_string(out.rows) + " rows" +
-              (out.mask ? ", with the team colour" : "");
+              (out.mask ? ", with the team color" : "");
     return true;
 }
 
@@ -543,7 +543,7 @@ bool importSprite(const ModProject& project, const GameFiles& game, const Sprite
     if (eras.empty()) return error = sprite.label + " has no art to replace.", false;
     for (const auto& [era, sheets] : eras) {
         const auto from = spriteArtFolder(folder, era, int(eras.size()));
-        if (!from) return error = "frames.json is not in that folder. Choose a folder that Export Art made.", false;
+        if (!from) return error = "frames.json is not in that folder. Select a folder that Export Art made.", false;
         SheetFiles files;
         if (!readSheets(project, game, out, sheets, files)) continue;
         SpriteImport r;

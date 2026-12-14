@@ -89,9 +89,9 @@ void addCommands() {
         pfe::KeyScope::Map);
 
     auto haveTiles = [] { return haveDocument() && !E().terrain_selection().empty(); };
-    defineCommand("terrain.protect", "&Protect the Selected Tiles", "Edit/&Protected Terrain", {}, [] { protect(true); }, haveTiles);
-    defineCommand("terrain.unprotect", "&Unprotect the Selected Tiles", "Edit/&Protected Terrain", {}, [] { protect(false); }, haveTiles);
-    defineCommand("terrain.unprotectAll", "Unprotect &All", "Edit/&Protected Terrain", {}, [] {
+    defineCommand("terrain.protect", "&Protect selected tiles", "Edit/&Protected terrain", {}, [] { protect(true); }, haveTiles);
+    defineCommand("terrain.unprotect", "&Unprotect selected tiles", "Edit/&Protected terrain", {}, [] { protect(false); }, haveTiles);
+    defineCommand("terrain.unprotectAll", "Unprotect &all", "Edit/&Protected terrain", {}, [] {
             E().ClearProtection();
             saveProtection();
             if (app().main) app().main->mapView().invalidate();
@@ -99,8 +99,8 @@ void addCommands() {
             app().status(pfe::tr(L"Unprotected every tile"));
         },
         [] { return haveDocument() && E().protected_count() > 0; });
-    commandWhyNot("terrain.protect", [] { return std::string("Select tiles first."); });
-    commandWhyNot("terrain.unprotect", [] { return std::string("Select tiles first."); });
+    commandWhyNot("terrain.protect", [] { return std::string("Select tiles first"); });
+    commandWhyNot("terrain.unprotect", [] { return std::string("Select tiles first"); });
 
     // The ruler and the three areas (TER-121): R, then the kind.
     struct Kind {
@@ -109,10 +109,10 @@ void addCommands() {
         MeasureKind kind;
         std::vector<std::string> keys;
     };
-    static const Kind kKinds[] = {{"tool.measure", "Measure a &Line", MeasureKind::kLine, {"R"}},
-                                  {"tool.measureBrush", "Measure an Area with the &Brush", MeasureKind::kBrush, {}},
-                                  {"tool.measureRect", "Measure an Area in a &Rectangle", MeasureKind::kRect, {}},
-                                  {"tool.measurePolygon", "Measure an Area in a &Polygon", MeasureKind::kPolygon, {}}};
+    static const Kind kKinds[] = {{"tool.measure", "Measure a &line", MeasureKind::kLine, {"R"}},
+                                  {"tool.measureBrush", "Measure an area with the &brush", MeasureKind::kBrush, {}},
+                                  {"tool.measureRect", "Measure an area in a &rectangle", MeasureKind::kRect, {}},
+                                  {"tool.measurePolygon", "Measure an area in a &polygon", MeasureKind::kPolygon, {}}};
     for (const Kind& k : kKinds) {
         const MeasureKind kind = k.kind;
         defineCommand(k.id, k.label, "Tools/&Measure", k.keys, [kind] { pickMeasure(kind); }, haveDocument,
@@ -130,7 +130,7 @@ void addCommands() {
                   {"view.flag.rock", "&Rock", TerrainFlag::kRock},             {"view.flag.wall", "W&all", TerrainFlag::kWall}};
     for (const auto& f : kFlags) {
         const int flag = int(f.flag);
-        defineCommand(f.id, f.label, "View/&Display/Terrain &Flags", {}, [flag] {
+        defineCommand(f.id, f.label, "View/&Display/Terrain &flags", {}, [flag] {
                 terrainFlagView() = terrainFlagView() == flag ? -1 : flag;
                 if (app().main) app().main->mapView().invalidate();
                 app().editorChanged();

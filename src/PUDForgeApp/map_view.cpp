@@ -807,7 +807,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         if (e.button == 1) {
             ed_->CancelPaste();
             rightConsumed_ = true;
-            app().status(pfe::tr(L"Cancelled the paste"));
+            app().status(pfe::tr(L"Canceled the paste"));
         } else {
             const int carried = pf_clipboard_unit_count(ed_->clipboard());
             const int placed = ed_->PasteAt(tx, ty);
@@ -815,7 +815,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
             else {
                 // Units only land where they can stand; a silent paste of "3 units" that placed one is how a map
                 // loses a base without anyone noticing.
-                if (placed < carried) app().status(format(pfe::tr(L"Pasted %d of %d units; %d could not stand there"), placed, carried, carried - placed), 1);
+                if (placed < carried) app().status(format(pfe::tr(L"Pasted %d of %d units, %d could not stand there"), placed, carried, carried - placed), 1);
                 else if (carried > 0) app().status(format(pfe::tr(L"Pasted %ls"), plural(placed, L"unit", L"units").c_str()));
                 else app().status(pfe::tr(L"Pasted the terrain"));
                 app().mapEdited();
@@ -985,7 +985,7 @@ void MapView::endDrag() {
             app().status(refused == 1 && !e->last_refusal.empty() ? widen(e->last_refusal)
                                                                     : format(pfe::tr(L"Placed no units: %d could not stand there"), refused),
                          1);
-        else if (placed > 0 && refused > 0) app().status(format(pfe::tr(L"Placed %d units; %d could not stand there"), placed, refused), 1);
+        else if (placed > 0 && refused > 0) app().status(format(pfe::tr(L"Placed %d units, %d could not stand there"), placed, refused), 1);
         else if (placed > 1) app().status(format(pfe::tr(L"Placed %d units"), placed));
         app().mapEdited();
     } else if (d == Drag::Stamp) {
@@ -1200,7 +1200,7 @@ bool MapView::leaveActiveTool() {
     if (cancelShape()) return true;
     if (e->picking_symmetry_centre) {
         e->picking_symmetry_centre = false;
-        app().status(pfe::tr(L"The symmetry centre stays where it was"));
+        app().status(pfe::tr(L"The symmetry center stays where it was"));
         invalidate();
         return true;
     }
@@ -1252,7 +1252,7 @@ bool MapView::key(const draw::KeyEvent& k) {
         else if (k.key == draw::Key('M')) turned = e->MirrorClipboard();
         else if (k.key == draw::Key::Escape) {
             e->CancelPaste();
-            app().status(pfe::tr(L"Cancelled the paste"));
+            app().status(pfe::tr(L"Canceled the paste"));
             invalidate();
             return true;
         } else if (k.numberRow >= 1 && k.numberRow <= 8) {
@@ -1353,7 +1353,7 @@ void MapView::showContextMenu(draw::Point at) {
         if (pf_map_unit(map(), *e->selected().begin(), &u) == PF_OK)
             if (const char* n = pf_unit_name(u.type)) {
                 kit::MenuItem same = app().item("edit.sameType");
-                same.label = pfe::tr(L"Select Every ") + widen(n);
+                same.label = pfe::tr(L"Select every ") + widen(n);
                 items.push_back(std::move(same));
             }
         sep();

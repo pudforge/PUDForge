@@ -32,7 +32,7 @@ public:
         owner_.onChange = [this](int row) { setOwner(row); };
         state_.setItems({{pfe::tr(L"Active")}, {pfe::tr(L"Passive")}});
         state_.onChange = [this](int row) { setActive(row == 0); };
-        state_.setTip(pfe::tr(L"Whether the selected units act on their own (active) or wait (passive)"));
+        state_.setTip(pfe::tr(L"Active units act on their own, passive units wait"));
         owner_.setTip(pfe::tr(L"The player that owns the selected units"));
         amount_.setTip(pfe::tr(L"The gold or oil that the selected mines and patches hold (Enter applies it)"));
         typeProps_.setTip(pfe::tr(L"The properties of every unit of this type, in Map Properties"));
@@ -152,10 +152,10 @@ public:
                 form_.addRow(l, amount_);
                 // In gold, as the game and the statistics count it; the file keeps it in 2,500s, which is why a typed
                 // number can come back rounded, so the note says so before it happens.
-                form_.addNote(format(pfe::tr(L"In steps of 2,500; anything else rounds to the nearest. A new one is placed with %lld."),
+                form_.addNote(format(pfe::tr(L"In steps of 2,500. Other amounts round to the nearest. A new one is placed with %lld."),
                                      (long long)pf_resource_amount(pf_unit_default_value(first_.type))));
             }
-            if (!single && !flags) form_.addNote(pfe::tr(L"Resources keep their amounts; select one at a time to change it."));
+            if (!single && !flags) form_.addNote(pfe::tr(L"Resources keep their amounts. Select one at a time to change it."));
         }
         // One type: the button names it. Several: there is no one sheet row to name.
         typeProps_.setVisible(types.size() == 1 && app().commands.find("map.units") != nullptr);

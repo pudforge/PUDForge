@@ -27,7 +27,7 @@ void saveAndTest() {
     if (!d) return;
     if (app().settingsOff) return;  // (a snapshot never starts the game)
     if (gameRunning())
-        return message(pfe::tr(L"Save and Test"), pfe::tr(L"Warcraft II is running. Close the game first: the files a mod replaces are in use while it runs."));
+        return message(pfe::tr(L"Save and test"), pfe::tr(L"Warcraft II is running. Close the game first: the files a mod replaces are in use while it runs."));
     std::error_code ec;
     const fs::path folder = fs::temp_directory_path(ec) / "PUDForge" / "test";
     fs::create_directories(folder, ec);
@@ -39,7 +39,7 @@ void saveAndTest() {
 }
 
 void addTestCommands() {
-    defineCommand("project.test", "Save and &Test", "File", {"Ctrl+F5"}, saveAndTest, [] { return testableProject() != nullptr; });
+    defineCommand("project.test", "Save and &test", "File", {"Ctrl+F5"}, saveAndTest, [] { return testableProject() != nullptr; });
     commandWhyNot("project.test", [] { return std::string("Open a mod project first"); });
 }
 

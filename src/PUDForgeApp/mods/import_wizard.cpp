@@ -47,16 +47,16 @@ public:
             const char* shot = app().settingsOff ? std::getenv("PUDFORGE_NEW_LOCATION") : nullptr;
             location_.setText(widen(shot ? std::string(shot) : app().text("Mods/ProjectFolder")));
         }
-        source_.setTip(pfe::tr(L"A RuneFoundry project (.w2proj) or a mod (.w2mod); it is only read"));
-        name_.setTip(pfe::tr(L"The new project's name; its folder and file are named after it"));
+        source_.setTip(pfe::tr(L"A RuneFoundry project (.w2proj) or a mod (.w2mod), only read"));
+        name_.setTip(pfe::tr(L"The new project's name, also used for its folder and file"));
         location_.setTip(pfe::tr(L"The folder the new project's folder is made in"));
-        id_.setTip(pfe::tr(L"The mod's id. Empty: the source's"));
+        id_.setTip(pfe::tr(L"The mod's id, or empty for the source's"));
         for (kit::TextField* f : {&source_, &name_, &location_, &id_, &author_}) f->onChange = [this, f] { changed(f); };
-        sourceBrowse_.setText(pfe::tr(L"Browse..."));
-        sourceBrowse_.setTip(pfe::tr(L"Choose the project or the mod to import"));
+        sourceBrowse_.setText(pfe::tr(L"Browse\x2026"));
+        sourceBrowse_.setTip(pfe::tr(L"Select the project or the mod to import"));
         sourceBrowse_.onClick = [this] { app().later([this] { chooseSource(); }); };
-        locationBrowse_.setText(pfe::tr(L"Browse..."));
-        locationBrowse_.setTip(pfe::tr(L"Choose the folder the new project's folder is made in"));
+        locationBrowse_.setText(pfe::tr(L"Browse\x2026"));
+        locationBrowse_.setTip(pfe::tr(L"Select the folder the new project's folder is made in"));
         locationBrowse_.onClick = [this] {
             app().later([this] {
                 const std::string f = pickFolder(narrow(location_.text()));
@@ -85,7 +85,7 @@ public:
         if (const char* at = app().settingsOff ? std::getenv("PUDFORGE_IMPORT_STEP") : nullptr)
             for (int i = 0; i < std::atoi(at) && step_ < 2; ++i) stepped(kNext);
         refresh();
-        runDialog(d_, pfe::tr(L"Import a Remastered Mod Project"), kit::px(kW), kit::px(kH));
+        runDialog(d_, pfe::tr(L"Import Remastered mod project"), kit::px(kW), kit::px(kH));
     }
 
 private:
@@ -105,7 +105,7 @@ private:
         std::vector<std::string> report;
         std::string error;
         if (!mods::importProject(scan_, c, project, report, error)) {
-            message(pfe::tr(L"Import a Project"), format(pfe::tr(L"Could not import %ls.\n\n%ls"), source_.text().c_str(), trText(error).c_str()), true);
+            message(pfe::tr(L"Import project"), format(pfe::tr(L"Could not import %ls.\n\n%ls"), source_.text().c_str(), trText(error).c_str()), true);
             return;
         }
         report_ = report;
@@ -145,11 +145,11 @@ private:
     }
 
     std::wstring problem() const {
-        if (source_.text().empty()) return pfe::tr(L"Choose the project or the mod to import");
+        if (source_.text().empty()) return pfe::tr(L"Select the project or the mod to import");
         if (!scanned_) return trText(scanError_);
         const mods::NewProjectPlan plan = mods::planNewProject(choice());
         if (!plan.problem.empty()) return trText(plan.problem);
-        if (location_.text().empty()) return pfe::tr(L"Choose where the new project goes");
+        if (location_.text().empty()) return pfe::tr(L"Select where the new project goes");
         return {};
     }
 
@@ -242,7 +242,7 @@ private:
         }
         if (step_ == 1) {
             c.text({0, kit::px(kStepsH), W, kit::px(kStepsH) + kit::px(32)},
-                   pfe::tr(L"What comes over into the new project. Import is new: if a part does not come over as it should, use Help > Report an Issue."),
+                   pfe::tr(L"What comes over into the new project. Import is new. If a part does not come over, use Help > Report issue."),
                    t.dim, draw::kWrap);
             for (size_t i = 0; i < scan_.parts.size() && i < checks_.size(); ++i) {
                 const mods::ImportPart& p = scan_.parts[i];

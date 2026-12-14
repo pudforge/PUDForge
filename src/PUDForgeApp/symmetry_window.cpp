@@ -100,7 +100,7 @@ public:
         for (auto* l : {&mirrorLabel_, &turnLabel_, &centreLabel_, &copiesLabel_}) add(*l, {});
         mirrorLabel_.setText(L"Mirror");
         turnLabel_.setText(L"Turn");
-        centreLabel_.setText(L"Centre");
+        centreLabel_.setText(pfe::tr(L"Center"));
         copiesLabel_.setText(L"Copies");
         for (kit::TextField* f : {&cx_, &cy_}) {
             f->setFilter([](wchar_t c) { return (c >= L'0' && c <= L'9') || c == L'.'; });
@@ -108,7 +108,7 @@ public:
             add(*f, {});
         }
         middle_.setText(L"Middle");
-        middle_.setTip(pfe::tr(L"Centre on the middle of the map"));
+        middle_.setTip(pfe::tr(L"Center on the middle of the map"));
         middle_.onClick = [this] {
             e_.SetSymmetryCentre(-1, -1);
             symmetrySaved();
@@ -160,7 +160,7 @@ private:
         const int copies = int(e_.SymmetryCopies().size());
         const int group = int(e_.SymmetryGroupOps().size());
         if (group <= 1) n += pfe::tr(L"No symmetry: an edit is made once.");
-        else n += format(pfe::tr(L"Each edit is made %d times: here and at %ls. The centre snaps to whole and half tiles."), copies + 1,
+        else n += format(pfe::tr(L"Each edit is made %d times: here and at %ls. The center snaps to whole and half tiles."), copies + 1,
                          copies == 1 ? pfe::tr(L"1 copy") : format(pfe::tr(L"%d copies"), copies).c_str());
         note_.setText(n);
     }
@@ -278,21 +278,21 @@ void toggleTurns(int turns) {
 }
 
 void addCommands() {
-    defineCommand("sym.turn2", "Turn &Half Way Round", "Edit/&Symmetry", {"F9"}, [] { toggleTurns(2); }, haveDoc,
+    defineCommand("sym.turn2", "Turn &half way round", "Edit/&Symmetry", {"F9"}, [] { toggleTurns(2); }, haveDoc,
                   [] { return haveDoc() && E().symmetry_turns() == 2; });
-    defineCommand("sym.turn4", "Turn in &Quarters", "Edit/&Symmetry", {"Shift+F9"}, [] { toggleTurns(4); }, haveDoc,
+    defineCommand("sym.turn4", "Turn in &quarters", "Edit/&Symmetry", {"Shift+F9"}, [] { toggleTurns(4); }, haveDoc,
                   [] { return haveDoc() && E().symmetry_turns() == 4; });
     defineCommand("sym.none", "&None", "Edit/&Symmetry", {"Shift+F5"}, [] { E().ToggleMirror(PF_MIRROR_NONE), symmetryChanged(); },
                   haveDoc, [] { return haveDoc() && E().SymmetryGroupOps().size() <= 1; });
-    defineCommand("sym.pickCentre", "&Pick the Centre on the Map", "Edit/&Symmetry", {"Shift+F7"}, [] {
+    defineCommand("sym.pickCentre", "&Select center on map", "Edit/&Symmetry", {"Shift+F7"}, [] {
             E().picking_symmetry_centre = true;
-            app().status(L"Click where the symmetry centre goes. It snaps to whole and half tiles. Esc cancels.");
+            app().status(L"Click where the symmetry center goes. It snaps to whole and half tiles. Esc cancels.");
             app().editorChanged();
         });
-    defineCommand("sym.middle", "Centre on the &Middle of the Map", "Edit/&Symmetry", {"Shift+F8"},
+    defineCommand("sym.middle", "Center on &middle of map", "Edit/&Symmetry", {"Shift+F8"},
                   [] { E().SetSymmetryCentre(-1, -1), symmetryChanged(); }, haveDoc,
                   [] { return haveDoc() && E().SymmetryCentreIsDefault(); });
-    defineCommand("sym.options", "Symmetry &Options", "Edit/&Symmetry", {"Ctrl+Shift+M"}, [] { showSymmetryOptions(); }, haveDoc,
+    defineCommand("sym.options", "Symmetry &options", "Edit/&Symmetry", {"Ctrl+Shift+M"}, [] { showSymmetryOptions(); }, haveDoc,
                   [] { return symmetryOptionsShown(); });
     menuGapBefore("sym.turn2");
     menuGapBefore("sym.none");
@@ -324,7 +324,7 @@ bool MapView::pickSymmetryCentre(draw::Point p) {
     int cx2 = 0, cy2 = 0;
     e->SymmetryCentre(cx2, cy2);
     symmetryChanged();
-    app().status(format(pfe::tr(L"Put the symmetry centre at %ls, %ls"), halfTiles(cx2).c_str(), halfTiles(cy2).c_str()));
+    app().status(format(pfe::tr(L"Put the symmetry center at %ls, %ls"), halfTiles(cx2).c_str(), halfTiles(cy2).c_str()));
     invalidate();
     return true;
 }
@@ -484,7 +484,7 @@ SymmetryCardContent& symmetryContent() {
     return c;
 }
 FloatingCard& symmetryCard() {
-    static FloatingCard card(L"Symmetry Options", symmetryContent(), [] { app().editorChanged(); });
+    static FloatingCard card(L"Symmetry options", symmetryContent(), [] { app().editorChanged(); });
     return card;
 }
 bool symmetryCardShown() { return app().main && symmetryCard().isShown(); }

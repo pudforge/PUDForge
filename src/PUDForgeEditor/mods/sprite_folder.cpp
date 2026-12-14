@@ -171,7 +171,7 @@ bool exportSpriteFolder(const fs::path& folder, const std::string& sprite, const
         const AtlasPtr maskAtlas = openAtlas(files.maskJson);
         if (maskAtlas && sequenceLength(maskAtlas.get(), prefix, kMaskSuffix) > 0) {
             const ImagePtr maskSheet = openImage(files.maskPng);
-            if (!maskSheet) return fail(error, "The team-colour sheet is not a PNG this can read.");
+            if (!maskSheet) return fail(error, "The team-color sheet is not a PNG this can read.");
             pf_w2r_grid_info maskInfo{};
             maskGrid.reset(pf_w2r_grid_export(maskSheet.get(), maskAtlas.get(), prefix.c_str(), kMaskSuffix,
                                               info.canvas_w, info.canvas_h, &maskInfo, message, kErrorCap));

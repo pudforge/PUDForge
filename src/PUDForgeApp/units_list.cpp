@@ -35,7 +35,7 @@ public:
         list_.onActivate = [](int) { app().run("unit.properties"); };
     }
     std::string id() const override { return "unitsList"; }
-    std::wstring title() const override { return pfe::tr(L"Unit List"); }
+    std::wstring title() const override { return pfe::tr(L"Unit list"); }
     int icon() const override { return int(UiIcon::Units); }
     void resized() override {
         const int pad = kit::px(6), fh = kit::px(28);

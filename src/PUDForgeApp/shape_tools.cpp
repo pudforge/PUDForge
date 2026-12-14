@@ -251,10 +251,10 @@ void addCommands() {
     auto toolOn = [](Tool t) { return [t] { return haveDocument() && app().ed()->tool() == t; }; };
     defineCommand("tool.lasso", "&Lasso", "Select", {"K"}, [] { app().ed()->SetTool(Tool::kLasso), app().editorChanged(); }, haveDocument,
                   toolOn(Tool::kLasso), true, pfe::KeyScope::Map);
-    defineCommand("tool.wand", "Magic &Wand", "Select", {"W"}, [] { app().ed()->SetTool(Tool::kWand), app().editorChanged(); }, haveDocument,
+    defineCommand("tool.wand", "Magic &wand", "Select", {"W"}, [] { app().ed()->SetTool(Tool::kWand), app().editorChanged(); }, haveDocument,
                   toolOn(Tool::kWand), true, pfe::KeyScope::Map);
     // StarDraft matches the same tile or the same terrain; here the choice is the user's, and kept.
-    defineCommand("select.wandTile", "Magic Wand Matches the Exact &Tile", "Options", {}, [] {
+    defineCommand("select.wandTile", "Magic wand matches exact &tile", "Options", {}, [] {
             app().setNumber("Terrain/WandMatchesTile", app().number("Terrain/WandMatchesTile", 0) ? 0 : 1);
             app().status(app().number("Terrain/WandMatchesTile", 0) ? pfe::tr(L"The magic wand takes tiles with the same terrain in each quarter")
                                                                    : pfe::tr(L"The magic wand takes the same terrain, its edges included"));
@@ -262,8 +262,8 @@ void addCommands() {
         },
         [] { return true; }, [] { return app().number("Terrain/WandMatchesTile", 0) != 0; });
     auto haveTiles = [] { return haveDocument() && !app().ed()->terrain_selection().empty(); };
-    defineCommand("select.grow", "&Grow the Tile Selection", "Select", {}, [] { growSelection(1); }, haveTiles);
-    defineCommand("select.shrink", "S&hrink the Tile Selection", "Select", {}, [] { growSelection(-1); }, haveTiles);
+    defineCommand("select.grow", "&Grow tile selection", "Select", {}, [] { growSelection(1); }, haveTiles);
+    defineCommand("select.shrink", "S&hrink tile selection", "Select", {}, [] { growSelection(-1); }, haveTiles);
     menuGapBefore("tool.lasso");
 }
 

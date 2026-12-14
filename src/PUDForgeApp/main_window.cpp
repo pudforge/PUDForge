@@ -559,7 +559,7 @@ public:
         update_.setVisible(false);
     }
     void refresh() {
-        feedback_.setTip(pfe::tr(L"Report Feedback"));
+        feedback_.setTip(pfe::tr(L"Report feedback"));
         // A newer release is known (the quiet check at the start): its notes and Install (StarDraft's SHL-61, SVC-19).
         update_.setVisible(updateAvailable());
         if (updateAvailable()) update_.setTip(L"PUDForge " + updateVersion() + pfe::tr(L" is available: what is new, and install it"));
@@ -623,7 +623,7 @@ private:
     std::vector<std::unique_ptr<kit::IconButton>> buttons_;
     std::vector<int> seps_;
     bool pasting_ = false;
-    kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report Feedback",
+    kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report feedback",
                               [] { app().later([] { reportFeedback({}); }); }};
     kit::IconButton update_{kit::IconGlyph::ofIcon(int(UiIcon::Update)), kit::IconStyle::Bare, L"", [] { app().later(showReleaseNotes); },
                             kit::Tone::Primary};
@@ -815,7 +815,7 @@ void MainWindow::duplicatePanel(const std::string& id) {
     applyLayout();
     asItself(*p, [&] { p->documentChanged(); });
     saveLayout();
-    app().status(pfe::tr(L"Made ") + p->name() + pfe::tr(L", a copy of ") + p->title() + pfe::tr(L" with a pick of its own"));
+    app().status(pfe::tr(L"Made ") + p->name() + pfe::tr(L", a copy of ") + p->title() + pfe::tr(L" with a selection of its own"));
 }
 
 void MainWindow::closePanel(const std::string& id) {
@@ -872,8 +872,8 @@ void MainWindow::panelMenu(draw::View& from, draw::Point at, const std::string& 
             SDL_GetGlobalMouseState(&sx, &sy);
             floatPanel(id, {int(sx) - 40, int(sy) - 12});
         }, !floating);
-    add(pfe::tr(L"Dock Left"), [this, id] { dockPanel(id, pfe::DockSide::Left); }, !(docked && side == pfe::DockSide::Left));
-    add(pfe::tr(L"Dock Right"), [this, id] { dockPanel(id, pfe::DockSide::Right); }, !(docked && side == pfe::DockSide::Right));
+    add(pfe::tr(L"Dock left"), [this, id] { dockPanel(id, pfe::DockSide::Left); }, !(docked && side == pfe::DockSide::Left));
+    add(pfe::tr(L"Dock right"), [this, id] { dockPanel(id, pfe::DockSide::Right); }, !(docked && side == pfe::DockSide::Right));
     items.push_back({}), items.back().separator = true;
     add(pfe::tr(L"Close ") + name, [this, id] { closePanel(id); });
     contextMenu(from, at, std::move(items), L"the " + name + L" panel");

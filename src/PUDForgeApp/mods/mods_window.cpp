@@ -172,7 +172,7 @@ void taskDone(const std::shared_ptr<Task>& t) {
             std::wstring text;
             for (const std::string& p : t->problems) text += L"• " + trText(p) + L"\n";
             a.status(format(pfe::tr(L"Found %ls in the game folder"), plural(int(t->problems.size()), L"problem", L"problems").c_str()), 1);
-            message(pfe::tr(L"Verify Files"), std::wstring(pfe::tr(L"These files differ from what the last apply wrote. Apply the mod again to put them right.")) +
+            message(pfe::tr(L"Verify files"), std::wstring(pfe::tr(L"These files differ from what the last apply wrote. Apply the mod again to put them right.")) +
                                                   L"\n\n" + text);
         }
         refreshModsWindow();
@@ -264,8 +264,8 @@ public:
         for (draw::View* v : std::initializer_list<draw::View*>{&name_, &meta_, &about_, &filesHead_, &files_, &gameHead_, &game_, &change_, &startHead_,
                                                                 &start_, &status_})
             add(*v, {});
-        change_.setText(pfe::tr(L"Change..."));
-        change_.setTip(pfe::tr(L"Choose the Warcraft II Remastered folder mods go into"));
+        change_.setText(pfe::tr(L"Change\x2026"));
+        change_.setTip(pfe::tr(L"Select the Warcraft II Remastered folder mods go into"));
         change_.onClick = [] { app().later(chooseGame); };
         reload();
     }
@@ -354,7 +354,7 @@ public:
         dialog_.setTipFor(kApply, !haveGame_ ? noGame
                                              : vanilla ? pfe::tr(L"Put back every file a mod replaced, from the backup vault")
                                                        : pfe::tr(L"Make this the mod the game plays, without starting the game"));
-        dialog_.setTipFor(kPlay, !haveGame_ ? noGame : pfe::tr(L"Apply the mod picked, then start the game"));
+        dialog_.setTipFor(kPlay, !haveGame_ ? noGame : pfe::tr(L"Apply the selected mod, then start the game"));
         dialog_.setTipFor(kRemove, vanilla ? pfe::tr(L"Vanilla is the game itself and stays") : pfe::tr(L"Take the mod out of the library"));
         dialog_.setTipFor(kVerify, pfe::tr(L"Check the replaced files against what was written, and that the vault still holds the originals"));
         dialog_.setTipFor(kVault, utf8Of(vault_.root).empty() ? std::wstring() : vault_.root.wstring());
@@ -514,9 +514,9 @@ private:
         if (folder.empty()) return;
         mods::GameFolder g;
         std::string error;
-        if (!mods::GameFolder::open(pathOf(folder), g, error)) return message(pfe::tr(L"Game Folder"), trText(error), true);
+        if (!mods::GameFolder::open(pathOf(folder), g, error)) return message(pfe::tr(L"Game folder"), trText(error), true);
         setModGame(g.root);
-        app().status(format(pfe::tr(L"Chose %ls for mods"), g.root.wstring().c_str()));
+        app().status(format(pfe::tr(L"Set %ls for mods"), g.root.wstring().c_str()));
         refreshModsWindow();
     }
 
@@ -588,8 +588,8 @@ void ModsPane::modsAction(int which) {
     if (which == kRemove) {
         if (!m) return;
         const std::string id = m->id, name = m->name;
-        if (!confirm(pfe::tr(L"Remove from Library"),
-                     format(pfe::tr(L"Remove %ls from the library? Its package is deleted from the backup vault; the .w2mod you installed it from is not touched."),
+        if (!confirm(pfe::tr(L"Remove from library"),
+                     format(pfe::tr(L"Remove %ls from the library? Its package is deleted from the backup vault. The .w2mod you installed it from is not touched."),
                             widen(name).c_str()),
                      pfe::tr(L"&Remove")))
             return;
@@ -645,10 +645,10 @@ void showModsWindow() {
     kit::Dialog& d = win->dialog;
     d.setContent(*win->pane);
     d.setResizable(true);
-    d.setButtons({{pfe::tr(L"&Install a Mod..."), kInstall, false, false, true, 0, true},
-                  {pfe::tr(L"&Remove from Library"), kRemove, false, false, true, 0, true},
-                  {pfe::tr(L"&Verify Files"), kVerify, false, false, true, 0, true},
-                  {pfe::tr(L"Open Backup &Vault"), kVault, false, false, true, 0, true},
+    d.setButtons({{pfe::tr(L"&Install mod\x2026"), kInstall, false, false, true, 0, true},
+                  {pfe::tr(L"&Remove from library"), kRemove, false, false, true, 0, true},
+                  {pfe::tr(L"&Verify files"), kVerify, false, false, true, 0, true},
+                  {pfe::tr(L"Open backup &vault"), kVault, false, false, true, 0, true},
                   {pfe::tr(L"&Apply"), kApply, false, false, false, 0, true},
                   {pfe::tr(L"&Play"), kPlay, true, false, false, 0, true},
                   {pfe::tr(L"Close"), kClose, false, true}});
@@ -673,23 +673,23 @@ bool offerModInstall(const std::string& utf8Path) {
     mods::ModPackage pkg;
     std::string error;
     if (!mods::ModPackage::open(file, pkg, error)) {
-        message(pfe::tr(L"Install a Mod"), format(pfe::tr(L"%ls cannot be installed.\n\n%ls"), file.filename().wstring().c_str(), trText(error).c_str()), true);
+        message(pfe::tr(L"Install mod"), format(pfe::tr(L"%ls cannot be installed.\n\n%ls"), file.filename().wstring().c_str(), trText(error).c_str()), true);
         return false;
     }
     const mods::ModManifest& m = pkg.manifest;
     std::wstring who = format(pfe::tr(L"version %ls"), widen(m.version).c_str());
     if (!m.author.empty()) who += L", " + format(pfe::tr(L"by %ls"), widen(m.author).c_str());
-    const int r = ask(pfe::tr(L"Install a Mod"),
+    const int r = ask(pfe::tr(L"Install mod"),
                       format(pfe::tr(L"Add %ls (%ls) to your mods? The game does not change until you press Apply or Play in the Mods window."),
                              widen(m.name).c_str(), who.c_str()),
-                      {{pfe::tr(L"&Add"), 1, true}, {pfe::tr(L"Make a &Project from It"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Add"), 1, true}, {pfe::tr(L"Make &project"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 2) {
         showImportWizard(utf8Path);
         return true;
     }
     if (r != 1) return false;
     if (running()) {
-        message(pfe::tr(L"Install a Mod"), pfe::tr(L"PUDForge is changing the game folder. Try again when it is done."));
+        message(pfe::tr(L"Install mod"), pfe::tr(L"PUDForge is changing the game folder. Try again when it is done."));
         return false;
     }
     mods::GameFolder game;
@@ -697,13 +697,13 @@ bool offerModInstall(const std::string& utf8Path) {
     modGame(game, why);  // (the library needs no game; only Apply does)
     mods::VaultLock lock(2000);
     if (!lock.acquired()) {
-        message(pfe::tr(L"Install a Mod"), trText(mods::VaultLock::kBusyMessage), true);
+        message(pfe::tr(L"Install mod"), trText(mods::VaultLock::kBusyMessage), true);
         return false;
     }
     mods::Installer inst(game, modVaultInUse());
     std::string id;
     if (!inst.load(error) || !inst.addPackage(file, id, error) || !inst.save(error)) {
-        message(pfe::tr(L"Install a Mod"), format(pfe::tr(L"Could not add %ls.\n\n%ls"), widen(m.name).c_str(), trText(error).c_str()), true);
+        message(pfe::tr(L"Install mod"), format(pfe::tr(L"Could not add %ls.\n\n%ls"), widen(m.name).c_str(), trText(error).c_str()), true);
         return false;
     }
     app().status(format(pfe::tr(L"Added %ls to the library"), widen(m.name).c_str()));
@@ -744,10 +744,10 @@ void quickTask(bool vanilla, bool launch) {
 
 void startModTest(const std::filesystem::path& package, const std::string& scenario) {
     if (running()) return app().status(pfe::tr(L"Waited: PUDForge is still busy with the game folder"), 1);
-    if (gameRunning()) return message(pfe::tr(L"Save and Test"), pfe::tr(L"Warcraft II is running. Close the game first: the files a mod replaces are in use while it runs."));
+    if (gameRunning()) return message(pfe::tr(L"Save and test"), pfe::tr(L"Warcraft II is running. Close the game first: the files a mod replaces are in use while it runs."));
     auto t = std::make_shared<Task>();
     std::string why;
-    if (!modGame(t->game, why)) return message(pfe::tr(L"Save and Test"), trText(why), true);
+    if (!modGame(t->game, why)) return message(pfe::tr(L"Save and test"), trText(why), true);
     t->vault = modVaultInUse();
     t->addPackage = package;
     t->modName = narrow(package.stem().wstring());
@@ -759,12 +759,12 @@ void startModTest(const std::filesystem::path& package, const std::string& scena
 namespace {
 
 void addModsCommands() {
-    defineCommand("game.mods", "&Mods...", "Game", {}, showModsWindow, [] { return true; });
-    defineCommand("game.installMod", "&Install a Mod...", "Game", {}, [] { ModsPane::modsAction(kInstall); }, [] { return !running(); });
+    defineCommand("game.mods", "&Mods…", "Game", {}, showModsWindow, [] { return true; });
+    defineCommand("game.installMod", "&Install mod…", "Game", {}, [] { ModsPane::modsAction(kInstall); }, [] { return !running(); });
     defineCommand("game.play", "&Play", "Game", {}, [] { quickTask(false, true); }, [] { return !running() && haveModGame(); });
-    commandWhyNot("game.play", [] { return std::string("Choose the Warcraft II Remastered folder in Game > Mods first"); });
-    defineCommand("game.vanilla", "Restore &Vanilla Files", "Game", {}, [] { quickTask(true, false); }, [] { return !running() && haveModGame(); });
-    commandWhyNot("game.vanilla", [] { return std::string("Choose the Warcraft II Remastered folder in Game > Mods first"); });
+    commandWhyNot("game.play", [] { return std::string("Select the Warcraft II Remastered folder in Game > Mods first"); });
+    defineCommand("game.vanilla", "Restore &vanilla files", "Game", {}, [] { quickTask(true, false); }, [] { return !running() && haveModGame(); });
+    commandWhyNot("game.vanilla", [] { return std::string("Select the Warcraft II Remastered folder in Game > Mods first"); });
     menuGapBefore("game.play");
     // A .w2mod opened or dropped comes here (project_tab.cpp's openModPath).
     modPackageOpener() = offerModInstall;

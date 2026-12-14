@@ -437,13 +437,13 @@ void showOptionsAt(int tab) {
         if (langCodes[i] == uiLanguageSetting()) langAt = int(i);
     kit::Dropdown language(langItems, langAt);
     language.setChanged(langAt != 0);
-    language.setTip(pfe::tr(L"The language of the menus and windows. A change applies after a restart"));
+    language.setTip(pfe::tr(L"The language of the menus and windows, used after a restart"));
     language.onChange = [&](int v) {
         if (v < 0 || v >= int(langCodes.size())) return;
         language.setChanged(v != 0);
         setUiLanguageSetting(langCodes[size_t(v)]);
         if (ask(pfe::tr(L"Language"), pfe::tr(L"The new language shows after PUDForge starts again.\n\nThe maps you have open open again."),
-                {{pfe::tr(L"&Restart Now"), 1, true}, {pfe::tr(L"&Later"), 0, false, true}}, MsgIcon::Info) == 1)
+                {{pfe::tr(L"&Restart now"), 1, true}, {pfe::tr(L"&Later"), 0, false, true}}, MsgIcon::Info) == 1)
             app().later([] {
                 if (!restartProgram()) app().status(pfe::tr(L"Could not restart PUDForge. Start it again to use the new language."), 1);
             });
@@ -490,7 +490,7 @@ void showOptionsAt(int tab) {
     general.addRow(pfe::tr(L"Crash reports"), crashes);
 
     general.addSection(pfe::tr(L"Reset"));
-    ButtonCell reset(pfe::tr(L"Reset all settings..."), kit::Tone::Danger, [&] {
+    ButtonCell reset(pfe::tr(L"Reset all settings\x2026"), kit::Tone::Danger, [&] {
         if (ask(pfe::tr(L"Reset PUDForge"),
                 pfe::tr(L"Forget everything PUDForge has remembered?\n\n- Options and editing preferences\n- Window size, panels, tool bar and view "
                 L"settings\n- The list of recent maps\n- Where Warcraft II is installed\n\nThe maps you have open are not touched, and no file "
@@ -559,8 +559,7 @@ void showOptionsAt(int tab) {
         setHdTilePx(v == 1 ? kHdTilePxLarge : kHdTilePx);
         refreshMain();
     };
-    tileSize.setTip(pfe::tr(L"The map shows it when zoomed in past 100%; the terrain palettes and the unit icons always. Each size is "
-                    L"imported once and kept"));
+    tileSize.setTip(pfe::tr(L"Used on the map past 100% zoom, and always in the palettes and unit icons"));
     Narrow tileCell(tileSize, 320);
     appearance.addRow(pfe::tr(L"Tile size"), tileCell, hdAvailable ? kit::RowMark::Normal : kit::RowMark::Disabled);
     RowNote hdNote(pfe::tr(L"Needs Warcraft II Remastered, which is not installed on this computer."));
@@ -569,7 +568,7 @@ void showOptionsAt(int tab) {
     // ---- Keyboard shortcuts: their own window.
     kit::Form& keyboard = pane.addPage();
     keyboard.addSection(pfe::tr(L"Keyboard shortcuts"));
-    ButtonCell shortcuts(pfe::tr(L"Keyboard Shortcuts..."), kit::Tone::Normal, [] { app().later([] { app().run("tools.shortcuts"); }); });
+    ButtonCell shortcuts(pfe::tr(L"Keyboard shortcuts\x2026"), kit::Tone::Normal, [] { app().later([] { app().run("tools.shortcuts"); }); });
     shortcuts.button.setTip(pfe::tr(L"Search by name or key, record a new key, or reset one or all"));
     keyboard.addRow(pfe::tr(L"Shortcuts"), shortcuts);
     RowNote keysNote(pfe::tr(L"Every menu command and tool can have its own keys."));
@@ -600,7 +599,7 @@ void showOptionsAt(int tab) {
     map.addRow(L"", editorTick("ShowAllRaces", pfe::tr(L"Show units from all races")));
     // A warning rather than a preference: five of these are slots the game has no unit for, and a map that places one
     // crashes it.
-    map.addRow(L"", editorTick("OfferUnusedUnits", pfe::tr(L"Offer unused and special units (may crash the game)")));
+    map.addRow(L"", editorTick("OfferUnusedUnits", pfe::tr(L"Offer unused and special units (some crash the game)")));
     map.addSection(pfe::tr(L"Saving maps"));
     // (the save's question about missing start locations has "Do not ask again": this asks again)
     map.addRow(pfe::tr(L"Start locations"), tick(pfe::tr(L"Ask to place missing start locations before a save"), app().number("Save/AskStartLocations", 1) != 0, 1,
@@ -611,7 +610,7 @@ void showOptionsAt(int tab) {
     mods.addSection(pfe::tr(L"Campaign rules"));
     const std::string consent = app().text(pfe::mods::kConsentSetting);
     RowNote consentNote(consent == "allow"  ? pfe::tr(L"You allowed PUDForge to change the running game, and asked not to be asked again.")
-                 : consent == "skip" ? pfe::tr(L"You chose to skip campaign rules, and asked not to be asked again.")
+                 : consent == "skip" ? pfe::tr(L"You skipped campaign rules, and asked not to be asked again.")
                                           : pfe::tr(L"PUDForge asks each time a mod would change the running game."));
     ButtonCell askAgain(pfe::tr(L"Ask again"), kit::Tone::Normal, [] {});
     askAgain.button.onClick = [&askAgain] {
@@ -630,7 +629,7 @@ void showOptionsAt(int tab) {
     PathText gameFolder;
     gameFolder.text = pathOf(app().data.folder()).make_preferred().wstring();
     folders.addRow(pfe::tr(L"In use"), gameFolder);
-    ButtonCell gameBrowse(pfe::tr(L"Change..."), kit::Tone::Normal, [] { app().later([] { app().run("tools.data"); }); });
+    ButtonCell gameBrowse(pfe::tr(L"Change\x2026"), kit::Tone::Normal, [] { app().later([] { app().run("tools.data"); }); });
     gameBrowse.button.setTip(commandTip("tools.data"));
     folders.addRow(L"", gameBrowse);
     folders.addSection(pfe::tr(L"Settings"));
@@ -646,7 +645,7 @@ void showOptionsAt(int tab) {
 
 void addOptionsCommands() {
     auto always = [] { return true; };
-    defineCommand("tools.options", "&Options...", "Tools", {"Ctrl+,"}, [] { showOptionsAt(gTab); }, always);
+    defineCommand("tools.options", "&Options…", "Tools", {"Ctrl+,"}, [] { showOptionsAt(gTab); }, always);
     // One per tab, for Find Command and the snapshots (not in the menus: "Options" is no menu of the bar).
     for (int i = 0; i < kTabCount; ++i)
         defineCommand(std::string("tools.options.") + kTabs[i].id, narrow(std::wstring(L"Options: ") + kTabs[i].name), "Options", {},

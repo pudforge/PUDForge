@@ -28,7 +28,7 @@ public:
     Pill() {
         add(bar, {});
         stopButton.setText(pfe::tr(L"Stop"));
-        stopButton.setTip(pfe::tr(L"Stop the work. Nothing that it made is kept"));
+        stopButton.setTip(pfe::tr(L"Stop the work and discard what it made"));
         stopButton.onClick = [this] {
             if (stop) {
                 stopButton.setEnabled(false);

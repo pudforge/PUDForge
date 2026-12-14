@@ -163,7 +163,7 @@ std::wstring feedbackNameAt(draw::View& root, draw::Point at, const std::wstring
 void contextMenu(draw::View& from, draw::Point at, std::vector<kit::MenuItem> items, const std::wstring& on) {
     if (!items.empty() && !items.back().separator) items.push_back({}), items.back().separator = true;
     kit::MenuItem fb;
-    fb.label = pfe::tr(L"Report Feedback on ") + (on.empty() ? std::wstring(L"PUDForge") : on) + L"...";
+    fb.label = pfe::tr(L"Report feedback on ") + (on.empty() ? std::wstring(L"PUDForge") : on) + L"\x2026";
     fb.icon = int(UiIcon::Feedback);
     const std::wstring about = on;
     fb.run = [about] { app().later([about] { reportFeedback(about); }); };

@@ -146,7 +146,7 @@ public:
         // copying it is pasting it into a bug report, and a partial log is worse than none.
         list_.onContext = [this](int, draw::Point at) {
             std::vector<kit::MenuItem> items(2);
-            items[0].label = pfe::tr(L"&Copy All");
+            items[0].label = pfe::tr(L"&Copy all");
             items[0].enabled = !app().logLines().empty();
             items[0].run = [] {
                 std::wstring text;

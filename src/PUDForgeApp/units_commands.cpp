@@ -21,9 +21,9 @@ struct Kind {
     const char* menu;
 };
 const Kind kKinds[] = {
-    {PF_CATEGORY_LAND, L"LAND UNITS", "Land Units"},
-    {PF_CATEGORY_AIR, L"AIR UNITS", "Air Units"},
-    {PF_CATEGORY_WATER, L"WATER UNITS", "Water Units"},
+    {PF_CATEGORY_LAND, L"LAND UNITS", "Land units"},
+    {PF_CATEGORY_AIR, L"AIR UNITS", "Air units"},
+    {PF_CATEGORY_WATER, L"WATER UNITS", "Water units"},
     {PF_CATEGORY_BUILDING, L"BUILDINGS", "Buildings"},
     {PF_CATEGORY_HERO, L"HEROES", "Heroes"},
 };
@@ -100,20 +100,20 @@ void addCommands() {
     for (int id = 0; id < PF_UNIT_COUNT; ++id)
         if (Editor::ListsUnit(id, true) && !Editor::ListsUnit(id, false)) {
             const char* name = pf_unit_name(id);
-            defineCommand("units.place." + std::to_string(id), name ? name : std::to_string(id), "Units/Unused and Special Units", {},
+            defineCommand("units.place." + std::to_string(id), name ? name : std::to_string(id), "Units/Unused and special units", {},
                           [id] { armUnit(id); }, [] { return haveDoc() && E().offer_unused_units; });
         }
 
     // ---- Select > By Kind: one item per pf_unit_group, in the core's order.
     for (int g = 0; pf_unit_group_name(g); ++g)
-        defineCommand("select.kind." + std::to_string(g), pf_unit_group_name(g), "Select/By &Kind", {}, [g] {
+        defineCommand("select.kind." + std::to_string(g), pf_unit_group_name(g), "Select/By &kind", {}, [g] {
             E().SetTool(Tool::kSelect);
             E().SelectGroup(g, false);
             app().editorChanged();
         });
 
     // ---- the inspector: a double click on a unit, Enter, the map's context menu.
-    defineCommand("unit.properties", "Unit &Properties...", "", {"Enter"}, [] {
+    defineCommand("unit.properties", "Unit &properties…", "", {"Enter"}, [] {
         if (!E().HasSelection()) return app().status(L"Select a unit first", 1);
         app().main->showPanel("inspector");
     },

@@ -119,7 +119,7 @@ void replaceTerrain() {
     to.onChange = [&](int) { update(); };
     dlg.setAllow([&](int r) { return r != 1 || can; });
     update();
-    if (dlg.run(*app().main, L"Replace Terrain", {kit::px(440), kit::px(220)}) != 1) return;
+    if (dlg.run(*app().main, L"Replace terrain", {kit::px(440), kit::px(220)}) != 1) return;
     const int a = list.terrains[size_t(from.value())], b = list.terrains[size_t(to.value())];
     const int n = e.ReplaceTerrain(a, b);
     if (n > 0) app().mapEdited();
@@ -151,7 +151,7 @@ void decorateTerrain() {
     kit::Dialog dlg;
     dlg.setContent(view);
     dlg.setButtons({{pfe::tr(L"Decorate"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
-    if (dlg.run(*app().main, L"Decorate with a Terrain", {kit::px(440), kit::px(220)}) != 1) return;
+    if (dlg.run(*app().main, L"Decorate terrain", {kit::px(440), kit::px(220)}) != 1) return;
     app().setNumber("Decorate/Density", density.slider.value());
     const int t = list.terrains[size_t(std::max(0, terrain.value()))];
     // A fresh seed per press, so pressing again gives another scatter, and one that can be reproduced from the seed.
@@ -171,12 +171,12 @@ void decorateTerrain() {
 
 void addCommands() {
     // Later, so a key or the panel's button does not open a window from inside the event that asked for it.
-    defineCommand("tools.replaceTerrain", "&Replace Terrain...", "Tools", {}, [] { app().later(replaceTerrain); });
-    defineCommand("tools.decorateTerrain", "&Decorate with a Terrain...", "Tools", {}, [] { app().later(decorateTerrain); });
+    defineCommand("tools.replaceTerrain", "&Replace terrain…", "Tools", {}, [] { app().later(replaceTerrain); });
+    defineCommand("tools.decorateTerrain", "&Decorate terrain…", "Tools", {}, [] { app().later(decorateTerrain); });
     // The panel's Size row by key. Both modes that paint: the movement brush is the same brush.
     auto paints = [] { return haveDocument() && app().ed()->mode() != Mode::kUnit; };
     for (int dir : {-1, 1}) {
-        defineCommand(dir < 0 ? "brush.smaller" : "brush.bigger", dir < 0 ? "Smaller Brush" : "Bigger Brush", "", {dir < 0 ? "[" : "]"},
+        defineCommand(dir < 0 ? "brush.smaller" : "brush.bigger", dir < 0 ? "Smaller brush" : "Bigger brush", "", {dir < 0 ? "[" : "]"},
                       [dir] {
                           const int size = app().ed()->StepBrushSize(dir);
                           if (size < 0) return;

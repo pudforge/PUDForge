@@ -109,7 +109,7 @@ std::string projectNameProblem(const std::string& name) {
         if (c < 0x20) return "A name cannot hold a control character";
     if (name.back() == ' ' || name.back() == '.') return "A name cannot end with a space or a dot";
     std::string why;
-    if (!isSafeRelativePath(name, why)) return "Windows keeps this name for a device: choose another";
+    if (!isSafeRelativePath(name, why)) return "Windows keeps this name for a device: use another";
     return {};
 }
 
@@ -119,15 +119,15 @@ NewProjectPlan planNewProject(const NewProjectChoice& choice) {
     if (!plan.problem.empty()) return plan;  // (no folder to show for a name that cannot be one)
     const std::string id = choice.id.empty() ? suggestModId(choice.name) : choice.id;
     if (!isValidModId(id)) plan.problem = "The id must be 2 to 64 of a-z, 0-9, '.', '_' and '-', starting with a letter or a digit";
-    if (plan.problem.empty() && choice.location.empty()) plan.problem = "Choose the folder the project goes in";
+    if (plan.problem.empty() && choice.location.empty()) plan.problem = "Select the folder the project goes in";
     const std::string name = choice.name;
     plan.folder = choice.location / u8path(name);
     plan.projectFile = plan.folder / u8path(name + ModProject::kExtension);
     plan.contentFolder = plan.folder / u8path(name + "-content");
     if (plan.problem.empty()) {
         std::error_code ec;
-        if (fs::exists(plan.folder, ec) && !fs::is_directory(plan.folder, ec)) plan.problem = "A file has this name in the folder: choose another name";
-        else if (!folderEmptyOrMissing(plan.folder)) plan.problem = "The folder " + pathUtf8(plan.folder) + " exists and is not empty: choose another name";
+        if (fs::exists(plan.folder, ec) && !fs::is_directory(plan.folder, ec)) plan.problem = "A file has this name in the folder: use another name";
+        else if (!folderEmptyOrMissing(plan.folder)) plan.problem = "The folder " + pathUtf8(plan.folder) + " exists and is not empty: use another name";
     }
     plan.files = {{name + "/", "The project's folder", true},
                   {name + "/" + name + ModProject::kExtension, "The project file: the mod's name, version, author and campaign rules", false},

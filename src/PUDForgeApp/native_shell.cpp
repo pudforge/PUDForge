@@ -74,11 +74,10 @@ bool macKeyOf(const std::wstring& shortcut, std::string& key, unsigned& mods) {
     return false;
 }
 
-// A label as macOS writes it: "..." at the end is the ellipsis character.
+// A label as macOS writes it: no access keys (the labels already end with the ellipsis character).
 std::string macTitle(const std::wstring& label) {
     std::wstring t = label;
     t.erase(std::remove(t.begin(), t.end(), L'&'), t.end());
-    if (t.size() > 3 && t.compare(t.size() - 3, 3, L"...") == 0) t.replace(t.size() - 3, 3, L"\x2026");
     return narrow(t);
 }
 

@@ -352,7 +352,7 @@ void askAboutCrashes() {
         kit::Dialog d;
         d.setContent(pane);
         enum { kNo = 0, kSend = 1, kAlways = 2 };
-        d.setButtons({{pfe::tr(L"Do Not Send"), kNo, false, true, true}, {pfe::tr(L"Always Send"), kAlways}, {pfe::tr(L"Send"), kSend, true}});
+        d.setButtons({{pfe::tr(L"Do not send"), kNo, false, true, true}, {pfe::tr(L"Always send"), kAlways}, {pfe::tr(L"Send"), kSend, true}});
         const int r = runDialog(d, L"PUDForge", kit::px(480), kit::px(220));
         if (r != kSend && r != kAlways) {
             for (const fs::path& dir : unsent) pfe::markCrashReport(dir, "not sent: the user said no");

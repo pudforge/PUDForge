@@ -162,7 +162,7 @@ bool importSection(pf_map* map, int expect) {
         message(pfe::tr(L"Import"), refused, true);
         return false;
     }
-    if (Editor* e = app().ed()) e->Checkpoint("Import Component");
+    if (Editor* e = app().ed()) e->Checkpoint("Import component");
     const bool ok = pf_map_import_component(map, bytes.data(), bytes.size()) == PF_OK;
     if (!ok) pf_map_undo(map);
     message(pfe::tr(L"Import"), ok ? format(pfe::tr(L"Imported %ls"), nameOfPath(path).c_str()) : refused, !ok);
@@ -360,14 +360,14 @@ public:
         const std::wstring typed = desc_.text();
         const char* was = pf_map_description(map);
         if (typed != (was ? widen(was) : L"") || tileset_ != pf_map_tileset(map)) {
-            ed.Checkpoint("Map Properties");
+            ed.Checkpoint("Map properties");
             // The field turns unstorable characters down as they are typed, so this only fails by a route round that,
             // and then the old description is kept rather than a mangled one written.
             const bool named = pf_map_set_description(map, narrow(typed).c_str()) == PF_OK;
             if (tileset_ != pf_map_tileset(map)) {
                 pf_map_set_tileset(map, tileset_);
                 out.tilesetChanged = true;
-                note = pfe::tr(L"Tileset changed. Every tile was repainted with the nearest terrain the new tileset draws");
+                note = pfe::tr(L"Tileset changed. Every tile was repainted with the nearest terrain the new tileset draws.");
             } else {
                 note = pfe::tr(L"Map properties updated");
             }
@@ -378,7 +378,7 @@ public:
         if (size_ != pf_map_width(map)) {
             int ox = 0, oy = 0;
             offset(ox, oy);
-            ed.Checkpoint("Resize Map");
+            ed.Checkpoint("Resize map");
             pf_status st = PF_OK;
             const int dropped = pf_map_resize(map, size_, size_, ox, oy, &st);
             if (dropped < 0) {
@@ -679,7 +679,7 @@ public:
         // On the script the row is showing, not at the top of the listing: the note under it says what the script does
         // in a few lines, and this is where somebody goes when that is not enough (the Win32 client's button by the
         // dropdown).
-        aiOpen_.setText(pfe::tr(L"View AI Scripts"));
+        aiOpen_.setText(pfe::tr(L"View AI scripts"));
         aiOpen_.onClick = [this] {
             if (table_.rows.empty()) return;
             showAiScripts(table_.rows[size_t(std::clamp(table_.current, 0, int(table_.rows.size()) - 1))]->rawAi);
@@ -931,7 +931,7 @@ int applyPages(Document& d, const std::vector<Page*>& pages) {
         if (race != PF_RACE_HUMAN && race != PF_RACE_ORC) continue;
         const Editor::BulkResult r = e.SwitchPlayerRace(player, race);
         if (r.changed == 0 && r.kept == 0) continue;
-        note = format(pfe::tr(L"%ls is now %ls, so %d units swapped; %d had no counterpart and were left alone"), playerName(player).c_str(),
+        note = format(pfe::tr(L"%ls is now %ls, so %d units swapped. %d had no counterpart and were left alone."), playerName(player).c_str(),
                       race == PF_RACE_ORC ? pfe::tr(L"Orc") : pfe::tr(L"Human"), r.changed, r.kept);
         app().log(note);
     }

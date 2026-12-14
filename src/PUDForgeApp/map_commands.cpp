@@ -23,7 +23,7 @@ namespace {
 void placeStarts() {
     Document* d = app().doc();
     if (!d) return;
-    d->ed->Checkpoint("Place Start Locations");
+    d->ed->Checkpoint("Place start locations");
     const int placed = pf_map_place_start_locations(d->map, PF_MIRROR_NONE);
     // An operation that did nothing must not take an undo step.
     if (placed <= 0) pf_map_undo(d->map);
@@ -35,7 +35,7 @@ void placeStarts() {
 void randomizeShades() {
     Document* d = app().doc();
     if (!d) return;
-    d->ed->Checkpoint("Randomize Shades");
+    d->ed->Checkpoint("Randomize shades");
     // The terrain rectangle when there is one, else the whole map (a rectangle of 0 x 0).
     const pfwin::TileRect& box = d->ed->terrain_selection();
     const int changed = pf_map_randomize_shades(d->map, box.x, box.y, box.w, box.h, uint32_t(SDL_GetTicks()));
@@ -50,7 +50,7 @@ void checkMap() {
     Document* d = app().doc();
     if (!d) return;
     const int total = pf_map_validate(d->map, nullptr, 0);
-    if (total <= 0) return message(pfe::tr(L"Check Map"), pfe::tr(L"No problems found."));
+    if (total <= 0) return message(pfe::tr(L"Check map"), pfe::tr(L"No problems found."));
     std::vector<pf_issue> issues(static_cast<size_t>(total));
     pf_map_validate(d->map, issues.data(), total);
 
@@ -100,15 +100,15 @@ void open(int page) {
 }
 
 void addMapCommands() {
-    defineCommand("map.properties", "Map &Properties", "Map", {"Ctrl+Shift+P"}, [] { open(kPageMap); });
-    defineCommand("map.players", "Pla&yer Properties", "Map", {"Ctrl+Shift+Y"}, [] { open(kPagePlayers); });
-    defineCommand("map.units", "&Unit Properties", "Map", {"Ctrl+Shift+U"}, [] { open(kPageUnits); });
-    defineCommand("map.upgrades", "Up&grade Properties", "Map", {"Ctrl+Shift+G"}, [] { open(kPageUpgrades); });
+    defineCommand("map.properties", "Map &properties", "Map", {"Ctrl+Shift+P"}, [] { open(kPageMap); });
+    defineCommand("map.players", "Pla&yer properties", "Map", {"Ctrl+Shift+Y"}, [] { open(kPagePlayers); });
+    defineCommand("map.units", "&Unit properties", "Map", {"Ctrl+Shift+U"}, [] { open(kPageUnits); });
+    defineCommand("map.upgrades", "Up&grade properties", "Map", {"Ctrl+Shift+G"}, [] { open(kPageUpgrades); });
     defineCommand("map.restrictions", "Restrictio&ns", "Map", {"Ctrl+Shift+N"}, [] { open(kPageRestrictions); });
-    defineCommand("map.statistics", "Map Stat&istics", "Map", {"Ctrl+Shift+I", "Ctrl+I"}, [] { open(kPageStatistics); });
-    defineCommand("map.placeStarts", "Place &Start Locations", "Map", {}, placeStarts);
-    defineCommand("map.randomShades", "Randomize &Light and Dark", "Map", {}, randomizeShades);
-    defineCommand("map.check", "&Check Map", "Map", {}, [] { app().later(checkMap); });
+    defineCommand("map.statistics", "Map stat&istics", "Map", {"Ctrl+Shift+I", "Ctrl+I"}, [] { open(kPageStatistics); });
+    defineCommand("map.placeStarts", "Place &start locations", "Map", {}, placeStarts);
+    defineCommand("map.randomShades", "Randomize &light and dark", "Map", {}, randomizeShades);
+    defineCommand("map.check", "&Check map", "Map", {}, [] { app().later(checkMap); });
 }
 
 MoreCommands reg(addMapCommands);

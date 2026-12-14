@@ -7,7 +7,7 @@ namespace pfe {
 namespace {
 
 const RailItem kMap{Workspace::Map, "workspace.map", "map", L"Map", L"Map: the terrain and the units"};
-const RailItem kData{Workspace::Data, "workspace.data", "data", L"Data", L"Data: the map's unit stats and upgrades, and what each player may build"};
+const RailItem kData{Workspace::Data, "workspace.data", "data", L"Data", L"Data: the map's unit stats and upgrades, and what each player can build"};
 const RailItem kProperties{Workspace::Properties, "workspace.properties", "tag", L"Properties",
                            L"Properties: the map's title, size and tileset, the players and the statistics"};
 const RailItem kAiScripts{Workspace::AiScripts, "workspace.ai", "flow", L"AI Scripts", L"AI Scripts: what each computer player does"};

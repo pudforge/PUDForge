@@ -150,7 +150,7 @@ void Editor::SetBrush(int index) {
 
 std::string Editor::BrushName() const {
   if (BrushIsCustom()) {
-    if (custom_tile < 0) return "No tile picked, so this brush paints nothing";
+    if (custom_tile < 0) return "No tile selected, so this brush paints nothing";
     // The number and nothing else. That this one brush does not fit its edges is
     // worth knowing once, which is what the tooltip on the cell is for.
     char line[32];
@@ -439,7 +439,7 @@ void Editor::BeginStroke() {
   // pattern instead of shimmering as the pointer passes back over itself.
   scatter_seed_ = scatter_seed_ * 1664525u + 1013904223u;
   if (!scatter_seed_) scatter_seed_ = 1;
-  Checkpoint(tool_ == Tool::kWalkable ? "Paint Movement" : "Paint Terrain");
+  Checkpoint(tool_ == Tool::kWalkable ? "Paint movement" : "Paint terrain");
   // What is already stranded is grandfathered. Snapshot even when the option
   // currently allows keeping, so toggling it mid-stroke cannot widen the sweep.
   pre_stranded_ = StrandedNow();
@@ -640,7 +640,7 @@ int Editor::FillTerrainEverywhere(int x, int y) {
   const bool fresh_step = !grouping_;
   const int changed = ReplaceTerrain(from, TerrainOfBrush());
   // The same edit as Replace underneath, but the user asked for a fill.
-  if (changed > 0 && fresh_step) pf_map_set_step_name(map_, "Fill Terrain");
+  if (changed > 0 && fresh_step) pf_map_set_step_name(map_, "Fill terrain");
   return changed;
 }
 
@@ -650,13 +650,13 @@ const char* Editor::ShapeName(ShapeKind kind) {
   switch (kind) {
     case ShapeKind::kLine: return "Line";
     case ShapeKind::kRect: return "Rectangle";
-    case ShapeKind::kRectFilled: return "Filled Rectangle";
+    case ShapeKind::kRectFilled: return "Filled rectangle";
     case ShapeKind::kEllipse: return "Ellipse";
-    case ShapeKind::kEllipseFilled: return "Filled Ellipse";
+    case ShapeKind::kEllipseFilled: return "Filled ellipse";
     case ShapeKind::kContour: return "Contour";
-    case ShapeKind::kContourFilled: return "Filled Contour";
+    case ShapeKind::kContourFilled: return "Filled contour";
     case ShapeKind::kPolygon: return "Polygon";
-    case ShapeKind::kPolygonFilled: return "Filled Polygon";
+    case ShapeKind::kPolygonFilled: return "Filled polygon";
   }
   return "Shape";
 }
@@ -1447,7 +1447,7 @@ void Editor::PlaceOrigin(int x, int y, int type, int& ox, int& oy) const {
 
 std::string Editor::PlaceStepName() const {
   const char* unit = pf_unit_name(placing_type);
-  return unit && *unit ? std::string("Place ") + unit : std::string("Place Unit");
+  return unit && *unit ? std::string("Place ") + unit : std::string("Place unit");
 }
 
 int Editor::PlaceUnit(int x, int y) {
@@ -1551,8 +1551,8 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
   }
   last_refusal.clear();
   if (checkpoint) {
-    Checkpoint(moving.size() == 1 ? "Move Unit"
-                                  : ("Move " + std::to_string(moving.size()) + " Units").c_str());
+    Checkpoint(moving.size() == 1 ? "Move unit"
+                                  : ("Move " + std::to_string(moving.size()) + " units").c_str());
   }
   // A twin that cannot follow stays where it is; the selection still moves.
   std::vector<std::pair<int, std::pair<int, int>>> twin_moves;
@@ -1580,7 +1580,7 @@ bool Editor::MoveSelectionBy(int dx, int dy, bool checkpoint) {
 
 bool Editor::DeleteSelected() {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint(selected_.size() == 1 ? "Delete Unit" : "Delete Units");
+  Checkpoint(selected_.size() == 1 ? "Delete unit" : "Delete units");
   std::set<int> doomed = selected_;
   for (const auto& t : SymmetryTwins({selected_.begin(), selected_.end()})) {
     doomed.insert(t.first);
@@ -1598,7 +1598,7 @@ bool Editor::DeleteSelected() {
 bool Editor::EraseAt(int x, int y) {
   const int index = map_ ? pf_map_unit_at(map_, x, y) : -1;
   if (index < 0) return false;
-  Checkpoint("Erase Unit");
+  Checkpoint("Delete unit");
   std::set<int> doomed{index};
   for (const auto& t : SymmetryTwins({index})) doomed.insert(t.first);
   bool gone = false;
@@ -1632,7 +1632,7 @@ int Editor::RemoveMisplacedUnits(int checks) {
   // inside a group Checkpoint is a no-op, and the undo would then pop a step
   // belonging to whatever the group is doing.
   if (pf_map_misplaced_units(map_, checks, nullptr, 0) <= 0) return 0;
-  Checkpoint("Remove Misplaced Units");
+  Checkpoint("Remove misplaced units");
   const int removed = pf_map_remove_misplaced_units(map_, checks);
   // Every index after a removed unit has moved, so no held selection survives.
   ClearSelection();
@@ -1699,7 +1699,7 @@ int Editor::SetUnitOwnerAndValue(int index, int owner, int value) {
   pf_unit unit{};
   if (pf_map_unit(map_, index, &unit) != PF_OK) return -1;
   if (unit.owner == owner && unit.value == value) return index;
-  Checkpoint("Change Unit");
+  Checkpoint("Change unit");
   const int becomes = TypeForOwner(unit.type, owner, unit.x, unit.y);
   if (becomes == unit.type) {
     if (unit.owner != owner) pf_map_set_unit_owner(map_, index, owner);
@@ -1719,7 +1719,7 @@ int Editor::SetUnitOwnerAndValue(int index, int owner, int value) {
 
 bool Editor::SetSelectedOwner(int owner) {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint("Change Owner");
+  Checkpoint("Change owner");
   bool changed = false;
   bool converted = false;
   // Where each selected unit stands, read as it is visited and before it is
@@ -1758,7 +1758,7 @@ bool Editor::SetSelectedOwner(int owner) {
 
 bool Editor::SetSelectedActivity(int active) {
   if (!map_ || selected_.empty()) return false;
-  Checkpoint(active ? "Set Active" : "Set Passive");
+  Checkpoint(active ? "Set active" : "Set passive");
   const uint16_t want = uint16_t(active ? 1 : 0);
   bool changed = false;
   for (int index : selected_) {
@@ -2069,7 +2069,7 @@ int Editor::ReplaceTerrain(int from, int to) {
   }
   if (targets.empty()) return 0;
 
-  Checkpoint("Replace Terrain");
+  Checkpoint("Replace terrain");
   grouping_ = true;
   painted_ = {};
   // Several passes: painting one tile refits its neighbours, which can put a
@@ -2124,7 +2124,7 @@ Editor::BulkResult Editor::DecorateTerrain(int terrain, double density,
   }
   if (targets.empty()) return result;
 
-  Checkpoint("Decorate Terrain");
+  Checkpoint("Decorate terrain");
   grouping_ = true;
   painted_ = {};
   // What the map already could not stand is grandfathered, exactly as a brush
@@ -2188,7 +2188,7 @@ Editor::BulkResult Editor::ReplaceUnitType(int from, int to, bool selected_only)
   }
   if (legal.empty()) return result;
 
-  Checkpoint("Replace Units");
+  Checkpoint("Replace units");
   // Back to front: removing a unit renumbers the ones after it.
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
     pf_map_remove_unit(map_, it->index);
@@ -2230,7 +2230,7 @@ Editor::BulkResult Editor::SwitchPlayerRace(int owner, int race) {
   const bool side_already = pf_map_race(map_, owner) == race;
   if (legal.empty() && side_already) return result;
 
-  Checkpoint("Switch Race");
+  Checkpoint("Switch race");
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
     pf_map_remove_unit(map_, it->index);
     if (pf_map_add_unit(map_, it->unit.x, it->unit.y, it->other, it->unit.owner,
@@ -2290,7 +2290,7 @@ int Editor::ResetMovement() {
   if (!map_ || box.empty()) return 0;
   // Decide first: a reset that changes nothing must not cost an undo step.
   if (MovementOverrides() == 0) return 0;
-  Checkpoint("Reset Movement");
+  Checkpoint("Reset movement");
   // The core takes a rectangle, and the selection may not be one. A row at a
   // time, one call per unbroken run of selected tiles: the runs are exactly the
   // rectangles the selection is made of, so nothing outside it is touched and
@@ -2383,7 +2383,7 @@ bool Editor::PlaceStampAt(int ox, int oy) {
   // map costs no undo step.
   if (!stamp_run_checkpointed_) {
     if (!stamp_run_) pre_stranded_ = StrandedNow();
-    Checkpoint("Place Custom Terrain");
+    Checkpoint("Place custom terrain");
     stamp_run_checkpointed_ = stamp_run_;
   }
   const int cw = x1 - x0, ch = y1 - y0;
@@ -2536,7 +2536,7 @@ int Editor::ResizeMap(const ResizeFrame& f) {
     last_refusal = "the map is already that size";
     return -1;
   }
-  Checkpoint("Resize Map");
+  Checkpoint("Resize map");
   pf_status st = PF_OK;
   const int dropped = pf_map_resize(map_, f.size, f.size, -f.x, -f.y, &st);
   if (dropped < 0) {
@@ -3035,7 +3035,7 @@ int Editor::MoveTerrainSelection(int dx, int dy) {
     return -1;
   }
   const int fill = MoveBackfillTerrain();
-  Checkpoint("Move Tiles");
+  Checkpoint("Move tiles");
   const Guard guard = TakeGuard(false);
   pre_stranded_ = StrandedNow();
   grouping_ = true;
@@ -3095,7 +3095,7 @@ bool Editor::StepVariation(int x, int y, int dir) {
   for (size_t i = 0; i < vars.size(); i++)
     if (vars[i] == tile) at = i;
   const int next = vars[(at + vars.size() + size_t(dir > 0 ? 1 : vars.size() - 1)) % vars.size()];
-  Checkpoint("Change Variation");
+  Checkpoint("Change variation");
   for (const SymSpot& s : SymmetrySpots(x, y, 1, 1)) {
     if (!InBounds(s.x, s.y) || Protected(s.x, s.y)) continue;
     const int here = pf_map_tile_at(map_, s.x, s.y);
@@ -3147,7 +3147,7 @@ int Editor::SetSelectionVariation(int tile) {
     const int here = pf_map_tile_at(map_, x, y);
     const int want = (here >> 4) == group ? tile : ((here >> 4) << 4 | (tile & 15));
     if (want == here || (tile_drawable && !tile_drawable(want))) continue;
-    if (!step) Checkpoint("Change Variation"), step = true;
+    if (!step) Checkpoint("Change variation"), step = true;
     pf_map_set_tile(map_, x, y, want);
     MarkPainted(x, y, 1);
     changed++;

@@ -56,7 +56,7 @@ bool runWaveWizard(std::vector<pf_ai_instruction>& out) {
             u.variable = vars[k];
             u.count = std::make_unique<mapwin::NumberField>(0, 255);
             u.count->setValue(0);
-            u.count->setTip(pfe::tr(L"How many to build for this wave; 0 builds none"));
+            u.count->setTip(pfe::tr(L"How many to build for this wave, or 0 for none"));
             u.holder = std::make_unique<mapwin::Narrow>(*u.count, 90);
             d.units.push_back(std::move(u));
         }
@@ -80,8 +80,8 @@ bool runWaveWizard(std::vector<pf_ai_instruction>& out) {
     kit::Dialog dlg;
     dlg.setContent(scroll);
     dlg.setResizable(true);
-    dlg.setButtons({{pfe::tr(L"&Add Wave"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
-    if (runDialog(dlg, pfe::tr(L"Add Wave"), w + kit::px(24), std::min(form.contentHeight(), kit::px(520))) != 1) return false;
+    dlg.setButtons({{pfe::tr(L"&Add wave"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
+    if (runDialog(dlg, pfe::tr(L"Add wave"), w + kit::px(24), std::min(form.contentHeight(), kit::px(520))) != 1) return false;
 
     std::vector<pf_ai_wave_part> parts;
     for (const Domain& d : domains) {

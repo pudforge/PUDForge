@@ -80,7 +80,7 @@ MemoryPermission memoryPermission(const MemoryWants& wants, const std::string& e
     // The build first: an unknown one is refused whatever the answer, and nobody is asked about a risk not taken.
     p.knownBuild = !exeSha256.empty() && pf_w2r_build_known(exeSha256.c_str());
     if (!p.knownBuild) {
-        p.why = "PUDForge does not recognise this build of the game, so it does not read or write its memory. The mod's files are "
+        p.why = "PUDForge does not recognize this build of the game, so it does not read or write its memory. The mod's files are "
                 "applied; its campaign objectives and rules are not.";
         return p;
     }
@@ -90,7 +90,7 @@ MemoryPermission memoryPermission(const MemoryWants& wants, const std::string& e
         return p;
     }
     if (consent == Consent::Skip) {
-        p.why = "You chose not to let PUDForge change the running game, so the mod's campaign objectives and rules are off. Options "
+        p.why = "You did not allow PUDForge to change the running game, so the mod's campaign objectives and rules are off. Options "
                 "> General can ask again.";
         return p;
     }
@@ -265,7 +265,7 @@ TablesResult applyCampaignTables(MemoryWrites& writes, GameProcess& process, con
     TablesResult result;
     if (wants.objectives.empty() && wants.thresholds.empty()) return result.applied = true, result;
     if (!writes.allowed()) {
-        result.message = "PUDForge may not change the running game.";
+        result.message = "PUDForge is not allowed to change the running game.";
         return result;
     }
     std::vector<uint16_t> objectives(PF_W2R_EXE_SLOTS), thresholds(PF_W2R_EXE_SLOTS);

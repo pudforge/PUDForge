@@ -31,7 +31,7 @@ not the folder the data files happen to sit in; PUDForge searches inside it.
 
 Closing the window closes PUDForge without starting it.
 
-To change the installation later, use **Tools ▸ Select Warcraft II Data…**, which
+To change the installation later, use **Tools ▸ Select Warcraft II data…**, which
 reopens the same list.
 
 ### Setting the path from a file
@@ -150,7 +150,7 @@ Mirror, then Replace and Decorate).
 | Detail | *Plain*, *Mixed* or *Detail*. How much of the painted ground carries rocks and flowers: none, about three tiles in ten, or all of it. Terrain the tileset draws only one way ignores the setting. Default *Plain*. |
 | Tools | Select (Select Tiles, Lasso, Magic Wand, Measure), Brush, Spray (Spray, Jumble), Fill, and the shapes (line, rectangle, filled rectangle, ellipse, filled ellipse, contour, polygon). Spray continues to apply while the button is held. |
 | Shape | Square or round, in front of Size. The brush and the shapes lay it. |
-| Size | ½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a centre tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile. |
+| Size | ½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a center tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile. |
 | Mirror | None, left to right, top to bottom, either diagonal, a half turn or quarter turns. They combine. Diagonals and quarter turns require a square map. See [Symmetry](#symmetry). |
 | Shade | *Light*, *Dark* or *Mix*. *Mix* varies the two shades while painting. |
 
@@ -220,7 +220,7 @@ it is.
 
 **View ▸ Mode ▸ Movement** (M) paints the layer under the artwork: what may
 walk, swim, sail or fly over each tile. The terrain palette becomes the eight
-movement values the game uses, in the colours the movement overlay draws them,
+movement values the game uses, in the colors the movement overlay draws them,
 and the overlay comes on while you are in the mode.
 
 Click or drag to lay the selected value over any tile, whatever is drawn there.
@@ -239,8 +239,7 @@ platform may be built on, and so on.
 
 The first cell of the palette, **Reset**, is not a value but the absence of
 one. Painting with it puts each tile back to what its terrain implies, which is
-how a single override comes off; **Tools ▸ Tile Movement Data** does the same to
-the selection or the whole map at once.
+how a single override comes off.
 
 A value you paint here survives a terrain edit over the same tile, and a save
 and a reload. Nothing in the format records which tiles you meant, and nothing
@@ -258,9 +257,9 @@ with all its copies is one undo step.
 (Shift+F9) and None (Shift+F5). Quarter turns require a square map: a turn
 makes a tall map wide, so most of each copy would be off the map.
 
-The copies turn and mirror about the centre. The default centre is the middle
-of the map. **Pick the Centre on the Map** (Shift+F7) sets it with the next
-click; it snaps to the middle or the edge of a tile. **Centre on the Middle of
+The copies turn and mirror about the center. The default center is the middle
+of the map. **Select center on map** (Shift+F7) sets it with the next
+click; it snaps to the middle or the edge of a tile. **Center on the Middle of
 the Map** (Shift+F8) puts it back. A copy that falls off the map is not made.
 
 A unit at a copy belongs to another player. By default, copy *k* gives the unit
@@ -270,10 +269,10 @@ where it lands is not placed; the unit you placed stays. Erase, move and delete
 also act on the unit at each copy of the same type, or its other race's
 counterpart.
 
-**Symmetry Options** (Ctrl+Shift+M) shows the mirrors, the turns, the centre in
+**Symmetry options** (Ctrl+Shift+M) shows the mirrors, the turns, the center in
 tiles, and one row for each copy: switch the copy off, or choose which player
 each player becomes there. The settings are kept for each map name in your
-settings, not in the map. The map shows the axes, the centre, and an outline of
+settings, not in the map. The map shows the axes, the center, and an outline of
 the brush, the unit or the fragment at each copy.
 
 ## Selections
@@ -297,7 +296,7 @@ kind, or everything belonging to one player.
 ## Copy and paste
 
 A copy holds terrain or units, never both. **Copy** (Ctrl+C) uses the current
-mode to decide which. **Copy the Terrain** and **Copy the Units** state it
+mode to decide which. **Copy terrain** and **Copy units** state it
 explicitly. **Cut** applies to units only.
 
 Paste is armed rather than immediate. After Ctrl+V the fragment follows the
@@ -323,7 +322,7 @@ enable it to graft a fragment into a coastline.
 
 The rail at the left edge of the window shows the workspaces of the map in the
 active tab. **Ctrl+1** to **Ctrl+5** open them in order, and **View ▸
-Workspaces** lists them. **View ▸ Workspace Rail** hides the rail.
+Workspaces** lists them. **View ▸ Workspace rail** hides the rail.
 
 | Workspace | Contents |
 |---|---|
@@ -359,7 +358,7 @@ Two rules apply to all six tabs:
   so undoing a change to the players does not undo a change made to the unit
   data first. Closing the map with changes that are not applied asks whether
   to apply them.
-- A value that differs from the game default is marked in colour, and its list
+- A value that differs from the game default is marked in color, and its list
   row carries a star. Right-clicking a row restores it. This works on a single
   field or on a whole unit.
 
@@ -395,12 +394,12 @@ or raw tile ids. The movement layer is not here — **View ▸ Mode ▸ Movement
 shows it, because that is the mode that edits it, and it puts back whatever
 layer you had on the way out.
 
-**View ▸ Sight and Range of the Selected Unit** draws the sight and attack ranges of
+**View ▸ Sight and range of selected units** draws the sight and attack ranges of
 the selected units as circles around their footprints.
 
 ## Checking a map
 
-**Map ▸ Check Map** reports conditions that make a map unplayable or unusual:
+**Map ▸ Check map** reports conditions that make a map unplayable or unusual:
 players with no start location, units on terrain they cannot occupy, buildings
 too close to a gold mine, and start locations with no gold within reach. Errors
 sort before warnings.
@@ -421,13 +420,13 @@ Some units share tiles because the game intends it, and the editor never
 reports those: a start location below a town hall, a ship on an oil patch, and
 a ground unit on a Circle of Power. Nothing may share a gold mine.
 
-**Map ▸ Place Start Locations** adds the missing start locations on open ground,
+**Map ▸ Place start locations** adds the missing start locations on open ground,
 away from each other and near gold. The editor offers this on save if a map has
 units but fewer than two start locations.
 
 ## Generating a map
 
-**File ▸ Generate a Map…** (Ctrl+G) builds a map from layered noise. Set the
+**File ▸ Generate map…** (Ctrl+G) builds a map from layered noise. Set the
 proportions of water, coast, forest and rock, the number of clearings to carve
 for bases, and a seed. Every control redraws a preview of the map that
 **Create** would produce.
@@ -457,12 +456,12 @@ game's `x86\Data` folder. Each file in the content folder replaces the game's
 file at the same path. The game's own files are never changed by the project.
 
 A mod project needs Warcraft II Remastered: the project starts from its files.
-Without it, **File ▸ New Remastered Mod Project…** and the start page's
-**Mod Project** card are unavailable, and their tooltip gives the reason.
+Without it, **File ▸ New Remastered mod project…** and the start page's
+**Mod project** card are unavailable, and their tooltip gives the reason.
 
 ### Making a project
 
-**File ▸ New Remastered Mod Project…** (or the start page's **Mod Project** card) opens
+**File ▸ New Remastered mod project…** (or the start page's **Mod project** card) opens
 the New page. Enter the name, the location, the mod's id and the author. The id
 is lower-case letters, digits and dashes; leave it empty to make it from the
 name. **Start from** is one of:
@@ -476,10 +475,10 @@ name. **Start from** is one of:
 The page shows each folder and file that **Create** makes. Create is not
 available while there is a problem; the problem shows at the bottom left.
 
-**File ▸ Import a Remastered Mod Project…** does the same import as a wizard in three steps:
+**File ▸ Import Remastered mod project…** does the same import as a wizard in three steps:
 the source, the parts that come over (each with the reason when it does not),
 and a summary. The import is new: if a part does not come over correctly, use
-**Help ▸ Report an Issue**.
+**Help ▸ Report issue**.
 
 ### Opening a project
 
@@ -489,7 +488,7 @@ named "*name* (mod project)". If the project is open already, its tab becomes
 active.
 
 A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first.
-**Upgrade and Open** opens it in the current format and keeps the file as it
+**Upgrade and open** opens it in the current format and keeps the file as it
 was beside it, as `<name>.w2proj.<release>.bak`. A project from a newer release
 is refused and not changed.
 
@@ -523,7 +522,7 @@ map's View items and the tools in the mode panels) are available only in Map, Da
 and Properties. In the other workspaces they are unavailable, and their tooltip
 says to show the map first. **File ▸ Save** saves the map from any workspace.
 
-**Map.** **Edit Map** in the Campaign workspace, or **Open** on a `.pud` in
+**Map.** **Edit map** in the Campaign workspace, or **Open** on a `.pud` in
 Files, opens a map of the project. The strip over the map selects another
 mission or map of the project. A mission that the project has no copy of opens
 from the game; **File ▸ Save** puts a copy in the project, so the game's copy
@@ -533,10 +532,10 @@ If an undo in another workspace changes the map that is open (for example, an
 undo of its save), the map opens again as the project now has it. If the map
 has changes that are not saved, you are asked first, because they are lost.
 
-**View ▸ Mod Graphics** draws the map with the project's own unit art: the
+**View ▸ Mod graphics** draws the map with the project's own unit art: the
 files under `Art/hd/unit` that the project replaces, over the game's. It is on
 by default when the project replaces one of these files. The mod's art is
-Remastered art, so the map shows it with **View ▸ Remastered Artwork** on,
+Remastered art, so the map shows it with **View ▸ Remastered artwork** on,
 zoomed in past 100%. The first time, the art is read in the background, which
 can take some seconds; **Stop** turns Mod Graphics off. Terrain, icons and
 placement stay the game's. The choice is kept for each project in your
@@ -552,21 +551,21 @@ show the list of the project's maps.
 the cover that the Mods window shows (**Choose…** copies a PNG into the
 project). **Apply** writes the details to the project file; **Revert** discards
 them. Under the fields are the problems that would stop a build. The workspace
-also shows the project's folder (**Show Folder**) and the result of the last
+also shows the project's folder (**Show folder**) and the result of the last
 build.
 
 **Files.** Every game file and every file of the project, once each. Type words
 in the search box to find a file; **In this mod** shows only the project's
 files. With a file selected:
 
-- **Copy and Edit** puts the game's copy of the file in the project, so you can
+- **Copy and edit** puts the game's copy of the file in the project, so you can
   change it there. If a mod is applied, the copy comes from the backup vault's
   original, not from the mod.
 - **Replace…** puts a file of yours in the project in place of this one.
-- **Reset to Game** removes the project's copy, so the mod uses the game's own
+- **Reset to game** removes the project's copy, so the mod uses the game's own
   file. Undo brings it back.
 - **Open** opens a map in a map tab and any other file in the program your
-  computer uses for it. **Show in Folder** shows it in the file manager.
+  computer uses for it. **Show in folder** shows it in the file manager.
 
 The preview shows pictures (PNG and PCX), text, the length of a sound, and JSON
 files as a table. Double-click a value in the table to change it in the
@@ -579,12 +578,12 @@ rule. Changes are written when you leave a field.
 
 - **Rules**: the game's own rule, or rules of the mod's own. The rules editor
   has **Won when** and **Lost when**, each with conditions that must all hold
-  or of which any one is enough. **Add Group** puts conditions in brackets with
+  or of which any one is enough. **Add group** puts conditions in brackets with
   their own all or any. **Not** inverts a condition. The rules are checked
   against the mission's map, and the problems show under them.
-- **Edit Map** opens the mission's map (see Map above).
-- **Test This Mission** does Save and Test with this mission.
-- **Reset Mission…** puts the mission back to the game's own map, recordings,
+- **Edit map** opens the mission's map (see Map above).
+- **Test this mission** does Save and Test with this mission.
+- **Reset mission…** puts the mission back to the game's own map, recordings,
   text and rule.
 
 **Units** and **Upgrades.** A table of entries with a search box and the
@@ -595,12 +594,12 @@ written to `Rez/unitdato.dat` and to the unit table of each map in the project
 that has one.
 
 **Icons.** The command icons of the selected tileset. Change an icon's picture
-or team colour, use the art of another icon (**Use the Art of**), export the
+or team color, give it the art of another icon, export the
 picture as a PNG, or restore the game's art.
 
-**Sprites.** The art of a unit or building, for the selected era. **Export Art**
-writes the frames to a folder as one picture to draw on; **Import Art** reads a
-folder that Export Art made, into every era that draws the sprite. A folder
+**Sprites.** The art of a unit or building, for the selected era. **Export art**
+writes the frames to a folder as one picture to draw on; **Import art** reads a
+folder that Export art made, into every era that draws the sprite. A folder
 exported with RuneFoundry imports the same way.
 
 **Media.** The game's pictures, movies, music and sounds. Pictures show and
@@ -609,9 +608,9 @@ file or a WebM movie.
 
 **AI Scripts.** The 84 slots of `ai.bin`, each with a meter that shows its
 room. Edit a script as rows (action, subject, value or the place a goto jumps
-to) or as text, which is checked while you type. **Add Wave** adds land, sea
-and air attackers in one step. **Game's Script** puts the game's script back.
-If a script no longer fits its slot, **Make Room** makes more room in
+to) or as text, which is checked while you type. **Add wave** adds land, sea
+and air attackers in one step. **Game's script** puts the game's script back.
+If a script no longer fits its slot, **Make room** makes more room in
 `ai.bin`; read its warning first. **Apply** writes `Rez/ai.bin` to the project.
 
 Icons, Sprites, Media, Files and Campaign write each change at once. Units,
@@ -629,13 +628,13 @@ while it runs.
 
 ## Save and Test
 
-**File ▸ Save and Test** (**Ctrl+F5**) builds the project into a temporary
+**File ▸ Save and test** (**Ctrl+F5**) builds the project into a temporary
 file, adds it to the Mods window's library, applies it and starts the mission
 that the Campaign workspace shows. Use it to try a change in the game. It
 needs Windows and Warcraft II Remastered, and Warcraft II must not be running:
 the files a mod replaces are in use while the game runs.
 
-**Test This Mission** in the Campaign workspace does the same for the mission
+**Test this mission** in the Campaign workspace does the same for the mission
 that is selected.
 
 ## Game ▸ Mods
@@ -661,7 +660,7 @@ mod.
 | Open Backup Vault | Show the backup vault in the file manager |
 | Game folder, Change… | Select the Warcraft II Remastered folder that mods go into |
 
-**Game ▸ Play** and **Game ▸ Restore Vanilla Files** do the same without the
+**Game ▸ Play** and **Game ▸ Restore vanilla files** do the same without the
 window.
 
 Before a mod changes a file of the game, PUDForge keeps the original in the
@@ -685,8 +684,8 @@ not in a file that a mod can replace. To use them, PUDForge writes small
 numbers into the memory of the running game. Before it does this the first
 time, PUDForge asks.
 
-- **Change Them Anyway** allows it for this launch.
-- **Skip the Campaign Rules** plays the mod without its rules. Everything else
+- **Change them anyway** allows it for this launch.
+- **Skip the campaign rules** plays the mod without its rules. Everything else
   in the mod still applies: art, sounds, units, maps and text. This is the
   default answer.
 - **Remember my choice and stop asking** keeps the answer.
@@ -699,7 +698,7 @@ PUDForge writes nothing unless the game is the exact build that it knows. After
 a game update it does not write until a new PUDForge knows the new build;
 everything else in the mod still applies.
 
-**Game ▸ Campaign Rules Permission…** shows the question at any time.
+**Game ▸ Campaign rules permission…** shows the question at any time.
 **Tools ▸ Options… ▸ Mods** shows the remembered answer, and **Ask again**
 forgets it.
 
@@ -779,11 +778,11 @@ Everything in this window is kept between sessions.
 
 ## Updates
 
-**Help ▸ Check for Updates…** asks the PUDForge releases page for the newest
+**Help ▸ Check for updates…** asks the PUDForge releases page for the newest
 version. The editor does not check by itself. When there is a newer version,
-a window shows what is new and offers **Update Now** or **Later**.
+a window shows what is new and offers **Install** or **Later**.
 
-On Windows, Update Now downloads the release's Windows zip, checks it against
+On Windows, Install downloads the release's Windows zip, checks it against
 the hash GitHub gives for it, and puts the new files where the running ones
 are. If that folder needs administrator permission, Windows asks for it once.
 The editor then offers to restart; otherwise the new version runs from the next
@@ -791,18 +790,18 @@ start. On macOS and Linux, the release page opens.
 
 ## Reporting an issue
 
-**Help ▸ Report an Issue…** sends what you type to the PUDForge issue list on
+**Help ▸ Report issue…** sends what you type to the PUDForge issue list on
 GitHub. The reply gives a link to the issue. Reports are public, so do not
 include personal information.
 
-Every right-click menu ends with **Report an Issue with …**, which names the
+Every right-click menu ends with **Report issue with …**, which names the
 thing you clicked: a unit, a palette entry, a button or a panel. Where a right
 click opens no menu of its own, it opens one with only this item. The report
 starts with that name.
 
 When PUDForge stops because of an error, it keeps a report in
 `%LOCALAPPDATA%\PUDForge\crashes`. At the next start it asks whether to send
-it; **Show the report** shows exactly what goes. **Do Not Send** keeps the
+it; **Show the report** shows exactly what goes. **Do not send** keeps the
 report off the list for good; closing the window asks again next time.
 
 ## Resetting the editor

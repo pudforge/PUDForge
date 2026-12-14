@@ -78,7 +78,7 @@ void TableForm::show(int subject) {
             auto b = std::make_unique<kit::CheckBox>(f.uncertain ? f.label + L" (?)" : f.label, m_.read(subject, f) != 0);
             b->setPlainLabel(true);
             b->setEnabled(!f.readOnly);
-            if (f.uncertain) b->setTip(pfe::tr(L"The name may be wrong: what this bit does in the game is not known for sure"));
+            if (f.uncertain) b->setTip(pfe::tr(L"Name not confirmed: what this bit does in the game is not known"));
             b->onChange = [this, f](bool on) { edited(f, on ? 1 : 0); };
             r->view = std::move(b);
             if (groups_.empty() || groups_.back().name != f.group) groups_.push_back({f.group});

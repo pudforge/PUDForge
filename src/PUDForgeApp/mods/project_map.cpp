@@ -49,7 +49,7 @@ std::vector<mods::ProjectMap> mapsOf(const ProjectTab& t) {
 
 std::vector<kit::DropdownItem> itemsOf(const std::vector<mods::ProjectMap>& maps, bool withNone) {
     std::vector<kit::DropdownItem> items;
-    if (withNone) items.push_back({pfe::tr(L"Choose a map")});
+    if (withNone) items.push_back({pfe::tr(L"Select a map")});
     bool missions = false, own = false;
     for (const mods::ProjectMap& m : maps) {
         if (m.mission && !missions) {
@@ -71,7 +71,7 @@ std::vector<kit::DropdownItem> itemsOf(const std::vector<mods::ProjectMap>& maps
     return items;
 }
 
-// The index in the items of the map (the headings and "Choose a map" counted), or -1.
+// The index in the items of the map (the headings and "Select a map" counted), or -1.
 int itemOf(const std::vector<mods::ProjectMap>& maps, int map, bool withNone) {
     if (map < 0) return withNone ? 0 : -1;
     int i = withNone ? 1 : 0;
@@ -85,7 +85,7 @@ int itemOf(const std::vector<mods::ProjectMap>& maps, int map, bool withNone) {
     return -1;
 }
 
-// The map of an item index, or -1 (a heading, "Choose a map").
+// The map of an item index, or -1 (a heading, "Select a map").
 int mapOfItem(const std::vector<mods::ProjectMap>& maps, int item, bool withNone) {
     for (int k = 0; k < int(maps.size()); ++k)
         if (itemOf(maps, k, withNone) == item) return k;
@@ -141,7 +141,7 @@ public:
             c.setFont(was);
             y += kit::px(34);
             c.text({x1, y, x1 + colW, y + kit::px(60)},
-                   pfe::tr(L"Choose a mission or a map of the project's. A mission the project has no copy of opens from the game, and "
+                   pfe::tr(L"Select a mission or a map of the project's. A mission the project has no copy of opens from the game, and "
                            L"its first save puts a copy in the project."),
                    t.dim, draw::kCenter | draw::kWrap);
         } else {
@@ -216,7 +216,7 @@ bool confirmProjectMapDiscard(Document& d) {
     if (!d.ed->Dirty()) return true;
     const int r = ask(pfe::tr(L"Unsaved changes"),
                       format(pfe::tr(L"Save the changes to %ls in the project?"), mapName(d.project->mapPath).c_str()),
-                      {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do&n't save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do &not save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
     return r == 2 || saveProjectMap(d);
 }

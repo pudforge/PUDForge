@@ -140,7 +140,7 @@ public:
         list_.label = [this](int i) { return rowLabel(i); };
         list_.paintRow = [this](draw::Canvas& c, int i, Rect r, kit::RowState s) { paintRow(c, i, r, s); };
         list_.setCount(int(entries_.size()));
-        list_.setTip(pfe::tr(L"The campaigns and their missions: pick one to change"));
+        list_.setTip(pfe::tr(L"The campaigns and their missions: select one to change"));
         list_.onSelect = [this] { app().later([this] { show(list_.cursor()); }); };
         add(list_, {});
         add(scroll_, {});
@@ -152,14 +152,14 @@ public:
         where_.setPath(true);
         page_.add(where_, {});
 
-        editMap_.setText(pfe::tr(L"Edit Map"));
+        editMap_.setText(pfe::tr(L"Edit map"));
         editMap_.setTip(pfe::tr(L"Show the mission's map in the Map workspace: the game's copy goes in the project when it is first saved"));
         editMap_.onClick = [this] { app().later([this] { editMap(); }); };
-        test_.setText(pfe::tr(L"Test This Mission"));
+        test_.setText(pfe::tr(L"Test this mission"));
         test_.setTone(kit::Tone::Primary);
         test_.setTip(commandTip("project.test"));
         test_.onClick = [] { app().later([] { app().run("project.test"); }); };
-        reset_.setText(pfe::tr(L"Reset Mission..."));
+        reset_.setText(pfe::tr(L"Reset mission\x2026"));
         reset_.setTip(pfe::tr(L"Put the mission back to the game's own: its map, recordings, text and rule"));
         reset_.onClick = [this] { app().later([this] { resetMission(); }); };
         for (kit::Button* b : {&editMap_, &test_, &reset_}) page_.add(*b, {});
@@ -188,7 +188,7 @@ public:
         objective_.setTip(pfe::tr(L"How the game decides the mission when the mod has no rules of its own for it"));
         objective_.onChange = [this](int v) { setObjective(v); };
         page_.add(objective_, {});
-        target_.setTip(pfe::tr(L"The count a counting rule waits for; empty: the game's"));
+        target_.setTip(pfe::tr(L"The count a counting rule waits for, or empty for the game's"));
         target_.setPlaceholder(pfe::tr(L"The game's"));
         target_.onFocusLost = [this] { setTarget(); };
         target_.onEnter = [this] { setTarget(); };
@@ -339,7 +339,7 @@ private:
         p.sound->setTone(kit::LabelTone::Dim);
         p.sound->setText(widen(p.speech) + L"  ·  " + (project().hasOverride(p.speech) ? pfe::tr(L"the project's") : pfe::tr(L"the game's")));
         const std::string speechPath = p.speech;
-        p.replace = std::make_unique<kit::Button>(pfe::tr(L"Replace..."), kit::Tone::Normal, [this, speechPath] {
+        p.replace = std::make_unique<kit::Button>(pfe::tr(L"Replace\x2026"), kit::Tone::Normal, [this, speechPath] {
             app().later([this, speechPath] { replaceSpeech(speechPath); });
         });
         p.replace->setTip(pfe::tr(L"Use a recording of your own for this page (WAV)"));
@@ -467,7 +467,7 @@ private:
                                  count));
         const std::vector<int> replaced = mods::replacedMissions(project(), c, stock_.s);
         coverage_.setText(trText(mods::campaignCoverage(pf_w2r_campaign_title(c) ? pf_w2r_campaign_title(c) : "", count, replaced)));
-        artNote_.setText(pfe::tr(L"Each picture is replaced on its own. PUDForge scales what you choose to the size shown beside it."));
+        artNote_.setText(pfe::tr(L"Each picture is replaced on its own. PUDForge scales what you select to the size shown beside it."));
         // The art: read once per campaign and change (the sheets are 27 and 28 MB).
         for (ActUi& a : acts_) {
             if (a.name) campaignPage_.remove(*a.name);
@@ -497,7 +497,7 @@ private:
                 campaignPage_.add(*a.name, {});
                 binds_.push_back({r.titleKey, a.name.get(), a.name->text()});
                 const size_t ai = acts_.size();
-                a.resetAll = std::make_unique<kit::Button>(pfe::tr(L"Reset All of It..."), kit::Tone::Normal, [this, ai] {
+                a.resetAll = std::make_unique<kit::Button>(pfe::tr(L"Reset all\x2026"), kit::Tone::Normal, [this, ai] {
                     app().later([this, ai] { resetAct(ai); });
                 });
                 a.resetAll->setTip(pfe::tr(L"Put every picture of this act back, and its name with them"));
@@ -511,16 +511,16 @@ private:
                 if (u.view.thumb.width > 0) toBitmap(u.view.thumb, u.thumb);
                 if (u.view.pairThumb.width > 0) toBitmap(u.view.pairThumb, u.pairThumb);
                 const size_t si = slots_.size();
-                u.replace = std::make_unique<kit::Button>(pfe::tr(L"Replace..."), kit::Tone::Normal, [this, si] {
+                u.replace = std::make_unique<kit::Button>(pfe::tr(L"Replace\x2026"), kit::Tone::Normal, [this, si] {
                     app().later([this, si] { replacePicture(si); });
                 });
                 u.replace->setTip(s.pair ? pfe::tr(L"Use a picture of yours: it is drawn as is where the pointer rests, and fainter beside it")
                                          : pfe::tr(L"Use a picture of yours, scaled to the size the game has"));
                 u.replace->setEnabled(u.view.width > 0);
-                u.reset = std::make_unique<kit::Button>(pfe::tr(L"Reset..."), kit::Tone::Normal, [this, si] {
+                u.reset = std::make_unique<kit::Button>(pfe::tr(L"Reset\x2026"), kit::Tone::Normal, [this, si] {
                     app().later([this, si] { resetPicture(si); });
                 });
-                u.reset->setTip(pfe::tr(L"Put the game's own picture back; nothing else in the act changes"));
+                u.reset->setTip(pfe::tr(L"Put the game's own picture back, and change nothing else in the act"));
                 u.reset->setEnabled(u.view.changed);
                 campaignPage_.add(*u.replace, {}), campaignPage_.add(*u.reset, {});
                 a.slots.push_back(slots_.size());
@@ -781,8 +781,8 @@ private:
         const std::vector<uint8_t> map(bytes.begin(), bytes.end());
         const mods::MissionResetPlan plan = mods::prepareMissionReset(project(), m.campaign, m.number, text_.s, stock_.s, own ? &map : nullptr);
         if (plan.empty()) return app().status(format(pfe::tr(L"Found nothing to reset in %ls"), widen(mods::slotName(m.slot)).c_str()));
-        if (!confirm(pfe::tr(L"Reset Mission"),
-                     format(pfe::tr(L"Put %ls back to the game's own?\n\nThis removes %ls. Undo brings the files back; the rule does not come back with it."),
+        if (!confirm(pfe::tr(L"Reset mission"),
+                     format(pfe::tr(L"Put %ls back to the game's own?\n\nThis removes %ls. Undo brings the files back, but not the rule."),
                             widen(mods::slotName(m.slot)).c_str(), trText(plan.describe()).c_str()),
                      pfe::tr(L"&Reset")))
             return;
@@ -805,7 +805,7 @@ private:
             return mods::writeOrDropOverride(project(), files(), languagePath(), written, kept, error);
         };
         if (!(t.history ? t.history->record(t.project, "Reset " + mods::slotName(m.slot), paths, run) : run()) && !error.empty())
-            return message(pfe::tr(L"Reset Mission"), trText(error), true);
+            return message(pfe::tr(L"Reset mission"), trText(error), true);
         ++t.revision;
         seen_ = t.revision;
         saveProject();

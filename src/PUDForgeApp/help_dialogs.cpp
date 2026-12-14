@@ -469,7 +469,7 @@ void reportIssue(const std::wstring& on) {
         while (!t.empty() && std::iswspace(t.back())) t.pop_back();
         return t.empty() || (!lead.empty() && t + L" " == lead) ? std::wstring() : t;
     };
-    d.setButtons({{pfe::tr(L"Send Report"), kSend, true, false, false, 0, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Send report"), kSend, true, false, false, 0, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
     d.setEnabledFor(kSend, false);
     text.onChange = [&] { d.setEnabledFor(kSend, !sending && !said().empty()); };
     // The window stays open while sending and after a failure, with the text still in it: losing what somebody wrote
@@ -518,21 +518,21 @@ void reportIssue(const std::wstring& on) {
             why = widen(e.empty() ? r.body : e);
             if (why.empty()) why = format(pfe::tr(L"The server answered %d."), r.status);
         }
-        message(pfe::tr(L"Report an Issue"),
+        message(pfe::tr(L"Report issue"),
                 format(pfe::tr(L"The report was not sent and was not saved.\n\n%ls\n\nCopy your text from the window before you close it. "
-                               L"You can also report the issue at github.com/pudforge/PUDForge/issues"),
+                               L"You can also report the issue at github.com/pudforge/PUDForge/issues."),
                        why.c_str()),
                 true);
     };
     const int extra = sent.empty() ? 0 : kit::px(24 + 8 + 4) + kit::px(22) * std::min<int>(3, int(sent.size()));
-    runDialog(d, on.empty() ? L"Report an Issue" : L"Report Feedback", kit::px(480), kit::px(300) + extra);
+    runDialog(d, on.empty() ? L"Report issue" : L"Report feedback", kit::px(480), kit::px(300) + extra);
 }
 
 void addHelpCommands() {
     auto always = [] { return true; };
-    defineCommand("help.guide", "&User Guide", "Help", {"F1"}, openGuide, always);
-    defineCommand("help.update", "&Check for Updates...", "Help", {}, checkForUpdatesNow, [] { return !updateCheckRunning(); });
-    defineCommand("help.report", "&Report an Issue...", "Help", {}, [] { reportIssue({}); }, always);
+    defineCommand("help.guide", "&User guide", "Help", {"F1"}, openGuide, always);
+    defineCommand("help.update", "&Check for updates…", "Help", {}, checkForUpdatesNow, [] { return !updateCheckRunning(); });
+    defineCommand("help.report", "&Report issue…", "Help", {}, [] { reportIssue({}); }, always);
 }
 MoreCommands registerHelp(addHelpCommands);
 
@@ -542,20 +542,20 @@ void reportFeedback(const std::wstring& on) { reportIssue(on); }
 
 void openHelpForDialog(const std::wstring& title) {
     static const std::pair<const wchar_t*, const char*> kDialogs[] = {
-        {L"AI Scripts", "tools"},
-        {L"Convert Units", "tools"},
-        {L"Export the Map to a PNG", "tools"},
-        {L"Generate a Map", "generating-a-map"},
-        {L"New Map", "the-window"},
-        {L"Open from an Archive", "the-window"},
+        {L"AI scripts", "tools"},
+        {L"Convert units", "tools"},
+        {L"Export to PNG", "tools"},
+        {L"Generate map", "generating-a-map"},
+        {L"New map", "the-window"},
+        {L"Open from archive", "the-window"},
         {L"Options", "options"},
-        {L"Report an Issue", "reporting-an-issue"},
-        {L"Report Feedback", "reporting-an-issue"},
-        {L"What Is New", "updates"},
+        {L"Report issue", "reporting-an-issue"},
+        {L"Report feedback", "reporting-an-issue"},
+        {L"Release notes", "updates"},
         {L"Welcome to PUDForge", "choosing-the-installation"},
-        {L"Select Warcraft II Data", "choosing-the-installation"},
-        {L"Map Properties", "map-properties"},
-        {L"Keyboard Shortcuts", "keyboard-reference"},
+        {L"Select Warcraft II data", "choosing-the-installation"},
+        {L"Map properties", "map-properties"},
+        {L"Keyboard shortcuts", "keyboard-reference"},
     };
     for (const auto& [t, anchor] : kDialogs)
         if (title == t) return openGuideAt(anchor);

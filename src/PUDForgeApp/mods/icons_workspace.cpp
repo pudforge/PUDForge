@@ -1,5 +1,5 @@
 // The Icons workspace of a mod project (docs/MOD_PROJECTS.md 3.6; RuneFoundry's Icons tab; StarDraft's AST-*): every
-// portrait and command button of the HD sheets (Art/hd/HUD/Portrait-face and its team-colour mask), shown in the
+// portrait and command button of the HD sheets (Art/hd/HUD/Portrait-face and its team-color mask), shown in the
 // tileset chosen; give an icon another icon's art, draw a new picture or team colour, export it, or put it back.
 // Each action is written at once and is one step of the project's history (art_edits.h).
 
@@ -57,7 +57,7 @@ public:
 
         workspaceButton(*this, useArt_, int(UiIcon::Replace), L"Give this icon the art of another icon", [this] { useArt(); });
         workspaceButton(*this, picture_, int(UiIcon::Open), L"Draw a picture of yours in this icon (a PNG, scaled to fit)", [this] { replace(false); });
-        workspaceButton(*this, team_, int(UiIcon::Palette), L"Draw a team-colour mask of yours in this icon (a PNG)", [this] { replace(true); });
+        workspaceButton(*this, team_, int(UiIcon::Palette), L"Draw a team-color mask of yours in this icon (a PNG)", [this] { replace(true); });
         workspaceButton(*this, export_, int(UiIcon::ExportImage), L"Save this icon's picture as a PNG", [this] { exportPicture(); });
         workspaceButton(*this, restore_, int(UiIcon::Undo), L"Put the game's own art back in this icon", [this] { restore(); });
         head_.setFont(draw::FontDesc{draw::Face::Ui, kit::px(15), true});
@@ -113,7 +113,7 @@ public:
         if (big_.width() > 0) paintFitted(c, big_, {face.left + 4, face.top + 4, face.right - 4, face.bottom - 4});
         if (bigMask_.width() > 0) paintFitted(c, bigMask_, {mask.left + 4, mask.top + 4, mask.right - 4, mask.bottom - 4});
         c.text({face.left, face.bottom - kit::px(22), face.right, face.bottom}, pfe::tr(L"Picture"), t.dim, draw::kMiddle | draw::kCenter);
-        c.text({mask.left, mask.bottom - kit::px(22), mask.right, mask.bottom}, pfe::tr(L"Team colour"), t.dim, draw::kMiddle | draw::kCenter);
+        c.text({mask.left, mask.bottom - kit::px(22), mask.right, mask.bottom}, pfe::tr(L"Team color"), t.dim, draw::kMiddle | draw::kCenter);
     }
 
 private:
@@ -241,7 +241,7 @@ private:
         std::string error;
         const bool ok = mods::iconReplacePicture(doc_.project->project, projectGameFiles(), id, png, mask, writes, error);
         write("Icon " + std::to_string(id) + (mask ? " team colour" : " picture"), ok, writes, error,
-              format(mask ? pfe::tr(L"Drew a new team colour in icon %d") : pfe::tr(L"Drew a new picture in icon %d"), id));
+              format(mask ? pfe::tr(L"Drew a new team color in icon %d") : pfe::tr(L"Drew a new picture in icon %d"), id));
     }
 
     void exportPicture() {

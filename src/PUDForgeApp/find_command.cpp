@@ -283,7 +283,7 @@ void showFindCommand() {
 }
 
 void addCommands() {
-    defineCommand("view.findCommand", "Find &Command...", "View", {"Ctrl+P"}, [] { app().later(showFindCommand); }, [] { return true; });
+    defineCommand("view.findCommand", "Find &command…", "View", {"Ctrl+P"}, [] { app().later(showFindCommand); }, [] { return true; });
 }
 
 MoreCommands reg(addCommands);

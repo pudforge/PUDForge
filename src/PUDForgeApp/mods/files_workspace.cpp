@@ -79,11 +79,11 @@ public:
             void (FilesWorkspace::*run)();
         };
         const B bs[] = {
-            {&copy_, L"Copy and Edit", L"Put the game's own copy of the file in the project, to change it there", &FilesWorkspace::copyAndEdit},
-            {&replace_, L"Replace...", L"Put a file of yours in the project in place of this one", &FilesWorkspace::replaceFile},
-            {&reset_, L"Reset to Game", L"Remove the project's copy, so the mod leaves the game's own file", &FilesWorkspace::resetFile},
+            {&copy_, L"Copy and edit", L"Put the game's own copy of the file in the project, to change it there", &FilesWorkspace::copyAndEdit},
+            {&replace_, L"Replace\x2026", L"Put a file of yours in the project in place of this one", &FilesWorkspace::replaceFile},
+            {&reset_, L"Reset to game", L"Remove the project's copy, so the mod leaves the game's own file", &FilesWorkspace::resetFile},
             {&open_, L"Open", L"Open the file: a map in a map tab, anything else in the program your computer uses for it", &FilesWorkspace::openFile},
-            {&folder_, L"Show in Folder", L"Show the file in the file manager", &FilesWorkspace::showInFolder},
+            {&folder_, L"Show in folder", L"Show the file in the file manager", &FilesWorkspace::showInFolder},
             {&undo_, L"Undo", L"Take back the last change to the project's files", &FilesWorkspace::undo},
             {&redo_, L"Redo", L"Make the change that was taken back again", &FilesWorkspace::redo},
         };
@@ -210,7 +210,7 @@ private:
         const std::string path = f->path;
         const std::wstring question = f->inGame ? format(pfe::tr(L"Reset %ls to the game's own file? The project's copy is removed. Undo brings it back."), widen(path).c_str())
                                                 : format(pfe::tr(L"Remove %ls from the project? The game has no file of that name. Undo brings it back."), widen(path).c_str());
-        if (!confirm(pfe::tr(L"Reset to Game"), question, f->inGame ? pfe::tr(L"&Reset") : pfe::tr(L"&Remove"))) return;
+        if (!confirm(pfe::tr(L"Reset to game"), question, f->inGame ? pfe::tr(L"&Reset") : pfe::tr(L"&Remove"))) return;
         change("Reset " + path, path, [&](std::string& error) { return project().removeOverride(path, error); },
                format(pfe::tr(L"Reset %ls to the game's own file"), widen(path).c_str()));
     }

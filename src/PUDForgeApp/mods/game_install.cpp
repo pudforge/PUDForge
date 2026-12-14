@@ -58,7 +58,7 @@ bool modGame(pfe::mods::GameFolder& out, std::string& why) {
     for (const char* p : {"C:/Program Files (x86)/Warcraft II Remastered", "C:/Program Files/Warcraft II Remastered"})
         if (tryRoot(fs::path(p).make_preferred(), out)) return true;
 #endif
-    why = narrow(pfe::tr(L"No Warcraft II Remastered install was found. Choose its folder (the one with x86 in it)."));
+    why = narrow(pfe::tr(L"No Warcraft II Remastered install was found. Select its folder (the one with x86 in it)."));
     return false;
 }
 

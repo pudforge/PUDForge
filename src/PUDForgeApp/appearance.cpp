@@ -56,7 +56,7 @@ void addThemeCommands() {
                   [] { return gMode == ThemeMode::Dark; }, true);
     defineCommand("view.themeLight", "&Light", "Options", {}, [] { setThemeMode(ThemeMode::Light); }, always,
                   [] { return gMode == ThemeMode::Light; }, true);
-    defineCommand("view.themeSystem", "&Automatic (as the system)", "Options", {}, [] { setThemeMode(ThemeMode::System); }, always,
+    defineCommand("view.themeSystem", "&Automatic (system)", "Options", {}, [] { setThemeMode(ThemeMode::System); }, always,
                   [] { return gMode == ThemeMode::System; }, true);
 }
 MoreCommands registerTheme(addThemeCommands);

@@ -50,10 +50,10 @@ public:
         : empty_(pfe::tr(L"Empty"), from_, start == 0), project_(pfe::tr(L"A RuneFoundry project (.w2proj)"), from_, start == 1),
           package_(pfe::tr(L"A mod (.w2mod)"), from_, start == 2) {
         name_.setPlaceholder(pfe::tr(L"My Mod"));
-        name_.setTip(pfe::tr(L"The mod's name; the project's folder and file are named after it"));
+        name_.setTip(pfe::tr(L"The mod's name, also used for the project's folder and file"));
         location_.setText(widen(defaultLocation()));
         location_.setTip(pfe::tr(L"The folder the project's folder is made in"));
-        id_.setTip(pfe::tr(L"The mod's id: lower-case letters, digits and dashes. Empty: made from the name"));
+        id_.setTip(pfe::tr(L"The mod's id in lower-case letters, digits and dashes, or empty to use the name"));
         author_.setText(widen(app().text("Mods/Author")));
         author_.setTip(pfe::tr(L"Who made the mod"));
         source_.setTip(pfe::tr(L"The project or the mod to start from (it is only read)"));
@@ -63,16 +63,16 @@ public:
             f->onEscape = [] { app().later([] { closeNewProjectPage(); }); };
             add(*f, {});
         }
-        browse_.setText(pfe::tr(L"Browse..."));
-        browse_.setTip(pfe::tr(L"Choose the folder the project's folder is made in"));
+        browse_.setText(pfe::tr(L"Browse\x2026"));
+        browse_.setTip(pfe::tr(L"Select the folder the project's folder is made in"));
         browse_.onClick = [this] {
             app().later([this] {
                 const std::string f = pickFolder(narrow(location_.text()));
                 if (!f.empty()) location_.setText(widen(f)), refresh();
             });
         };
-        sourceBrowse_.setText(pfe::tr(L"Browse..."));
-        sourceBrowse_.setTip(pfe::tr(L"Choose the project or the mod to start from"));
+        sourceBrowse_.setText(pfe::tr(L"Browse\x2026"));
+        sourceBrowse_.setTip(pfe::tr(L"Select the project or the mod to start from"));
         sourceBrowse_.onClick = [this] { app().later([this] { chooseSource(); }); };
         add(browse_, {});
         add(sourceBrowse_, {});
@@ -106,7 +106,7 @@ public:
         const int x1 = colLeft(), x2 = x1 + colWidth();
         {
             const draw::Font was = c.setFont(c.font(draw::FontDesc{draw::Face::Ui, kit::px(22), false, false, false, 600}));
-            c.text({x1, 0, x2, kit::px(kTitleH)}, pfe::tr(L"New Mod Project for Warcraft II Remastered"), t.text, draw::kMiddle);
+            c.text({x1, 0, x2, kit::px(kTitleH)}, pfe::tr(L"New mod project for Warcraft II Remastered"), t.text, draw::kMiddle);
             c.setFont(was);
         }
         const wchar_t* labels[] = {L"Name", L"Location", L"Id", L"Author", L"Start from"};
@@ -225,7 +225,7 @@ private:
         mods::ModProject project;
         std::string error;
         if (!mods::createNewProject(c, project, error)) {
-            message(pfe::tr(L"New Mod Project"), format(pfe::tr(L"Could not make the project.\n\n%ls"), trText(error).c_str()), true);
+            message(pfe::tr(L"New mod project"), format(pfe::tr(L"Could not make the project.\n\n%ls"), trText(error).c_str()), true);
             return;
         }
         closeNewProjectPage();

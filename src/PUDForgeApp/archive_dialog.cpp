@@ -125,12 +125,12 @@ void showOpenFromArchive() {
         note.setFrame({0, p.height() - nh, p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{pfe::tr(L"Browse..."), kBrowse, false, false, true, 0, true}, {pfe::tr(L"Open"), kOpen, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Browse\x2026"), kBrowse, false, false, true, 0, true}, {pfe::tr(L"Open"), kOpen, true}, {pfe::tr(L"Cancel"), kCancel, false, true}});
     d.stepped = [&](int) {
         const std::string other = openFileDialog({{"Warcraft II archives (*.mpq)", "mpq;MPQ"}, {"All files", "*"}}, app().data.folder());
         if (other.empty()) return;
         Archive next;
-        if (const std::wstring w = next.open(other); !w.empty()) return message(pfe::tr(L"Open from an Archive"), w, true);
+        if (const std::wstring w = next.open(other); !w.empty()) return message(pfe::tr(L"Open from archive"), w, true);
         std::swap(archive.bytes, next.bytes), std::swap(archive.mpq, next.mpq), std::swap(archive.maps, next.maps);
         path = other;
         find.setText({});
@@ -138,7 +138,7 @@ void showOpenFromArchive() {
     };
     refresh();
     find.focus();
-    if (runDialog(d, L"Open from an Archive", kit::px(420), kit::px(420)) != kOpen) return;
+    if (runDialog(d, L"Open from archive", kit::px(420), kit::px(420)) != kOpen) return;
     const int row = list.cursor() >= 0 ? list.cursor() : 0;
     if (row >= int(rows.size())) return;
     const std::string& entry = archive.maps[size_t(rows[size_t(row)])];

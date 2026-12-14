@@ -49,7 +49,7 @@ public:
             if (n < 0) return {};
             const auto& node = tree_.node(n);
             if (node.kind == mods::JsonTree::Kind::Object || node.kind == mods::JsonTree::Kind::Array) return pfe::tr(L"Double-click to open or close");
-            return editable_ ? std::wstring(pfe::tr(L"Double-click to change the value")) : std::wstring(pfe::tr(L"Copy and Edit the file to change it"));
+            return editable_ ? std::wstring(pfe::tr(L"Double-click to change the value")) : std::wstring(pfe::tr(L"Copy and edit the file to change it"));
         };
         add(find_, {});
         add(list_, {});
@@ -102,7 +102,7 @@ private:
         TextPromptOptions o;
         o.ok = pfe::tr(L"Change");
         o.allowEmpty = node.kind == mods::JsonTree::Kind::String;
-        if (!promptText(pfe::tr(L"Change a Value"), widen(node.name), typed, o)) return;
+        if (!promptText(pfe::tr(L"Change a value"), widen(node.name), typed, o)) return;
         if (!tree_.setValue(n, narrow(typed))) {
             const std::wstring en = widen(tree_.node(n).error);
             return app().status(format(pfe::tr(L"Did not change %ls: %ls"), widen(key).c_str(), pfe::tr(en.c_str())), 1);

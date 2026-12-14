@@ -28,11 +28,11 @@ struct CardDef {
     const wchar_t* text;
 };
 const CardDef kCards[] = {
-    {"file.new", UiIcon::New, L"New Map", L"A blank map, of the size and terrain you choose."},
+    {"file.new", UiIcon::New, L"New map", L"A blank map, of the size and terrain you set."},
     {"file.open", UiIcon::Open, L"Open", L"A map (.pud) from your computer."},
     {"file.generate", UiIcon::Generate, L"Generate", L"A new map with land, water, gold and start locations made for you."},
-    {"file.archive", UiIcon::Archive, L"Open from Archive", L"A map from inside the game's own files."},
-    {"file.newModProject", UiIcon::NewProject, L"Mod Project", L"Warcraft II Remastered only: a mod's units, rules, art and sounds."},
+    {"file.archive", UiIcon::Archive, L"Open from archive", L"A map from inside the game's own files."},
+    {"file.newModProject", UiIcon::NewProject, L"Mod project", L"Warcraft II Remastered only: a mod's units, rules, art and sounds."},
 };
 constexpr int kCardCount = int(sizeof kCards / sizeof kCards[0]);
 
@@ -132,12 +132,12 @@ void StartPage::paint(draw::Canvas& c) {
         const Rect box{x1, y, x2, y + boxH};
         c.roundBox(box, t.panel, ready ? t.border : t.warn, float(kit::px(kit::kRadius)));
         c.icon({box.left + inPad, box.top, box.left + inPad + is, box.bottom}, int(ready ? UiIcon::Folder : UiIcon::Warning), ready ? t.dim : t.warn, is);
-        const std::wstring label = ready ? pfe::tr(L"Change...") : pfe::tr(L"Browse...");
+        const std::wstring label = ready ? pfe::tr(L"Change\x2026") : pfe::tr(L"Browse\x2026");
         const int bw = std::max(kit::px(kit::kButtonMinW), c.measure(label) + kit::px(28));
         const Rect button{box.right - inPad - bw, box.top + (boxH - bh) / 2, box.right - inPad, box.top + (boxH - bh) / 2 + bh};
         const int tx = box.left + inPad + is + kit::px(10), tr = button.left - kit::px(12);
         const std::wstring head = ready ? pfe::tr(L"Warcraft II data") : pfe::tr(L"Warcraft II was not found");
-        const std::wstring sub = ready ? widen(app().data.folder()) : pfe::tr(L"PUDForge draws maps with the game's own artwork. Choose the folder the game is in.");
+        const std::wstring sub = ready ? widen(app().data.folder()) : pfe::tr(L"PUDForge draws maps with the game's own artwork. Select the folder the game is in.");
         c.text({tx, box.top + kit::px(7), tr, box.top + kit::px(26)}, head, t.text, draw::kMiddle | draw::kEllipsis);
         c.text({tx, box.top + kit::px(26), tr, box.top + kit::px(45)}, sub, t.dim, draw::kMiddle | (ready ? draw::kPathEllipsis : draw::kEllipsis));
         const bool over = hot(button);
@@ -145,7 +145,7 @@ void StartPage::paint(draw::Canvas& c) {
         else c.roundBox(button, over ? t.selHot : t.sel, t.accentLine, float(kit::px(kit::kRadius)));
         c.text(button, label, ready ? t.text : t.onText, draw::kCenter | draw::kMiddle);
         spots_.push_back({button, [] { app().later([] { showGameSetup(false); }); },
-                          ready ? pfe::tr(L"Choose another Warcraft II installation") : pfe::tr(L"Choose the folder Warcraft II is installed in"),
+                          ready ? pfe::tr(L"Select another Warcraft II installation") : pfe::tr(L"Select the folder Warcraft II is installed in"),
                           pfe::tr(L"the Warcraft II data banner")});
         y = box.bottom + kit::px(28);
     }
@@ -174,7 +174,7 @@ void StartPage::paint(draw::Canvas& c) {
             if (on) spots_.push_back({r, [k] { runCard(k); }, commandTip(kCards[k].command), std::wstring(L"the ") + kCards[k].name + L" card"});
             else {
                 const std::wstring why = app().whyNot(kCards[k].command);
-                spots_.push_back({r, nullptr, why.empty() ? std::wstring(pfe::tr(L"Choose the Warcraft II folder first: a map is drawn with the game's artwork")) : why,
+                spots_.push_back({r, nullptr, why.empty() ? std::wstring(pfe::tr(L"Select the Warcraft II folder first: maps use the game's artwork")) : why,
                                   std::wstring(L"the ") + kCards[k].name + L" card"});
             }
         }
@@ -245,10 +245,10 @@ void StartPage::paint(draw::Canvas& c) {
             spots_.push_back({r, std::move(run), tip, L"the " + text + L" link"});
             x = r.right + kit::px(4);
         };
-        link(pfe::tr(L"User Guide"), UiIcon::Help, [] { app().later([] { app().run("help.guide"); }); }, commandTip("help.guide"));
+        link(pfe::tr(L"User guide"), UiIcon::Help, [] { app().later([] { app().run("help.guide"); }); }, commandTip("help.guide"));
         link(L"GitHub", UiIcon::Link, [] { openUrl(kGitHubUrl); }, pfe::tr(L"Open PUDForge's page on GitHub"));
-        link(pfe::tr(L"Report an Issue"), UiIcon::Feedback, [] { app().later([] { app().run("help.report"); }); },
-             pfe::tr(L"Report a problem or an idea. You can also right-click anything"));
+        link(pfe::tr(L"Report issue"), UiIcon::Feedback, [] { app().later([] { app().run("help.report"); }); },
+             pfe::tr(L"Report a problem or an idea, also from any right-click menu"));
         c.text({x, y, x2, y + bh}, L"PUDForge " PF_APP_VERSION_WSTR, t.faint, draw::kMiddle | draw::kRight);
         y += bh;
     }
@@ -285,7 +285,7 @@ void StartPage::rowMenu(size_t i, draw::Point at) {
     open.run = [this, i] { openRow(i); };
     items.push_back(open);
     kit::MenuItem folder;
-    folder.label = pfe::tr(L"Show in Folder");
+    folder.label = pfe::tr(L"Show in folder");
     folder.icon = int(UiIcon::Folder);
     folder.enabled = !row.folder.empty() && std::filesystem::is_directory(pathOf(row.folder));
     folder.run = [f = row.folder] {
@@ -296,7 +296,7 @@ void StartPage::rowMenu(size_t i, draw::Point at) {
     };
     items.push_back(folder);
     kit::MenuItem rm;
-    rm.label = pfe::tr(L"Remove from List");
+    rm.label = pfe::tr(L"Remove from list");
     rm.icon = int(UiIcon::Close);
     rm.run = [this, i] { removeRow(i); };
     items.push_back(rm);
@@ -395,11 +395,11 @@ void stepTab(int by) {
 }
 
 void addStartCommands() {
-    defineCommand("file.start", "Start &Page", "File", {}, [] { app().main->showStart(true); }, [] { return app().main && !app().docs.empty(); },
+    defineCommand("file.start", "Start &page", "File", {}, [] { app().main->showStart(true); }, [] { return app().main && !app().docs.empty(); },
                   [] { return app().main && app().main->startShown(); });
     // (SHL-47: round at the ends)
-    defineCommand("window.nextTab", "&Next Map", "View/Map &Tabs", {"Ctrl+Tab"}, [] { stepTab(1); }, [] { return app().docs.size() > 1; });
-    defineCommand("window.prevTab", "&Previous Map", "View/Map &Tabs", {"Ctrl+Shift+Tab"}, [] { stepTab(-1); },
+    defineCommand("window.nextTab", "&Next map", "View/Map &tabs", {"Ctrl+Tab"}, [] { stepTab(1); }, [] { return app().docs.size() > 1; });
+    defineCommand("window.prevTab", "&Previous map", "View/Map &tabs", {"Ctrl+Shift+Tab"}, [] { stepTab(-1); },
                   [] { return app().docs.size() > 1; });
 }
 MoreCommands registerStart(addStartCommands);

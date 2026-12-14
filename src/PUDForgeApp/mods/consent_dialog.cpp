@@ -25,7 +25,7 @@ mods::Consent askCampaignConsent(bool watches) {
         text += L"\n\n" + std::wstring(pfe::tr(L"This mod also has mission rules its author wrote. For those, PUDForge reads the running game a few times "
                                                 L"a second, and when the rules are met it sets one number that tells the game the mission is over. It "
                                                 L"writes nothing to disk, and it works in the single-player campaign only."));
-    text += L"\n\n" + std::wstring(pfe::tr(L"What you should know")) + L"\n" +
+    text += L"\n\n" + std::wstring(pfe::tr(L"What to know")) + L"\n" +
             pfe::tr(L"• Warcraft II Remastered includes Blizzard's Warden anti-cheat. It starts with the game, in single-player too.\n"
                     L"• The game signs in to Battle.net, so this happens while your account is connected.\n"
                     L"• Modifying a running Blizzard game is against the end-user agreement. Nobody outside Blizzard can tell you what it does "
@@ -40,7 +40,7 @@ mods::Consent askCampaignConsent(bool watches) {
     text += L"\n\n" + std::wstring(pfe::tr(L"Skipping changes the campaign rules only. Everything else still applies: art, sounds, units, maps and text."));
     bool remember = false;
     const int r = askWithCheck(pfe::tr(L"Before this mod changes the campaign"), text,
-                               {{pfe::tr(L"Change Them &Anyway"), 1}, {pfe::tr(L"&Skip the Campaign Rules"), 0, true, true}},
+                               {{pfe::tr(L"Change them &anyway"), 1}, {pfe::tr(L"&Skip the campaign rules"), 0, true, true}},
                                pfe::tr(L"Remember my choice and stop asking"), remember, MsgIcon::Warning);
     const mods::Consent answer = r == 1 ? mods::Consent::Allow : mods::Consent::Skip;
     if (remember && !a.settingsOff) a.setText(mods::kConsentSetting, mods::consentText(answer));
@@ -52,7 +52,7 @@ namespace {
 
 void addConsentCommands() {
     // The question itself, from the menu: so the player can read it before a mod needs it (and a snapshot can draw it).
-    defineCommand("game.campaignConsent", "Campaign &Rules Permission...", "Game", {}, [] {
+    defineCommand("game.campaignConsent", "Campaign &rules permission…", "Game", {}, [] {
         App& a = app();
         const std::string was = a.text(mods::kConsentSetting);
         if (!a.settingsOff) a.setText(mods::kConsentSetting, "");

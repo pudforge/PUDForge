@@ -423,7 +423,7 @@ int showTilePicker(const pf_tileset_art* art, int tileset, int current) {
     view.onChange = [&] { d.setEnabledFor(1, view.chosen() >= 0); };
     view.onActivate = [&] { d.close(1); };
     d.setResizable(true);
-    const int r = d.run(*app().main, L"Select a Tile", {kit::px(620), kit::px(520)});
+    const int r = d.run(*app().main, L"Select a tile", {kit::px(620), kit::px(520)});
     return r == 1 ? view.chosen() : -1;
 }
 
@@ -743,8 +743,8 @@ protected:
                                      {UiIcon::MirrorTopBottom, PF_MIRROR_TOP_BOTTOM, L"Mirror top to bottom"},
                                      {UiIcon::MirrorDiagonal, PF_MIRROR_DIAG_SW_NE, L"Mirror diagonally south-west to north-east"},
                                      {UiIcon::MirrorDiagonal2, PF_MIRROR_DIAG_NW_SE, L"Mirror diagonally north-west to south-east"},
-                                     {UiIcon::TurnHalf, kTurnHalf, L"Turn half way round the centre: two copies"},
-                                     {UiIcon::TurnQuarter, kTurnQuarter, L"Turn in quarters round the centre: four copies, on a square map"}};
+                                     {UiIcon::TurnHalf, kTurnHalf, L"Turn half way round the center: two copies"},
+                                     {UiIcon::TurnQuarter, kTurnQuarter, L"Turn in quarters round the center: four copies, on a square map"}};
         StripItem it;
         it.kind = StripItem::Kind::Toggles;
         for (const M& m : kMirrors) {
@@ -889,7 +889,7 @@ public:
                          {int(UiIcon::Shuffle), [] { return commandTip("brush.jumble") + pfe::tr(L": mix the terrains already under the brush"); },
                           [this] { return shapeOn(Editor::kShapeJumble); }, [] { app().run("brush.jumble"); }}};
         StripItem fill;
-        fill.members = {{int(UiIcon::Fill), [] { return std::wstring(pfe::tr(L"Fill. Ctrl+click terrains in the palette to fill in patches of several")); },
+        fill.members = {{int(UiIcon::Fill), [] { return std::wstring(pfe::tr(L"Fill. Ctrl+click terrains in the palette to fill in patches of several.")); },
                          [this] { return shapeOn(Editor::kShapeFill); }, [this] { pickShape(Editor::kShapeFill); }}};
         // The shape tools (shape_tools.cpp) lay the brush along a line or an outline, or fill it.
         StripItem shapes;
@@ -1004,7 +1004,7 @@ protected:
         if (!e) return items;
         // Mix 1 is the largest patches, 10 single tiles (StarDraft's Mix setting).
         kit::MenuItem patches;
-        patches.label = pfe::tr(L"Patch Size");
+        patches.label = pfe::tr(L"Patch size");
         static const struct { const wchar_t* label; int mix; } kSizes[] = {{L"Large", 2}, {L"Medium", 5}, {L"Small", 8}};
         for (const auto& k : kSizes) {
             kit::MenuItem it;
@@ -1019,14 +1019,14 @@ protected:
         }
         items.push_back(std::move(patches));
         kit::MenuItem clearPatches;
-        clearPatches.label = pfe::tr(L"Fill With One Terrain");
+        clearPatches.label = pfe::tr(L"Fill with one terrain");
         clearPatches.enabled = !e->patch_terrains.empty();
         clearPatches.run = [] {
             if (Editor* ed = app().ed()) ed->patch_terrains.clear(), app().editorChanged();
         };
         items.push_back(std::move(clearPatches));
         kit::MenuItem clearMask;
-        clearMask.label = pfe::tr(L"Paint Over Every Terrain");
+        clearMask.label = pfe::tr(L"Paint over every terrain");
         clearMask.enabled = !e->paint_only_over.empty();
         clearMask.run = [] {
             if (Editor* ed = app().ed()) ed->paint_only_over.clear(), app().editorChanged();
@@ -1090,7 +1090,7 @@ protected:
             const char* name = pf_terrain_name(pf_brush_terrain(i), tileset_);
             entries.push_back({i, name ? widen(name) : std::wstring()});
         }
-        entries.push_back({pf_brush_count(), customTile_ >= 0 ? format(pfe::tr(L"Tile 0x%04X"), unsigned(customTile_)) : std::wstring(pfe::tr(L"Select a Tile"))});
+        entries.push_back({pf_brush_count(), customTile_ >= 0 ? format(pfe::tr(L"Tile 0x%04X"), unsigned(customTile_)) : std::wstring(pfe::tr(L"Select a tile"))});
         grid_.setEntries(std::move(entries));
         place();
     }
@@ -1140,7 +1140,7 @@ protected:
         // An empty slot, not a white tile: the panel's own ground with a dashed edge, in both themes.
         c.fill(r, t.panel);
         c.frame(r, t.border, 1, draw::LineStyle::Dash);
-        centredText(c, {r.left + 3, r.top, r.right - 3, r.bottom}, pfe::tr(L"Select a Tile"), t.dim);
+        centredText(c, {r.left + 3, r.top, r.right - 3, r.bottom}, pfe::tr(L"Select a tile"), t.dim);
     }
 
     void picked(int id) override {
@@ -1277,7 +1277,7 @@ void paletteMenu(draw::View& from, draw::Point at, const std::string& panelId, s
     const bool scaled = paletteScaled(panelId);
     for (int scale = 0; scale < 2; ++scale) {
         kit::MenuItem it;
-        it.label = scale ? pfe::tr(L"Scale the Tiles Automatically") : pfe::tr(L"Fit to the Panel");
+        it.label = scale ? pfe::tr(L"Scale the tiles automatically") : pfe::tr(L"Fit to the panel");
         it.radio = true;
         it.checked = scaled == (scale != 0);
         it.run = [panelId, scale, changed] {

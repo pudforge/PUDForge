@@ -189,7 +189,7 @@ private:
 class CustomTerrainPanel : public Panel {
 public:
     CustomTerrainPanel()
-        : newFolder_(kit::IconGlyph::ofIcon(int(UiIcon::NewProject)), kit::IconStyle::Boxed, pfe::tr(L"New Folder"), [this] { newFolder(); }),
+        : newFolder_(kit::IconGlyph::ofIcon(int(UiIcon::NewProject)), kit::IconStyle::Boxed, pfe::tr(L"New folder"), [this] { newFolder(); }),
           sort_(kit::IconGlyph{}, kit::IconStyle::Boxed, L"", [this] { setNewest(!newest_); }),
           look_(kit::IconGlyph{}, kit::IconStyle::Boxed, L"", [this] { setList(!sheet_.list); }) {
         newest_ = app().number("CustomTerrain/Newest", 0) != 0;
@@ -207,7 +207,7 @@ public:
     ~CustomTerrainPanel() override { scroll_.setContent(nullptr); }
 
     std::string id() const override { return "customTerrain"; }
-    std::wstring title() const override { return pfe::tr(L"Custom Terrain"); }
+    std::wstring title() const override { return pfe::tr(L"Custom terrain"); }
     int icon() const override { return int(UiIcon::Stamp); }
 
     void resized() override { place(); }
@@ -235,7 +235,7 @@ private:
     void labels() {
         // The icon and the tip say the order and the look there are now; a click changes to the other one.
         sort_.setGlyph(kit::IconGlyph::ofIcon(int(newest_ ? UiIcon::Recent : UiIcon::Sort)));
-        sort_.setTip(newest_ ? pfe::tr(L"Newest First (click for By Name)") : pfe::tr(L"By Name (click for Newest First)"));
+        sort_.setTip(newest_ ? pfe::tr(L"Newest first (click for by name)") : pfe::tr(L"By name (click for newest first)"));
         look_.setGlyph(kit::IconGlyph::ofIcon(int(sheet_.list ? UiIcon::ListView : UiIcon::PictureView)));
         look_.setTip(sheet_.list ? pfe::tr(L"List (click for Pictures)") : pfe::tr(L"Pictures (click for List)"));
     }
@@ -274,7 +274,7 @@ private:
         }
         // An empty state says "None" (UX-22); how to make one is its tooltip.
         sheet_.hint = shownTileset_ >= 0 && root_.empty() ? pfe::tr(L"There is no folder for custom terrain") : pfe::tr(L"None");
-        sheet_.emptyTip = shownTileset_ < 0 ? std::wstring() : std::wstring(pfe::tr(L"Select terrain on the map, right-click it and choose Save as Custom Terrain"));
+        sheet_.emptyTip = shownTileset_ < 0 ? std::wstring() : std::wstring(pfe::tr(L"Select terrain on the map, right-click it and select Save as custom terrain"));
         newFolder_.setEnabled(shownTileset_ >= 0 && !root_.empty());
         place();
         invalidate();
@@ -312,10 +312,10 @@ private:
 
     void newFolder() {
         if (root_.empty() || shownTileset_ < 0) return;
-        const std::string name = askCustomTerrainName(pfe::tr(L"New Folder"), {}, pfe::tr(L"Make"));
+        const std::string name = askCustomTerrainName(pfe::tr(L"New folder"), {}, pfe::tr(L"Make"));
         if (name.empty()) return;
         std::string error;
-        if (!pfe::makeCustomTerrainFolder(root_, shownTileset_, name, error)) return message(pfe::tr(L"New Folder"), widen(error), true);
+        if (!pfe::makeCustomTerrainFolder(root_, shownTileset_, name, error)) return message(pfe::tr(L"New folder"), widen(error), true);
         customTerrainChanged();
     }
 
@@ -336,16 +336,16 @@ private:
         if (item >= 0) {
             const pfe::CustomTerrain t = items_[size_t(item)];
             add(pfe::tr(L"Place"), [t] { armCustomTerrain(t); });
-            add(pfe::tr(L"Rename..."), [this, t] { app().later([this, t] { rename(t); }); });
-            add(pfe::tr(L"Copy as Text"), [t] {
+            add(pfe::tr(L"Rename\x2026"), [this, t] { app().later([this, t] { rename(t); }); });
+            add(pfe::tr(L"Copy as text"), [t] {
                 if (app().host) app().host->setClipboardText(pfe::customTerrainText(t));
-                app().status(pfe::tr(L"Copied as text. Ctrl+V places it; the text can be pasted anywhere."));
+                app().status(pfe::tr(L"Copied as text. Ctrl+V places it, and the text can be pasted anywhere."));
             });
             kit::MenuItem move;
-            move.label = pfe::tr(L"Move to Folder");
+            move.label = pfe::tr(L"Move to folder");
             const std::vector<std::string> folders = pfe::customTerrainFolders(root_, shownTileset_);
             kit::MenuItem none;
-            none.label = pfe::tr(L"(No Folder)");
+            none.label = pfe::tr(L"(No folder)");
             none.checked = t.folder.empty();
             none.run = [this, t] { moveTo(t, ""); };
             move.sub.push_back(none);
@@ -357,39 +357,39 @@ private:
                 move.sub.push_back(m);
             }
             items.push_back(move);
-            add(pfe::tr(L"Delete..."), [this, t] { app().later([this, t] { remove(t); }); });
+            add(pfe::tr(L"Delete\x2026"), [this, t] { app().later([this, t] { remove(t); }); });
             sep();
         }
         if (!folder.empty())
-            add(pfe::tr(L"Delete Folder"), [this, folder] { deleteFolder(folder); }, std::find(sheet_.emptyFolders.begin(), sheet_.emptyFolders.end(), folder) !=
+            add(pfe::tr(L"Delete folder"), [this, folder] { deleteFolder(folder); }, std::find(sheet_.emptyFolders.begin(), sheet_.emptyFolders.end(), folder) !=
                                                                                sheet_.emptyFolders.end());
-        add(pfe::tr(L"New Folder..."), [this] { app().later([this] { newFolder(); }); }, !root_.empty() && shownTileset_ >= 0);
+        add(pfe::tr(L"New folder\x2026"), [this] { app().later([this] { newFolder(); }); }, !root_.empty() && shownTileset_ >= 0);
         sep();
         kit::MenuItem byName, newest, pics, list;
-        byName.label = pfe::tr(L"Sort by Name"), byName.radio = true, byName.checked = !newest_, byName.run = [this] { setNewest(false); };
-        newest.label = pfe::tr(L"Newest First"), newest.radio = true, newest.checked = newest_, newest.run = [this] { setNewest(true); };
-        pics.label = pfe::tr(L"Show Pictures"), pics.radio = true, pics.checked = !sheet_.list, pics.run = [this] { setList(false); };
-        list.label = pfe::tr(L"Show a List"), list.radio = true, list.checked = sheet_.list, list.run = [this] { setList(true); };
+        byName.label = pfe::tr(L"Sort by name"), byName.radio = true, byName.checked = !newest_, byName.run = [this] { setNewest(false); };
+        newest.label = pfe::tr(L"Newest first"), newest.radio = true, newest.checked = newest_, newest.run = [this] { setNewest(true); };
+        pics.label = pfe::tr(L"Show pictures"), pics.radio = true, pics.checked = !sheet_.list, pics.run = [this] { setList(false); };
+        list.label = pfe::tr(L"Show a list"), list.radio = true, list.checked = sheet_.list, list.run = [this] { setList(true); };
         for (auto* m : {&byName, &newest}) items.push_back(*m);
         sep();
         for (auto* m : {&pics, &list}) items.push_back(*m);
-        contextMenu(sheet_, at, std::move(items), feedbackNameAt(sheet_, at, pfe::tr(L"the Custom Terrain panel")));
+        contextMenu(sheet_, at, std::move(items), feedbackNameAt(sheet_, at, pfe::tr(L"the custom terrain panel")));
     }
 
     void rename(const pfe::CustomTerrain& t) {
-        const std::string name = askCustomTerrainName(pfe::tr(L"Rename Custom Terrain"), t.name, pfe::tr(L"Rename"));
+        const std::string name = askCustomTerrainName(pfe::tr(L"Rename custom terrain"), t.name, pfe::tr(L"Rename"));
         if (name.empty() || name == t.name) return;
         pfe::CustomTerrain copy = t;
         std::string error;
-        if (!pfe::renameCustomTerrain(root_, copy, name, error)) return message(pfe::tr(L"Rename Custom Terrain"), widen(error), true);
+        if (!pfe::renameCustomTerrain(root_, copy, name, error)) return message(pfe::tr(L"Rename custom terrain"), widen(error), true);
         customTerrainChanged();
     }
 
     void remove(const pfe::CustomTerrain& t) {
         // Not undone: the file is outside the map and its history.
-        if (!confirm(pfe::tr(L"Delete Custom Terrain"), format(pfe::tr(L"Delete \"%ls\"? This cannot be undone."), widen(t.name).c_str()), pfe::tr(L"Delete"))) return;
+        if (!confirm(pfe::tr(L"Delete custom terrain"), format(pfe::tr(L"Delete \"%ls\"? This cannot be undone."), widen(t.name).c_str()), pfe::tr(L"Delete"))) return;
         std::string error;
-        if (!pfe::deleteCustomTerrain(t, error)) return message(pfe::tr(L"Delete Custom Terrain"), widen(error), true);
+        if (!pfe::deleteCustomTerrain(t, error)) return message(pfe::tr(L"Delete custom terrain"), widen(error), true);
         customTerrainChanged();
     }
 
@@ -398,7 +398,7 @@ private:
         pfe::CustomTerrain moved = t;
         moved.folder = folder;
         std::string error;
-        if (!pfe::writeCustomTerrain(root_, moved, error)) return message(pfe::tr(L"Move to Folder"), widen(error), true);
+        if (!pfe::writeCustomTerrain(root_, moved, error)) return message(pfe::tr(L"Move to folder"), widen(error), true);
         std::error_code ec;
         if (!std::filesystem::equivalent(t.file, moved.file, ec)) std::filesystem::remove(t.file, ec);
         customTerrainChanged();
@@ -406,7 +406,7 @@ private:
 
     void deleteFolder(const std::string& folder) {
         std::string error;
-        if (!pfe::removeCustomTerrainFolder(root_, shownTileset_, folder, error)) return message(pfe::tr(L"Delete Folder"), widen(error), true);
+        if (!pfe::removeCustomTerrainFolder(root_, shownTileset_, folder, error)) return message(pfe::tr(L"Delete folder"), widen(error), true);
         customTerrainChanged();
     }
 

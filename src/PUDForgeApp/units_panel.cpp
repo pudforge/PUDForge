@@ -188,12 +188,12 @@ public:
         };
         owner_.setTip(pfe::tr(L"The player the next unit is for (1 to 8 on the map)"));
         allRaces_.setLabel(pfe::tr(L"Show units from all races"));
-        allRaces_.setTip(pfe::tr(L"Off: the chosen player's race, plus neutral units and heroes. Handing a unit to the other race converts it."));
+        allRaces_.setTip(pfe::tr(L"Off: the selected player's race, plus neutral units and heroes. Handing a unit to the other race converts it."));
         allRaces_.onChange = [](bool on) {
             if (Editor* e = app().ed()) e->show_all_races = on, app().editorChanged();
         };
         unused_.setLabel(pfe::tr(L"Offer unused and special units"));
-        unused_.setTip(pfe::tr(L"Offer unused and special units (may crash the game)"));
+        unused_.setTip(pfe::tr(L"Offer unused and special units (some crash the game)"));
         unused_.onChange = [](bool on) {
             if (Editor* e = app().ed()) e->offer_unused_units = on, app().editorChanged();
         };
@@ -219,7 +219,7 @@ public:
             }
             paletteMenu(grid_, at, id(), [this] { sizeGrid(); grid_.invalidate(); }, std::move(items));
         };
-        players_.setTip(pfe::tr(L"Player Properties"));
+        players_.setTip(pfe::tr(L"Player properties"));
         // On the sheet where the rest of the chosen player lives.
         players_.onClick = [this] {
             const int slot = owner_.value() >= 0 && owner_.value() < int(playerSlots().size()) ? playerSlots()[size_t(owner_.value())] : -1;

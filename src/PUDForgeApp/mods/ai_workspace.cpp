@@ -86,9 +86,9 @@ public:
 
         workspaceButton(*this, blocks_, int(UiIcon::ListView), L"Show the script as rows", [this] { setText(false); });
         workspaceButton(*this, textMode_, int(UiIcon::Code), L"Show the script as text", [this] { setText(true); });
-        workspaceButton(*this, addRow_, int(UiIcon::Add), L"Add a row below the chosen one", [this] { addRow(); });
-        workspaceButton(*this, removeRow_, int(UiIcon::Remove), L"Remove the chosen row", [this] { removeRow(); });
-        workspaceButton(*this, wave_, int(UiIcon::Attack), L"Add an attack wave above the chosen row", [this] { addWave(); });
+        workspaceButton(*this, addRow_, int(UiIcon::Add), L"Add a row below the selected one", [this] { addRow(); });
+        workspaceButton(*this, removeRow_, int(UiIcon::Remove), L"Remove the selected row", [this] { removeRow(); });
+        workspaceButton(*this, wave_, int(UiIcon::Attack), L"Add an attack wave above the selected row", [this] { addWave(); });
         workspaceButton(*this, copy_, int(UiIcon::Copy), L"Copy the script to the clipboard as text", [this] { copyScript(); });
         workspaceButton(*this, paste_, int(UiIcon::Paste), L"Replace the script with the text on the clipboard", [this] { replaceFromClipboard(); });
         workspaceButton(*this, gameScript_, int(UiIcon::Undo), L"Put the game's own script back in this slot", [this] { gameScript(); });
@@ -132,7 +132,7 @@ public:
         add(text_, {});
         textCheck_.setWrap(true);
         add(textCheck_, {});
-        useText_.setText(pfe::tr(L"Use the Text"));
+        useText_.setText(pfe::tr(L"Use the text"));
         useText_.setTip(pfe::tr(L"Replace the script with the text above"));
         useText_.onClick = [this] { app().later([this] { useText(); }); };
         add(useText_, {});
@@ -154,7 +154,7 @@ public:
         uint8_t* out = pf_ai_bin_write(bin_.get(), &n, &st);
         if (!out) {
             const char* why = pf_ai_bin_last_error(bin_.get());
-            app().status(format(pfe::tr(L"Could not write Rez/ai.bin: %ls; Make Room lets the scripts grow"), trEnglish(why ? why : "").c_str()), 2);
+            app().status(format(pfe::tr(L"Could not write Rez/ai.bin: %ls. Make room lets the scripts grow."), trEnglish(why ? why : "").c_str()), 2);
             return;
         }
         const std::string bytes(reinterpret_cast<const char*>(out), n);
@@ -304,7 +304,7 @@ private:
             s = format(pfe::tr(L"%d of %d bytes, %d left"), used, cap, cap - used);
             int shared[8] = {};
             const int n = pf_ai_bin_script_shared_with(bin_.get(), script_, shared, 8);
-            if (n > 0) s += format(pfe::tr(L"; shares its bytes with slot %d"), shared[0]);
+            if (n > 0) s += format(pfe::tr(L", shares its bytes with slot %d"), shared[0]);
         }
         room_.setText(s);
     }
@@ -547,8 +547,8 @@ private:
         const std::string text = scriptText(stock_.get());
         std::wstring line;
         if (!fits(text, line)) return app().status(line, 1);
-        if (!confirm(pfe::tr(L"Game's Script"), format(pfe::tr(L"Put the game's own script back in %ls? Its rows here are replaced."), slotName(script_).c_str()),
-                     pfe::tr(L"&Put Back")))
+        if (!confirm(pfe::tr(L"Game's script"), format(pfe::tr(L"Put the game's own script back in %ls? Its rows here are replaced."), slotName(script_).c_str()),
+                     pfe::tr(L"&Put back")))
             return;
         if (setScriptText(text)) app().status(format(pfe::tr(L"Put the game's script back in %ls"), slotName(script_).c_str()));
     }
@@ -559,13 +559,13 @@ private:
         int tight = 0;
         for (int s = 0; s < PF_AI_SLOTS; ++s)
             if (pf_ai_bin_has_script(bin_.get(), s) && !pf_ai_bin_script_empty(bin_.get(), s) && room(s) < kRoomWarning) ++tight;
-        if (!confirm(pfe::tr(L"Make Room in ai.bin"),
+        if (!confirm(pfe::tr(L"Make room in ai.bin"),
                      format(pfe::tr(L"Lay this file out again so its scripts can grow?\n\n%d of the 84 scripts have almost no room left. A rebuild packs them "
                                     L"again and rewrites every pointer, which gives each one space to grow.\n\nEvery script moves. Play through any "
                                     L"mission that runs an AI before you publish. Slots that share bytes are given a copy each, so a change to one stops "
                                     L"changing the other."),
                             tight),
-                     pfe::tr(L"&Make Room")))
+                     pfe::tr(L"&Make room")))
             return;
         pf_ai_rebuild_report report{};
         size_t n = 0;
@@ -573,12 +573,12 @@ private:
         uint8_t* out = pf_ai_bin_rebuild(bin_.get(), 1, &report, &n, &st);
         if (!out) {
             const char* why = pf_ai_bin_last_error(bin_.get());
-            return message(pfe::tr(L"Make Room"), format(pfe::tr(L"The file could not be laid out again.\n\n%ls"), trEnglish(why ? why : "").c_str()), true);
+            return message(pfe::tr(L"Make room"), format(pfe::tr(L"The file could not be laid out again.\n\n%ls"), trEnglish(why ? why : "").c_str()), true);
         }
         AiBin after = openBin(std::string(reinterpret_cast<const char*>(out), n));
         pf_buffer_free(out);
         const std::string mismatch = after ? mods::compareRebuilt(bin_.get(), after.get()) : std::string("The rebuilt file does not read back.");
-        if (!mismatch.empty()) return message(pfe::tr(L"The rebuild does not match"), trEnglish(mismatch), true);
+        if (!mismatch.empty()) return message(pfe::tr(L"Rebuild mismatch"), trEnglish(mismatch), true);
         bin_ = std::move(after);
         changed();
         rereadRows(rows_.cursor());

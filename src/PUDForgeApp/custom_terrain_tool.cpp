@@ -109,7 +109,7 @@ void copyAsText() {
     gOurText = pfe::customTerrainText(t);
     gOurClipRevision = E()->clipboard_revision();
     app().host->setClipboardText(gOurText);
-    app().status(format(pfe::tr(L"Copied %d x %d tiles as text. Ctrl+V places them; the text can be pasted anywhere."), t.width, t.height));
+    app().status(format(pfe::tr(L"Copied %d x %d tiles as text. Ctrl+V places them, and the text can be pasted anywhere."), t.width, t.height));
 }
 
 }  // namespace
@@ -180,20 +180,20 @@ void showSaveCustomTerrain() {
     const std::filesystem::path root = customTerrainRoot();
     if (root.empty()) return app().status(pfe::tr(L"There is no folder to keep custom terrain in"), 1);
     const int tileset = pf_map_tileset(app().doc()->map);
-    std::string name = askCustomTerrainName(pfe::tr(L"Save as Custom Terrain"), {}, pfe::tr(L"Save"));
+    std::string name = askCustomTerrainName(pfe::tr(L"Save as custom terrain"), {}, pfe::tr(L"Save"));
     if (name.empty()) return;
     pfe::CustomTerrain t = fromSelection(name);
     if (t.width <= 0) return;
     // A name is there once per tileset, whatever its folder or case.
     pfe::CustomTerrain old;
     if (pfe::findCustomTerrain(root, tileset, name, old)) {
-        if (!confirm(pfe::tr(L"Save as Custom Terrain"), format(pfe::tr(L"There is custom terrain named \"%ls\" already. Replace it?"), widen(old.name).c_str()),
+        if (!confirm(pfe::tr(L"Save as custom terrain"), format(pfe::tr(L"There is custom terrain named \"%ls\" already. Replace it?"), widen(old.name).c_str()),
                      pfe::tr(L"Replace")))
             return;
         t.folder = old.folder;
     }
     std::string error;
-    if (!pfe::writeCustomTerrain(root, t, error)) return message(pfe::tr(L"Save as Custom Terrain"), widen(error), true);
+    if (!pfe::writeCustomTerrain(root, t, error)) return message(pfe::tr(L"Save as custom terrain"), widen(error), true);
     if (!old.file.empty() && old.file != t.file) {
         std::error_code ec;
         std::filesystem::remove(old.file, ec);
@@ -278,10 +278,10 @@ void MapView::drawStamp(draw::Canvas& c) {
 namespace {
 
 void addCustomTerrainCommands() {
-    defineCommand("customTerrain.save", "Save as Custom &Terrain...", "Edit", {}, [] { app().later(showSaveCustomTerrain); },
+    defineCommand("customTerrain.save", "Save as custom &terrain…", "Edit", {}, [] { app().later(showSaveCustomTerrain); },
                   haveTerrainSelection);
-    defineCommand("customTerrain.copyText", "Copy as Te&xt", "Edit", {}, copyAsText, haveTerrainSelection);
-    defineCommand("view.customTerrain", "Show the &Custom Terrain", "View/&Panels", {}, [] { app().main->showPanel("customTerrain"); },
+    defineCommand("customTerrain.copyText", "Copy as te&xt", "Edit", {}, copyAsText, haveTerrainSelection);
+    defineCommand("view.customTerrain", "Show &custom terrain", "View/&Panels", {}, [] { app().main->showPanel("customTerrain"); },
                   [] { return true; });
 }
 

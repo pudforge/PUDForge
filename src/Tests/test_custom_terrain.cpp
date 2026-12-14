@@ -190,7 +190,7 @@ TEST(a_stamp_lays_its_tiles_and_leaves_its_holes) {
   CHECK_EQ(pf_map_tile_at(map, 41, 41), w);
   CHECK_EQ(pf_map_tile_at(map, 41, 40), before);  // the hole keeps the map's
   CHECK_EQ(ed.HistoryCount(), steps + 1);
-  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Place Custom Terrain");
+  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Place custom terrain");
   CHECK(ed.Undo());
   CHECK(pf_map_tile_at(map, 40, 40) != w);
 
@@ -323,7 +323,7 @@ TEST(resizing_moves_the_content_and_is_one_step) {
   CHECK_EQ(int(u.x), 8);
   CHECK(ed.terrain_selection().empty());
   CHECK_EQ(ed.HistoryCount(), steps + 1);
-  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Resize Map");
+  CHECK(ed.HistoryName(ed.HistoryCount() - 1) == "Resize map");
 
   // The same size again changes nothing and takes no step.
   CHECK_EQ(ed.ResizeMap({0, 0, 32}), -1);

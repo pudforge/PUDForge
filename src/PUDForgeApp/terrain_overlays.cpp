@@ -31,7 +31,7 @@ bool polygonShape(const Editor& e) {
 bool measuring(const Editor& e, MeasureKind k) { return e.tool() == Tool::kMeasure && e.measure_kind == k; }
 
 std::wstring areaText(const Editor::AreaCount& a) {
-    return format(pfe::tr(L"Area: %d tiles; %d walkable, %d buildable, %d clear of units"), a.all, a.walkable, a.buildable, a.clear);
+    return format(pfe::tr(L"Area: %d tiles, %d walkable, %d buildable, %d clear of units"), a.all, a.walkable, a.buildable, a.clear);
 }
 
 // The press a drag of the selected tiles began with: a click that did not move does what the tool's click does.
@@ -62,7 +62,7 @@ bool MapView::polygonPress(const draw::MouseEvent& m) {
     if (corners == 0) measure_ = {};
     poly_.push_back(fx), poly_.push_back(fy);
     if (corners == 0)
-        app().status(pfe::tr(L"Click the corners. Enter, a double click or the first corner ends it; Backspace drops the last; Esc stops"));
+        app().status(pfe::tr(L"Click the corners. Enter, a double click or the first corner ends it. Backspace removes the last corner, Esc stops."));
     invalidate();
     return true;
 }

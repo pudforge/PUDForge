@@ -219,11 +219,11 @@ bool ModPackage::extractFile(const ModFileEntry& file, const fs::path& destinati
     if (length > uint64_t(kMaxEntrySize)) return error = "Payload '" + file.path + "' is implausibly large (" + std::to_string(length) + " bytes).", false;
     size_t size = 0;
     uint8_t* bytes = pf_zip_read(zip_.get(), index, &size, nullptr);
-    if (!bytes) return error = "Payload '" + file.path + "' failed its integrity check. The package is corrupt or was tampered with.", false;
+    if (!bytes) return error = "Payload '" + file.path + "' did not pass its integrity check. The package is corrupt or was changed.", false;
     const std::string payload(reinterpret_cast<const char*>(bytes), size);
     pf_buffer_free(bytes);
     if (!equalsIgnoreCase(sha256Hex(reinterpret_cast<const uint8_t*>(payload.data()), payload.size()), file.sha256))
-        return error = "Payload '" + file.path + "' failed its integrity check. The package is corrupt or was tampered with.", false;
+        return error = "Payload '" + file.path + "' did not pass its integrity check. The package is corrupt or was changed.", false;
     std::error_code ec;
     fs::create_directories(destination.parent_path(), ec);
     return writeFile(destination, payload, error);
@@ -273,7 +273,7 @@ bool writeModPackage(const fs::path& destination, ModManifest& manifest, const s
         std::vector<uint8_t> payload;
         std::error_code ec;
         if (!fs::is_regular_file(source, ec) || !readWholeFile(source, payload)) return error = "Source file for '" + relativePath + "' is missing.", false;
-        if (payload.size() > size_t(ModPackage::kMaxEntrySize)) return error = "'" + relativePath + "' is larger than a mod may carry (2 GB).", false;
+        if (payload.size() > size_t(ModPackage::kMaxEntrySize)) return error = "'" + relativePath + "' is larger than a mod can carry (2 GB).", false;
         if (isMapPath(relativePath)) payload = ensureAllow(payload);
         const std::string name = ModPackage::kFilePrefix + relativePath;
         if (pf_zip_writer_add(zip.get(), name.c_str(), payload.data(), payload.size(), PF_ZIP_SMALLEST) != PF_OK)

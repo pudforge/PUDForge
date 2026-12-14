@@ -132,7 +132,7 @@ void RulesEditor::rebuild() {
     const auto matchBox = [&](int side, int group) {
         auto d = std::make_unique<kit::Dropdown>(std::vector<kit::DropdownItem>{{pfe::tr(L"when all of these hold")}, {pfe::tr(L"when any of these holds")}},
                                                  setAt(side, group).match);
-        d->setTip(pfe::tr(L"All: every condition must hold. Any: one is enough"));
+        d->setTip(pfe::tr(L"All: every condition must hold. Any: one is enough."));
         d->onChange = [this, side, group](int v) {
             setAt(side, group).match = v;
             changed(false);
@@ -178,7 +178,7 @@ void RulesEditor::rebuild() {
                     for (int p = 0; p < 16; ++p) players.push_back({widen(mods::playerLabel(p))});
                     const int pv = !c.player ? 0 : c.isAnyPlayer() ? 1 : std::clamp(*c.player, 0, 15) + 2;
                     auto playerBox = std::make_unique<kit::Dropdown>(players, pv);
-                    playerBox->setTip(pfe::tr(L"Whose: you, whoever it is, or one player by the colour the game gives it"));
+                    playerBox->setTip(pfe::tr(L"Whose: you, whoever it is, or one player by the color the game gives it"));
                     playerBox->onChange = [this, at](int v) {
                         mods::Condition& c = at();
                         if (v == 0) c.player.reset();
@@ -262,7 +262,7 @@ void RulesEditor::rebuild() {
             }
             auto buttons = std::make_unique<Row>();
             buttons->indent = indent;
-            auto addOne = std::make_unique<kit::Button>(pfe::tr(L"Add Condition"), kit::Tone::Normal, [this, side, group] {
+            auto addOne = std::make_unique<kit::Button>(pfe::tr(L"Add condition"), kit::Tone::Normal, [this, side, group] {
                 mods::Condition c;
                 c.kind = int(mods::ConditionKind::OwnCount);
                 c.counter = mods::counterCatalog().front().name;
@@ -272,7 +272,7 @@ void RulesEditor::rebuild() {
             addOne->setTip(side == 0 ? pfe::tr(L"Add a condition to winning") : pfe::tr(L"Add a condition to losing"));
             buttons->parts.push_back({own(std::move(addOne)), 130});
             if (group < 0) {
-                auto addGroup = std::make_unique<kit::Button>(pfe::tr(L"Add Group"), kit::Tone::Normal, [this, side] {
+                auto addGroup = std::make_unique<kit::Button>(pfe::tr(L"Add group"), kit::Tone::Normal, [this, side] {
                     mods::ConditionSet& s = setAt(side, -1);
                     mods::ConditionSet g;
                     g.match = int(mods::Match::Any);
@@ -283,7 +283,7 @@ void RulesEditor::rebuild() {
                 addGroup->setTip(pfe::tr(L"Add conditions in brackets, with all or any of their own"));
                 buttons->parts.push_back({own(std::move(addGroup)), 110});
             } else {
-                auto dropGroup = std::make_unique<kit::Button>(pfe::tr(L"Remove Group"), kit::Tone::Normal, [this, side, group] {
+                auto dropGroup = std::make_unique<kit::Button>(pfe::tr(L"Remove group"), kit::Tone::Normal, [this, side, group] {
                     auto& groups = setAt(side, -1).groups;
                     groups.erase(groups.begin() + group);
                     changed(true);

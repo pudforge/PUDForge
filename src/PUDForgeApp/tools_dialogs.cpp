@@ -99,12 +99,12 @@ void showConvertUnits() {
     d.setContent(pane);
     d.setButtons({{pfe::tr(L"Convert"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     refresh();
-    if (runDialog(d, L"Convert Units", w, fh + kit::px(44)) != 1) return;
+    if (runDialog(d, L"Convert units", w, fh + kit::px(44)) != 1) return;
     const int f = ids[size_t(from.value())], t = ids[size_t(to.value())];
     const Editor::BulkResult r = ed.ReplaceUnitType(f, t, selectedOnly.on());
     const char* name = pf_unit_name(f);
     if (r.changed > 0) {
-        app().status(format(pfe::tr(L"Converted %d %ls; %d could not stand there"), r.changed, name ? widen(name).c_str() : L"", r.skipped));
+        app().status(format(pfe::tr(L"Converted %d %ls, %d could not stand there"), r.changed, name ? widen(name).c_str() : L"", r.skipped));
         app().mapEdited();
     } else {
         app().status(pfe::tr(L"Nothing converted"), 1);
@@ -193,7 +193,7 @@ std::unique_ptr<AiScriptsView> makeAiScriptsView() { return std::make_unique<AiS
 void showAiScriptsWindow(int start) {
     pf_ai_scripts* scripts = app().data.openAiScripts();
     if (!scripts) {
-        message(pfe::tr(L"AI Scripts"), pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first."));
+        message(pfe::tr(L"AI scripts"), pfe::tr(L"The AI scripts live in the game's own files. Point PUDForge at Warcraft II first."));
         return;
     }
     AiScriptsPane pane(scripts);
@@ -202,7 +202,7 @@ void showAiScriptsWindow(int start) {
     d.setContent(pane);
     d.setResizable(true);
     d.setButtons({{pfe::tr(L"Close"), 0, true, true}});
-    runDialog(d, L"AI Scripts", kit::px(820), kit::px(500));
+    runDialog(d, L"AI scripts", kit::px(820), kit::px(500));
 }
 
 namespace {
@@ -268,8 +268,8 @@ void showExportPng() {
     form.setFrame({0, 0, w, 0});
     kit::Dialog d;
     d.setContent(form);
-    d.setButtons({{pfe::tr(L"Export..."), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
-    if (runDialog(d, L"Export the Map to a PNG", w, form.contentHeight()) != 1) return;
+    d.setButtons({{pfe::tr(L"Export\x2026"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
+    if (runDialog(d, L"Export to PNG", w, form.contentHeight()) != 1) return;
 
     const pfwin::TileRect r = region();
     const std::string stem = doc->name.substr(0, doc->name.find_last_of('.'));
@@ -360,15 +360,15 @@ bool chooseGameData(bool required) {
     kit::Label head(found.empty() && required ? pfe::tr(L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you "
                                                 L"already own. None was found here: use Browse to point at the folder the game is in.")
                     : required ? pfe::tr(L"Welcome to PUDForge. It draws maps with Warcraft II's own artwork, read from the copy you already "
-                                 L"own. Choose which one to use.")
+                                 L"own. Select which one to use.")
                     : found.empty() ? pfe::tr(L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. None was "
                                     L"found here: use Browse to point at one.")
-                                  : pfe::tr(L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. Choose "
+                                  : pfe::tr(L"PUDForge draws maps with Warcraft II's own artwork, read from the copy you already own. Select "
                                     L"which one to use."));
     head.setWrap(true);
     kit::Label note(required ? pfe::tr(L"PUDForge needs Warcraft II: War2Combat, Warcraft II Battle.net Edition or Warcraft II Remastered. Quit "
                                L"closes PUDForge.")
-                             : pfe::tr(L"Choosing an installation reloads the artwork straight away. Closing this keeps the one already in use."),
+                             : pfe::tr(L"Selecting an installation reloads the artwork now. Closing this keeps the one already in use."),
                     kit::LabelTone::Dim);
     note.setWrap(true);
     kit::Link guide(pfe::tr(L"How to set up PUDForge (User Guide)"), [] { app().run("help.guide"); });
@@ -397,20 +397,20 @@ bool chooseGameData(bool required) {
         guide.setFrame({0, p.height() - lh, p.width(), p.height()});
     };
     d.setContent(pane);
-    d.setButtons({{pfe::tr(L"Browse..."), kBrowse, false, false, true, 0, true}, {pfe::tr(L"OK"), kOk, true}, {required ? pfe::tr(L"Quit") : pfe::tr(L"Cancel"), kCancel, false, true}});
+    d.setButtons({{pfe::tr(L"Browse\x2026"), kBrowse, false, false, true, 0, true}, {pfe::tr(L"OK"), kOk, true}, {required ? pfe::tr(L"Quit") : pfe::tr(L"Cancel"), kCancel, false, true}});
     d.setEnabledFor(kOk, !found.empty());
     d.stepped = [&](int) {
         const std::string folder = pickFolder(current);
         if (folder.empty()) return;
         const std::string data = findDataIn(folder);
-        if (data.empty()) return message(pfe::tr(L"Select Warcraft II Data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
+        if (data.empty()) return message(pfe::tr(L"Select Warcraft II data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
         found.push_back({"Chosen", data});
         list.setCount(int(found.size()));
         list.selectOnly(int(found.size()) - 1);
         list.ensureVisible(int(found.size()) - 1);
         d.setEnabledFor(kOk, true);
     };
-    if (runDialog(d, required ? L"Welcome to PUDForge" : L"Select Warcraft II Data", kit::px(560), kit::px(required ? 330 : 322)) != kOk)
+    if (runDialog(d, required ? L"Welcome to PUDForge" : L"Select Warcraft II data", kit::px(560), kit::px(required ? 330 : 322)) != kOk)
         return !required && app().data.ready();
     const int row = list.cursor();
     if (row < 0 || row >= int(found.size())) return chooseGameData(required);
@@ -420,7 +420,7 @@ bool chooseGameData(bool required) {
         return true;
     }
     if (!app().data.adoptTree(chosen)) {
-        message(pfe::tr(L"Select Warcraft II Data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
+        message(pfe::tr(L"Select Warcraft II data"), pfe::tr(L"No Warcraft II data in that folder. Point at the folder the game is installed in."), true);
         return chooseGameData(required);
     }
     app().setText("Game/Path", chosen);
@@ -433,9 +433,9 @@ void showGameData() { chooseGameData(false); }
 
 void addToolsCommands() {
     auto always = [] { return true; };
-    defineCommand("tools.convert", "&Convert Units...", "Tools", {}, showConvertUnits, haveDoc);
+    defineCommand("tools.convert", "&Convert units…", "Tools", {}, showConvertUnits, haveDoc);
     // In a mod project tab, the project's own ai.bin: its AI Scripts workspace, not the game's.
-    defineCommand("tools.ai", "AI &Scripts", "Tools", {}, [] {
+    defineCommand("tools.ai", "AI &scripts", "Tools", {}, [] {
             Document* d = app().activeDoc();
             if (d && d->project) showWorkspace(pfe::Workspace::AiScripts);
             else showAiScripts();
@@ -444,11 +444,11 @@ void addToolsCommands() {
             Document* d = app().activeDoc();
             return (d && d->project) || app().data.ready();
         });
-    defineCommand("tools.png", "&Export to a PNG...", "Tools", {}, showExportPng, haveDoc);
+    defineCommand("tools.png", "&Export to PNG…", "Tools", {}, showExportPng, haveDoc);
     defineCommand("tools.log", "&Log", "Tools", {"Ctrl+L"}, [] {
         if (app().main) app().main->showPanel("log");
     }, always);
-    defineCommand("tools.data", "Select Warcraft II &Data...", "Tools", {}, showGameData, always);
+    defineCommand("tools.data", "Select Warcraft II &data…", "Tools", {}, showGameData, always);
     // (Options: options_dialog.cpp)
 }
 MoreCommands registerTools(addToolsCommands);
@@ -470,11 +470,11 @@ bool offerStartLocations(Document& d) {
     if (units == 0 || starts >= 2 || app().number("Save/AskStartLocations", 1) == 0) return true;
     enum { kCancel = 0, kPlace = 1, kAnyway = 2 };
     bool quiet = false;
-    const int r = askWithCheck(pfe::tr(L"Start Locations"),
+    const int r = askWithCheck(pfe::tr(L"Start locations"),
                                format(pfe::tr(L"This map has %d units but only %d start locations, so the game cannot start a match on it.\n\n"
                                               L"Place the missing start locations before saving?"),
                                       units, starts),
-                               {{pfe::tr(L"&Place Them"), kPlace, true}, {pfe::tr(L"Save &Anyway"), kAnyway}, {pfe::tr(L"Cancel"), kCancel, false, true}},
+                               {{pfe::tr(L"&Place them"), kPlace, true}, {pfe::tr(L"Save &anyway"), kAnyway}, {pfe::tr(L"Cancel"), kCancel, false, true}},
                                pfe::tr(L"Do not ask again"), quiet, MsgIcon::Warning);
     if (r == kCancel || r == ui::kit::kDialogClosed) return false;
     // (a Cancel keeps asking: only an answer is remembered; Options > General asks again)

@@ -133,7 +133,7 @@ bool MapView::overviewKey(const draw::KeyEvent& k) {
         overview_.pressAt = pointer_;
         // The whole map, never nearer than the view was (VIEW-29).
         glideTo({std::min(cam_.zoom(), cam_.fitZoom()), mapW_ / 2.0, mapH_ / 2.0});
-        app().status(pfe::tr(L"The whole map. Release Space to go to the outline; keep the mouse still to go back."));
+        app().status(pfe::tr(L"The whole map. Release Space to go to the outline, or keep the mouse still to go back."));
         return true;
     }
     if (!overview_.on) return false;
@@ -356,7 +356,7 @@ void customGrid() {
     for (kit::TextField* f : {&fw, &fh, &fx, &fy}) f->onChange = check;
     check();
     fw.focus();
-    if (runDialog(d, pfe::tr(L"Custom Grid"), w, form.contentHeight()) != 1) return;
+    if (runDialog(d, pfe::tr(L"Custom grid"), w, form.contentHeight()) != 1) return;
     check();
     setGrid(cw, ch, ox, oy);
 }
@@ -364,13 +364,13 @@ void customGrid() {
 void addCommands() {
     // View > Grid Size (VIEW-31): the cells in tiles, Ctrl+K and the digit; Custom is any size and where it starts.
     for (int n : {1, 2, 4, 8})
-        defineCommand("view.gridSize." + std::to_string(n), n == 1 ? std::string("&1 Tile") : "&" + std::to_string(n) + " Tiles", "View/Grid Si&ze",
+        defineCommand("view.gridSize." + std::to_string(n), n == 1 ? std::string("&1 Tile") : "&" + std::to_string(n) + " Tiles", "View/Grid si&ze",
                       {"Ctrl+K, " + std::to_string(n)}, [n] { setGrid(n, n, 0, 0); }, haveDoc,
                       [n] {
                           return haveDoc() && E().grid_cell_w == n && E().grid_cell_h == n && (n == 1 || (E().grid_offset_x == 0 && E().grid_offset_y == 0));
                       },
                       true);
-    defineCommand("view.gridCustom", "&Custom...", "View/Grid Si&ze", {}, [] { customGrid(); }, haveDoc, [] {
+    defineCommand("view.gridCustom", "&Custom…", "View/Grid si&ze", {}, [] { customGrid(); }, haveDoc, [] {
         if (!haveDoc()) return false;
         const Editor& e = E();
         const int w = e.grid_cell_w;
@@ -380,11 +380,11 @@ void addCommands() {
                   true);
     menuGapBefore("view.gridCustom");
 
-    defineCommand("view.inGame", "In-&Game View", "View/&Zoom", {}, [] { view().inGameView(); }, haveDoc,
+    defineCommand("view.inGame", "In-&Game view", "View/&Zoom", {}, [] { view().inGameView(); }, haveDoc,
                   [] { return app().main && view().inGame(); });
 
     // The map's menu: "x, y" of the selected units, or of the tile the menu was opened on (VIEW-78).
-    defineCommand("map.copyPosition", "Copy &Position", "", {}, [] {
+    defineCommand("map.copyPosition", "Copy &position", "", {}, [] {
         MapView& v = view();
         const int x = v.menuTileX() >= 0 ? v.menuTileX() : v.hoverX(), y = v.menuTileX() >= 0 ? v.menuTileY() : v.hoverY();
         const std::string text = pfe::copyPositionText(E(), x, y);

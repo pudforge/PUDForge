@@ -225,7 +225,7 @@ void install(const pfwin::ReleaseInfo& r) {
         app().status({});
         app().log(format(L"Update to %ls not installed: %ls", version.c_str(), why.c_str()), 1);
         if (ask(pfe::tr(L"Update PUDForge"), format(pfe::tr(L"PUDForge %ls was not installed.\n\n%ls"), version.c_str(), why.c_str()),
-                {{pfe::tr(L"Release &Page"), 1}, {pfe::tr(L"Close"), 0, true, true}}, MsgIcon::Error) == 1)
+                {{pfe::tr(L"Release &page"), 1}, {pfe::tr(L"Close"), 0, true, true}}, MsgIcon::Error) == 1)
             openUrl(r.page_url.empty() ? std::string(kReleasesUrl) : r.page_url);
     };
     app().status(format(pfe::tr(L"Downloading PUDForge %ls"), version.c_str()));
@@ -273,7 +273,7 @@ void install(const pfwin::ReleaseInfo& r) {
     }
     if (app().main) app().main->editorChanged();
     if (ask(pfe::tr(L"Update PUDForge"), format(pfe::tr(L"PUDForge %ls is installed. Restart now to use it?\n\nThe maps you have open open again."), version.c_str()),
-            {{pfe::tr(L"&Restart Now"), 1, true}, {pfe::tr(L"&Later"), 0, false, true}}, MsgIcon::Info) == 1)
+            {{pfe::tr(L"&Restart now"), 1, true}, {pfe::tr(L"&Later"), 0, false, true}}, MsgIcon::Info) == 1)
         restartInto(self);
 }
 #endif
@@ -297,7 +297,7 @@ void offerRelease(const pfwin::ReleaseInfo& r) {
     notes.setReadOnly(true);
     notes.setText(widen(pfwin::ReleaseNotesPlain(r.notes)));
     const bool installable = canInstall(r);
-    kit::Label how(installable ? pfe::tr(L"Install downloads it, checks it and puts it in place of this version; then PUDForge restarts.")
+    kit::Label how(installable ? pfe::tr(L"Install downloads it, checks it and puts it in place of this version. Then PUDForge restarts.")
                                : pfe::tr(L"Download it from the release page."),
                    kit::LabelTone::Dim);
     Pane pane;
@@ -315,9 +315,9 @@ void offerRelease(const pfwin::ReleaseInfo& r) {
     kit::Dialog d;
     d.setContent(pane);
     enum { kLater = 0, kPage = 1, kInstall = 2 };
-    if (installable) d.setButtons({{pfe::tr(L"Release &Page"), kPage, false, false, true}, {pfe::tr(L"&Install"), kInstall, true}, {pfe::tr(L"Later"), kLater, false, true}});
-    else d.setButtons({{pfe::tr(L"Release &Page"), kPage, true}, {pfe::tr(L"Later"), kLater, false, true}});
-    const int choice = runDialog(d, L"What Is New", kit::px(560), kit::px(360));
+    if (installable) d.setButtons({{pfe::tr(L"Release &page"), kPage, false, false, true}, {pfe::tr(L"&Install"), kInstall, true}, {pfe::tr(L"Later"), kLater, false, true}});
+    else d.setButtons({{pfe::tr(L"Release &page"), kPage, true}, {pfe::tr(L"Later"), kLater, false, true}});
+    const int choice = runDialog(d, L"Release notes", kit::px(560), kit::px(360));
     if (choice == kPage) openUrl(r.page_url.empty() ? std::string(kReleasesUrl) : r.page_url);
 #ifdef _WIN32
     if (choice == kInstall) app().later([r] { install(r); });
@@ -353,7 +353,7 @@ void quietCheck() {
 }
 
 void addUpdateCommands() {
-    defineCommand("help.whatsNew", "&What Is New...", "Help", {}, showReleaseNotes, [] { return updateAvailable(); });
+    defineCommand("help.whatsNew", "&Release notes…", "Help", {}, showReleaseNotes, [] { return updateAvailable(); });
 }
 MoreCommands registerUpdates(addUpdateCommands);
 
@@ -409,7 +409,7 @@ void showReleaseNotes() {
 
 void checkForUpdatesNow() {
     if (!networkAvailable()) {
-        if (confirm(pfe::tr(L"Check for Updates"), pfe::tr(L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?"),
+        if (confirm(pfe::tr(L"Check for updates"), pfe::tr(L"This version of PUDForge cannot check for updates on this system yet.\n\nOpen the releases page?"),
                     pfe::tr(L"&Open")))
             openUrl(kReleasesUrl);
         return;
@@ -421,13 +421,13 @@ void checkForUpdatesNow() {
     app().status({});
     if (!found.ok) {
         app().log(format(L"Update check failed: %ls", found.why.c_str()), 1);
-        message(pfe::tr(L"Check for Updates"), format(pfe::tr(L"Could not check for updates.\n\n%ls"), found.why.c_str()), true);
+        message(pfe::tr(L"Check for updates"), format(pfe::tr(L"Could not check for updates.\n\n%ls"), found.why.c_str()), true);
         return;
     }
     app().setNumber("Update/LastCheckDay", today());
     app().log(format(L"Update check: the newest release is %ls", widen(found.info.version).c_str()));
     if (!newer(found.info)) {
-        message(pfe::tr(L"Check for Updates"), format(pfe::tr(L"You have the newest version, PUDForge %ls."), widen(runningVersion()).c_str()));
+        message(pfe::tr(L"Check for updates"), format(pfe::tr(L"You have the newest version, PUDForge %ls."), widen(runningVersion()).c_str()));
         return;
     }
     know(found.info);
@@ -453,11 +453,11 @@ void completeInstall() {
     const fs::path res = thisExe().parent_path() / "res";
     for (auto it = fs::directory_iterator(res, ec); !ec && it != fs::directory_iterator(); it.increment(ec))
         if (it->path().filename().wstring().rfind(L"atlas-", 0) == 0) return;
-    if (ask(pfe::tr(L"Finish the Update"),
+    if (ask(pfe::tr(L"Finish update"),
             pfe::tr(L"This version of PUDForge was installed by the older PUDForge, which installs only the program file. The icons and the "
             L"user guide are not there yet.\n\nDownload them from the release now? PUDForge checks the download, puts the files beside "
             L"the program, and then restarts."),
-            {{pfe::tr(L"&Download"), 1, true}, {pfe::tr(L"Not Now"), 0, false, true}}, MsgIcon::Info) != 1)
+            {{pfe::tr(L"&Download"), 1, true}, {pfe::tr(L"Not now"), 0, false, true}}, MsgIcon::Info) != 1)
         return;
     const std::wstring tag = L"v" + widen(runningVersion());
     const HttpReply got = httpRequest(L"https://api.github.com/repos/pudforge/PUDForge/releases/tags/" + tag, kFeedHeaders, true);
@@ -466,9 +466,9 @@ void completeInstall() {
         const std::wstring why = !got.reached ? got.why : got.status != 200 ? format(pfe::tr(L"GitHub answered with status %d."), got.status)
                                                                              : pfe::tr(L"The release has no Windows package.");
         app().log(L"The rest of the install was not downloaded: " + why, 1);
-        if (ask(pfe::tr(L"Finish the Update"), pfe::tr(L"The files could not be downloaded.\n\n") + why + pfe::tr(L"\n\nDownload the Windows zip from the release page "
+        if (ask(pfe::tr(L"Finish update"), pfe::tr(L"The files could not be downloaded.\n\n") + why + pfe::tr(L"\n\nDownload the Windows zip from the release page "
                 L"and unpack it over this folder."),
-                {{pfe::tr(L"Release &Page"), 1, true}, {pfe::tr(L"Close"), 0, false, true}}, MsgIcon::Error) == 1)
+                {{pfe::tr(L"Release &page"), 1, true}, {pfe::tr(L"Close"), 0, false, true}}, MsgIcon::Error) == 1)
             openUrl(std::string(kReleasesUrl) + "/tag/" + narrow(tag));
         return;
     }

@@ -142,11 +142,11 @@ void ensure() {
 }
 
 void addHdArtCommands() {
-    defineCommand("view.remastered", "&Remastered Artwork", "View", {"Ctrl+Shift+H"}, [] { setHdArt(!hdArtWanted()); },
+    defineCommand("view.remastered", "&Remastered artwork", "View", {"Ctrl+Shift+H"}, [] { setHdArt(!hdArtWanted()); },
                   [] { return true; }, [] { return hdArtWanted(); });
     // The sizes, for the command search and for a snapshot (Options > Artwork is where they are chosen).
     for (int px : {kHdTilePx, kHdTilePxLarge})
-        defineCommand("view.remastered" + std::to_string(px), "Remastered Artwork at " + std::to_string(px) + " px a Tile", "",
+        defineCommand("view.remastered" + std::to_string(px), "Remastered artwork at " + std::to_string(px) + " px a tile", "",
                       {}, [px] { setHdTilePx(px); }, [] { return true; }, [px] { return hdTilePx() == px; });
 }
 MoreCommands reg(addHdArtCommands);

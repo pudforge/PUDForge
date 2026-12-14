@@ -133,7 +133,7 @@ public:
         off_ = {pad, y, W - pad, y + kit::px(kit::kButtonH)};
         const bool hot = hover_ == int(rows_.size());
         c.roundBox(off_, hot ? t.ctlHot : t.ctl, t.border, float(kit::px(kit::kRadius)));
-        c.text(off_, L"Turn Off All Overlays", anyOverlayOn() ? t.text : t.faint, draw::kCenter | draw::kMiddle);
+        c.text(off_, L"Turn off all overlays", anyOverlayOn() ? t.text : t.faint, draw::kCenter | draw::kMiddle);
     }
     bool mouse(const draw::MouseEvent& e) override {
         const int at = rowAt(e.pt);
@@ -306,7 +306,7 @@ RushPanel& rushPanel() {
     return p;
 }
 FloatingCard& rushCard() {
-    static FloatingCard card(L"Rush Distance", rushPanel(), [] {
+    static FloatingCard card(L"Rush distance", rushPanel(), [] {
         view().highlightRoute = -1;
         app().editorChanged();
     });
@@ -316,28 +316,28 @@ FloatingCard& rushCard() {
 // ------------------------------------------------------------------ the commands
 
 void addCommands() {
-    defineCommand("view.display", "&Display Options", "View/&Display", {}, [] {
+    defineCommand("view.display", "&Display options", "View/&Display", {}, [] {
             if (displayCard().isShown()) displayCard().closeCard();
             else displayCard().show(DisplayPanel::preferredSize());
         },
         [] { return app().main != nullptr; }, [] { return app().main && displayCard().isShown(); });
-    defineCommand("view.offAll", "&Turn Off All Overlays", "View/&Display", {}, [] { turnOffAllOverlays(); }, [] { return anyOverlayOn(); });
+    defineCommand("view.offAll", "&Turn off all overlays", "View/&Display", {}, [] { turnOffAllOverlays(); }, [] { return anyOverlayOn(); });
     defineCommand("view.passability", "&Passability", "View/&Display", {}, [] {
             E().overlay = E().overlay == PF_OVERLAY_MOVEMENT ? PF_OVERLAY_NONE : PF_OVERLAY_MOVEMENT;
             overlayChanged();
         },
         haveDoc, [] { return haveDoc() && E().overlay == PF_OVERLAY_MOVEMENT; });
-    defineCommand("view.pathing.islands", "&Walkable Ground", "View/&Display", {}, [] {
+    defineCommand("view.pathing.islands", "&Walkable ground", "View/&Display", {}, [] {
             view().showIslands = !view().showIslands;
             overlayChanged();
         },
         haveDoc, [] { return app().main && view().showIslands; });
-    defineCommand("view.pathing.routes", "&Rush Routes", "View/&Display", {}, [] {
+    defineCommand("view.pathing.routes", "&Rush routes", "View/&Display", {}, [] {
             view().showRoutes = !view().showRoutes;
             overlayChanged();
         },
         haveDoc, [] { return app().main && view().showRoutes; });
-    defineCommand("view.symAxes", "S&ymmetry Axes", "View/&Display", {}, [] {
+    defineCommand("view.symAxes", "S&ymmetry axes", "View/&Display", {}, [] {
             view().showSymmetryAxes = !view().showSymmetryAxes;
             app().setNumber("View/SymmetryAxes", view().showSymmetryAxes);
             overlayChanged();
@@ -350,20 +350,20 @@ void addCommands() {
         int bit;
     };
     static const Layer kLayers[] = {{"terrain", "&Terrain", PF_HIDE_TERRAIN},
-                                    {"ground", "&Ground Units", PF_HIDE_GROUND_UNITS},
-                                    {"air", "&Flying Units", PF_HIDE_AIR_UNITS},
+                                    {"ground", "&Ground units", PF_HIDE_GROUND_UNITS},
+                                    {"air", "&Flying units", PF_HIDE_AIR_UNITS},
                                     {"buildings", "&Buildings", PF_HIDE_BUILDINGS},
-                                    {"starts", "&Start Locations", PF_HIDE_START_LOCATIONS}};
+                                    {"starts", "&Start locations", PF_HIDE_START_LOCATIONS}};
     for (const Layer& l : kLayers) {
         const int bit = l.bit;
-        defineCommand(std::string("view.content.") + l.id, l.label, "View/Map &Content", {}, [bit] {
+        defineCommand(std::string("view.content.") + l.id, l.label, "View/Map &content", {}, [bit] {
                 E().hidden_layers ^= bit;
                 overlayChanged();
             },
             haveDoc, [bit] { return haveDoc() && !(E().hidden_layers & bit); });
     }
     // The zone where a town hall may not stand, round each gold mine (OBJ-81).
-    defineCommand("view.mineZones", "Too Close to a Gold &Mine", "View/&Display", {}, [] {
+    defineCommand("view.mineZones", "Too close to Gold &Mine", "View/&Display", {}, [] {
             view().showMineZones = !view().showMineZones;
             overlayChanged();
         },
@@ -371,7 +371,7 @@ void addCommands() {
     menuGapBefore("view.offAll");
     menuGapBefore("view.passability");
 
-    defineCommand("tools.rush", "&Rush Distance", "Map", {}, [] {
+    defineCommand("tools.rush", "&Rush distance", "Map", {}, [] {
             if (rushCard().isShown()) return rushCard().closeCard();
             view().showRoutes = true;
             overlayChanged();
@@ -388,7 +388,7 @@ void addCommands() {
                 if (s.player == p) return x = s.x, y = s.y, true;
             return false;
         };
-        defineCommand("view.gotoStart." + std::to_string(p), "Player " + std::to_string(p + 1), "View/&Go to Start", {}, [start] {
+        defineCommand("view.gotoStart." + std::to_string(p), "Player " + std::to_string(p + 1), "View/&Go to start", {}, [start] {
                 int x = 0, y = 0;
                 if (start(x, y)) view().centreOn(x, y);
             },
@@ -403,11 +403,11 @@ void addCommands() {
         return [setting, fallback] { app().setNumber(setting, app().number(setting, fallback) ? 0 : 1), app().editorChanged(); };
     };
     auto ticked = [](const char* setting, int fallback) { return [setting, fallback] { return app().number(setting, fallback) != 0; }; };
-    defineCommand("view.smoothZoom", "Smooth &Zoom", "Options", {}, tick("View/SmoothZoom", 1), [] { return true; },
+    defineCommand("view.smoothZoom", "Smooth &zoom", "Options", {}, tick("View/SmoothZoom", 1), [] { return true; },
                   ticked("View/SmoothZoom", 1));
-    defineCommand("view.smoothPan", "Smooth &Pan", "Options", {}, tick("View/SmoothPan", 1), [] { return true; }, ticked("View/SmoothPan", 1));
+    defineCommand("view.smoothPan", "Smooth &pan", "Options", {}, tick("View/SmoothPan", 1), [] { return true; }, ticked("View/SmoothPan", 1));
     // (view.wheelZooms and View/WheelZooms are retired: the wheel always zooms at the mouse, VIEW-21.)
-    defineCommand("view.middleScrolls", "The &Middle Button Scrolls Toward the Pointer", "Options", {}, tick("View/MiddleScrolls", 0),
+    defineCommand("view.middleScrolls", "&Middle button pans map", "Options", {}, tick("View/MiddleScrolls", 0),
                   [] { return true; }, ticked("View/MiddleScrolls", 0));
     menuGapBefore("view.middleScrolls");
     menuGapBefore("View/&Display");

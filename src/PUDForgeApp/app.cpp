@@ -239,7 +239,7 @@ bool App::confirmDiscard(Document& d) {
     if (!confirmUnapplied(d)) return false;
     if (!d.ed->Dirty()) return true;
     const int r = ask(pfe::tr(L"Unsaved changes"), format(pfe::tr(L"Save the changes to %ls?"), widen(d.name).c_str()),
-                      {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do&n't save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Save"), 1, true}, {pfe::tr(L"Do &not save"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
     if (r == 2) return true;
     std::string path = d.path;
@@ -440,7 +440,7 @@ void App::refused(const std::string& id) {
     if (!c) return;
     std::wstring label = widen(c->label);
     label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
-    while (label.size() > 3 && label.compare(label.size() - 3, 3, L"...") == 0) label.resize(label.size() - 3);
+    while (!label.empty() && label.back() == L'\x2026') label.pop_back();
     const std::wstring why = whyNot(id);
     status(why.empty() ? format(pfe::tr(L"Did not run %ls: it cannot run now"), label.c_str())
                        : format(pfe::tr(L"Did not run %ls: %ls"), label.c_str(), why.c_str()),

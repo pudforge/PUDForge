@@ -158,7 +158,7 @@ bool confirmUnapplied(Document& d) {
     const int r = ask(pfe::tr(L"Unapplied changes"),
                       format(pfe::tr(L"These pages of %ls have changes that are not applied: %ls.\n\nApply them to the map?"), widen(d.name).c_str(),
                              names.c_str()),
-                      {{pfe::tr(L"&Apply"), 1, true}, {pfe::tr(L"Do&n't apply"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
+                      {{pfe::tr(L"&Apply"), 1, true}, {pfe::tr(L"Do &not apply"), 2}, {pfe::tr(L"Cancel"), 0, false, true}});
     if (r == 0) return false;
     if (r == 1) mapwin::applyPages(d, pages);
     return true;
@@ -538,12 +538,12 @@ void addWorkspaceCommands() {
             [ws] { return pfe::railPlaceOf(activeRailItems(), ws) > 0; }, [ws] { return shownDoc() && shownWorkspace() == ws; }, true);
     }
     for (int n = 1; n <= pfe::kRailKeys; ++n)
-        defineCommand(pfe::railKeyCommand(n), "Rail Item " + std::to_string(n), "", {"Ctrl+" + std::to_string(n)}, [n] {
+        defineCommand(pfe::railKeyCommand(n), "Rail item " + std::to_string(n), "", {"Ctrl+" + std::to_string(n)}, [n] {
                 const std::vector<pfe::RailItem> items = activeRailItems();
                 if (const pfe::RailItem* it = pfe::railItemAt(items, n)) app().run(it->command);
             },
             [n] { return pfe::railItemAt(activeRailItems(), n) != nullptr; });
-    defineCommand("view.rail", "Workspace &Rail", "View", {}, [] { app().main->setRailShown(!app().main->railShown()); }, [] { return true; },
+    defineCommand("view.rail", "Workspace &rail", "View", {}, [] { app().main->setRailShown(!app().main->railShown()); }, [] { return true; },
                   [] { return app().main && app().main->railShown(); });
 }
 MoreCommands registrar(addWorkspaceCommands);

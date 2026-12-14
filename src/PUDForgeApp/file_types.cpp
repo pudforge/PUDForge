@@ -110,7 +110,7 @@ bool registerPudFiles(std::wstring& why) {
         return false;
     }
     if (userChoiceElsewhere()) {
-        why = pfe::tr(L"Windows keeps the program you chose for .pud files yourself. In Settings > Default apps, search for .pud and choose PUDForge.");
+        why = pfe::tr(L"Windows keeps the program you set for .pud files yourself. In Settings > Default apps, search for .pud and select PUDForge.");
         return false;
     }
     return true;
@@ -210,7 +210,7 @@ bool canRegister() { return false; }  // (Info.plist)
 #endif
 
 void askAndRegister() {
-    if (!confirm(pfe::tr(L"Open Files with PUDForge"),
+    if (!confirm(pfe::tr(L"Open files with PUDForge"),
                  pfe::tr(L"Open Warcraft II maps (.pud), mod projects (.w2proj) and mods (.w2mod) with PUDForge when you double-click them?\n\n"
                  L"This changes the file types for your user only. Tools > Open .pud, .w2proj and .w2mod Files with PUDForge asks again later."),
                  pfe::tr(L"Open with PUDForge")))
@@ -218,7 +218,7 @@ void askAndRegister() {
     std::wstring why;
     if (registerPudFiles(why)) app().status(pfe::tr(L"Made .pud, .w2proj and .w2mod files open with PUDForge"));
     else {
-        message(pfe::tr(L"Open Files with PUDForge"), why, true);
+        message(pfe::tr(L"Open files with PUDForge"), why, true);
 #ifdef _WIN32
         if (userChoiceElsewhere()) SDL_OpenURL("ms-settings:defaultapps");
 #endif
@@ -227,7 +227,7 @@ void askAndRegister() {
 }
 
 void addFileTypeCommands() {
-    defineCommand("tools.fileTypes", "Open .pud, .w2proj and .w2mod &Files with PUDForge...", "Options", {}, askAndRegister, [] { return canRegister(); },
+    defineCommand("tools.fileTypes", "Open .pud, .w2proj and .w2mod &files with PUDForge…", "Options", {}, askAndRegister, [] { return canRegister(); },
                   [] { return canRegister() && !app().settingsOff && pudFilesOpenHere(); });  // (a snapshot reads no registry)
 }
 MoreCommands registerFileTypes(addFileTypeCommands);

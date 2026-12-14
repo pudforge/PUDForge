@@ -131,7 +131,7 @@
 <p>On first start, PUDForge lists the installations it found and asks which to use. Select one and choose <strong>OK</strong>. The choice is stored and the question is not asked again, unless that installation later moves or is removed.</p>
 <p>If the list is empty, or the copy is somewhere unusual, choose <strong>Browse</strong> and select the folder the game is installed in. Select the top of the installation, not the folder the data files happen to sit in; PUDForge searches inside it.</p>
 <p>Closing the window closes PUDForge without starting it.</p>
-<p>To change the installation later, use <strong>Tools ▸ Select Warcraft II Data…</strong>, which reopens the same list.</p>
+<p>To change the installation later, use <strong>Tools ▸ Select Warcraft II data…</strong>, which reopens the same list.</p>
 <h3 id="setting-the-path-from-a-file">Setting the path from a file</h3>
 <p>A <code>PUDForge.ini</code> file next to <code>PUDForge.exe</code> takes precedence over both the stored choice and the search:</p>
 <pre>[Game]
@@ -269,7 +269,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Size</td>
-<td>½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a centre tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile.</td>
+<td>½, then 1 to 21 tiles. The whole sizes are odd, so the brush has a center tile. ½ is the rung below one tile: it lays a single corner of the terrain grid, a quarter of what the 1 tile brush lays, and is the smallest mark a map can hold. It aims at the nearest corner rather than the tile under the pointer, and ignores the Shape setting — a single corner has nothing to round off or scatter. Walls and the custom tile have no corner to sit on, so they fall back to one tile.</td>
 </tr>
 <tr>
 <td>Mirror</td>
@@ -350,24 +350,24 @@ Path=D:\Games\Warcraft II</pre>
 <p>The editor refuses placements the game would refuse: a ship on land, a ship in water too small for it, a town hall too close to a gold mine, a unit on the map edge. The status bar names the unit and the reason. Each refusal can be disabled in <strong>Tools ▸ Options…</strong>.</p>
 <p>Existing maps that break these rules load unchanged. On the first sight of such a map the editor says how many units are in a position the game cannot use, and offers to remove them; see <strong>Checking a map</strong>. If you decline, the map stays as it is.</p>
 <h2 id="movement-mode">Movement mode</h2>
-<p><strong>View ▸ Mode ▸ Movement</strong> (M) paints the layer under the artwork: what may walk, swim, sail or fly over each tile. The terrain palette becomes the eight movement values the game uses, in the colours the movement overlay draws them, and the overlay comes on while you are in the mode.</p>
+<p><strong>View ▸ Mode ▸ Movement</strong> (M) paints the layer under the artwork: what may walk, swim, sail or fly over each tile. The terrain palette becomes the eight movement values the game uses, in the colors the movement overlay draws them, and the overlay comes on while you are in the mode.</p>
 <p>Click or drag to lay the selected value over any tile, whatever is drawn there. The brush size, shape and mirrors are the ones the terrain brush uses, and so are its keys: <strong>[</strong> and <strong>]</strong> or <strong>Alt</strong> and the wheel size it, and <strong>Ctrl</strong> and the left button adopt the value already on a tile — which is how you find out what a map somebody else wrote says, and then paint more of it. The bucket is not offered: it would follow the terrain, and this layer is the one that disagrees with the terrain on purpose.</p>
 <p>The palette carries fourteen values. Eight are the ones Blizzard's own maps use. <strong>Land and water</strong> stops nothing, so a walker and a ship may both be on it, and <strong>No walking or flying</strong> stops both, which is the only barrier nothing crosses. The rest stop one thing at a time: ground no flier may cross, water no platform may be built on, and so on.</p>
-<p>The first cell of the palette, <strong>Reset</strong>, is not a value but the absence of one. Painting with it puts each tile back to what its terrain implies, which is how a single override comes off; <strong>Tools ▸ Tile Movement Data</strong> does the same to the selection or the whole map at once.</p>
+<p>The first cell of the palette, <strong>Reset</strong>, is not a value but the absence of one. Painting with it puts each tile back to what its terrain implies, which is how a single override comes off.</p>
 <p>A value you paint here survives a terrain edit over the same tile, and a save and a reload. Nothing in the format records which tiles you meant, and nothing needs to: a value that disagrees with the tile under it is the answer.</p>
 <h2 id="symmetry">Symmetry</h2>
 <p>With symmetry on, each edit is also made at each copy: painting, the movement layer, the bucket, placing, erasing, moving and deleting units, and paste. The mirrors and the turns combine. For example, left to right and a half turn give four copies, and one mirror with quarter turns gives eight. One edit with all its copies is one undo step.</p>
 <p><strong>Edit ▸ Symmetry</strong> has the mirrors (F5 to F8), a half turn (F9), quarter turns (Shift+F9) and None (Shift+F5). Quarter turns require a square map: a turn makes a tall map wide, so most of each copy would be off the map.</p>
-<p>The copies turn and mirror about the centre. The default centre is the middle of the map. <strong>Pick the Centre on the Map</strong> (Shift+F7) sets it with the next click; it snaps to the middle or the edge of a tile. <strong>Centre on the Middle of the Map</strong> (Shift+F8) puts it back. A copy that falls off the map is not made.</p>
+<p>The copies turn and mirror about the center. The default center is the middle of the map. <strong>Select center on map</strong> (Shift+F7) sets it with the next click; it snaps to the middle or the edge of a tile. <strong>Center on the Middle of the Map</strong> (Shift+F8) puts it back. A copy that falls off the map is not made.</p>
 <p>A unit at a copy belongs to another player. By default, copy <em>k</em> gives the unit to the <em>k</em>-th next player in use, so in a two-player map with a half turn, player 1's unit becomes player 2's at the turned copy. A copy that cannot stand where it lands is not placed; the unit you placed stays. Erase, move and delete also act on the unit at each copy of the same type, or its other race's counterpart.</p>
-<p><strong>Symmetry Options</strong> (Ctrl+Shift+M) shows the mirrors, the turns, the centre in tiles, and one row for each copy: switch the copy off, or choose which player each player becomes there. The settings are kept for each map name in your settings, not in the map. The map shows the axes, the centre, and an outline of the brush, the unit or the fragment at each copy.</p>
+<p><strong>Symmetry options</strong> (Ctrl+Shift+M) shows the mirrors, the turns, the center in tiles, and one row for each copy: switch the copy off, or choose which player each player becomes there. The settings are kept for each map name in your settings, not in the map. The map shows the axes, the center, and an outline of the brush, the unit or the fragment at each copy.</p>
 <h2 id="selections">Selections</h2>
 <p>Terrain and units have separate selections and are edited independently.</p>
 <p><strong>Tiles</strong> (Ctrl+T). Drag a rectangle. <strong>Shift+drag</strong> adds a rectangle, <strong>Alt+drag</strong> subtracts one. The status bar reports the tile count and the bounding box separately.</p>
 <p><strong>Units</strong> (Ctrl+U). Click a unit, or drag a band around several. <strong>Shift+click</strong> adds to the selection. Dragging the selection moves it. A move is all or nothing: if any unit cannot occupy its destination, no unit moves. During such a drag the units follow the pointer in red and white rectangles mark where they would land.</p>
 <p>The <strong>Select</strong> menu selects in bulk: all units, none, the inverse, the same type as the selection, the same player as the selection, everything of one kind, or everything belonging to one player.</p>
 <h2 id="copy-and-paste">Copy and paste</h2>
-<p>A copy holds terrain or units, never both. <strong>Copy</strong> (Ctrl+C) uses the current mode to decide which. <strong>Copy the Terrain</strong> and <strong>Copy the Units</strong> state it explicitly. <strong>Cut</strong> applies to units only.</p>
+<p>A copy holds terrain or units, never both. <strong>Copy</strong> (Ctrl+C) uses the current mode to decide which. <strong>Copy terrain</strong> and <strong>Copy units</strong> state it explicitly. <strong>Cut</strong> applies to units only.</p>
 <p>Paste is armed rather than immediate. After Ctrl+V the fragment follows the pointer and a click places it. Nothing is written to the map until that click, and the right button cancels.</p>
 <table><thead><tr>
 <th>Key</th>
@@ -389,7 +389,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>A fragment stores corner terrains rather than tile values, which is what allows it to be rotated without the artwork facing the wrong way. A selection with holes keeps its holes, and the map shows through where the paste will not write.</p>
 <p><strong>Tools ▸ Options ▸ Map ▸ Adjust edges when pasting</strong> controls whether the seam is refitted into the terrain it lands on. Disable it to move a fragment unchanged; enable it to graft a fragment into a coastline.</p>
 <h2 id="workspaces">Workspaces</h2>
-<p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+5</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace Rail</strong> hides the rail.</p>
+<p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+5</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace rail</strong> hides the rail.</p>
 <table><thead><tr>
 <th>Workspace</th>
 <th>Contents</th>
@@ -457,7 +457,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>Two rules apply to all six tabs:</p>
 <ul>
 <li>Each tab edits a copy and writes nothing until <strong>Apply</strong>. <strong>Revert</strong> discards the copy. A tab with changes that are not applied shows a dot, and so does its workspace in the rail. Each tab that changed becomes its own undo step, so undoing a change to the players does not undo a change made to the unit data first. Closing the map with changes that are not applied asks whether to apply them.</li>
-<li>A value that differs from the game default is marked in colour, and its list row carries a star. Right-clicking a row restores it. This works on a single field or on a whole unit.</li>
+<li>A value that differs from the game default is marked in color, and its list row carries a star. Right-clicking a row restores it. This works on a single field or on a whole unit.</li>
 </ul>
 <p>The Units, Upgrades and Restrictions tabs each carry a <strong>Use the game default</strong> checkbox. Ticking it removes the map's own copy of that section, so the map uses the game's table. Clearing it gives the map an editable copy to change.</p>
 <p>The Units and Upgrades tabs import and export raw section files (<code>.un</code>, <code>.up</code>), the PUDDraft plugin format. The buttons are on the tab that shows the section they carry.</p>
@@ -506,35 +506,35 @@ Path=D:\Games\Warcraft II</pre>
 <p>The grid draws a heavier line every eight tiles for use as a ruler.</p>
 <p>Clicking the minimap jumps to that point; dragging scrolls continuously and the map follows during the drag.</p>
 <p><strong>View ▸ Layer</strong> replaces the artwork with the values the file stores: regions or raw tile ids. The movement layer is not here — <strong>View ▸ Mode ▸ Movement</strong> shows it, because that is the mode that edits it, and it puts back whatever layer you had on the way out.</p>
-<p><strong>View ▸ Sight and Range of the Selected Unit</strong> draws the sight and attack ranges of the selected units as circles around their footprints.</p>
+<p><strong>View ▸ Sight and range of selected units</strong> draws the sight and attack ranges of the selected units as circles around their footprints.</p>
 <h2 id="checking-a-map">Checking a map</h2>
-<p><strong>Map ▸ Check Map</strong> reports conditions that make a map unplayable or unusual: players with no start location, units on terrain they cannot occupy, buildings too close to a gold mine, and start locations with no gold within reach. Errors sort before warnings.</p>
+<p><strong>Map ▸ Check map</strong> reports conditions that make a map unplayable or unusual: players with no start location, units on terrain they cannot occupy, buildings too close to a gold mine, and start locations with no gold within reach. Errors sort before warnings.</p>
 <p>Conditions that are merely unusual are reported as measurements rather than faults. An uneven gold split is reported as a number, because the shipped maps range from even to heavily lopsided.</p>
 <p>The editor makes part of this check when you open a map, and asks once whether to remove the units it finds: units outside the map, units on terrain they cannot occupy, and units on top of each other. It removes them as one step, which <strong>Edit ▸ Undo</strong> reverses. The answer is No until you change it.</p>
 <p>It asks only about the rules you keep. If <strong>Allow units on top of each other</strong> is on, it does not ask about units on top of each other.</p>
 <p>Some units share tiles because the game intends it, and the editor never reports those: a start location below a town hall, a ship on an oil patch, and a ground unit on a Circle of Power. Nothing may share a gold mine.</p>
-<p><strong>Map ▸ Place Start Locations</strong> adds the missing start locations on open ground, away from each other and near gold. The editor offers this on save if a map has units but fewer than two start locations.</p>
+<p><strong>Map ▸ Place start locations</strong> adds the missing start locations on open ground, away from each other and near gold. The editor offers this on save if a map has units but fewer than two start locations.</p>
 <h2 id="generating-a-map">Generating a map</h2>
-<p><strong>File ▸ Generate a Map…</strong> (Ctrl+G) builds a map from layered noise. Set the proportions of water, coast, forest and rock, the number of clearings to carve for bases, and a seed. Every control redraws a preview of the map that <strong>Create</strong> would produce.</p>
+<p><strong>File ▸ Generate map…</strong> (Ctrl+G) builds a map from layered noise. Set the proportions of water, coast, forest and rock, the number of clearings to carve for bases, and a seed. Every control redraws a preview of the map that <strong>Create</strong> would produce.</p>
 <p>The <strong>Mirror</strong> row is the one on the terrain panel. Choose an axis and the map reflects across it, and so do the gold mines and start locations, so each player gets the same ground. The axes combine; the first button clears them. With a mirror on, the number of bases is a minimum: a base and its reflection are carved together.</p>
 <p>The seed makes a result reproducible: the same values produce the same map.</p>
 <h2 id="mod-projects">Mod projects</h2>
 <p><strong>Mod projects are for Warcraft II Remastered only.</strong> A mod changes Remastered's own files (its unit values, artwork, sounds and scripts), so Battle.net Edition, War2Combat and the original game cannot use one. Maps (<code>.pud</code>) work with every edition.</p>
 <p>A mod project makes a mod for Warcraft II Remastered: new unit values, icons, sprites, sounds, movies, AI scripts, campaign text and maps, and campaign rules. <strong>Build</strong> makes a <code>.w2mod</code> file from it, which the Mods window installs.</p>
 <p>A mod project is a folder with two items: <code>&lt;name&gt;.w2proj</code>, which holds the mod's details and rules, and <code>&lt;name&gt;-content</code>, which has the same layout as the game's <code>x86\Data</code> folder. Each file in the content folder replaces the game's file at the same path. The game's own files are never changed by the project.</p>
-<p>A mod project needs Warcraft II Remastered: the project starts from its files. Without it, <strong>File ▸ New Remastered Mod Project…</strong> and the start page's <strong>Mod Project</strong> card are unavailable, and their tooltip gives the reason.</p>
+<p>A mod project needs Warcraft II Remastered: the project starts from its files. Without it, <strong>File ▸ New Remastered mod project…</strong> and the start page's <strong>Mod project</strong> card are unavailable, and their tooltip gives the reason.</p>
 <h3 id="making-a-project">Making a project</h3>
-<p><strong>File ▸ New Remastered Mod Project…</strong> (or the start page's <strong>Mod Project</strong> card) opens the New page. Enter the name, the location, the mod's id and the author. The id is lower-case letters, digits and dashes; leave it empty to make it from the name. <strong>Start from</strong> is one of:</p>
+<p><strong>File ▸ New Remastered mod project…</strong> (or the start page's <strong>Mod project</strong> card) opens the New page. Enter the name, the location, the mod's id and the author. The id is lower-case letters, digits and dashes; leave it empty to make it from the name. <strong>Start from</strong> is one of:</p>
 <ul>
 <li><strong>Empty</strong>: a project with no files.</li>
 <li><strong>A RuneFoundry project (.w2proj)</strong>: a copy of that project. The source is only read.</li>
 <li><strong>A mod (.w2mod)</strong>: a project made from an installed or downloaded mod. Its files, details, rules and cover come over. The source is only read.</li>
 </ul>
 <p>The page shows each folder and file that <strong>Create</strong> makes. Create is not available while there is a problem; the problem shows at the bottom left.</p>
-<p><strong>File ▸ Import a Remastered Mod Project…</strong> does the same import as a wizard in three steps: the source, the parts that come over (each with the reason when it does not), and a summary. The import is new: if a part does not come over correctly, use <strong>Help ▸ Report an Issue</strong>.</p>
+<p><strong>File ▸ Import Remastered mod project…</strong> does the same import as a wizard in three steps: the source, the parts that come over (each with the reason when it does not), and a summary. The import is new: if a part does not come over correctly, use <strong>Help ▸ Report issue</strong>.</p>
 <h3 id="opening-a-project">Opening a project</h3>
 <p><strong>File ▸ Open</strong> opens a <code>.w2proj</code> file or a project folder. You can also drop one on the window, or select it in Recent. A project opens in a tab of its own, named "<em>name</em> (mod project)". If the project is open already, its tab becomes active.</p>
-<p>A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first. <strong>Upgrade and Open</strong> opens it in the current format and keeps the file as it was beside it, as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>. A project from a newer release is refused and not changed.</p>
+<p>A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first. <strong>Upgrade and open</strong> opens it in the current format and keeps the file as it was beside it, as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>. A project from a newer release is refused and not changed.</p>
 <h3 id="the-projects-workspaces">The project's workspaces</h3>
 <p>The rail of a project tab has these workspaces, in this order. <strong>Ctrl+1</strong> to <strong>Ctrl+9</strong> open the first nine.</p>
 <table><thead><tr>
@@ -596,37 +596,37 @@ Path=D:\Games\Warcraft II</pre>
 </tbody></table>
 <p><strong>Edit ▸ Undo</strong> and <strong>Redo</strong> work on the project in every workspace except Map, Data and Properties: first on changes in the page that are not applied, then on the project's history. In Map, Data and Properties they work on the map.</p>
 <p>The commands that edit or show the map (the Map, Units and Select menus, the map's View items and the tools in the mode panels) are available only in Map, Data and Properties. In the other workspaces they are unavailable, and their tooltip says to show the map first. <strong>File ▸ Save</strong> saves the map from any workspace.</p>
-<p><strong>Map.</strong> <strong>Edit Map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. The strip over the map selects another mission or map of the project. A mission that the project has no copy of opens from the game; <strong>File ▸ Save</strong> puts a copy in the project, so the game's copy does not change.</p>
+<p><strong>Map.</strong> <strong>Edit map</strong> in the Campaign workspace, or <strong>Open</strong> on a <code>.pud</code> in Files, opens a map of the project. The strip over the map selects another mission or map of the project. A mission that the project has no copy of opens from the game; <strong>File ▸ Save</strong> puts a copy in the project, so the game's copy does not change.</p>
 <p>If an undo in another workspace changes the map that is open (for example, an undo of its save), the map opens again as the project now has it. If the map has changes that are not saved, you are asked first, because they are lost.</p>
-<p><strong>View ▸ Mod Graphics</strong> draws the map with the project's own unit art: the files under <code>Art/hd/unit</code> that the project replaces, over the game's. It is on by default when the project replaces one of these files. The mod's art is Remastered art, so the map shows it with <strong>View ▸ Remastered Artwork</strong> on, zoomed in past 100%. The first time, the art is read in the background, which can take some seconds; <strong>Stop</strong> turns Mod Graphics off. Terrain, icons and placement stay the game's. The choice is kept for each project in your settings, not in the project.</p>
+<p><strong>View ▸ Mod graphics</strong> draws the map with the project's own unit art: the files under <code>Art/hd/unit</code> that the project replaces, over the game's. It is on by default when the project replaces one of these files. The mod's art is Remastered art, so the map shows it with <strong>View ▸ Remastered artwork</strong> on, zoomed in past 100%. The first time, the art is read in the background, which can take some seconds; <strong>Stop</strong> turns Mod Graphics off. Terrain, icons and placement stay the game's. The choice is kept for each project in your settings, not in the project.</p>
 <p><strong>Data</strong> and <strong>Properties.</strong> The same pages as in a map's tab, for the map that is open: the unit stats, upgrades and build restrictions of the map, and its title, size, tileset, players and statistics. <strong>Apply</strong> puts the changes in the map; <strong>File ▸ Save</strong> writes the map to the project. With no map open, the pages show the list of the project's maps.</p>
-<p><strong>Project.</strong> The mod's name, version, author, id, website and description, and the cover that the Mods window shows (<strong>Choose…</strong> copies a PNG into the project). <strong>Apply</strong> writes the details to the project file; <strong>Revert</strong> discards them. Under the fields are the problems that would stop a build. The workspace also shows the project's folder (<strong>Show Folder</strong>) and the result of the last build.</p>
+<p><strong>Project.</strong> The mod's name, version, author, id, website and description, and the cover that the Mods window shows (<strong>Choose…</strong> copies a PNG into the project). <strong>Apply</strong> writes the details to the project file; <strong>Revert</strong> discards them. Under the fields are the problems that would stop a build. The workspace also shows the project's folder (<strong>Show folder</strong>) and the result of the last build.</p>
 <p><strong>Files.</strong> Every game file and every file of the project, once each. Type words in the search box to find a file; <strong>In this mod</strong> shows only the project's files. With a file selected:</p>
 <ul>
-<li><strong>Copy and Edit</strong> puts the game's copy of the file in the project, so you can change it there. If a mod is applied, the copy comes from the backup vault's original, not from the mod.</li>
+<li><strong>Copy and edit</strong> puts the game's copy of the file in the project, so you can change it there. If a mod is applied, the copy comes from the backup vault's original, not from the mod.</li>
 <li><strong>Replace…</strong> puts a file of yours in the project in place of this one.</li>
-<li><strong>Reset to Game</strong> removes the project's copy, so the mod uses the game's own file. Undo brings it back.</li>
-<li><strong>Open</strong> opens a map in a map tab and any other file in the program your computer uses for it. <strong>Show in Folder</strong> shows it in the file manager.</li>
+<li><strong>Reset to game</strong> removes the project's copy, so the mod uses the game's own file. Undo brings it back.</li>
+<li><strong>Open</strong> opens a map in a map tab and any other file in the program your computer uses for it. <strong>Show in folder</strong> shows it in the file manager.</li>
 </ul>
 <p>The preview shows pictures (PNG and PCX), text, the length of a sound, and JSON files as a table. Double-click a value in the table to change it in the project's copy.</p>
 <p><strong>Campaign.</strong> The campaign's missions. Select a mission to change its name, objectives, briefing pages and their recordings (<strong>Replace…</strong> takes a WAV file), the rule that decides the mission, and the target count of a counting rule. Changes are written when you leave a field.</p>
 <ul>
-<li><strong>Rules</strong>: the game's own rule, or rules of the mod's own. The rules editor has <strong>Won when</strong> and <strong>Lost when</strong>, each with conditions that must all hold or of which any one is enough. <strong>Add Group</strong> puts conditions in brackets with their own all or any. <strong>Not</strong> inverts a condition. The rules are checked against the mission's map, and the problems show under them.</li>
-<li><strong>Edit Map</strong> opens the mission's map (see Map above).</li>
-<li><strong>Test This Mission</strong> does Save and Test with this mission.</li>
-<li><strong>Reset Mission…</strong> puts the mission back to the game's own map, recordings, text and rule.</li>
+<li><strong>Rules</strong>: the game's own rule, or rules of the mod's own. The rules editor has <strong>Won when</strong> and <strong>Lost when</strong>, each with conditions that must all hold or of which any one is enough. <strong>Add group</strong> puts conditions in brackets with their own all or any. <strong>Not</strong> inverts a condition. The rules are checked against the mission's map, and the problems show under them.</li>
+<li><strong>Edit map</strong> opens the mission's map (see Map above).</li>
+<li><strong>Test this mission</strong> does Save and Test with this mission.</li>
+<li><strong>Reset mission…</strong> puts the mission back to the game's own map, recordings, text and rule.</li>
 </ul>
 <p><strong>Units</strong> and <strong>Upgrades.</strong> A table of entries with a search box and the changed ones marked, and the selected entry's values. Costs keep the steps the game uses. Frame numbers are shown and cannot be changed here. <strong>Apply</strong> writes the changes as one step; <strong>Revert</strong> discards them. A unit change is also written to <code>Rez/unitdato.dat</code> and to the unit table of each map in the project that has one.</p>
-<p><strong>Icons.</strong> The command icons of the selected tileset. Change an icon's picture or team colour, use the art of another icon (<strong>Use the Art of</strong>), export the picture as a PNG, or restore the game's art.</p>
-<p><strong>Sprites.</strong> The art of a unit or building, for the selected era. <strong>Export Art</strong> writes the frames to a folder as one picture to draw on; <strong>Import Art</strong> reads a folder that Export Art made, into every era that draws the sprite. A folder exported with RuneFoundry imports the same way.</p>
+<p><strong>Icons.</strong> The command icons of the selected tileset. Change an icon's picture or team color, give it the art of another icon, export the picture as a PNG, or restore the game's art.</p>
+<p><strong>Sprites.</strong> The art of a unit or building, for the selected era. <strong>Export art</strong> writes the frames to a folder as one picture to draw on; <strong>Import art</strong> reads a folder that Export art made, into every era that draws the sprite. A folder exported with RuneFoundry imports the same way.</p>
 <p><strong>Media.</strong> The game's pictures, movies, music and sounds. Pictures show and sounds play. <strong>Replace…</strong> takes a PNG (scaled to the game's size), a PCM WAV file or a WebM movie.</p>
-<p><strong>AI Scripts.</strong> The 84 slots of <code>ai.bin</code>, each with a meter that shows its room. Edit a script as rows (action, subject, value or the place a goto jumps to) or as text, which is checked while you type. <strong>Add Wave</strong> adds land, sea and air attackers in one step. <strong>Game's Script</strong> puts the game's script back. If a script no longer fits its slot, <strong>Make Room</strong> makes more room in <code>ai.bin</code>; read its warning first. <strong>Apply</strong> writes <code>Rez/ai.bin</code> to the project.</p>
+<p><strong>AI Scripts.</strong> The 84 slots of <code>ai.bin</code>, each with a meter that shows its room. Edit a script as rows (action, subject, value or the place a goto jumps to) or as text, which is checked while you type. <strong>Add wave</strong> adds land, sea and air attackers in one step. <strong>Game's script</strong> puts the game's script back. If a script no longer fits its slot, <strong>Make room</strong> makes more room in <code>ai.bin</code>; read its warning first. <strong>Apply</strong> writes <code>Rez/ai.bin</code> to the project.</p>
 <p>Icons, Sprites, Media, Files and Campaign write each change at once. Units, Upgrades, AI Scripts and Project have <strong>Apply</strong> and <strong>Revert</strong>; a dot on the rail shows changes that are not applied.</p>
 <h3 id="building-a-mod">Building a mod</h3>
 <p><strong>File ▸ Build .w2mod…</strong> (<strong>Ctrl+B</strong>, or <strong>Build</strong> in the Project workspace) makes the <code>.w2mod</code> file. If the details have changes that are not applied, it asks to apply them first. The build stops at the first step that fails and names it in the log: the details, then the rules against their maps (named by mission), then the files. The build runs in the background; the tab can close while it runs.</p>
 <h2 id="save-and-test">Save and Test</h2>
-<p><strong>File ▸ Save and Test</strong> (<strong>Ctrl+F5</strong>) builds the project into a temporary file, adds it to the Mods window's library, applies it and starts the mission that the Campaign workspace shows. Use it to try a change in the game. It needs Windows and Warcraft II Remastered, and Warcraft II must not be running: the files a mod replaces are in use while the game runs.</p>
-<p><strong>Test This Mission</strong> in the Campaign workspace does the same for the mission that is selected.</p>
+<p><strong>File ▸ Save and test</strong> (<strong>Ctrl+F5</strong>) builds the project into a temporary file, adds it to the Mods window's library, applies it and starts the mission that the Campaign workspace shows. Use it to try a change in the game. It needs Windows and Warcraft II Remastered, and Warcraft II must not be running: the files a mod replaces are in use while the game runs.</p>
+<p><strong>Test this mission</strong> in the Campaign workspace does the same for the mission that is selected.</p>
 <h2 id="game-mods">Game ▸ Mods</h2>
 <p><strong>Game ▸ Mods…</strong> opens the Mods window. It installs mods into Warcraft II Remastered and plays them. It is a window of its own and does not stop you working while the game runs.</p>
 <p>The list has the mods in your library, with <strong>Vanilla</strong> (the game as Blizzard ships it) at the top. One mod is applied at a time. The details show the cover, the author, the version, the description and the program that made the mod.</p>
@@ -671,20 +671,20 @@ Path=D:\Games\Warcraft II</pre>
 <td>Select the Warcraft II Remastered folder that mods go into</td>
 </tr>
 </tbody></table>
-<p><strong>Game ▸ Play</strong> and <strong>Game ▸ Restore Vanilla Files</strong> do the same without the window.</p>
+<p><strong>Game ▸ Play</strong> and <strong>Game ▸ Restore vanilla files</strong> do the same without the window.</p>
 <p>Before a mod changes a file of the game, PUDForge keeps the original in the backup vault, <code>C:\ProgramData\RuneFoundry\</code>. Apply and Vanilla put the originals back from there. If the game folder needs administrator permission, Windows asks once for the copy; PUDForge itself is not run as administrator. If the game or Battle.net is set to run as administrator, the window says so: PUDForge cannot see a game started that way.</p>
 <p>Installing, applying and playing need Windows. On macOS and Linux you can make and build mods from a copy of the game's <code>x86\Data</code> folder.</p>
 <p>Keep PUDForge open while you play a mod with campaign rules: PUDForge checks the rules while the game runs. The status line of the Mods window shows what it is watching.</p>
 <h2 id="campaign-rules-permission">Campaign rules permission</h2>
 <p>Some mods change campaign rules: what wins or loses a mission. These rules are not in a file that a mod can replace. To use them, PUDForge writes small numbers into the memory of the running game. Before it does this the first time, PUDForge asks.</p>
 <ul>
-<li><strong>Change Them Anyway</strong> allows it for this launch.</li>
-<li><strong>Skip the Campaign Rules</strong> plays the mod without its rules. Everything else in the mod still applies: art, sounds, units, maps and text. This is the default answer.</li>
+<li><strong>Change them anyway</strong> allows it for this launch.</li>
+<li><strong>Skip the campaign rules</strong> plays the mod without its rules. Everything else in the mod still applies: art, sounds, units, maps and text. This is the default answer.</li>
 <li><strong>Remember my choice and stop asking</strong> keeps the answer.</li>
 </ul>
 <p>Read the question before you answer. Warcraft II Remastered includes Blizzard's Warden anti-cheat and signs in to Battle.net. Changing a running Blizzard game is against the end-user agreement, and the risk is to your Battle.net account.</p>
 <p>PUDForge writes nothing unless the game is the exact build that it knows. After a game update it does not write until a new PUDForge knows the new build; everything else in the mod still applies.</p>
-<p><strong>Game ▸ Campaign Rules Permission…</strong> shows the question at any time. <strong>Tools ▸ Options… ▸ Mods</strong> shows the remembered answer, and <strong>Ask again</strong> forgets it.</p>
+<p><strong>Game ▸ Campaign rules permission…</strong> shows the question at any time. <strong>Tools ▸ Options… ▸ Mods</strong> shows the remembered answer, and <strong>Ask again</strong> forgets it.</p>
 <h2 id="coming-from-runefoundry">Coming from RuneFoundry</h2>
 <p>RuneFoundry is now part of PUDForge: the Launcher is the Mods window and the Editor is the mod project. You can keep RuneFoundry installed while you move. The two programs use the same backup vault and never apply at the same time.</p>
 <ul>
@@ -736,12 +736,12 @@ Path=D:\Games\Warcraft II</pre>
 <p>The unused and special units are the ones an editor normally holds back: the slots the game has no unit for, the corpses and rubble the game makes while it runs, and the two campaign workers. Leave this off unless you need them. Five of the slots have no unit behind them, and a map that places one stops the game. Walls stay out of the palette either way, because walls are terrain here.</p>
 <p>Everything in this window is kept between sessions.</p>
 <h2 id="updates">Updates</h2>
-<p><strong>Help ▸ Check for Updates…</strong> asks the PUDForge releases page for the newest version. The editor does not check by itself. When there is a newer version, a window shows what is new and offers <strong>Update Now</strong> or <strong>Later</strong>.</p>
-<p>On Windows, Update Now downloads the release's Windows zip, checks it against the hash GitHub gives for it, and puts the new files where the running ones are. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start. On macOS and Linux, the release page opens.</p>
+<p><strong>Help ▸ Check for updates…</strong> asks the PUDForge releases page for the newest version. The editor does not check by itself. When there is a newer version, a window shows what is new and offers <strong>Install</strong> or <strong>Later</strong>.</p>
+<p>On Windows, Install downloads the release's Windows zip, checks it against the hash GitHub gives for it, and puts the new files where the running ones are. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start. On macOS and Linux, the release page opens.</p>
 <h2 id="reporting-an-issue">Reporting an issue</h2>
-<p><strong>Help ▸ Report an Issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>
-<p>Every right-click menu ends with <strong>Report an Issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
-<p>When PUDForge stops because of an error, it keeps a report in <code>%LOCALAPPDATA%\PUDForge\crashes</code>. At the next start it asks whether to send it; <strong>Show the report</strong> shows exactly what goes. <strong>Do Not Send</strong> keeps the report off the list for good; closing the window asks again next time.</p>
+<p><strong>Help ▸ Report issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>
+<p>Every right-click menu ends with <strong>Report issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
+<p>When PUDForge stops because of an error, it keeps a report in <code>%LOCALAPPDATA%\PUDForge\crashes</code>. At the next start it asks whether to send it; <strong>Show the report</strong> shows exactly what goes. <strong>Do not send</strong> keeps the report off the list for good; closing the window asks again next time.</p>
 <h2 id="resetting-the-editor">Resetting the editor</h2>
 <p><strong>Tools ▸ Options… ▸ General ▸ Reset all settings</strong> discards everything PUDForge has stored: the options, the window size and layout, the view settings, the list of recent maps, and the game installation path. The command lists what will be discarded and asks for confirmation.</p>
 <p>No map file is affected and the open map stays open. The defaults apply from the next start, and the editor asks again which installation to use.</p>

@@ -206,7 +206,7 @@ void MapView::drawResize(draw::Canvas& c) {
     }
     // The readout follows the frame: what each side gains or loses, and what that costs.
     std::wstring line = widen(Editor::ResizeReadout(f, mw, mh));
-    if (const int lost = ed()->UnitsLostByResize(f); lost > 0) line += format(pfe::tr(L"; %ls go"), plural(lost, L"unit", L"units").c_str());
+    if (const int lost = ed()->UnitsLostByResize(f); lost > 0) line += format(pfe::tr(L", %ls go"), plural(lost, L"unit", L"units").c_str());
     line += pfe::tr(L"   Enter resizes, Esc leaves");
     const int tw = c.measure(line) + kit::px(16), th = kit::px(24);
     int lx = std::clamp(r.left, 0, std::max(0, W - tw)), ly = r.top - th - kit::px(6);
@@ -226,7 +226,7 @@ void MapView::applyResize() {
     const int dropped = e->ResizeMap(f);
     if (dropped < 0) {
         endResize();
-        app().status(pfe::tr(L"Resize Map left: ") + widen(e->last_refusal) + L".", 1);
+        app().status(pfe::tr(L"Resize map left: ") + widen(e->last_refusal) + L".", 1);
         return;
     }
     resize_.zoom = 0;  // (set below, shifted with the content)
@@ -250,7 +250,7 @@ void MapView::applyResize() {
 namespace {
 
 void addResizeCommands() {
-    defineCommand("map.resize", "&Resize Map", "Map", {"Ctrl+Shift+R"}, [] {
+    defineCommand("map.resize", "&Resize map", "Map", {"Ctrl+Shift+R"}, [] {
             MapView& v = app().main->mapView();
             if (v.resizing()) v.endResize();
             else v.beginResize();

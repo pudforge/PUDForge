@@ -81,7 +81,7 @@ std::wstring commandTip(const std::string& id) {
     if (!c) return {};
     std::wstring label = widen(c->label);
     label.erase(std::remove(label.begin(), label.end(), L'&'), label.end());
-    while (label.size() > 3 && label.compare(label.size() - 3, 3, L"...") == 0) label.resize(label.size() - 3);
+    while (!label.empty() && label.back() == L'\x2026') label.pop_back();
     const auto& keys = app().keymap.keys(c->id);
     if (!keys.empty()) label += L" (" + widen(pfe::keysText(keys.front())) + L")";
     if (const std::wstring why = app().whyNot(id); !why.empty()) label += L"\n" + why;
@@ -199,12 +199,12 @@ void registerCommands() {
     defs().clear();
     auto always = [] { return true; };
     // ---- File
-    def("file.new", "&New Map", "File", {"Ctrl+N"}, [] { showNewMap(); }, always);
-    def("file.generate", "&Generate a Map...", "File", {"Ctrl+G"}, [] { showGenerate(); }, always);
-    def("file.open", "&Open...", "File", {"Ctrl+O"}, openMap, always);
-    def("file.archive", "Open from an &Archive...", "File", {}, [] { showOpenFromArchive(); }, [] { return app().data.ready(); });
+    def("file.new", "&New map", "File", {"Ctrl+N"}, [] { showNewMap(); }, always);
+    def("file.generate", "&Generate map…", "File", {"Ctrl+G"}, [] { showGenerate(); }, always);
+    def("file.open", "&Open…", "File", {"Ctrl+O"}, openMap, always);
+    def("file.archive", "Open from &archive…", "File", {}, [] { showOpenFromArchive(); }, [] { return app().data.ready(); });
     def("file.save", "&Save", "File", {"Ctrl+S"}, save, [] { return tabMap() != nullptr; });
-    def("file.saveAs", "Save &As...", "File", {"Ctrl+Shift+S"}, saveAs, [] { return tabMap() != nullptr; });
+    def("file.saveAs", "Save &as…", "File", {"Ctrl+Shift+S"}, saveAs, [] { return tabMap() != nullptr; });
     def("file.close", "&Close", "File", {"Ctrl+W"}, [] { app().closeDocument(app().active); }, [] { return app().activeDoc() != nullptr; });
     def("file.exit", "E&xit", "File", {"Alt+F4"}, [] { app().requestQuit(); }, always);
 
@@ -216,27 +216,27 @@ void registerCommands() {
         [] { return projectEditActive() ? projectCanStep(true) : haveDoc() && E().CanRedo(); });
     def("edit.cut", "Cu&t", "Edit", {"Ctrl+X"}, [] { copyOrCut(true, Editor::Grab::kUnits); }, [] { return haveDoc() && E().HasSelection(); });
     def("edit.copy", "&Copy", "Edit", {"Ctrl+C"}, [] { copyOrCut(false, Editor::Grab::kByMode); });
-    def("edit.copyTerrain", "Copy the T&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });
-    def("edit.copyUnits", "Copy the U&nits", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kUnits); });
+    def("edit.copyTerrain", "Copy t&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });
+    def("edit.copyUnits", "Copy u&nits", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kUnits); });
     def("edit.paste", "&Paste", "Edit", {"Ctrl+V"}, [] {
             // Custom terrain's text (Copy as Text, or from someone else) is held as the stamp brush.
             if (pasteCustomTerrainText()) return;
             if (!E().HasClipboard()) return app().status(pfe::tr(L"The clipboard holds no map fragment and no custom terrain"), 1);
             // Armed, not pasted: only the pointer knows where it lands, so the map shows it under the cursor.
             E().BeginPaste();
-            app().status(pfe::tr(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 pick the player, Esc cancels."));
+            app().status(pfe::tr(L"Click where the paste goes. R turns it, F flips it, M mirrors it, 1 to 8 select the player, Esc cancels."));
             changed();
         },
         [] { return haveDoc() && (E().HasClipboard() || SDL_HasClipboardText()); });
-    def("edit.flipClip", "&Flip Left to Right", "Edit/Turn the Paste", {"Ctrl+H"}, [] { E().FlipClipboard(), changed(); },
+    def("edit.flipClip", "&Flip left to right", "Edit/Turn the paste", {"Ctrl+H"}, [] { E().FlipClipboard(), changed(); },
         [] { return haveDoc() && E().HasClipboard(); });
-    def("edit.mirrorClip", "&Mirror Top to Bottom", "Edit/Turn the Paste", {"Ctrl+J"}, [] { E().MirrorClipboard(), changed(); },
+    def("edit.mirrorClip", "&Mirror top to bottom", "Edit/Turn the paste", {"Ctrl+J"}, [] { E().MirrorClipboard(), changed(); },
         [] { return haveDoc() && E().HasClipboard(); });
-    def("edit.rotateClip", "&Rotate a Quarter Turn", "Edit/Turn the Paste", {"Ctrl+R"}, [] { E().RotateClipboard(1), changed(); },
+    def("edit.rotateClip", "&Rotate quarter turn", "Edit/Turn the paste", {"Ctrl+R"}, [] { E().RotateClipboard(1), changed(); },
         [] { return haveDoc() && E().HasClipboard(); });
-    def("edit.fitPaste", "Blend a Paste into Its S&urroundings", "Options", {}, [] { E().fit_pasted_edges = !E().fit_pasted_edges, changed(); },
+    def("edit.fitPaste", "Blend paste into s&urroundings", "Options", {}, [] { E().fit_pasted_edges = !E().fit_pasted_edges, changed(); },
         haveDoc, [] { return haveDoc() && E().fit_pasted_edges; });
-    def("edit.fill", "F&ill the Terrain Selection", "Edit", {}, [] {
+    def("edit.fill", "F&ill terrain selection", "Edit", {}, [] {
             const int n = E().FillTerrainSelection();
             app().status(n > 0 ? format(pfe::tr(L"Filled %d tiles"), n) : std::wstring(pfe::tr(L"Nothing changed")), n == 0);
             if (n > 0) edited();
@@ -245,7 +245,7 @@ void registerCommands() {
     // Every slot the game supports, Neutral too, named by the core. Enabled on a map rather than on a selection: with
     // nothing selected the item says who the next unit placed is for, as the number keys do.
     for (int p : playerSlots())
-        def("edit.assign." + std::to_string(p), playerMenuLabel(p), "Edit/&Assign to Player", {}, [p] { giveToPlayer(p); });
+        def("edit.assign." + std::to_string(p), playerMenuLabel(p), "Edit/&Assign to player", {}, [p] { giveToPlayer(p); });
     // Ticked for the selection's state (none when it is mixed); the count is of what changed, resources never.
     auto setActivity = [](bool active) {
         int moved = 0;
@@ -259,15 +259,15 @@ void registerCommands() {
                             moved));
         edited();
     };
-    def("edit.activate", "Set Acti&ve", "Edit", {"Ctrl+Shift+A"}, [setActivity] { setActivity(true); },
+    def("edit.activate", "Set acti&ve", "Edit", {"Ctrl+Shift+A"}, [setActivity] { setActivity(true); },
         [] { return haveDoc() && E().HasSelection(); }, [] { return haveDoc() && E().SelectedActivity() == 1; });
-    def("edit.deactivate", "Set &Passive", "Edit", {"Ctrl+Shift+D"}, [setActivity] { setActivity(false); },
+    def("edit.deactivate", "Set &passive", "Edit", {"Ctrl+Shift+D"}, [setActivity] { setActivity(false); },
         [] { return haveDoc() && E().HasSelection(); }, [] { return haveDoc() && E().SelectedActivity() == 0; });
-    def("edit.selectTiles", "Select &Tiles", "Edit", {"Ctrl+T"}, [] { setTool(Tool::kRect); }, haveDoc,
+    def("edit.selectTiles", "Select &tiles", "Edit", {"Ctrl+T"}, [] { setTool(Tool::kRect); }, haveDoc,
         [] { return haveDoc() && E().tool() == Tool::kRect; });
-    def("edit.selectUnits", "Se&lect Units", "Edit", {"Ctrl+U"}, [] { setTool(Tool::kSelect); }, haveDoc,
+    def("edit.selectUnits", "Se&lect units", "Edit", {"Ctrl+U"}, [] { setTool(Tool::kSelect); }, haveDoc,
         [] { return haveDoc() && E().tool() == Tool::kSelect; });
-    def("edit.duplicate", "D&uplicate the Selected Unit", "Edit", {"Ctrl+D"}, [] {
+    def("edit.duplicate", "D&uplicate selected unit", "Edit", {"Ctrl+D"}, [] {
             if (E().PickUnitTypeOf(E().SelectedUnit()) >= 0) {
                 E().SetMode(Mode::kUnit);
                 E().SetTool(Tool::kPlace);
@@ -276,7 +276,7 @@ void registerCommands() {
             changed();
         },
         [] { return haveDoc() && E().HasSelection(); });
-    def("edit.delete", "&Delete Selected Units", "Edit", {"Del"}, [] { if (E().DeleteSelected()) edited(); },
+    def("edit.delete", "&Delete selected units", "Edit", {"Del"}, [] { if (E().DeleteSelected()) edited(); },
         [] { return haveDoc() && E().HasSelection(); });
 
     // ---- View
@@ -302,7 +302,7 @@ void registerCommands() {
                                       {"air", "&Flying", PF_UNITS_AIR}, {"buildings", "&Buildings", PF_UNITS_BUILDINGS}};
     for (const Filter& f : kFilters) {
         const int v = f.value;
-        def(std::string("view.units.") + f.id, f.label, "View/Show &Units", {}, [v] { E().unit_filter = v, changed(); }, haveDoc,
+        def(std::string("view.units.") + f.id, f.label, "View/Show &units", {}, [v] { E().unit_filter = v, changed(); }, haveDoc,
             [v] { return haveDoc() && E().unit_filter == v; }, true);
     }
     static const Filter kLayers[] = {{"none", "&None", PF_OVERLAY_NONE}, {"regions", "&Regions", PF_OVERLAY_REGIONS}, {"tiles", "&Tile IDs", PF_OVERLAY_TILES}};
@@ -311,48 +311,48 @@ void registerCommands() {
         def(std::string("view.layer.") + f.id, f.label, "View/&Layer", {}, [v] { E().overlay = v, changed(); }, haveDoc,
             [v] { return haveDoc() && E().overlay == v; }, true);
     }
-    def("view.grid", "Tile &Grid", "View", {"G"}, [] { E().show_grid = !E().show_grid, changed(); }, haveDoc,
+    def("view.grid", "Tile &grid", "View", {"G"}, [] { E().show_grid = !E().show_grid, changed(); }, haveDoc,
         [] { return haveDoc() && E().show_grid; }, false, pfe::KeyScope::Map);
-    def("view.special", "Mark &Resources and Start Locations", "View", {}, [] { E().mark_special_units = !E().mark_special_units, changed(); },
+    def("view.special", "Mark &resources and start locations", "View", {}, [] { E().mark_special_units = !E().mark_special_units, changed(); },
         haveDoc, [] { return haveDoc() && E().mark_special_units; });
-    def("view.activity", "&Active and Passive", "View", {"A"}, [] { E().show_activity = !E().show_activity, changed(); }, haveDoc,
+    def("view.activity", "&Active and passive", "View", {"A"}, [] { E().show_activity = !E().show_activity, changed(); }, haveDoc,
         [] { return haveDoc() && E().show_activity; }, false, pfe::KeyScope::Map);
-    def("view.water", "Animate the &Water", "View", {}, [] {
+    def("view.water", "Animate &water", "View", {}, [] {
             view().setWaterAnimated(!view().waterAnimated());
             app().setNumber("View/AnimateWater", view().waterAnimated());
         },
         always, [] { return view().waterAnimated(); });
-    def("view.reach", "Sight and Range of the S&elected Units", "View", {}, [] {
+    def("view.reach", "Sight and range of s&elected units", "View", {}, [] {
             view().showReach = !view().showReach;
             app().setNumber("View/Reach", view().showReach);
             view().invalidate();
         },
         always, [] { return view().showReach; });
-    def("view.fit", "&Fit the Map", "View/&Zoom", {"0"}, [] { view().fit(), app().viewChanged(); }, haveDoc, {}, false, pfe::KeyScope::Map);
-    def("view.zoomSel", "Zoom to the &Selection", "View/&Zoom", {"Ctrl+E"}, [] {
+    def("view.fit", "&Fit map", "View/&Zoom", {"0"}, [] { view().fit(), app().viewChanged(); }, haveDoc, {}, false, pfe::KeyScope::Map);
+    def("view.zoomSel", "Zoom to &selection", "View/&Zoom", {"Ctrl+E"}, [] {
             const pfwin::TileRect r = E().SelectionBounds();
             if (r.w > 0) view().fitRect(r.x, r.y, r.w, r.h), app().viewChanged();
         },
         [] { return haveDoc() && E().SelectionBounds().w > 0; });
-    def("view.zoomIn", "Zoom &In", "View/&Zoom", {"+", "=", "Ctrl+="}, [] { view().zoomStep(1), app().viewChanged(); }, haveDoc, {}, false,
+    def("view.zoomIn", "Zoom &in", "View/&Zoom", {"+", "=", "Ctrl+="}, [] { view().zoomStep(1), app().viewChanged(); }, haveDoc, {}, false,
         pfe::KeyScope::Map);
-    def("view.zoomOut", "Zoom &Out", "View/&Zoom", {"-", "Ctrl+-"}, [] { view().zoomStep(-1), app().viewChanged(); }, haveDoc, {}, false,
+    def("view.zoomOut", "Zoom &out", "View/&Zoom", {"-", "Ctrl+-"}, [] { view().zoomStep(-1), app().viewChanged(); }, haveDoc, {}, false,
         pfe::KeyScope::Map);
     for (int z : {50, 100, 200, 400})
         def("view.zoom" + std::to_string(z), std::to_string(z) + "%", "View/&Zoom", z == 100 ? std::vector<std::string>{"Ctrl+0"} : std::vector<std::string>{},
             [z] { zoomTo(z); }, haveDoc,
             [z] { return haveDoc() && view().zoomPercent() == z; }, true);
-    def("view.bars", "Tool Bar and &Status Bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
+    def("view.bars", "Tool bar and &status bar", "View", {}, [] { app().main->setBarsShown(!app().main->barsShown()); }, always,
         [] { return app().main->barsShown(); });
-    def("view.keyHints", "&Key Hints in the Status Bar", "Options", {}, [] { app().main->setKeyHintsShown(!app().main->keyHintsShown()); },
+    def("view.keyHints", "&Key hints in status bar", "Options", {}, [] { app().main->setKeyHintsShown(!app().main->keyHintsShown()); },
         always, [] { return app().main->keyHintsShown(); });
-    def("view.mapOnly", "&Map Only", "View", {"F11"}, [] { app().main->setMapOnly(!app().main->mapOnly()); }, always,
+    def("view.mapOnly", "&Map only", "View", {"F11"}, [] { app().main->setMapOnly(!app().main->mapOnly()); }, always,
         [] { return app().main->mapOnly(); });
     // Brings the History tab to the front rather than toggling it, so it is also a way to script a look at it.
-    def("view.history", "Show the Undo &History", "View/&Panels", {}, [] { app().main->showPanel("history"); }, always);
-    def("view.resetLayout", "&Reset the Panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
+    def("view.history", "Undo &history", "View/&Panels", {}, [] { app().main->showPanel("history"); }, always);
+    def("view.resetLayout", "&Reset panels", "View/&Panels", {}, [] { app().main->resetLayout(); }, always);
     // A second palette of the same kind beside the one in use, with a pick of its own (StarDraft's duplicate box).
-    def("view.duplicatePalette", "&Duplicate the Palette in Use", "View/&Panels", {}, [] { app().main->duplicatePanel(app().main->activePalette()); },
+    def("view.duplicatePalette", "&Duplicate palette in use", "View/&Panels", {}, [] { app().main->duplicatePanel(app().main->activePalette()); },
         haveDoc);
 
     // ---- Symmetry
@@ -364,10 +364,10 @@ void registerCommands() {
         int flag;
         const char* key;
     };
-    static const Mirror kMirrors[] = {{"sym.lr", "Mirror &Left and Right", PF_MIRROR_LEFT_RIGHT, "F5"},
-                                      {"sym.tb", "Mirror &Top and Bottom", PF_MIRROR_TOP_BOTTOM, "F6"},
-                                      {"sym.d1", "Mirror Across the &Diagonal", PF_MIRROR_DIAG_NW_SE, "F7"},
-                                      {"sym.d2", "Mirror Across the &Other Diagonal", PF_MIRROR_DIAG_SW_NE, "F8"}};
+    static const Mirror kMirrors[] = {{"sym.lr", "Mirror &left and right", PF_MIRROR_LEFT_RIGHT, "F5"},
+                                      {"sym.tb", "Mirror &top and bottom", PF_MIRROR_TOP_BOTTOM, "F6"},
+                                      {"sym.d1", "Mirror across the &diagonal", PF_MIRROR_DIAG_NW_SE, "F7"},
+                                      {"sym.d2", "Mirror across the &other diagonal", PF_MIRROR_DIAG_SW_NE, "F8"}};
     for (const Mirror& m : kMirrors) {
         const int f = m.flag;
         def(m.id, m.label, "Edit/&Symmetry", {m.key}, [f] { E().ToggleMirror(f), symmetryChanged(); }, haveDoc,
@@ -375,7 +375,7 @@ void registerCommands() {
     }
 
     // ---- Select
-    def("edit.selectAll", "&All Units", "Select", {"Ctrl+A"}, [] {
+    def("edit.selectAll", "&All units", "Select", {"Ctrl+A"}, [] {
             if (E().mode() == Mode::kTerrain) E().SelectAllTerrain();
             else {
                 E().SetMode(Mode::kUnit);
@@ -392,7 +392,7 @@ void registerCommands() {
             changed();
         });
     // In Terrain mode the tiles (the selection tools keep what it gives), else the units.
-    def("edit.invert", "&Invert Selection", "Select", {}, [] {
+    def("edit.invert", "&Invert selection", "Select", {}, [] {
             if (E().mode() == Mode::kTerrain) {
                 if (!Editor::IsTerrainSelectTool(E().tool())) E().SetTool(Tool::kRect);
                 E().InvertTerrainSelection();
@@ -401,11 +401,11 @@ void registerCommands() {
             }
             changed();
         });
-    def("edit.sameType", "Same &Type as Selection", "Select", {}, [] { E().SelectSameType(), changed(); },
+    def("edit.sameType", "Same &type as selection", "Select", {}, [] { E().SelectSameType(), changed(); },
         [] { return haveDoc() && E().HasSelection(); });
-    def("edit.sameOwner", "Same &Player as Selection", "Select", {}, [] { E().SelectSameOwner(), changed(); },
+    def("edit.sameOwner", "Same &player as selection", "Select", {}, [] { E().SelectSameOwner(), changed(); },
         [] { return haveDoc() && E().HasSelection(); });
-    for (int p : playerSlots()) def("select.owner." + std::to_string(p), playerMenuLabel(p), "Select/By &Player", {}, [p] { selectByPlayer(p); });
+    for (int p : playerSlots()) def("select.owner." + std::to_string(p), playerMenuLabel(p), "Select/By &player", {}, [p] { selectByPlayer(p); });
 
     registerMoreCommands();
     for (const char* g : {"file.save", "file.close", "edit.cut", "edit.fill", "edit.activate", "edit.selectTiles", "view.fit", "view.bars",
@@ -414,7 +414,7 @@ void registerCommands() {
         menuGapBefore(g);
 
     // Last, so it is at the bottom of Help, under what the other files add.
-    def("help.about", "&About PUDForge...", "Help", {}, [] { showAbout(); }, always);
+    def("help.about", "&About PUDForge…", "Help", {}, [] { showAbout(); }, always);
 
     // The reasons a gray command gives (UX-41): the common ones here, the rest beside their commands.
     const auto selectUnits = [] { return std::string("Select units first: Ctrl+U, then click or drag over them"); };
@@ -498,7 +498,7 @@ std::vector<kit::MenuGroup> buildMenus() {
         if (std::string(name) == "File") {
             // The recent files before Exit.
             kit::MenuItem recent;
-            recent.label = pfe::tr(L"Recent Files");
+            recent.label = pfe::tr(L"Recent files");
             // Numbered, newest first (a number key picks one); "None" when empty (SHL-37).
             const std::vector<std::string> list = app().recent();
             for (size_t i = 0; i < list.size(); ++i) {
