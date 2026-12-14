@@ -327,7 +327,7 @@ void importRuneFoundrySettings(App& a) {
 namespace {
 
 bool canMakeProject() { return !remasteredRoot().empty(); }
-const char kNeedRemastered[] = "Select Warcraft II Remastered first (Tools > Warcraft II Data): a mod project changes its files";
+const char kNeedRemastered[] = "Mod projects are for Warcraft II Remastered only. Select it first (Tools > Warcraft II Data)";
 
 void showProjectFolder() {
     Document* d = activeProject();
@@ -339,9 +339,9 @@ void showProjectFolder() {
 }
 
 void addProjectCommands() {
-    defineCommand("file.newModProject", "New &Mod Project...", "File", {}, [] { showNewProjectPage(0); }, canMakeProject);
+    defineCommand("file.newModProject", "New Remastered &Mod Project...", "File", {}, [] { showNewProjectPage(0); }, canMakeProject);
     commandWhyNot("file.newModProject", [] { return std::string(kNeedRemastered); });
-    defineCommand("file.importProject", "&Import a Project...", "File", {}, [] { showImportWizard(); }, canMakeProject);
+    defineCommand("file.importProject", "&Import a Remastered Mod Project...", "File", {}, [] { showImportWizard(); }, canMakeProject);
     commandWhyNot("file.importProject", [] { return std::string(kNeedRemastered); });
     defineCommand("project.build", "&Build .w2mod...", "File", {"Ctrl+B"}, [] {
             if (Document* d = activeProject()) buildProject(*d);

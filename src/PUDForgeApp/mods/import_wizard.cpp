@@ -85,7 +85,7 @@ public:
         if (const char* at = app().settingsOff ? std::getenv("PUDFORGE_IMPORT_STEP") : nullptr)
             for (int i = 0; i < std::atoi(at) && step_ < 2; ++i) stepped(kNext);
         refresh();
-        runDialog(d_, pfe::tr(L"Import a Project"), kit::px(kW), kit::px(kH));
+        runDialog(d_, pfe::tr(L"Import a Remastered Mod Project"), kit::px(kW), kit::px(kH));
     }
 
 private:

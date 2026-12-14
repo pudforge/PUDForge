@@ -442,6 +442,11 @@ The seed makes a result reproducible: the same values produce the same map.
 
 ## Mod projects
 
+**Mod projects are for Warcraft II Remastered only.** A mod changes
+Remastered's own files (its unit values, artwork, sounds and scripts), so
+Battle.net Edition, War2Combat and the original game cannot use one. Maps
+(`.pud`) work with every edition.
+
 A mod project makes a mod for Warcraft II Remastered: new unit values, icons,
 sprites, sounds, movies, AI scripts, campaign text and maps, and campaign rules.
 **Build** makes a `.w2mod` file from it, which the Mods window installs.
@@ -452,12 +457,12 @@ game's `x86\Data` folder. Each file in the content folder replaces the game's
 file at the same path. The game's own files are never changed by the project.
 
 A mod project needs Warcraft II Remastered: the project starts from its files.
-Without it, **File ▸ New Mod Project…** and the start page's **Mod Project**
-card are unavailable, and their tooltip gives the reason.
+Without it, **File ▸ New Remastered Mod Project…** and the start page's
+**Mod Project** card are unavailable, and their tooltip gives the reason.
 
 ### Making a project
 
-**File ▸ New Mod Project…** (or the start page's **Mod Project** card) opens
+**File ▸ New Remastered Mod Project…** (or the start page's **Mod Project** card) opens
 the New page. Enter the name, the location, the mod's id and the author. The id
 is lower-case letters, digits and dashes; leave it empty to make it from the
 name. **Start from** is one of:
@@ -471,7 +476,7 @@ name. **Start from** is one of:
 The page shows each folder and file that **Create** makes. Create is not
 available while there is a problem; the problem shows at the bottom left.
 
-**File ▸ Import a Project…** does the same import as a wizard in three steps:
+**File ▸ Import a Remastered Mod Project…** does the same import as a wizard in three steps:
 the source, the parts that come over (each with the reason when it does not),
 and a summary. The import is new: if a part does not come over correctly, use
 **Help ▸ Report an Issue**.
@@ -711,7 +716,7 @@ The two programs use the same backup vault and never apply at the same time.
   before it upgrades the project and keeps the old file as
   `<name>.w2proj.<release>.bak`, which RuneFoundry can still open. RuneFoundry
   cannot open the upgraded project. To keep the original as it is, use **File ▸
-  Import a Project…**, which makes a copy.
+  Import a Remastered Mod Project…**, which makes a copy.
 - **Old `.w2mod` files install in PUDForge.** A mod made with PUDForge needs
   PUDForge: RuneFoundry refuses it as a mod from a newer release.
 - **Campaign rules ask for permission again**, also if you allowed them in
@@ -892,9 +897,27 @@ View > Terrain Ring opens the terrain ring until it is clicked.
 ```powershell
 PUDForge.exe --render map.pud --out shot.png
 PUDForge.exe --render map.pud --out shot.png --tiles 0,0,64,64 --scale 2 --grid
+PUDForge.exe --render map.pud --art remastered --out shot-hd.png
+PUDForge.exe --render map.pud --art remastered --tile-px 96 --out shot-hd96.png
+PUDForge.exe --render map.pud --width 512 --out thumbnail.png
 PUDForge.exe --tilesheet 0 --out forest.png
+PUDForge.exe --help
 PUDForge.exe --version
 ```
+
+| Option | Does |
+|---|---|
+| `--art classic` | The game's own artwork, 32 pixels a tile (the default) |
+| `--art remastered` | Warcraft II Remastered's artwork, 64 pixels a tile. Needs Remastered on this computer. The first run imports the artwork, which takes some seconds; it is kept, and the editor uses the same copy |
+| `--tile-px <n>` | Pixels a tile is drawn at. 96 is the sharpest Remastered picture; with classic art a bigger tile is the same pixels made bigger |
+| `--scale <n>` | Each pixel made 1 to 8 pixels square |
+| `--width <px>`, `--height <px>` | The picture's width or height; the other side follows the map's shape. Smaller pictures average the pixels, so coasts and forests stay visible in a thumbnail |
+| `--size <w>x<h>` | The picture fits inside `w` by `h`, and keeps the map's shape |
+| `--tiles x,y,w,h` | Only this part of the map, in tiles |
+| `--no-units`, `--grid`, `--overlay <0-3>` | No units; a tile grid; the art, movement, regions or tiles overlay |
+
+With `--art remastered`, a size and no `--tile-px`, the picture is drawn at 96
+pixels a tile when 64 would have to be stretched to reach that size.
 
 `--crash-test` stops the editor with an error on purpose, to check that a
 crash report is written.

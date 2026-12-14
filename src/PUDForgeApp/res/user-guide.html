@@ -519,18 +519,19 @@ Path=D:\Games\Warcraft II</pre>
 <p>The <strong>Mirror</strong> row is the one on the terrain panel. Choose an axis and the map reflects across it, and so do the gold mines and start locations, so each player gets the same ground. The axes combine; the first button clears them. With a mirror on, the number of bases is a minimum: a base and its reflection are carved together.</p>
 <p>The seed makes a result reproducible: the same values produce the same map.</p>
 <h2 id="mod-projects">Mod projects</h2>
+<p><strong>Mod projects are for Warcraft II Remastered only.</strong> A mod changes Remastered's own files (its unit values, artwork, sounds and scripts), so Battle.net Edition, War2Combat and the original game cannot use one. Maps (<code>.pud</code>) work with every edition.</p>
 <p>A mod project makes a mod for Warcraft II Remastered: new unit values, icons, sprites, sounds, movies, AI scripts, campaign text and maps, and campaign rules. <strong>Build</strong> makes a <code>.w2mod</code> file from it, which the Mods window installs.</p>
 <p>A mod project is a folder with two items: <code>&lt;name&gt;.w2proj</code>, which holds the mod's details and rules, and <code>&lt;name&gt;-content</code>, which has the same layout as the game's <code>x86\Data</code> folder. Each file in the content folder replaces the game's file at the same path. The game's own files are never changed by the project.</p>
-<p>A mod project needs Warcraft II Remastered: the project starts from its files. Without it, <strong>File ▸ New Mod Project…</strong> and the start page's <strong>Mod Project</strong> card are unavailable, and their tooltip gives the reason.</p>
+<p>A mod project needs Warcraft II Remastered: the project starts from its files. Without it, <strong>File ▸ New Remastered Mod Project…</strong> and the start page's <strong>Mod Project</strong> card are unavailable, and their tooltip gives the reason.</p>
 <h3 id="making-a-project">Making a project</h3>
-<p><strong>File ▸ New Mod Project…</strong> (or the start page's <strong>Mod Project</strong> card) opens the New page. Enter the name, the location, the mod's id and the author. The id is lower-case letters, digits and dashes; leave it empty to make it from the name. <strong>Start from</strong> is one of:</p>
+<p><strong>File ▸ New Remastered Mod Project…</strong> (or the start page's <strong>Mod Project</strong> card) opens the New page. Enter the name, the location, the mod's id and the author. The id is lower-case letters, digits and dashes; leave it empty to make it from the name. <strong>Start from</strong> is one of:</p>
 <ul>
 <li><strong>Empty</strong>: a project with no files.</li>
 <li><strong>A RuneFoundry project (.w2proj)</strong>: a copy of that project. The source is only read.</li>
 <li><strong>A mod (.w2mod)</strong>: a project made from an installed or downloaded mod. Its files, details, rules and cover come over. The source is only read.</li>
 </ul>
 <p>The page shows each folder and file that <strong>Create</strong> makes. Create is not available while there is a problem; the problem shows at the bottom left.</p>
-<p><strong>File ▸ Import a Project…</strong> does the same import as a wizard in three steps: the source, the parts that come over (each with the reason when it does not), and a summary. The import is new: if a part does not come over correctly, use <strong>Help ▸ Report an Issue</strong>.</p>
+<p><strong>File ▸ Import a Remastered Mod Project…</strong> does the same import as a wizard in three steps: the source, the parts that come over (each with the reason when it does not), and a summary. The import is new: if a part does not come over correctly, use <strong>Help ▸ Report an Issue</strong>.</p>
 <h3 id="opening-a-project">Opening a project</h3>
 <p><strong>File ▸ Open</strong> opens a <code>.w2proj</code> file or a project folder. You can also drop one on the window, or select it in Recent. A project opens in a tab of its own, named "<em>name</em> (mod project)". If the project is open already, its tab becomes active.</p>
 <p>A project saved by an older release (RuneFoundry 0.6.5 or earlier) asks first. <strong>Upgrade and Open</strong> opens it in the current format and keeps the file as it was beside it, as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>. A project from a newer release is refused and not changed.</p>
@@ -688,7 +689,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>RuneFoundry is now part of PUDForge: the Launcher is the Mods window and the Editor is the mod project. You can keep RuneFoundry installed while you move. The two programs use the same backup vault and never apply at the same time.</p>
 <ul>
 <li><strong>Installed mods and the vault carry over.</strong> PUDForge uses RuneFoundry's backup vault, <code>C:\ProgramData\RuneFoundry\</code>, and its library. There is nothing to do.</li>
-<li><strong>Projects open in place.</strong> <strong>File ▸ Open</strong> a <code>.w2proj</code>. PUDForge asks before it upgrades the project and keeps the old file as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>, which RuneFoundry can still open. RuneFoundry cannot open the upgraded project. To keep the original as it is, use <strong>File ▸ Import a Project…</strong>, which makes a copy.</li>
+<li><strong>Projects open in place.</strong> <strong>File ▸ Open</strong> a <code>.w2proj</code>. PUDForge asks before it upgrades the project and keeps the old file as <code>&lt;name&gt;.w2proj.&lt;release&gt;.bak</code>, which RuneFoundry can still open. RuneFoundry cannot open the upgraded project. To keep the original as it is, use <strong>File ▸ Import a Remastered Mod Project…</strong>, which makes a copy.</li>
 <li><strong>Old <code>.w2mod</code> files install in PUDForge.</strong> A mod made with PUDForge needs PUDForge: RuneFoundry refuses it as a mod from a newer release.</li>
 <li><strong>Campaign rules ask for permission again</strong>, also if you allowed them in RuneFoundry. PUDForge is a different program.</li>
 <li><strong>Settings.</strong> On the first start PUDForge reads RuneFoundry's settings: the game folder (when it is a Remastered install and no folder is set yet), the recent projects, the launch method, the campaign language, the rule checks per second and the last AI script. It does not change them.</li>
@@ -923,8 +924,50 @@ Path=D:\Games\Warcraft II</pre>
 <p><code>PUDForge.exe</code> renders a map to a PNG and exits, for screenshots and scripting:</p>
 <pre>PUDForge.exe --render map.pud --out shot.png
 PUDForge.exe --render map.pud --out shot.png --tiles 0,0,64,64 --scale 2 --grid
+PUDForge.exe --render map.pud --art remastered --out shot-hd.png
+PUDForge.exe --render map.pud --art remastered --tile-px 96 --out shot-hd96.png
+PUDForge.exe --render map.pud --width 512 --out thumbnail.png
 PUDForge.exe --tilesheet 0 --out forest.png
+PUDForge.exe --help
 PUDForge.exe --version</pre>
+<table><thead><tr>
+<th>Option</th>
+<th>Does</th>
+</tr></thead><tbody>
+<tr>
+<td><code>--art classic</code></td>
+<td>The game's own artwork, 32 pixels a tile (the default)</td>
+</tr>
+<tr>
+<td><code>--art remastered</code></td>
+<td>Warcraft II Remastered's artwork, 64 pixels a tile. Needs Remastered on this computer. The first run imports the artwork, which takes some seconds; it is kept, and the editor uses the same copy</td>
+</tr>
+<tr>
+<td><code>--tile-px &lt;n&gt;</code></td>
+<td>Pixels a tile is drawn at. 96 is the sharpest Remastered picture; with classic art a bigger tile is the same pixels made bigger</td>
+</tr>
+<tr>
+<td><code>--scale &lt;n&gt;</code></td>
+<td>Each pixel made 1 to 8 pixels square</td>
+</tr>
+<tr>
+<td><code>--width &lt;px&gt;</code>, <code>--height &lt;px&gt;</code></td>
+<td>The picture's width or height; the other side follows the map's shape. Smaller pictures average the pixels, so coasts and forests stay visible in a thumbnail</td>
+</tr>
+<tr>
+<td><code>--size &lt;w&gt;x&lt;h&gt;</code></td>
+<td>The picture fits inside <code>w</code> by <code>h</code>, and keeps the map's shape</td>
+</tr>
+<tr>
+<td><code>--tiles x,y,w,h</code></td>
+<td>Only this part of the map, in tiles</td>
+</tr>
+<tr>
+<td><code>--no-units</code>, <code>--grid</code>, <code>--overlay &lt;0-3&gt;</code></td>
+<td>No units; a tile grid; the art, movement, regions or tiles overlay</td>
+</tr>
+</tbody></table>
+<p>With <code>--art remastered</code>, a size and no <code>--tile-px</code>, the picture is drawn at 96 pixels a tile when 64 would have to be stretched to reach that size.</p>
 <p><code>--crash-test</code> stops the editor with an error on purpose, to check that a crash report is written.</p>
 <p><code>--install-update &lt;path&gt;</code> is what an update runs, elevated, to copy the new files over the old ones, and <code>--mod-apply &lt;request&gt;</code> is what the Mods window runs, elevated, to copy a mod's files into the game folder. They are not meant to be typed.</p>
 <p>Rendering uses the same code the canvas paints with, so the output matches the editor. <code>--data &lt;folder&gt;</code> overrides the game installation for that run.</p>

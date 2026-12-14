@@ -32,7 +32,7 @@ const CardDef kCards[] = {
     {"file.open", UiIcon::Open, L"Open", L"A map (.pud) from your computer."},
     {"file.generate", UiIcon::Generate, L"Generate", L"A new map with land, water, gold and start locations made for you."},
     {"file.archive", UiIcon::Archive, L"Open from Archive", L"A map from inside the game's own files."},
-    {"file.newModProject", UiIcon::NewProject, L"Mod Project", L"A mod for Warcraft II Remastered: its files, rules and pictures."},
+    {"file.newModProject", UiIcon::NewProject, L"Mod Project", L"Warcraft II Remastered only: a mod's units, rules, art and sounds."},
 };
 constexpr int kCardCount = int(sizeof kCards / sizeof kCards[0]);
 

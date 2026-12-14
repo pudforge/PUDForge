@@ -746,9 +746,9 @@ theme and map editor not taken).
   the bar; the preview shows pictures (PNG, PCX), JSON as the table (values change in the project's
   copy only, written at once as one undo step), text, a sound's length.
 - **New** (`new_project_page.cpp`): a page over the start page (the start page's fifth card, Mod
-  Project, gray with the reason without a Remastered install; File > New Mod Project). Starting from a
+  Project, gray with the reason without a Remastered install; File > New Remastered Mod Project). Starting from a
   RuneFoundry project or a `.w2mod` goes on in the import wizard with the name and place chosen.
-- **Import** (`import_wizard.cpp`, File > Import a Project): Project, Parts, Summary; each part Native
+- **Import** (`import_wizard.cpp`, File > Import a Remastered Mod Project): Project, Parts, Summary; each part Native
   or None with the reason; marked new, with Report an Issue.
 - **Settings and file types**: RuneFoundry's settings are read once at the start (before the game
   folder is restored). Tools > Open .pud, .w2proj and .w2mod Files with PUDForge registers all three
@@ -985,7 +985,7 @@ The README notice and the final release's body are written, ready to paste, in `
    the RuneFoundry README and the final release. What it says:
    - Installed mods and the vault at `C:\ProgramData\RuneFoundry\` carry over; nothing to do.
    - Projects open in PUDForge (File > Open). It asks before it upgrades one and keeps a `.bak` that
-     RuneFoundry can still open. To keep the original untouched, use File > Import a Project.
+     RuneFoundry can still open. To keep the original untouched, use File > Import a Remastered Mod Project.
    - Old `.w2mod` files install in PUDForge. Mods made with PUDForge need PUDForge.
    - Campaign rules ask for consent again in PUDForge.
    - RuneFoundry 0.6.5 and earlier built the campaign allow section one block off; build the mod

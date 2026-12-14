@@ -45,7 +45,8 @@ section therefore covers all the commits after the previous tag.
 **New**
 
 - PUDForge runs on Windows, macOS and Linux.
-- Mod projects make mods for Warcraft II Remastered. File, New Mod Project.
+- Mod projects make mods for Warcraft II Remastered only. File, New Remastered
+  Mod Project.
 - RuneFoundry is now part of PUDForge. Its projects, mods and backup vault
   carry over.
 - A mod project has the workspaces Data, Properties, Project, Files, Campaign,
@@ -54,7 +55,7 @@ section therefore covers all the commits after the previous tag.
 - File, Build .w2mod makes the mod. Ctrl+B.
 - File, Save and Test plays the mod in the game. Ctrl+F5.
 - Game, Mods installs, applies and plays mods.
-- File, Import a Project makes a project from a RuneFoundry project or a
+- File, Import a Remastered Mod Project makes a project from a RuneFoundry project or a
   `.w2mod`.
 - Campaign rules, with a permission question before PUDForge changes the
   running game.
@@ -82,6 +83,8 @@ section therefore covers all the commits after the previous tag.
 - The mode tabs are on the panels. Each mode's tools are in its panel, not
   in the tool bar.
 - Settings are in Tools, Options, not in the menus.
+- `--render` has `--art classic` or `--art remastered`, `--tile-px`, `--width`,
+  `--height` and `--size`: a map picture at any size, with either artwork.
 - Options has the tabs and layout of StarDraft: General, Appearance,
   Keyboard shortcuts, Map, Mods and Folders. Each row has a name.
 - Similar tools share one button in the Terrain and Movement panels. Click

@@ -210,6 +210,62 @@ TEST(magnify_repeats_each_pixel) {
   CHECK(pfe::magnifyPixels(px, 2, 2, 1) == px);
 }
 
+TEST(art_and_size_options_parse_and_bad_ones_are_refused) {
+  auto run = [](std::vector<std::string> v) { return pfe::parseRenderCli(v, "0"); };
+  auto c = run({"--render", "m.pud", "--art", "remastered", "--tile-px", "96", "--width", "800"});
+  CHECK(c.kind == pfe::RenderCommand::Kind::Run);
+  CHECK(c.args.remastered);
+  CHECK_EQ(c.args.tilePx, 96);
+  CHECK_EQ(c.args.outW, 800);
+  c = run({"--render", "m.pud", "--size", "640x480"});
+  CHECK_EQ(c.args.outW, 640);
+  CHECK_EQ(c.args.outH, 480);
+  CHECK(!c.args.remastered);
+  CHECK_EQ(run({"--render", "m.pud", "--art", "pastel"}).code, 2);
+  CHECK_EQ(run({"--render", "m.pud", "--size", "640"}).code, 2);
+  CHECK_EQ(run({"--render", "m.pud", "--tile-px", "4"}).code, 2);
+  CHECK_EQ(run({"--render", "m.pud", "--art"}).code, 2);
+}
+
+TEST(the_tile_size_follows_the_artwork_and_the_size_asked_for) {
+  pfe::RenderArgs a;
+  CHECK_EQ(pfe::renderTilePx(a, 64, 64), 32);
+  a.remastered = true;
+  CHECK_EQ(pfe::renderTilePx(a, 64, 64), 64);
+  a.outW = 64 * 64;  // exactly 64 px a tile
+  CHECK_EQ(pfe::renderTilePx(a, 64, 64), 64);
+  a.outW = 64 * 80;  // more than 64 would stretch: the 96 cut
+  CHECK_EQ(pfe::renderTilePx(a, 64, 64), 96);
+  a.tilePx = 48;  // asked for: taken as it is
+  CHECK_EQ(pfe::renderTilePx(a, 64, 64), 48);
+}
+
+TEST(a_size_keeps_the_maps_shape) {
+  int w = 0, h = 0;
+  pfe::fitSize(2048, 1024, 512, 0, w, h);
+  CHECK_EQ(w, 512);
+  CHECK_EQ(h, 256);
+  pfe::fitSize(2048, 1024, 0, 512, w, h);
+  CHECK_EQ(w, 1024);
+  CHECK_EQ(h, 512);
+  pfe::fitSize(2048, 1024, 512, 512, w, h);  // inside the box, not stretched to it
+  CHECK_EQ(w, 512);
+  CHECK_EQ(h, 256);
+  pfe::fitSize(100, 100, 0, 0, w, h);
+  CHECK_EQ(w, 100);
+}
+
+TEST(shrinking_averages_and_growing_takes_the_nearest) {
+  // 2x2 of grey levels to 1x1: their mean, alpha too.
+  const std::vector<uint32_t> px = {0xff000000u, 0xff646464u, 0xffc8c8c8u, 0xff646464u};
+  const auto one = pfe::resizePixels(px, 2, 2, 1, 1);
+  CHECK_SAME(one.size(), size_t(1));
+  CHECK_SAME(one[0], 0xff646464u);  // (0 + 100 + 200 + 100) / 4 a channel
+  const auto big = pfe::resizePixels({1, 2}, 2, 1, 4, 1);
+  CHECK(big == std::vector<uint32_t>({1, 1, 2, 2}));
+  CHECK(pfe::resizePixels(px, 2, 2, 2, 2) == px);
+}
+
 // ---------------------------------------------------------------- translation
 
 TEST(tr_is_the_text_itself_until_a_language_is_chosen) {

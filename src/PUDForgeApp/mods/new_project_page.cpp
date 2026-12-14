@@ -106,7 +106,7 @@ public:
         const int x1 = colLeft(), x2 = x1 + colWidth();
         {
             const draw::Font was = c.setFont(c.font(draw::FontDesc{draw::Face::Ui, kit::px(22), false, false, false, 600}));
-            c.text({x1, 0, x2, kit::px(kTitleH)}, pfe::tr(L"New Mod Project"), t.text, draw::kMiddle);
+            c.text({x1, 0, x2, kit::px(kTitleH)}, pfe::tr(L"New Mod Project for Warcraft II Remastered"), t.text, draw::kMiddle);
             c.setFont(was);
         }
         const wchar_t* labels[] = {L"Name", L"Location", L"Id", L"Author", L"Start from"};

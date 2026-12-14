@@ -85,9 +85,28 @@ int renderMap(const pfe::RenderArgs& args, GameData& data) {
         pf_map_free(map);
         return 2;
     }
+    const int tilePx = pfe::renderTilePx(args, what.cols, what.rows);
+    if (args.remastered) {
+        // The editor's own import and its cache (hd_art.cpp names them alike), so a second render, or one after the
+        // editor has shown the artwork, reads the cache instead of the atlases.
+        HdRequest request;
+        if (!data.prepareHd(tilePx, request)) {
+            say("--art remastered: no Warcraft II Remastered artwork found on this computer\n");
+            pf_map_free(map);
+            return 1;
+        }
+        if (const std::string dir = dataDir(); !dir.empty()) request.cachePath = dir + "hd-" + std::to_string(tilePx) + ".cache";
+        pf_hd_cache* cache = buildHdArt(request, nullptr);
+        if (!cache) {
+            say("--art remastered: could not read the Warcraft II Remastered artwork\n");
+            pf_map_free(map);
+            return 1;
+        }
+        data.adoptHd(cache);
+    }
     const pf_tileset_art* art = data.tileset(pf_map_tileset(map));
     pf_sprite_set* sprites = nullptr;
-    if (args.units && art && (sprites = pf_sprite_set_create())) data.addMissingSprites(map, sprites);
+    if (args.units && art && (sprites = pf_sprite_set_create())) data.addMissingSprites(map, sprites, args.remastered, data.hd());
     // Not fatal, and worth saying: flat colours still show the shape of a map and every rule about it still holds.
     if (!art) say("no game artwork found; drawing flat terrain colours\n");
     what.art = art;
@@ -95,15 +114,23 @@ int renderMap(const pfe::RenderArgs& args, GameData& data) {
     what.overlay = args.overlay;
     what.grid = args.grid;
     what.scale = args.scale;
+    what.tilePx = tilePx;
     std::vector<uint32_t> px;
     int w = 0, h = 0;
     const bool composed = pfe::composeMapImage(map, what, px, w, h);
+    if (composed && (args.outW > 0 || args.outH > 0)) {
+        int ow = w, oh = h;
+        pfe::fitSize(w, h, args.outW, args.outH, ow, oh);
+        px = pfe::resizePixels(px, w, h, ow, oh);
+        w = ow, h = oh;
+    }
     int code = 0;
     if (!composed) {
         say("composition failed\n");
         code = 3;
     } else if (writePng(args.out, px, w, h)) {
-        say(narrow(format(L"wrote %ls  %dx%d px, tiles %d,%d %dx%d\n", widen(args.out).c_str(), w, h, what.x0, what.y0, what.cols, what.rows)));
+        say(narrow(format(L"wrote %ls  %dx%d px, tiles %d,%d %dx%d, %ls artwork at %d px a tile\n", widen(args.out).c_str(), w, h, what.x0, what.y0,
+                          what.cols, what.rows, args.remastered ? L"Remastered" : L"classic", tilePx)));
     } else {
         say("cannot write " + args.out + "\n");
         code = 4;

@@ -58,6 +58,7 @@ them. Check a change to the window without showing one:
 ```sh
 build/PUDForge --snapshot shot.png map.pud
 build/PUDForge --render map.pud --out map.png
+build/PUDForge --render map.pud --art remastered --width 2048 --out map-hd.png
 ```
 
 ## Game data
