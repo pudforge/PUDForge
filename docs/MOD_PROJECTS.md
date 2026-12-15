@@ -513,6 +513,68 @@ In `PUDForgeApp/mods/game_process_win.cpp` and `game_watch.cpp`; the logic in th
   pointer once, and records the session (pid and start time) so it resumes only against its own game.
 - Save & test and Play both start the watcher after the launch.
 
+### 3.11 Scenario rules: the next kinds (planned, not built)
+
+Today a rule only reads the game and decides the mission (`ConditionKind` 0 to 9, then one write of the
+victory pointer). Rules for the classic game have long gone further, by hooking the game's code from a
+plugin; that model is a guide to *what* mission makers ask for, not to *how*: PUDForge never loads code
+into the game or patches its code, because Remastered is signed in to Battle.net and runs Warden. What
+follows is limited to what the watcher can do from outside, by reading memory and by data writes
+through the existing gate (exact build and the player's consent, section 3.10).
+
+**The stock missions are the test corpus.** All 52 of the game's own mission rules must be expressible
+as scenario rules, each with a test on a `FakeSnapshot`. The ones the present kinds cannot say:
+
+| Stock rule | Needs |
+|---|---|
+| A named unit on the Circle of Power, or two together | `Delivered` per unit type, "all of" a set |
+| Buildings of a kind inside the mission's victory region | Region condition (below) over the game's own victory squares |
+| A hero must survive | `UnitAlive` per player, with defeat at zero (have it) |
+| Destroy all of the enemy's refineries, shipyards or transports | `EnemyHasNone` per counter (have it) |
+| Town hall at the third tier and no enemies left | `OwnCount` and `EnemyHasNone` in one group (have it) |
+
+**Conditions (reads only; append to `ConditionKind` from 10, never renumber):**
+
+| Kind | Meaning | Read |
+|---|---|---|
+| `InRegion` | at least/at most/exactly N units of a set of a player inside a rectangle of tiles | the unit records (as `OwnUnits`) and their tile position |
+| `Losses` | units or buildings a player has lost | the per-player loss counters, beside `Kills` |
+| `Controller` | the slot is a person, a computer, a passive computer or nobody | the controller table |
+| `NoOpponents` | no living player is hostile to this one, alliances counted | the alliance table and the elimination test |
+| `Allied` | player A treats player B as an ally (one-sided) | the alliance table |
+| `Elapsed` | game time since the mission started, in game seconds | the game's tick counter, not the wall clock, so pause and speed are right |
+| `Researched` | an upgrade level or a spell a player has | the upgrade levels and the learned-spell bits |
+| `UnitHealth` | a unit of a set at or below a share of its hit points | the unit records |
+
+A region is stored as tiles (`x1, y1, x2, y2`, inclusive) and drawn on the map in the Map workspace;
+the validator warns when it is outside the map or holds no square the units named can stand on.
+
+**State between evaluations.** Named flags and counters kept by the watcher, not in the game's memory:
+a rule can set a flag when it fires and test it later ("once the gate is down, bring the hero home").
+They do not survive the game's own save and load; a loaded save restarts the mission's rules
+(the engine re-arms already), and the rules editor says so. Keeping them in a saved game would need
+bytes the game saves and does not use, and a write there; that is left open (below).
+
+**Actions other than winning and losing.** Each one is a data write, so each needs the gate and is
+named in the consent text; until the consent text is reworded and the writes are checked on a live
+game with `w2r_probe`, none ships. In order of what mission makers ask for and how small the write is:
+
+1. Lose or win with the score table or without it (the game's own end states).
+2. Give or take gold, lumber or oil (one 4-byte value per player and resource).
+3. Allow or forbid a unit, upgrade or spell for a player (the allowed bits, as `ALOW`).
+4. Make or break an alliance, one-sided, and share vision (the alliance table and vision bits).
+5. Hand a unit set to another player (the owner byte; rescue without counting as rescued).
+
+Out of scope, because each needs code in the game, not data: making or teleporting units, giving
+orders, damage rules ("only this hero can hurt the portal"), auras, new buttons, changes to the AI,
+messages on screen, a changed check interval, and anything for multiplayer. Multiplayer also needs every
+machine to act on the same tick, which a watcher outside the game cannot promise.
+
+**Rules in the format.** New kinds and actions are additive (section 3.4): `Kind` numbers from 10,
+an `Actions` list beside `Conditions` with its own appended enum, `scenarioVersion` 3. A build that
+meets a kind or action it does not know keeps it as read (it already does for kinds), and the engine
+refuses to arm that mission rather than guess, saying which rule it cannot run.
+
 ---
 
 ## 4. Phases
@@ -1007,6 +1069,12 @@ The README notice and the final release's body are written, ready to paste, in `
 ---
 
 ## Open questions
+
+- Scenario state across a saved game (3.11): a flag kept in game memory the game saves but does not
+  read would survive save and load, at the cost of a write on every change. Worth it only if mission
+  makers ask for long missions that depend on flags.
+- Scenario actions (3.11) widen what the consent covers. Whether a mod that uses them asks again, with
+  its own list of writes, or the one answer covers every mod.
 
 - Unsaved mod projects (StarDraft PRJ-80 to PRJ-83): left out because a project can be gigabytes;
   revisit if users ask for "try something without naming it".
