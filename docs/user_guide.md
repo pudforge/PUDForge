@@ -885,8 +885,10 @@ Every key the editor accepts. **F1** opens this guide.
 
 The pie palette is held: hold Space on the map, move the pointer, and release.
 In Terrain mode it shows the brushes around the pointer, selected by direction.
-In Units mode it shows the palette's groups; the group under the pointer shows
-its units outside the ring. Release in the middle to change nothing. In
+In Units mode it shows the palette's groups, with the palette's filters and
+search. The group under the pointer shows its units next to the ring, in a grid
+in the palette's order. Move out to a unit: the group stays open on the way.
+Release in the middle to change nothing. In
 Movement mode Space shows the whole map, as Ctrl+Space does in every mode.
 View > Terrain Ring opens the terrain ring until it is clicked.
 

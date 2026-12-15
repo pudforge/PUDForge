@@ -1,6 +1,7 @@
 // The Units menu (every unit the editor places, by race and kind), Select > By Kind, Unit Properties, and the number
 // keys that say which player the next unit, the paste or the selection is for.
 
+#include <cwctype>
 #include <string>
 #include <vector>
 
@@ -200,6 +201,22 @@ std::wstring unitGroupHeading(int type) {
     for (const Kind& k : kKinds)
         if (k.category == kind) return std::wstring(race == 'o' ? pfe::tr(L"ORC ") : pfe::tr(L"HUMAN ")) + k.heading;
     return pfe::tr(L"NEUTRAL");
+}
+
+std::wstring& unitPaletteSearch() {
+    static std::wstring query;
+    return query;
+}
+
+bool unitMatchesSearch(int type, const std::wstring& query) {
+    if (query.empty()) return true;
+    const char* n = pf_unit_name(type);
+    if (!n) return false;
+    auto lowered = [](std::wstring s) {
+        for (wchar_t& ch : s) ch = wchar_t(std::towlower(ch));
+        return s;
+    };
+    return lowered(widen(n)).find(lowered(query)) != std::wstring::npos;
 }
 
 int paletteOwner(int type, int placingOwner) {

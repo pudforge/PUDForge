@@ -278,26 +278,32 @@ void openTerrainRing() {
 namespace {
 
 constexpr int kPieHole = 44, kPieGroups = 150, kPieCell = 44, kPieGap = 6;
+// A group's units as the palette's grid, at most this many across: in reading order whichever side of the ring they
+// open on. On arcs round the ring their order ran clockwise, so left of it a row read upward and seemed shuffled.
+constexpr int kPieColumns = 5;
 
 struct PieGroup {
     std::wstring label;
     std::vector<int> types;
 };
 
-// The palette's groups as the Units panel shows them: Recent (there also with no picks, so each group keeps its
-// direction), then each heading's units.
+// The palette's groups as the Units panel shows them, with its filters and its search: Recent (there also with no
+// picks, so each group keeps its direction; not while searching, as the palette), then each heading's units.
 std::vector<PieGroup> unitGroups(const Editor& e) {
     std::vector<PieGroup> groups;
-    groups.push_back({pfe::tr(L"Recent"), {}});
-    if (const Document* d = app().doc())
-        for (int id : d->recentUnits)
-            if (e.OffersUnit(id)) groups[0].types.push_back(id);
+    const std::wstring& q = unitPaletteSearch();
+    if (q.empty()) {
+        groups.push_back({pfe::tr(L"Recent"), {}});
+        if (const Document* d = app().doc())
+            for (int id : d->recentUnits)
+                if (e.OffersUnit(id)) groups[0].types.push_back(id);
+    }
     char lead = 0;
     if (!e.show_all_races && e.map()) lead = pf_map_race(e.map(), e.placing_owner) == PF_RACE_ORC ? 'o' : 'h';
     for (int id : unitsInPaletteOrder(lead, e.offer_unused_units)) {
-        if (!e.OffersUnit(id)) continue;
+        if (!e.OffersUnit(id) || !unitMatchesSearch(id, q)) continue;
         const std::wstring heading = unitGroupHeading(id);
-        if (groups.back().label != heading || groups.size() == 1) groups.push_back({heading, {}});
+        if (groups.empty() || groups.back().label != heading || (q.empty() && groups.size() == 1)) groups.push_back({heading, {}});
         groups.back().types.push_back(id);
     }
     return groups;
@@ -390,14 +396,21 @@ public:
             const int type = groups_[size_t(hotGroup_)].types[i];
             drawUnitIcon(c, box, type, e ? paletteOwner(type, e->placing_owner) : 0);
         }
-        // The name of what the release picks, in the hole.
+        // The name of what the release picks, on the grid's far side from the ring, where it covers neither.
         std::wstring name;
         if (hotItem_ >= 0) {
             if (const char* u = pf_unit_name(groups_[size_t(hotGroup_)].types[size_t(hotItem_)])) name = widen(u);
         }
         if (!name.empty()) {
-            const int w = c.measure(name) + kit::px(16), h = kit::px(24);
-            const Rect pill{centre_.x - w / 2, centre_.y + int(R) + kit::px(8), centre_.x + w / 2, centre_.y + int(R) + kit::px(8) + h};
+            const int w = c.measure(name) + kit::px(16), h = kit::px(24), half = cell / 2 + kit::px(2), gap = kit::px(6);
+            int gl = cells_[0].x, gr = gl, gt = cells_[0].y, gb = gt;
+            for (const draw::Point& q : cells_) gl = std::min(gl, q.x), gr = std::max(gr, q.x), gt = std::min(gt, q.y), gb = std::max(gb, q.y);
+            gl -= half, gr += half, gt -= half, gb += half;
+            const bool below = (gt + gb) / 2 >= centre_.y;
+            int y = below ? gb + gap : gt - gap - h;
+            if (y < 0 || y + h > height()) y = below ? gt - gap - h : gb + gap;
+            const int x = std::clamp((gl + gr) / 2 - w / 2, 0, std::max(0, width() - w));
+            const Rect pill{x, y, x + w, y + h};
             c.roundBox(pill, t.panel, t.borderStrong, float(h) / 2, 1);
             c.text(pill, name, t.text, draw::kCenter | draw::kMiddle);
         }
@@ -448,16 +461,14 @@ private:
         return s;
     }
 
-    // The hot group follows the mouse in the groups' ring; outside it the group stays and the mouse aims at its units.
+    // The hot group follows the mouse in the groups' ring; outside it the open group stays, so the way to a unit in
+    // its grid may cross other groups' directions. Only a flick from the hole straight past the ring opens by direction.
     void track(draw::Point p) {
         const double dx = p.x - centre_.x, dy = p.y - centre_.y, d = std::hypot(dx, dy);
         const int n = int(groups_.size());
-        const int item = itemAt(p);
         int group = hotGroup_;
-        // Outside the groups' ring the mouse on one of the open group's units keeps that group; elsewhere its
-        // direction opens the group there, as going round the ring does.
         if (n && d < kit::px(kPieHole)) group = -1;
-        else if (n && (d <= kit::px(kPieGroups) || item < 0)) {
+        else if (n && (d <= kit::px(kPieGroups) || hotGroup_ < 0)) {
             double a = std::atan2(dx, -dy);
             if (a < 0) a += kTurn;
             group = int(a / (kTurn / n) + 0.5) % n;
@@ -474,26 +485,35 @@ private:
         return -1;
     }
 
-    // The hot group's cells: rows outside the groups' ring, round the group's direction, each row at most a third of a
-    // turn.
+    // The hot group's cells: the palette's grid, in its order, just outside the ring in the group's direction (its
+    // near edge touching the ring's edge there), kept inside the map view.
     void layout() {
         cells_.clear();
         hotItem_ = -1;
         if (hotGroup_ < 0) return;
-        const std::vector<int>& types = groups_[size_t(hotGroup_)].types;
-        const double dir = hotGroup_ * kTurn / int(groups_.size());
-        const double pitch = kit::px(kPieCell) + kit::px(kPieGap);
-        size_t done = 0;
-        for (int row = 0; done < types.size(); ++row) {
-            const double r = kit::px(kPieGroups) + kit::px(kPieGap) + pitch / 2 + row * pitch;
-            const size_t fits = std::max<size_t>(1, size_t(kTurn / 3 * r / pitch));
-            const size_t here = std::min(fits, types.size() - done);
-            for (size_t i = 0; i < here; ++i) {
-                const double a = dir + (double(i) - (double(here) - 1) / 2) * pitch / r;
-                cells_.push_back({centre_.x + int(std::lround(std::sin(a) * r)), centre_.y - int(std::lround(std::cos(a) * r))});
-            }
-            done += here;
+        const int count = int(groups_[size_t(hotGroup_)].types.size());
+        if (!count) return;
+        const int cols = std::min(count, kPieColumns), rows = (count + cols - 1) / cols;
+        const int pitch = kit::px(kPieCell) + kit::px(kPieGap);
+        const double w = cols * pitch, h = rows * pitch;
+        const double dir = hotGroup_ * kTurn / int(groups_.size()), ux = std::sin(dir), uy = -std::cos(dir);
+        // As near as the grid can come along that direction with its nearest point still a gap outside the ring.
+        const double clear = kit::px(kPieGroups) + kit::px(kPieGap);
+        auto nearest = [&](double t) {
+            const double gx = ux * t, gy = uy * t;
+            const double nx = std::clamp(0.0, gx - w / 2, gx + w / 2), ny = std::clamp(0.0, gy - h / 2, gy + h / 2);
+            return std::hypot(nx, ny);
+        };
+        double lo = 0, hi = clear + w + h;
+        for (int i = 0; i < 30; ++i) {
+            const double t = (lo + hi) / 2;
+            (nearest(t) >= clear ? hi : lo) = t;
         }
+        double left = centre_.x + ux * hi - w / 2, top = centre_.y + uy * hi - h / 2;
+        left = std::clamp(left, 0.0, std::max(0.0, width() - w));
+        top = std::clamp(top, 0.0, std::max(0.0, height() - h));
+        for (int i = 0; i < count; ++i)
+            cells_.push_back({int(std::lround(left + (i % cols + 0.5) * pitch)), int(std::lround(top + (i / cols + 0.5) * pitch))});
     }
 
     void choose() {

@@ -38,11 +38,6 @@ constexpr int kGap = 3;
 constexpr int kHeadingH = 22;
 constexpr int kZoomLeast = 100, kZoomMost = 400;  // a floating palette's Ctrl+wheel zoom, of kCellScaled
 
-std::wstring lowered(std::wstring s) {
-    for (wchar_t& ch : s) ch = wchar_t(std::towlower(ch));
-    return s;
-}
-
 // The cells and their headings. Its own height is what the rows need; the scroll view shows a part of it.
 class UnitGrid : public draw::View {
 public:
@@ -388,12 +383,9 @@ private:
         char lead = 0;
         if (!e.show_all_races && e.map()) lead = pf_map_race(e.map(), e.placing_owner) == PF_RACE_ORC ? 'o' : 'h';
         std::vector<UnitGrid::Entry> entries;
-        const std::wstring q = lowered(search_.text());
-        auto matches = [&](int id) {
-            if (q.empty()) return true;
-            const char* n = pf_unit_name(id);
-            return n && lowered(widen(n)).find(q) != std::wstring::npos;
-        };
+        const std::wstring q = search_.text();
+        unitPaletteSearch() = q;
+        auto matches = [&](int id) { return unitMatchesSearch(id, q); };
         // The map's last picks first, while nothing is searched for (StarDraft's palette Recent row).
         recentShown_ = app().doc() ? app().doc()->recentUnits : std::vector<int>{};
         if (q.empty()) {

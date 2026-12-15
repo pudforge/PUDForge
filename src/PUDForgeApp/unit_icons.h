@@ -49,6 +49,9 @@ std::wstring playerLabel(int slot, const pf_map* map = nullptr);
 std::vector<int> unitsInPaletteOrder(char lead, bool withUnused);
 // The palette heading a type sits under: "HUMAN LAND UNITS", "NEUTRAL", "MARKERS".
 std::wstring unitGroupHeading(int type);
+// The Units palette's search text, so the Space pie offers what the palette shows; and whether a type's name has it.
+std::wstring& unitPaletteSearch();
+bool unitMatchesSearch(int type, const std::wstring& query);
 // The owner a placed unit of `type` really gets: scenery is always neutral, whoever is chosen.
 int paletteOwner(int type, int placingOwner);
 
