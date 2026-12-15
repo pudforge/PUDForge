@@ -519,7 +519,7 @@ Today a rule only reads the game and decides the mission (`ConditionKind` 0 to 9
 victory pointer). Rules for the classic game have long gone further, by hooking the game's code from a
 plugin; that model is a guide to *what* mission makers ask for, not to *how*: PUDForge never loads code
 into the game or patches its code, because Remastered is signed in to Battle.net and runs Warden. What
-follows is limited to what the watcher can do from outside, by reading memory and by data writes
+follows uses three routes: the files the mod ships, reads of the game's memory, and data writes
 through the existing gate (exact build and the player's consent, section 3.10).
 
 **The stock missions are the test corpus.** All 52 of the game's own mission rules must be expressible
@@ -555,20 +555,29 @@ They do not survive the game's own save and load; a loaded save restarts the mis
 (the engine re-arms already), and the rules editor says so. Keeping them in a saved game would need
 bytes the game saves and does not use, and a write there; that is left open (below).
 
-**Actions other than winning and losing.** Each one is a data write, so each needs the gate and is
-named in the consent text; until the consent text is reworded and the writes are checked on a live
-game with `w2r_probe`, none ships. In order of what mission makers ask for and how small the write is:
+**Everything classic rule sets do, sorted by how PUDForge can do it.** Community rule sets for the
+classic game, and the editors made for them, cover about 130 operations. Where they were stored (byte
+code in a spare section of the map, with a size budget) is not a limit here: rules live in the
+project. What decides each one is the route it needs, cheapest first:
 
-1. Lose or win with the score table or without it (the game's own end states).
-2. Give or take gold, lumber or oil (one 4-byte value per player and resource).
-3. Allow or forbid a unit, upgrade or spell for a player (the allowed bits, as `ALOW`).
-4. Make or break an alliance, one-sided, and share vision (the alliance table and vision bits).
-5. Hand a unit set to another player (the owner byte; rescue without counting as rescued).
+| Route | What | Classic operations it covers |
+|---|---|---|
+| **Have** | Read and decide | counters of units, buildings, kills, rescues, the Circle of Power; resources; elimination; default "kill all"; win, lose |
+| **Read (planned conditions above)** | Read and decide | regions, losses, controller of a slot, opponents left, alliances, research and spells, a unit's stats, game time, counting a unit set; "is the player at the keyboard"; "an earlier mission of this campaign is won" (the vault's progress, not memory) |
+| **Watcher state (planned)** | Kept by PUDForge | flags, counters, timers, once-only rows, repeat a section; values kept between missions of a campaign |
+| **Files the mod ships** | No memory write: `unitdata.dat`, `upgrades.dat`, the map's own sections, the language files, the Campaign workspace | unit stats per type (hit points, damage, armour, range, costs, build time); upgrade costs and times; restrictions at the start (`ALOW`); mission objective text, briefing text and title, a unit's name; starting units and resources |
+| **Files, to check** | Probably data in Remastered's files, not yet mapped | spell mana costs, spell durations (invisibility, shield, bloodlust, haste, slow), fireball damage, how much an upgrade adds, game speed steps, alliances and shared vision at the start |
+| **Data write at run time (planned, gated)** | One value through `MemoryWrites` | win or lose with or without the score table; give, take or set gold, lumber, oil; allow or forbid a unit, upgrade or spell for a player; alliance and vision, one-sided; computers share vision with allies; hand a unit set to another player; a unit set's stat (hit points, mana, owner); reveal an area; centre the camera; mission objective number |
+| **Data write, to probe** | Possible as data, but the game may keep the value elsewhere too | kill or remove a unit set (hit points to zero may skip the death handling), heal a set, change a unit type, remove trees, rocks or walls in a region (the tile and the passability map), the check interval |
+| **Needs code in the game** | Not possible from the watcher | create or teleport units; give orders; damage pairs ("only Hadgar can hurt the portal"); capture at low hit points; auras and runestone effects; portals; new buttons, new buildings for workers, heroes from the town hall; shipyards repairing ships; theft of resources; messages and sounds on screen; AI and pathfinding fixes |
+| **Not ours** | Multiplayer only, or the byte code's own mechanics | synchronised actions, lobby modes, observers, cheats in multiplayer, version handshakes; jump offsets, register arithmetic, the budget |
 
-Out of scope, because each needs code in the game, not data: making or teleporting units, giving
-orders, damage rules ("only this hero can hurt the portal"), auras, new buttons, changes to the AI,
-messages on screen, a changed check interval, and anything for multiplayer. Multiplayer also needs every
-machine to act on the same tick, which a watcher outside the game cannot promise.
+A data write needs the gate (exact build and consent) and is named in the consent text; none ships
+until the consent text covers it and `w2r_probe` has checked the write on a live game. The **Files**
+rows are the best value: they need no consent, work for every player, and the Units and Upgrades
+workspaces already edit most of them. The next step there is to find the "Files, to check" values in
+Remastered's data and add them to the workspaces. "Needs code" is recorded as demand only: PUDForge
+does not load code into the game or patch it.
 
 **What mission makers write.** Classic-game rule sets made by the community are evidence of what is
 asked for, and six kinds recur; each becomes a test, a rule set built from the planned kinds on a
@@ -584,16 +593,16 @@ asked for, and six kinds recur; each becomes a test, a rule set built from the p
 5. Lose when every unit is dead *or* a computer holds over 50,000 gold; win on one player eliminated.
 6. Win on every enemy dead; when the hero reaches a region the first time, a message once (a flag).
 
-The parts of those sets this plan leaves out are the ones that change the game rather than judge it
-(who can damage whom, new buildings for workers, auras, teleports).
+Every part of those six sets is a condition or a once-only flag except the extras of 2 to 5 (portals
+and teleports, runestone effects, damage pairs, a hero from the town hall), which need code in the
+game (table above).
 
 **How it is written.** A rule reads as a sentence with blanks to fill (a player, a count, a unit set,
 a region), never as numbered operations, and each row says whether it runs **once when the mission
-starts** or **at every check**; that split is all the control flow most sets use. Those classic sets
-were written as byte code inside the map, with an editor that showed the byte budget left and a
-debugger that stepped the code against a pretend game; the project keeps rules as JSON beside the
-map, so there is no budget, and the counterpart of the debugger is the validator plus a dry run of a
-mission's rules on the map's starting units (Test This Mission stays the real test).
+starts** or **at every check**; that split is all the control flow most sets use. Classic rule editors
+had a debugger that stepped the rules against a pretend game; the counterpart here is the validator
+plus a dry run of a mission's rules on the map's starting units (Test This Mission stays the real
+test).
 
 **Rules in the format.** New kinds and actions are additive (section 3.4): `Kind` numbers from 10,
 an `Actions` list beside `Conditions` with its own appended enum, `scenarioVersion` 3. A build that
