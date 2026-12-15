@@ -44,7 +44,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr char kReleasesUrl[] = "https://github.com/pudforge/PUDForge/releases";
-// The list rather than releases/latest, which leaves the previews out: a preview build looks for newer previews.
+// The list rather than releases/latest, which leaves the pre-releases out: the alpha track is pre-releases.
 constexpr wchar_t kFeedUrl[] = L"https://api.github.com/repos/pudforge/PUDForge/releases?per_page=30";
 constexpr wchar_t kFeedHeaders[] = L"Accept: application/vnd.github+json\r\nX-GitHub-Api-Version: 2022-11-28\r\n";
 
@@ -64,7 +64,7 @@ Found readFeed(bool wait) {
     const HttpReply r = httpRequest(kFeedUrl, kFeedHeaders, wait);
     if (!r.reached) out.why = r.why;
     else if (r.status != 200) out.why = format(pfe::tr(L"GitHub answered with status %d."), r.status);
-    else if (!pfwin::ParseNewestRelease(r.body, isPreviewBuild(), out.info)) out.why = pfe::tr(L"The reply from GitHub could not be read.");
+    else if (!pfwin::ParseNewestRelease(r.body, followAlphas(), out.info)) out.why = pfe::tr(L"The reply from GitHub could not be read.");
     else out.ok = true;
     return out;
 }
@@ -359,8 +359,8 @@ MoreCommands registerUpdates(addUpdateCommands);
 
 }  // namespace
 
-bool isPreviewBuild() {
-#ifdef PF_PREVIEW_RUN
+bool isAlphaBuild() {
+#ifdef PF_ALPHA_STAMP
     return true;
 #else
     return false;
@@ -368,10 +368,10 @@ bool isPreviewBuild() {
 }
 
 std::string runningVersion() {
-#ifdef PF_PREVIEW_RUN
+#ifdef PF_ALPHA_STAMP
 #define PF_STR2(x) #x
 #define PF_STR(x) PF_STR2(x)
-    return std::string(PF_APP_VERSION_STR) + "-preview." PF_STR(PF_PREVIEW_RUN);
+    return std::string(PF_APP_VERSION_STR) + "-alpha." PF_STR(PF_ALPHA_STAMP);
 #else
     return PF_APP_VERSION_STR;
 #endif
@@ -379,11 +379,35 @@ std::string runningVersion() {
 
 bool updateCheckOn() { return app().number("Update/Check", 1) != 0; }
 void setUpdateCheckOn(bool on) { app().setNumber("Update/Check", on ? 1 : 0); }
+bool followAlphas() { return app().number("Update/Alpha", isAlphaBuild() ? 1 : 0) != 0; }
+void setFollowAlphas(bool on) {
+    app().setNumber("Update/Alpha", on ? 1 : 0);
+    {
+        // What was found was for the other track: the next check says what is newest on this one.
+        std::lock_guard<std::mutex> lock(gMutex);
+        gKnown = false;
+    }
+    if (app().main) app().main->editorChanged();
+}
 bool updateCheckRunning() { return gChecking.load(); }
 
+namespace {
+// The alpha track's check every three hours while the program runs; the stable track's at most once a day, at start.
+constexpr int kAlphaCheckMs = 3 * 60 * 60 * 1000;
+void alphaCheckLater() {
+    if (!app().host) return;
+    app().host->timer(kAlphaCheckMs, [] {
+        if (updateCheckOn() && followAlphas() && networkAvailable()) quietCheck();
+        alphaCheckLater();
+    });
+}
+}  // namespace
+
 void startQuietUpdateCheck() {
-    if (app().settingsOff || !updateCheckOn() || !networkAvailable()) return;
-    if (today() - app().number("Update/LastCheckDay", 0) < 1) return;
+    if (app().settingsOff || !networkAvailable()) return;
+    alphaCheckLater();
+    if (!updateCheckOn()) return;
+    if (!followAlphas() && today() - app().number("Update/LastCheckDay", 0) < 1) return;
     quietCheck();
 }
 
@@ -448,7 +472,7 @@ void removeOldUpdateFiles() {
 
 void completeInstall() {
 #ifdef _WIN32
-    if (app().settingsOff || isPreviewBuild()) return;  // (a preview comes as the zip: it has its files)
+    if (app().settingsOff || isAlphaBuild()) return;  // (an alpha comes as the zip: it has its files)
     std::error_code ec;
     const fs::path res = thisExe().parent_path() / "res";
     for (auto it = fs::directory_iterator(res, ec); !ec && it != fs::directory_iterator(); it.increment(ec))

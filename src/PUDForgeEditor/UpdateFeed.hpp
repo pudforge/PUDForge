@@ -30,11 +30,16 @@ struct ReleaseInfo {
 bool ParseLatestRelease(const std::string& json, ReleaseInfo& out);
 
 /// Read the reply from `repos/{owner}/{repo}/releases` (an array, newest first) and keep the newest release by
-/// CompareReleaseVersions: with `previews` false only the stable ones count. false when there is none.
+/// CompareReleaseVersions: with `previews` false only the stable ones count; with it true the alpha track's too
+/// (IsTrackBuild). false when there is none.
 bool ParseNewestRelease(const std::string& json, bool previews, ReleaseInfo& out);
 
-/// As CompareVersions, and a preview ("0.1.90-preview.12") is older than its stable release ("0.1.90") and newer than
-/// the previews of that version with smaller numbers.
+/// A build of the alpha track: "0.1.115-alpha.202612150917" (.github/workflows/alpha.yml), or a preview of the track
+/// before it, "0.1.90-preview.12". Another pre-release is a test build and no update.
+bool IsTrackBuild(const std::string& version);
+
+/// As CompareVersions; at the same version the stable release ("0.1.90") is newest, then its alphas by their time,
+/// then its previews by their number.
 int CompareReleaseVersions(const std::string& a, const std::string& b);
 
 /// Compare two dotted versions numerically: "0.1.70" against "0.1.9" says the

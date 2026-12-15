@@ -481,7 +481,19 @@ void showOptionsAt(int tab) {
     updates.box->setTip(pfe::tr(L"Look for a newer release on start, once a day"));
     updates.button.setTip(pfe::tr(L"Look for a newer release now"));
     general.addRow(L"", updates);
-    RowNote channel(isPreviewBuild() ? pfe::tr(L"This is a preview build: it also looks for newer previews.") : pfe::tr(L"Only stable releases are offered."));
+    // The track (StarDraft's Daily alpha builds): the note says what the choice means as it changes.
+    auto trackNote = [](bool alphas) {
+        return alphas ? pfe::tr(L"Alpha builds come every few hours, with the newest changes. They can have more errors.")
+                      : pfe::tr(L"Only stable releases are offered.");
+    };
+    RowNote channel(trackNote(followAlphas()));
+    kit::CheckBox& alphas = tick(pfe::tr(L"Alpha builds"), followAlphas(), isAlphaBuild() ? 1 : 0, [&channel, trackNote](bool v) {
+        setFollowAlphas(v);
+        channel.text = trackNote(v);
+        channel.invalidate();
+    });
+    alphas.setTip(pfe::tr(L"Offer the alpha builds too, not only the stable releases"));
+    general.addRow(L"", alphas);
     general.addRow(L"", channel);
     Segments crashes({pfe::tr(L"Ask"), pfe::tr(L"Send")},
                      {pfe::tr(L"Ask before a crash report is sent (default)"), pfe::tr(L"Send crash reports without asking")},

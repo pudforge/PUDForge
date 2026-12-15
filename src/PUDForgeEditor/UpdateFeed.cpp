@@ -189,7 +189,9 @@ bool ParseNewestRelease(const std::string& json, bool previews, ReleaseInfo& out
     else if (c == '{') { if (++depth == 1) begin = i; }
     else if (c == '}' && --depth == 0) {
       ReleaseInfo r;
-      if (ParseLatestRelease(json.substr(begin, i + 1 - begin), r) && (previews || !r.prerelease) &&
+      // A pre-release counts only when it is of the alpha track (or the previews before it): a test build of a
+      // branch for a few people is a pre-release too, and is nobody's update.
+      if (ParseLatestRelease(json.substr(begin, i + 1 - begin), r) && (!r.prerelease || (previews && IsTrackBuild(r.version))) &&
           (!found || CompareReleaseVersions(r.version, out.version) > 0)) {
         out = r;
         found = true;
@@ -199,18 +201,27 @@ bool ParseNewestRelease(const std::string& json, bool previews, ReleaseInfo& out
   return found;
 }
 
+bool IsTrackBuild(const std::string& version) {
+  return version.find("-alpha.") != std::string::npos || version.find("-preview.") != std::string::npos;
+}
+
 int CompareReleaseVersions(const std::string& a, const std::string& b) {
   if (const int base = CompareVersions(a, b)) return base;
-  // The same version: the stable release is newer than its previews; previews by their number.
-  auto preview = [](const std::string& v) {
-    const size_t at = v.find("-preview.");
-    return at == std::string::npos ? -1 : std::atoi(v.c_str() + at + 9);
+  // The same version: the stable release, then its alphas by their time, then the previews (the track before the
+  // alphas) by their run number.
+  struct Rank {
+    int kind;  // 2 stable, 1 alpha, 0 preview
+    long long n;
   };
-  const int pa = preview(a), pb = preview(b);
-  if (pa == pb) return 0;
-  if (pa < 0) return 1;
-  if (pb < 0) return -1;
-  return pa < pb ? -1 : 1;
+  auto rank = [](const std::string& v) {
+    if (const size_t at = v.find("-alpha."); at != std::string::npos) return Rank{1, std::atoll(v.c_str() + at + 7)};
+    if (const size_t at = v.find("-preview."); at != std::string::npos) return Rank{0, std::atoll(v.c_str() + at + 9)};
+    return Rank{2, 0};
+  };
+  const Rank ra = rank(a), rb = rank(b);
+  if (ra.kind != rb.kind) return ra.kind < rb.kind ? -1 : 1;
+  if (ra.n != rb.n) return ra.n < rb.n ? -1 : 1;
+  return 0;
 }
 
 int CompareVersions(const std::string& a, const std::string& b) {

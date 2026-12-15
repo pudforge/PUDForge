@@ -779,9 +779,22 @@ Everything in this window is kept between sessions.
 
 ## Updates
 
-**Help ▸ Check for updates…** asks the PUDForge releases page for the newest
-version. The editor does not check by itself. When there is a newer version,
-a window shows what is new and offers **Install** or **Later**.
+With **Look for updates** on (**Tools ▸ Options ▸ General**, the default),
+PUDForge looks for a newer version when it starts, at most once a day.
+**Help ▸ Check for updates…** looks now. When there is a newer version, the
+Update button shows in the tool bar, and its window shows what is new and
+offers **Install** or **Later**.
+
+There are two tracks:
+
+| Track | What you get | How often PUDForge looks |
+|---|---|---|
+| Stable | The releases | At start, once a day |
+| Alpha | The releases and the alpha builds: the newest changes, which can have more errors | At every start, then every three hours |
+
+**Alpha builds** in the same place chooses the track. An alpha build follows
+the alpha track until you turn it off. A stable build follows the stable track
+until you turn it on.
 
 On Windows, Install downloads the release's Windows zip, checks it against
 the hash GitHub gives for it, and puts the new files where the running ones

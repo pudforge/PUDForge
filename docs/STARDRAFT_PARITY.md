@@ -237,7 +237,7 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | "Send feedback about this page" in help | SHL-113 | MISSING | Low priority while help is in the browser. |
 | About window: logo, version, build time, thanks, links | SHL-80 | HAVE | - |
 | Check for updates on request | SVC-23 | HAVE | - |
-| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | PARTIAL | At the start, once a day, on a thread (Options > General); a preview build follows the previews. Not each hour. |
+| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | HAVE | The alpha track (`alpha.yml`, every three hours from `next`): Options > General > Alpha builds, on by default in an alpha build. Stable: at the start, once a day. Alpha: at every start, then every three hours. |
 | Install the update in place and restart | SVC-24 to SVC-26 | PARTIAL | Windows: the release's `-windows.zip` asset, SHA-256 from GitHub, files swapped with `.old` roll-back, elevated `--install-update` when the folder needs it, restart with the open maps. macOS and Linux open the release page. |
 | Tooltips as the main help | UX-71 | HAVE | The panel controls have tips: the Inspector's fields, the History and Log lists (`kit::ListView::setTip`, `rowTip`), the Custom Terrain pieces, the text fields (`kit::TextField::setTip`). The palettes and the tool bar had theirs. |
 

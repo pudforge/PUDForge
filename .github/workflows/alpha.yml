@@ -1,12 +1,22 @@
-name: Preview
+name: Alpha
 
-# Every push to `next` (the SDL3 rewrite) that builds and passes is a pre-release, v<version>-preview.<run>, so the
-# testers can try a change the day it lands and say what they think before it reaches master. A pre-release is never
-# the "latest" release, so Check for Updates on the released client does not offer it.
+# The alpha track, as StarDraft's (its .github/workflows/alpha.yml): every three hours, when `next` has a commit the
+# last alpha does not, that commit is built, tested and published as the pre-release "PUDForge v<version>-alpha.<time>
+# (build <commit>)" (<time>: yyyymmddhhmm, UTC), with every system's download. Options > General > Alpha builds offers
+# it to a stable build, and an alpha build follows the track until that is turned off (updates.cpp). A run by hand
+# (Actions > Alpha > Run workflow) makes one now, when there is a new commit. A pre-release is never the "latest"
+# release, so the stable track never offers it.
 #
 # One build job per system, each uploading its package as an artifact; the publish job runs only when all three passed
-# and makes one release with the three files, so a preview is never missing a system.
+# and makes one release with the three files, so an alpha is never missing a system. Then the alphas past the 16
+# newest go (with the previews, the track before it).
+#
+# GitHub runs a schedule only from the default branch (master), and this file is on `next` until the rewrite ships: until
+# then a push to `next` makes the alpha too. The update check on the alpha track looks every three hours, so a busy day
+# of pushes still offers at most one update in that time.
 on:
+  schedule:
+    - cron: '23 */3 * * *'  # (every 3 hours, at 23 past)
   push:
     branches: [next]
   workflow_dispatch:
@@ -15,17 +25,56 @@ permissions:
   contents: write
 
 concurrency:
-  group: preview
-  cancel-in-progress: true
+  group: alpha
+  cancel-in-progress: false
 
 jobs:
+  # Which commit, and whether there is anything new to build.
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      go: ${{ steps.plan.outputs.go }}
+      sha: ${{ steps.plan.outputs.sha }}
+      stamp: ${{ steps.plan.outputs.stamp }}
+      last: ${{ steps.plan.outputs.last }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: next
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          # The last alpha that came out, and its commit (the release's target).
+          last=$(gh release list --limit 100 --json tagName,createdAt \
+                 --jq '[.[] | select(.tagName | test("-alpha[.][0-9]+$"))] | sort_by(.createdAt) | last | .tagName // ""')
+          lastSha=""
+          if [ -n "$last" ]; then lastSha=$(gh release view "$last" --json targetCommitish --jq .targetCommitish); fi
+          if [ "$lastSha" = "$sha" ]; then
+            echo "No new commit on next since $last (${sha:0:7})" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "go=true"
+            echo "sha=$sha"
+            echo "stamp=$(date -u +%Y%m%d%H%M)"
+            echo "last=$lastSha"
+          } >> "$GITHUB_OUTPUT"
+
   windows:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
 
       - name: Configure
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }}
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_ALPHA_STAMP=${{ needs.plan.outputs.stamp }}
 
       - name: Build
         run: cmake --build build --config Release -- -m
@@ -49,9 +98,13 @@ jobs:
           retention-days: 7
 
   linux:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
 
       # SDL's build dependencies (its docs/README-linux.md), libcurl's header (the Help menu's network, loaded at run
       # time) and Mesa's Vulkan on the CPU (lavapipe) for the snapshot.
@@ -64,7 +117,7 @@ jobs:
             libegl1-mesa-dev libdbus-1-dev libudev-dev
 
       - name: Configure
-        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }}
+        run: cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DPF_ALPHA_STAMP=${{ needs.plan.outputs.stamp }}
 
       - name: Build
         run: cmake --build build --parallel
@@ -89,8 +142,8 @@ jobs:
           cp -r packaging/linux/icons pack/PUDForge/icons
           tar -C pack -czf PUDForge-linux-x86_64.tar.gz PUDForge
 
-      # The release's AppImage script (packaging/linux/appimage.sh), tried on every preview so master finds it working.
-      # Not a reason to hold a preview back: the tar is the preview's download.
+      # The release's AppImage script (packaging/linux/appimage.sh), tried on every alpha so master finds it working.
+      # Not a reason to hold an alpha back: the tar is the alpha's download.
       - name: AppImage
         continue-on-error: true
         run: bash packaging/linux/appimage.sh pack/PUDForge PUDForge-x86_64.AppImage
@@ -113,12 +166,16 @@ jobs:
           retention-days: 7
 
   macos:
+    needs: plan
+    if: needs.plan.outputs.go == 'true'
     runs-on: macos-15  # arm64
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
 
       - name: Configure
-        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_PREVIEW_RUN=${{ github.run_number }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release -DPF_ALPHA_STAMP=${{ needs.plan.outputs.stamp }} -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
 
       - name: Build
         run: cmake --build build --parallel
@@ -165,12 +222,13 @@ jobs:
           retention-days: 7
 
   publish:
-    needs: [windows, linux, macos]
+    needs: [plan, windows, linux, macos]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
-          fetch-depth: 10  # (the notes list the last ten commits)
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0  # (the notes list the commits since the last alpha)
 
       - uses: actions/download-artifact@v5
         with:
@@ -182,31 +240,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          sha=${{ needs.plan.outputs.sha }}
+          last=${{ needs.plan.outputs.last }}
           version=$(sed -nE 's/^#define PF_APP_VERSION_STR[[:space:]]+"([^"]+)".*/\1/p' src/PUDForgeEditor/version.h)
-          tag="v$version-preview.${{ github.run_number }}"
+          tag="v$version-alpha.${{ needs.plan.outputs.stamp }}"
           cd packs
           mv PUDForge-windows.zip "PUDForge-$tag-windows.zip"
           mv PUDForge-linux-x86_64.tar.gz "PUDForge-$tag-linux-x86_64.tar.gz"
           mv PUDForge-macos-arm64.zip "PUDForge-$tag-macos-arm64.zip"
           if [ -f PUDForge-x86_64.AppImage ]; then mv PUDForge-x86_64.AppImage "PUDForge-$tag-x86_64.AppImage"; fi
           {
-            echo "Preview of the SDL3 rewrite, from \`next\` at ${{ github.sha }}. Not signed: Windows may warn, and on"
+            echo "Alpha build of the SDL3 rewrite, from \`next\` at $sha. Alpha builds come every few hours, with the newest"
+            echo "changes, and can have more errors. PUDForge updates itself from one alpha to the next: Options > General >"
+            echo "Alpha builds. Not signed: Windows may warn, and on"
             echo "macOS open the app the first time with right-click, Open (or run \`xattr -dr com.apple.quarantine PUDForge.app\`)."
             echo "On Linux, run the AppImage (make it executable first), or unpack the tar and run \`PUDForge/PUDForge\`."
             echo
             echo "What is done and what is not: docs/REWRITE.md. Tell us what you think: open an issue or post on Discord."
             echo
             echo "Changes:"
-            git log -10 --format='- %s' ${{ github.sha }}
+            if [ -n "$last" ] && git merge-base --is-ancestor "$last" "$sha"; then git log --format='- %s' "$last..$sha"
+            else git log -10 --format='- %s' "$sha"; fi
           } > ../notes.md
-          gh release create "$tag" PUDForge-* --prerelease --target ${{ github.sha }} --title "$tag" --notes-file ../notes.md
+          gh release create "$tag" PUDForge-* --prerelease --target "$sha" --title "PUDForge $tag (build ${sha:0:7})" --notes-file ../notes.md
 
-      # The newest ten stay: enough to find which preview broke something, not so many that the releases page is
-      # nothing but previews.
-      - name: Prune old previews
+      # The newest 16 stay (StarDraft's count): enough to find which alpha broke something, not so many that the
+      # releases page is nothing but alphas. The previews, the track before, go first as they are the oldest.
+      - name: Prune old alphas
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release list --limit 200 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | test("-preview\\."))] | sort_by(.createdAt) | reverse | .[10:] | .[].tagName' |
+            --jq '[.[] | select(.tagName | test("-(alpha|preview)\\."))] | sort_by(.createdAt) | reverse | .[16:] | .[].tagName' |
           while read -r t; do gh release delete "$t" --yes --cleanup-tag; done

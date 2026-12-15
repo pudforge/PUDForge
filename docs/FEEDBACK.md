@@ -10,7 +10,7 @@ How PUDForge uses what users and testers tell us, and what an agent may do with 
   Discord channel of the `DISCORD_ISSUES_WEBHOOK` secret (`.github/workflows/discord-issues.yml`), so testers see what
   was reported and can add to it.
 - **GitHub.** Issues opened with the templates get the same labels.
-- **Reviews.** Testers try the previews of `next` (`.github/workflows/preview.yml`) and comment on pull requests.
+- **Reviews.** Testers try the alpha builds of `next` (`.github/workflows/alpha.yml`) and comment on pull requests.
 
 ## The gate
 

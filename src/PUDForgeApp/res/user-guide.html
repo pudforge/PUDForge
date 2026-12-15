@@ -740,7 +740,25 @@ Path=D:\Games\Warcraft II</pre>
 <p>The unused and special units are the ones an editor normally holds back: the slots the game has no unit for, the corpses and rubble the game makes while it runs, and the two campaign workers. Leave this off unless you need them. Five of the slots have no unit behind them, and a map that places one stops the game. Walls stay out of the palette either way, because walls are terrain here.</p>
 <p>Everything in this window is kept between sessions.</p>
 <h2 id="updates">Updates</h2>
-<p><strong>Help ▸ Check for updates…</strong> asks the PUDForge releases page for the newest version. The editor does not check by itself. When there is a newer version, a window shows what is new and offers <strong>Install</strong> or <strong>Later</strong>.</p>
+<p>With <strong>Look for updates</strong> on (<strong>Tools ▸ Options ▸ General</strong>, the default), PUDForge looks for a newer version when it starts, at most once a day. <strong>Help ▸ Check for updates…</strong> looks now. When there is a newer version, the Update button shows in the tool bar, and its window shows what is new and offers <strong>Install</strong> or <strong>Later</strong>.</p>
+<p>There are two tracks:</p>
+<table><thead><tr>
+<th>Track</th>
+<th>What you get</th>
+<th>How often PUDForge looks</th>
+</tr></thead><tbody>
+<tr>
+<td>Stable</td>
+<td>The releases</td>
+<td>At start, once a day</td>
+</tr>
+<tr>
+<td>Alpha</td>
+<td>The releases and the alpha builds: the newest changes, which can have more errors</td>
+<td>At every start, then every three hours</td>
+</tr>
+</tbody></table>
+<p><strong>Alpha builds</strong> in the same place chooses the track. An alpha build follows the alpha track until you turn it off. A stable build follows the stable track until you turn it on.</p>
 <p>On Windows, Install downloads the release's Windows zip, checks it against the hash GitHub gives for it, and puts the new files where the running ones are. If that folder needs administrator permission, Windows asks for it once. The editor then offers to restart; otherwise the new version runs from the next start. On macOS and Linux, the release page opens.</p>
 <h2 id="reporting-an-issue">Reporting an issue</h2>
 <p><strong>Help ▸ Report issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>

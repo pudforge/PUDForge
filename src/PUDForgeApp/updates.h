@@ -4,8 +4,10 @@
 // release notes window, Help > Check for Updates, and on Windows the install: the release's zip downloaded, checked
 // against GitHub's SHA-256 of it, unpacked, put in the program's place (the old files renamed .old, removed at the
 // next start; elevated with --install-update when the folder is not the user's), and a restart offered. Nothing is
-// installed without the user's click. A stable build looks at stable releases only; a preview build (PF_PREVIEW_RUN,
-// set by the preview workflow) at previews too.
+// installed without the user's click. Two tracks, as StarDraft's (releases.inc newest): the stable releases, and the
+// alpha builds (.github/workflows/alpha.yml: every few hours, from `next`) with them. Options > General > Alpha builds
+// chooses; an alpha build (PF_ALPHA_STAMP) follows the alphas until it is turned off, a stable build the stable ones.
+// On the alpha track the check runs at every start and then every three hours, as often as alphas come.
 
 #include <string>
 
@@ -22,12 +24,15 @@ struct HttpReply {
 HttpReply httpRequest(const std::wstring& url, const wchar_t* headers, bool wait);
 bool networkAvailable();
 
-bool isPreviewBuild();
-// The running build's version as releases name it ("0.1.90", a preview "0.1.90-preview.12").
+bool isAlphaBuild();
+// The running build's version as releases name it ("0.1.90", an alpha "0.1.90-alpha.202612150917").
 std::string runningVersion();
 
 bool updateCheckOn();
 void setUpdateCheckOn(bool on);
+// The alpha track: the update check offers the alpha builds too.
+bool followAlphas();
+void setFollowAlphas(bool on);
 // At the start, once the main window shows: the quiet check, when it is on and the last was a day ago or more.
 void startQuietUpdateCheck();
 bool updateCheckRunning();

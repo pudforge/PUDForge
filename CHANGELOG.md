@@ -80,6 +80,7 @@ section therefore covers all the commits after the previous tag.
 - The editor is tighter: the Terrain panel takes only the height it needs and the Units palette gets the rest. Bars and panel headers are lower, and the palettes show 5 terrains and 5 units in a row.
 - The start page shows the recent maps as pictures, or as a list: the two buttons beside **Recent** switch. It also has a Discord link, as does **Help ▸ Discord**.
 - The Units panel's **Units from all races** and **Unused and special units** are in the menu of the new filter button beside the search box, and in the palette's right-click menu.
+- The alpha track: when `next` has changed, an alpha build is published for Windows, Linux and macOS. **Tools ▸ Options ▸ General ▸ Alpha builds** offers them as updates. On the alpha track, PUDForge looks for updates at every start and then every three hours. The alpha builds replace the previews.
 - The Space unit ring shows a group's units as a grid in the Units palette's order, next to the ring. The ring offers the units the palette offers, also when you search. When you move the mouse out of the ring to a unit, the group stays open.
 - With no map open, the start page uses the whole window.
 - The settings are in a JSON file. The settings of PUDForge 0.1.80 and earlier

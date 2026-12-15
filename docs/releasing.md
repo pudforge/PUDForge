@@ -22,8 +22,8 @@ Each is built by its own job (`windows`, `linux`, `macos`), and the `release`
 job runs only when all three passed, so a release is never missing a system.
 The release is built with `-DPF_PUBLIC_BUILD=ON`: the tools that wait for a
 review are left out. The packaging is in scripts a person can run too:
-`packaging/linux/appimage.sh` and `packaging/macos/mac_dist.sh`. The preview
-workflow (`preview.yml`, every push to `next`) runs the same two scripts, so a
+`packaging/linux/appimage.sh` and `packaging/macos/mac_dist.sh`. The alpha
+workflow (`alpha.yml`, on `next`) runs the same two scripts, so a
 script that broke shows up on `next` before a release depends on it.
 
 ## The update from the Win32 client

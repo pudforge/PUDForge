@@ -400,11 +400,11 @@ if (PF_BUILD_APP)
     BYPRODUCTS ${pf_build_info})
   target_sources(PUDForgeApp PRIVATE ${pf_build_info})
   add_dependencies(PUDForgeApp pf_build_info)
-  # A preview build (.github/workflows/preview.yml passes its run number) looks for newer previews too, and names
-  # itself <version>-preview.<run> to the update check (updates.cpp).
-  set(PF_PREVIEW_RUN "" CACHE STRING "The preview's run number (empty: a stable build)")
-  if (PF_PREVIEW_RUN)
-    target_compile_definitions(PUDForgeApp PRIVATE PF_PREVIEW_RUN=${PF_PREVIEW_RUN})
+  # An alpha build (.github/workflows/alpha.yml passes its time, yyyymmddhhmm in UTC) follows the alpha track by
+  # default, and names itself <version>-alpha.<time> to the update check (updates.cpp).
+  set(PF_ALPHA_STAMP "" CACHE STRING "The alpha build's time, yyyymmddhhmm (empty: a stable build)")
+  if (PF_ALPHA_STAMP)
+    target_compile_definitions(PUDForgeApp PRIVATE PF_ALPHA_STAMP=${PF_ALPHA_STAMP})
   endif()
   # A public build (a release) leaves out the tools that wait for a review (StarDraft's SHL-78; app_commands.h:
   # kPublicBuild).

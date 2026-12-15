@@ -114,3 +114,29 @@ TEST(the_newest_release_of_a_track_is_picked_from_the_list) {
   CHECK(!info.prerelease);
   CHECK(info.zip_url.empty());
 }
+
+TEST(alphas_compare_by_time_between_the_previews_and_their_release) {
+  using pfwin::CompareReleaseVersions;
+  CHECK(CompareReleaseVersions("0.1.115-alpha.202612150917", "0.1.115") < 0);
+  CHECK(CompareReleaseVersions("0.1.115-alpha.202612151217", "0.1.115-alpha.202612150917") > 0);
+  CHECK(CompareReleaseVersions("0.1.115-alpha.202612150917", "0.1.115-preview.99") > 0);  // the track that came after
+  CHECK(CompareReleaseVersions("0.1.116-alpha.202612150917", "0.1.115-alpha.202612160000") > 0);  // the version first
+  CHECK(CompareReleaseVersions("0.1.115-alpha.202612150917", "0.1.115-alpha.202612150917") == 0);
+}
+
+TEST(only_the_alpha_track_is_an_update_among_the_pre_releases) {
+  CHECK(pfwin::IsTrackBuild("0.1.115-alpha.202612150917"));
+  CHECK(pfwin::IsTrackBuild("0.1.114-preview.25"));
+  CHECK(!pfwin::IsTrackBuild("0.1.115"));
+  CHECK(!pfwin::IsTrackBuild("0.1.115-ring-test"));
+  // A test build of a branch (a pre-release, not of the track) is newest by its number, and still nobody's update.
+  const std::string list =
+      "[{\"html_url\":\"t\",\"tag_name\":\"v0.2.0-ring-test\",\"prerelease\":true,\"assets\":[],\"body\":\"\"},"
+      "{\"html_url\":\"a\",\"tag_name\":\"v0.1.115-alpha.202612150917\",\"prerelease\":true,\"assets\":[],\"body\":\"\"},"
+      "{\"html_url\":\"s\",\"tag_name\":\"v0.1.80\",\"prerelease\":false,\"assets\":[],\"body\":\"\"}]";
+  ReleaseInfo info;
+  CHECK(pfwin::ParseNewestRelease(list, true, info));
+  CHECK(info.version == "0.1.115-alpha.202612150917");
+  CHECK(pfwin::ParseNewestRelease(list, false, info));
+  CHECK(info.version == "0.1.80");
+}

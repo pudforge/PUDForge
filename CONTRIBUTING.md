@@ -11,17 +11,18 @@ PUDForge is a map editor for Warcraft II. Reports of problems, ideas and reviews
 
 Say what you did, what you saw and what you expected. Attach the map if the problem is in a map.
 
-## Try the previews and review changes
+## Try the alpha builds and review changes
 
-The next version of PUDForge (the SDL3 rewrite, for Windows, macOS and Linux) is on the branch `next`. Each change on
-it that builds and passes the tests is a **preview** on the
-[releases page](https://github.com/pudforge/PUDForge/releases): a pre-release named `v<version>-preview.<n>`.
+The next version of PUDForge (the SDL3 rewrite, for Windows, macOS and Linux) is on the branch `next`. Each change
+on it that builds and passes the tests is an **alpha build** on the
+[releases page](https://github.com/pudforge/PUDForge/releases): a pre-release named `v<version>-alpha.<time>`. An alpha
+build updates itself to the next one (**Tools ▸ Options ▸ General ▸ Alpha builds**).
 [docs/REWRITE.md](docs/REWRITE.md) says what is done and what is not.
 
 As a tester or reviewer:
 
-- Try the newest preview with your own maps. Compare it with the released PUDForge: anything that the old one does
-  and the new one does not, or does worse, is a bug. Report it as above, with the preview's name.
+- Try the newest alpha build with your own maps. Compare it with the released PUDForge: anything that the old one does
+  and the new one does not, or does worse, is a bug. Report it as above, with the alpha's name.
 - Read the pull requests and their screenshots. Comment on what changes for a user: is it clear, is it faster or
   slower, does it lose something. A review is advice; the maintainer decides and merges.
 - Do not send the game's files (maps from the CD, graphics, sounds) in an issue or a pull request.
