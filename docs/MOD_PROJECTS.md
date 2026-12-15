@@ -570,6 +570,31 @@ orders, damage rules ("only this hero can hurt the portal"), auras, new buttons,
 messages on screen, a changed check interval, and anything for multiplayer. Multiplayer also needs every
 machine to act on the same tick, which a watcher outside the game cannot promise.
 
+**What mission makers write.** Classic-game rule sets made by the community are evidence of what is
+asked for, and six kinds recur; each becomes a test, a rule set built from the planned kinds on a
+`FakeSnapshot`:
+
+1. Lose when every unit is dead; win on N farms, barracks, mills and grunts *and* a named enemy's
+   fortress destroyed.
+2. Lose if the hero dies; win on the hero in a region *and* a player's knights dead *and* every
+   hostile shipyard gone except one ally's.
+3. Lose unless at least 2 of one player's footmen and 3 of another's ogres live; win on the enemy hero
+   dead.
+4. Lose if a hero dies; win when the neutral player's portals and runestones are destroyed.
+5. Lose when every unit is dead *or* a computer holds over 50,000 gold; win on one player eliminated.
+6. Win on every enemy dead; when the hero reaches a region the first time, a message once (a flag).
+
+The parts of those sets this plan leaves out are the ones that change the game rather than judge it
+(who can damage whom, new buildings for workers, auras, teleports).
+
+**How it is written.** A rule reads as a sentence with blanks to fill (a player, a count, a unit set,
+a region), never as numbered operations, and each row says whether it runs **once when the mission
+starts** or **at every check**; that split is all the control flow most sets use. Those classic sets
+were written as byte code inside the map, with an editor that showed the byte budget left and a
+debugger that stepped the code against a pretend game; the project keeps rules as JSON beside the
+map, so there is no budget, and the counterpart of the debugger is the validator plus a dry run of a
+mission's rules on the map's starting units (Test This Mission stays the real test).
+
 **Rules in the format.** New kinds and actions are additive (section 3.4): `Kind` numbers from 10,
 an `Actions` list beside `Conditions` with its own appended enum, `scenarioVersion` 3. A build that
 meets a kind or action it does not know keeps it as read (it already does for kinds), and the engine
@@ -1071,7 +1096,9 @@ The README notice and the final release's body are written, ready to paste, in `
 ## Open questions
 
 - Scenario state across a saved game (3.11): a flag kept in game memory the game saves but does not
-  read would survive save and load, at the cost of a write on every change. Worth it only if mission
+  read would survive save and load, at the cost of a write on every change. The classic game has such
+  bytes (community rule sets keep about a hundred values in them); whether Remastered's saved game
+  still carries them is for `w2r_probe` to find out. Worth it only if mission
   makers ask for long missions that depend on flags.
 - Scenario actions (3.11) widen what the consent covers. Whether a mod that uses them asks again, with
   its own list of writes, or the one answer covers every mod.
