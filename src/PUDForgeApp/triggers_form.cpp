@@ -210,7 +210,7 @@ void FormView::place() {
         const Field& f = c->row.field;
         switch (c->row.kind) {
         case FormRow::Kind::Note: {
-            const int h = c->label.preferredHeight(m, W);
+            const int h = c->label.preferredHeight(m, W) + kit::px(2);  // (the tails of a g and a y)
             c->label.setFrame({0, y, W, y + h});
             y += h + gap;
             continue;

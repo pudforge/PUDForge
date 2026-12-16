@@ -1,6 +1,7 @@
 #include "dialog.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "theme.h"
 
@@ -121,6 +122,7 @@ void Dialog::press(int result) {
 
 void Dialog::paint(Canvas& c) {
     layout(c);
+    if (first_ && host()) std::exchange(first_, nullptr)->focus();
     c.fill({0, 0, width(), height()}, theme().bg);
 }
 

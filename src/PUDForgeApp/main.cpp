@@ -10,6 +10,8 @@
 //   --rclick <x>,<y>: as --click, with the right button (in order with the clicks: a menu it opens takes the next).
 //   --drag <x1>,<y1>,<x2>,<y2>[,hold]: with --snapshot, a left drag after the clicks (repeatable); hold: the button is
 //   still down in the picture (a drop's mark shows).
+//   --key <Ctrl+Shift+Alt+key>: with --snapshot, a key after the drags (repeatable): a letter, Delete, Up, Down, Enter.
+//   --answer <text>: with --snapshot, the next dialog or pop-out gets this text and Enter, where it would be closed.
 //   --immersive: with --snapshot, Immersive mode unlocked and on for the run (the edits the commands make give feedback).
 //   --wait <ms>: with --snapshot, a frame is drawn after the commands, then the picture `ms` later (the effects moved on).
 //   --hover <x>,<y>: with --snapshot, the mouse rests at that point last, and its tooltip shows in the picture.
@@ -32,6 +34,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -114,6 +117,20 @@ std::string cameraLine(MainWindow& win, float x, float y) {
 }
 
 // --wheel, --pinch, --smartzoom, --middle and --space in a snapshot (main.cpp's usage at the top).
+draw::KeyEvent snapshotKeyOf(const std::string& chord) {
+    draw::KeyEvent k;
+    const size_t plus = chord.rfind('+');
+    const std::string name = plus == std::string::npos ? chord : chord.substr(plus + 1);
+    if (chord.find("Ctrl+") != std::string::npos) k.mods |= draw::kCtrl;
+    if (chord.find("Shift+") != std::string::npos) k.mods |= draw::kShift;
+    if (chord.find("Alt+") != std::string::npos) k.mods |= draw::kAlt;
+    static const std::map<std::string, draw::Key> names = {{"Delete", draw::Key::Delete}, {"Up", draw::Key::Up},         {"Down", draw::Key::Down},
+                                                           {"Enter", draw::Key::Enter},   {"Escape", draw::Key::Escape}, {"Tab", draw::Key::Tab}};
+    if (const auto it = names.find(name); it != names.end()) k.key = it->second;
+    else if (name.size() == 1) k.key = draw::Key(name[0]);
+    return k;
+}
+
 void snapshotGesture(ui::kit_sdl::SdlHost& host, MainWindow& win, char kind, const std::string& spec) {
     std::string at = spec, word;
     std::vector<std::string> words;
@@ -212,7 +229,7 @@ int main(int argc, char** argv) {
     if (wantsInstallUpdate(argc, argv)) return runInstallUpdate(argc, argv);  // (an update's elevated half: updates.h)
     if (wantsModApply(argc, argv)) return runModApply(argc, argv);  // (an apply's elevated half: mods/mods_app.h)
     std::string snapshot, dataFolder;
-    std::vector<std::string> files, runs;
+    std::vector<std::string> files, runs, keys, answers;
     std::vector<std::pair<float, float>> hovers;
     struct Click {
         float x, y;
@@ -262,6 +279,8 @@ int main(int argc, char** argv) {
             float x = 0, y = 0;
             if (std::sscanf(next().c_str(), "%f,%f", &x, &y) == 2) hovers.push_back({x, y});
         }
+        else if (a == "--key") keys.push_back(next());
+        else if (a == "--answer") answers.push_back(next());
         else if (a == "--wheel") gestures.emplace_back('h', next());
         else if (a == "--pinch") gestures.emplace_back('p', next());
         else if (a == "--smartzoom") gestures.emplace_back('z', next());
@@ -374,10 +393,14 @@ int main(int argc, char** argv) {
                 std::printf("%s %s\n", writeSnapshot(device, dt, w, h, out) ? "wrote" : "could not write", out.c_str());
                 SDL_WaitForGPUIdle(device);
                 SDL_ReleaseGPUTexture(device, dt);
-                return false;
+                if (answers.empty()) return false;
+                if (!answers.front().empty()) host.snapshotText(content, w, h, answers.front());
+                answers.erase(answers.begin());
+                host.snapshotKey(content, w, h, snapshotKeyOf("Enter"));
+                return true;
             });
             // A window of the snapshot's own, so a dialog opened from it is one too (runModal then asks the hook).
-            if (!runs.empty() || !clicks.empty() || !drags.empty() || !hovers.empty() || !gestures.empty()) {
+            if (!runs.empty() || !clicks.empty() || !drags.empty() || !hovers.empty() || !gestures.empty() || !keys.empty()) {
                 host.snapshotInput(win, width, height, {});
                 win.reopenFloats();  // (the floating panels' windows as the input window's: the mouse reaches them)
             }
@@ -414,6 +437,10 @@ int main(int argc, char** argv) {
                 host.snapshotMouse(win, ev);
                 a.runLater();
             }
+            for (const std::string& chord : keys) {
+                host.snapshotKey(win, width, height, snapshotKeyOf(chord));
+                a.runLater();
+            }
             for (const auto& [kind, spec] : gestures) snapshotGesture(host, win, kind, spec);
             for (const auto& [x, y] : hovers) {
                 SDL_Event m{};
@@ -425,6 +452,7 @@ int main(int argc, char** argv) {
                 host.snapshotTimers(700);  // (the tip's wait)
                 std::printf("tip: %s\n", narrow(shownTip()).c_str());
             }
+            a.runLater();  // (what the work put off above put off itself: a window runs that at its next turn)
             if (waitMs >= 0) {
                 host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
                 advanceImmersive(waitMs);

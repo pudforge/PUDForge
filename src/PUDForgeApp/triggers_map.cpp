@@ -173,6 +173,13 @@ void MapView::beginLocation(int id) {
     focus();
 }
 
+void MapView::pickLocation(std::function<void(int)> picked) {
+    beginLocation(0);
+    if (!locating_.on) return;
+    locating_.picked = std::move(picked);
+    app().status(pfe::tr(L"Select a location on the map. Press Esc to go back."));
+}
+
 bool MapView::locateMouse(const draw::MouseEvent& e) {
     if (!locating_.on) return false;
     if (locating_.doc != doc_) return locating_ = {}, false;
@@ -183,6 +190,21 @@ bool MapView::locateMouse(const draw::MouseEvent& e) {
     case draw::MouseKind::Down:
         if (e.button != 0 || !inside) return false;  // (the right button leaves the tool, the middle one pans)
         focus();
+        if (locating_.picked) {
+            // The smallest one there: a location can be inside another.
+            const trig::Location* best = nullptr;
+            const auto triggers = mapTriggers(*doc_);
+            const auto area = [](const trig::Location& l) { return (l.right - l.left) * (l.bottom - l.top); };
+            for (size_t i = 0; triggers && i < triggers->locations.size(); ++i) {
+                const trig::Location& l = triggers->locations[i];
+                if (tx >= l.left && tx < l.right && ty >= l.top && ty < l.bottom && (!best || area(l) < area(*best))) best = &l;
+            }
+            if (!best) return app().status(pfe::tr(L"No location is there"), 1), true;
+            app().later([picked = std::move(locating_.picked), id = best->id] { picked(id); });
+            locating_ = {};
+            invalidate();
+            return true;
+        }
         host()->capture(*this, true);
         locating_.down = true;
         locating_.x0 = locating_.x1 = tx, locating_.y0 = locating_.y1 = ty;
@@ -216,8 +238,10 @@ bool MapView::locateMouse(const draw::MouseEvent& e) {
 bool MapView::leaveLocation() {
     if (!locating_.on) return false;
     if (locating_.down) host()->capture(*this, false);
+    const auto picked = std::move(locating_.picked);
     locating_ = {};
-    app().status(pfe::tr(L"Stopped drawing the location"));
+    if (picked) app().later([picked] { picked(0); });
+    else app().status(pfe::tr(L"Stopped drawing the location"));
     invalidate();
     return true;
 }

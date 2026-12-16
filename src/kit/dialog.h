@@ -53,6 +53,8 @@ public:
     // The window can be resized (its content is laid out again), and opens at `at` (screen points) when placed.
     void setResizable(bool on) { resizable_ = on; }
     void setPlace(draw::Point at) { placed_ = true, place_ = at; }
+    // The view that has the keyboard when the dialog opens (focus() before run() has no window to ask). Null: none.
+    void setFirstFocus(draw::View* v) { first_ = v; }
     // Called when the dialog closes, before its window goes (the host can still read the window's place and size).
     std::function<void()> closing;
 
@@ -91,6 +93,7 @@ private:
     void press(int result);
 
     draw::View* content_ = nullptr;
+    draw::View* first_ = nullptr;  // (until the first paint gives it the focus)
     std::vector<DialogButton> specs_;
     std::vector<std::unique_ptr<Button>> buttons_;
     std::vector<int> widths_;

@@ -1,26 +1,33 @@
-// The Triggers workspace (StarDraft's trigger editor, for the w2r SDK's docs/map-triggers.md): the triggers at the
-// left, the selected one in the middle as sentences, the selected condition or action as rows at the right; and the
-// locations, the variables and switches, and the settings in tabs of their own. Each change goes in the map at once, as
-// an undo step of the map (typing in one field is one step), so there is no Apply here.
+// The Triggers workspace, laid out and worked as StarDraft's Classic triggers page (for the w2r SDK's
+// docs/map-triggers.md): the triggers at the left, the selected one in the middle as sentences whose values are chips,
+// the selected condition or action as rows at the right; and the locations, the variables and switches, and the settings
+// in tabs of their own. Each change goes in the map at once, as an undo step of the map (typing in one field is one
+// step), so there is no Apply here.
 
 #include <algorithm>
-#include <cwctype>
+#include <optional>
+#include <set>
 
 #include "button.h"
 #include "canvas_imgui.h"
-#include "check_box.h"
+#include "commands.h"
+#include "dialog_kit.h"
 #include "dialogs.h"
+#include "dropdown.h"
 #include "icon_button.h"
 #include "label.h"
+#include "link.h"
 #include "list_view.h"
 #include "main_window.h"
 #include "map_view.h"
 #include "menu.h"
 #include "scroll_view.h"
+#include "sdl_host.h"
 #include "text.h"
 #include "text_field.h"
 #include "theme.h"
 #include "tips.h"
+#include "triggers_lists.h"
 #include "triggers_ui.h"
 #include "ui_icons.h"
 #include "ui_text.h"
@@ -51,155 +58,9 @@ int triggersTabIcon(int tab) {
 
 namespace {
 
-constexpr int kListW = 270, kInspectorW = 350, kRowH = 30, kGap = 8, kStripH = 36;
+constexpr int kRowH = 30, kGap = 8, kColGap = 14, kStripH = 36;
 
-std::wstring lower(std::wstring s) {
-    for (wchar_t& c : s) c = wchar_t(std::towlower(wint_t(c)));
-    return s;
-}
-
-// ------------------------------------------------------------------ the conditions or the actions of a trigger
-
-struct BlockRow {
-    std::vector<trig::Part> parts;
-    std::wstring tip;   // what is wrong with it; empty: what it does
-    int level = 0;      // 1 a warning, 2 an error
-    std::wstring help;
-};
-
-// The blocks as sentences, their arguments in the accent color; each row as high as its sentence needs.
-class BlockList : public draw::View {
-public:
-    std::function<void(int)> onSelect;
-    std::function<void(draw::Point)> onContext;
-    std::function<bool(const draw::KeyEvent&)> onKey;
-
-    void setRows(std::vector<BlockRow> rows, std::wstring empty) {
-        rows_ = std::move(rows), empty_ = std::move(empty);
-        hot_ = -1;
-        layout();
-        invalidate();
-    }
-    void select(int i) {
-        if (sel_ != i) sel_ = i, invalidate();
-    }
-    Rect rowRect(int i) const { return i >= 0 && i < int(places_.size()) ? Rect{0, places_[size_t(i)].top, width(), places_[size_t(i)].bottom} : Rect{}; }
-
-    void resized() override { layout(); }
-    void paint(draw::Canvas& c) override {
-        const kit::Theme& t = kit::theme();
-        c.roundBox({0, 0, width(), height()}, t.panel, t.border, float(kit::px(6)));
-        if (rows_.empty()) c.text({kit::px(12), 0, width() - kit::px(12), height()}, empty_, t.dim, draw::kMiddle | draw::kEllipsis);
-        for (size_t i = 0; i < places_.size(); ++i) {
-            const Place& p = places_[i];
-            const Rect r{1, p.top, width() - 1, p.bottom};
-            if (int(i) == sel_) c.roundBox(r, t.sel, hasFocus() ? t.accentLine : draw::kNone, float(kit::px(5)));
-            else if (int(i) == hot_) c.roundBox(r, t.rowHot, draw::kNone, float(kit::px(5)));
-            if (i && int(i) != sel_ && int(i) != sel_ + 1) c.fill({kit::px(8), p.top, width() - kit::px(8), p.top + 1}, t.rowLine);
-            for (const Word& w : p.words) c.text({w.x, w.y, w.x + w.w + kit::px(4), w.y + lineH_}, w.text, w.value ? t.accent : t.text, draw::kMiddle);
-            if (const int level = rows_[i].level)
-                c.icon({width() - kit::px(26), p.top, width() - kit::px(6), p.bottom}, int(level > 1 ? UiIcon::Error : UiIcon::Warning), level > 1 ? t.bad : t.warn,
-                       kit::px(16));
-        }
-    }
-    bool mouse(const draw::MouseEvent& e) override {
-        const int at = rowAt(e.pt);
-        switch (e.kind) {
-        case draw::MouseKind::Move:
-            if (at != hot_) hot_ = at, invalidate();
-            return true;
-        case draw::MouseKind::Leave:
-            hot_ = -1, invalidate();
-            return true;
-        case draw::MouseKind::Down:
-        case draw::MouseKind::DoubleClick:
-            kit::keyboardFocus() = false;
-            if (e.button > 1) return false;
-            if (at >= 0 && onSelect) onSelect(at);
-            return true;
-        case draw::MouseKind::Up:
-            if (e.button != 1) return false;
-            if (onContext) onContext(e.pt);
-            return true;
-        default: return false;
-        }
-    }
-    bool key(const draw::KeyEvent& e) override {
-        if (!e.down) return false;
-        if (!e.mods && (e.key == draw::Key::Up || e.key == draw::Key::Down) && !rows_.empty()) {
-            const int to = std::clamp(sel_ + (e.key == draw::Key::Up ? -1 : 1), 0, int(rows_.size()) - 1);
-            if (to != sel_ && onSelect) onSelect(to);
-            return true;
-        }
-        return onKey && onKey(e);
-    }
-    std::wstring tip(draw::Point p) override {
-        const int i = rowAt(p);
-        return i < 0 ? std::wstring() : rows_[size_t(i)].tip.empty() ? rows_[size_t(i)].help : rows_[size_t(i)].tip;
-    }
-    bool hoverTip() const override { return true; }
-    bool sameItem(draw::Point a, draw::Point b) const override { return rowAt(a) == rowAt(b); }
-    bool focusable() const override { return !rows_.empty(); }
-    void focusChanged(bool) override { invalidate(); }
-
-private:
-    struct Word {
-        int x = 0, y = 0, w = 0;
-        std::wstring text;
-        bool value = false;
-    };
-    struct Place {
-        int top = 0, bottom = 0;
-        std::vector<Word> words;
-    };
-    int rowAt(draw::Point p) const {
-        for (size_t i = 0; i < places_.size(); ++i)
-            if (p.y >= places_[i].top && p.y < places_[i].bottom) return int(i);
-        return -1;
-    }
-    void layout() {
-        if (placing_ || width() <= 0) return;
-        placing_ = true;
-        draw::Canvas& m = ui::kit_sdl::measuringCanvas();
-        const int pad = kit::px(6), left = kit::px(12), right = width() - kit::px(30);
-        lineH_ = kit::px(20);
-        places_.clear();
-        int y = 1;
-        for (const BlockRow& row : rows_) {
-            Place p;
-            p.top = y;
-            int x = left, line = y + pad;
-            // Word by word, so that a long message breaks where the sentence round it does.
-            for (const trig::Part& part : row.parts) {
-                for (size_t i = 0; i < part.text.size();) {
-                    size_t end = part.text.find(L' ', i);
-                    end = end == std::wstring::npos ? part.text.size() : end + 1;
-                    Word w{x, line, 0, part.text.substr(i, end - i), part.value};
-                    w.w = m.measure(w.text);
-                    if (x > left && x + w.w > right) w.x = left, w.y = line += lineH_;
-                    x = w.x + w.w;
-                    if (!p.words.empty() && p.words.back().y == w.y && p.words.back().value == w.value) {
-                        p.words.back().text += w.text, p.words.back().w = x - p.words.back().x;
-                    } else {
-                        p.words.push_back(std::move(w));
-                    }
-                    i = end;
-                }
-            }
-            p.bottom = y = line + lineH_ + pad;
-            places_.push_back(std::move(p));
-        }
-        const int h = rows_.empty() ? kit::px(34) : y + 1;
-        if (height() != h) setSize(width(), h);
-        placing_ = false;
-    }
-
-    std::vector<BlockRow> rows_;
-    std::vector<Place> places_;
-    std::wstring empty_;
-    int sel_ = -1, hot_ = -1, lineH_ = 20;
-    bool placing_ = false;
-};
+draw::FontDesc titleFont() { return {draw::Face::Ui, kit::px(21)}; }
 
 // A row of the Variables tab: which list it is in, and its place there.
 struct Named {
@@ -212,56 +73,65 @@ public:
     explicit TriggersPane(Document& d) : doc_(d) {
         // --- the triggers
         search_.setPlaceholder(pfe::tr(L"Search triggers"));
-        search_.setTip(pfe::tr(L"Show only the triggers with this text in their name, comment or blocks"));
+        search_.setTip(pfe::tr(L"Show only the triggers with these words (Ctrl+Shift+F)"));
         search_.onChange = [this] { rebuildList(); };
         add(search_, {});
-        list_.setRowHeight(46);
+        std::vector<kit::DropdownItem> groups{{pfe::tr(L"All triggers")}};
+        for (int i = 0; i < 9; ++i) groups.push_back({trig::playerText(ownerId(i))});
+        filter_.setItems(std::move(groups));
+        filter_.setValue(0);
+        filter_.setTip(pfe::tr(L"Show the triggers of one player"));
+        filter_.onChange = [this](int) { rebuildList(); };
+        add(filter_, {});
+        addTrigger_.onClick = [this] { app().later([this] { addTrigger(); }); };
+        add(addTrigger_, {});
+        list_.name = [this](int i) { return std::to_wstring(visible_[size_t(i)] + 1) + L". " + triggerTitle(visible_[size_t(i)]); };
+        list_.under = [this](int i) { return ownersText(td_.triggers[size_t(visible_[size_t(i)])]); };
+        list_.level = [this](int i) { return levelAt(visible_[size_t(i)], nullptr); };
+        list_.rowTip = [this](int i) { return triggerText(td_.triggers[size_t(visible_[size_t(i)])]); };
         list_.onMove = [this](int by) { moveTrigger(by); };
-        list_.label = [this](int i) { return triggerTitle(visible_[size_t(i)]); };
-        list_.paintRow = [this](draw::Canvas& c, int i, Rect r, kit::RowState s) { paintTrigger(c, visible_[size_t(i)], r, s); };
+        list_.onDrop = [this](int from, int to) { dropTrigger(from, to); };
+        list_.onDuplicate = [this](int i) { app().later([this, i = visible_[size_t(i)]] { duplicateTriggers({i}); }); };
+        list_.onDelete = [this](int i) { app().later([this, i = visible_[size_t(i)]] { deleteTriggers({i}); }); };
         list_.onSelect = [this] {
             const int i = list_.cursor();
             if (i >= 0 && i < int(visible_.size())) selectTrigger(visible_[size_t(i)]);
         };
         list_.onContext = [this](int, draw::Point at) { contextMenu(list_, at, triggerMenu(), pfe::tr(L"the trigger list")); };
         add(list_, {});
-        const auto button = [this](kit::IconButton& b, UiIcon icon, const wchar_t* tip, std::function<void()> run) {
+        const auto button = [this](kit::IconButton& b, UiIcon icon, const wchar_t* tip, std::function<void()> run, kit::IconStyle style = kit::IconStyle::Boxed) {
             b.setGlyph(kit::IconGlyph::ofIcon(int(icon)));
-            b.setStyle(kit::IconStyle::Boxed);
+            b.setStyle(style);
             b.setTip(pfe::tr(tip));
             b.onClick = [run = std::move(run)] { app().later(run); };
             add(b, {});
         };
-        button(add_, UiIcon::Add, L"Add a trigger", [this] { addTrigger(); });
-        button(copy_, UiIcon::Duplicate, L"Duplicate the trigger", [this] { duplicateTrigger(); });
-        button(remove_, UiIcon::Delete, L"Delete the trigger", [this] { deleteTrigger(); });
-        button(up_, UiIcon::MoveUp, L"Move the trigger up", [this] { moveTrigger(-1); });
-        button(down_, UiIcon::MoveDown, L"Move the trigger down", [this] { moveTrigger(1); });
+
+        title_.setFont(titleFont());
+        add(title_, {});
+        for (kit::Link* l : {&name_, &comment_}) l->setTone(kit::Tone::Quiet), add(*l, {});
+        name_.onClick = [this] { app().later([this] { editName(false); }); };
+        comment_.onClick = [this] { app().later([this] { editName(true); }); };
+        button(remove_, UiIcon::Delete, L"Delete the trigger", [this] { if (trigger()) deleteTriggers({sel_}); }, kit::IconStyle::Bare);
+        players_.setTip(pfe::tr(L"The players that the trigger runs for"));
+        players_.onOpen = [this] { app().later([this] { editPlayers(); }); };
+        add(players_, {});
+        add(intro_, {});
 
         add(middle_, {});
-        middle_.setContent(&page_);
-        page_.add(head_, {});
-        page_.add(ownersTitle_, {});
-        for (int i = 0; i < 9; ++i) {
-            owners_[i].setLabel(trig::playerText(ownerId(i)));
-            owners_[i].setPlainLabel(true);
-            owners_[i].setTip(i ? pfe::tr(L"Run the trigger for this player") : pfe::tr(L"Run the trigger for each player in the game"));
-            owners_[i].onChange = [this, i](bool on) { setOwner(i, on); };
-            page_.add(owners_[i], {});
-        }
-        for (int a = 0; a < 2; ++a) {
-            page_.add(blockTitle_[a], {});
-            addBlock_[a].setText(a ? pfe::tr(L"Add action\x2026") : pfe::tr(L"Add condition\x2026"));
-            addBlock_[a].onClick = [this, a] { blockMenu(a == 1); };
-            page_.add(addBlock_[a], {});
-            blocks_[a].onSelect = [this, a](int i) { selectBlock(a == 1, i); };
-            blocks_[a].onContext = [this, a](draw::Point at) { contextMenu(blocks_[a], at, editMenu(a == 1), a ? pfe::tr(L"an action") : pfe::tr(L"a condition")); };
-            blocks_[a].onKey = [this, a](const draw::KeyEvent& e) { return blockKey(a == 1, e); };
-            page_.add(blocks_[a], {});
-        }
-        for (kit::Label* l : {&ownersTitle_, &blockTitle_[0], &blockTitle_[1]}) l->setFont(draw::FontDesc{draw::Face::Ui, kit::px(15), true});
-        ownersTitle_.setText(pfe::tr(L"Runs for"));
-        page_.onResized = [this] { placePage(); };
+        middle_.setContent(&entries_);
+        entries_.onSelect = [this](bool action, int i, unsigned mods) { clickBlock(action, i, mods); };
+        entries_.onChip = [this](bool action, int i, const std::string& path, Rect chip) {
+            app().later([this, action, i, path, chip] { openValue(action, i, path, chip); });
+        };
+        entries_.onStep = [this](bool action, int i, const std::string& path, int dir) { stepValue(action, i, path, dir); };
+        entries_.onContext = [this](bool action, int, draw::Point at) {
+            contextMenu(entries_, at, editMenu(action), action ? pfe::tr(L"an action") : pfe::tr(L"a condition"));
+        };
+        entries_.onDuplicate = [this](bool action, int i) { app().later([this, action, i] { selectBlock(action, i), duplicateBlocks(); }); };
+        entries_.onDelete = [this](bool action, int i) { app().later([this, action, i] { selectBlock(action, i), removeBlocks(); }); };
+        entries_.onDrop = [this](bool action, int from, int to) { dropBlock(action, from, to); };
+        entries_.onAdd = [this](bool action, Rect) { app().later([this, action] { addBlock(action); }); };
         add(side_, {});
         side_.setContent(&inspector_);
 
@@ -313,8 +183,9 @@ public:
         if (p.trigger >= 0) {
             if (tab_ != kTriggersTab) showTriggers(kTriggersTab);
             if (p.trigger >= int(td_.triggers.size())) return;
-            search_.setText({});
-            sel_ = p.trigger, action_ = p.action, block_ = p.index;
+            search_.setText({}), filter_.setValue(0);
+            sel_ = p.trigger, action_ = p.action, block_ = p.index, marked_.clear();
+            if (block_ < 0) selectFirst();
             rebuildList();
             rebuildTrigger();
             if (block_ >= 0) revealBlock();
@@ -342,31 +213,58 @@ public:
         if (!e.down) return false;
         // What a control here has no use for stops here: these keys are the map's selection's, which does not show.
         const bool mapKey = (!e.mods && e.key == draw::Key::Delete) ||
-                            (e.mods == draw::kCtrl && (e.key == draw::Key('C') || e.key == draw::Key('X') || e.key == draw::Key('V')));
+                            (e.mods == draw::kCtrl && (e.key == draw::Key('C') || e.key == draw::Key('X') || e.key == draw::Key('V') || e.key == draw::Key('D')));
         if (unreadable()) return mapKey;
-        if (tab_ == kTriggersTab && list_.hasFocus()) {
-            if (e.key == draw::Key::Delete && !e.mods) return deleteTrigger(), true;
-        }
+        if (tab_ == kTriggersTab && triggersKey(e)) return true;
         if (names_.hasFocus() && e.key == draw::Key::Delete && !e.mods) return deleteNamed(), true;
         return mapKey;
     }
 
 private:
-    // Alt+Up and Alt+Down move the trigger; the list would move its cursor.
-    struct TriggerList : kit::ListView {
-        std::function<void(int)> onMove;
-        bool key(const draw::KeyEvent& e) override {
-            if (e.down && e.mods == draw::kAlt && (e.key == draw::Key::Up || e.key == draw::Key::Down)) return onMove(e.key == draw::Key::Up ? -1 : 1), true;
-            return kit::ListView::key(e);
+    // The Triggers tab's keys: T, C, A and Q add (not while a field takes the letters); the rest work on the list that
+    // has the focus.
+    bool triggersKey(const draw::KeyEvent& e) {
+        const auto is = [&](char k) { return e.key == draw::Key(k); };
+        if (e.mods == (draw::kCtrl | draw::kShift) && is('F')) return search_.focus(), true;
+        const draw::View* f = app().host ? app().host->focusedView(*this) : nullptr;
+        if ((f && f->typesText()) || kit::Dropdown::anyListOpen()) return false;
+        if (!e.mods && (is('T') || is('C') || is('A') || is('Q'))) {
+            if (e.repeat) return true;
+            app().later([this, k = e.key] {
+                if (k == draw::Key('T')) addTrigger();
+                else if (k == draw::Key('Q')) quickAdd();
+                else addBlock(k == draw::Key('A'));
+            });
+            return true;
         }
-    };
-    // The middle's content, which places its own children.
-    struct PageView : draw::View {
-        std::function<void()> onResized;
-        void resized() override {
-            if (onResized) onResized();
+        const bool ctrl = e.mods == draw::kCtrl, del = !e.mods && e.key == draw::Key::Delete;
+        if (list_.hasFocus()) {
+            if (del) return deleteTriggers(chosenTriggers()), true;
+            if (ctrl && is('D')) return duplicateTriggers(chosenTriggers()), true;
+            if (ctrl && is('C')) return copyTriggers(), true;
+            if (ctrl && is('X')) return copyTriggers(), deleteTriggers(chosenTriggers()), true;
+            if (ctrl && is('V')) return paste(), true;
+            return false;
         }
-    };
+        if (!entries_.hasFocus()) return false;
+        if (del) return removeBlocks(), true;
+        if (ctrl && is('D')) return duplicateBlocks(), true;
+        if (ctrl && is('C')) return copyBlocks(), true;
+        if (ctrl && is('X')) return copyBlocks(), removeBlocks(), true;
+        if (ctrl && is('V')) return paste(), true;
+        if (e.key != draw::Key::Up && e.key != draw::Key::Down) return false;
+        const int by = e.key == draw::Key::Up ? -1 : 1;
+        if (ctrl || e.mods == draw::kAlt) return moveBlock(by), true;
+        const trig::Trigger* t = trigger();
+        if (!t) return false;
+        // From the conditions to the actions and back, as one list.
+        const int conditions = int(t->conditions.size()), all = conditions + int(t->actions.size());
+        if (!all) return true;
+        const int to = std::clamp((block_ < 0 ? 0 : block_ + (action_ ? conditions : 0)) + by, 0, all - 1);
+        if (e.mods == draw::kShift && (to >= conditions) == action_) clickBlock(action_, to - (action_ ? conditions : 0), e.mods);
+        else selectBlock(to >= conditions, to - (to >= conditions ? conditions : 0));
+        return true;
+    }
 
     static const char* ownerId(int i) {
         static const char* const ids[9] = {"All", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"};
@@ -405,7 +303,8 @@ private:
         }
         if (td_.triggers.empty()) sel_ = -1, block_ = -1;
         else sel_ = std::clamp(sel_, 0, int(td_.triggers.size()) - 1);
-        if (!block()) block_ = -1;
+        if (!block()) selectFirst();
+        marked_.clear();
         findIssues();
         rebuildTab();
     }
@@ -481,7 +380,8 @@ private:
 
     void rebuildTab() {
         const bool bad = unreadable(), triggers = !bad && tab_ == kTriggersTab, named = !bad && (tab_ == kLocationsTab || tab_ == kVariablesTab);
-        for (draw::View* v : std::initializer_list<draw::View*>{&search_, &list_, &add_, &copy_, &remove_, &up_, &down_, &middle_, &side_}) v->setVisible(triggers);
+        for (draw::View* v : std::initializer_list<draw::View*>{&search_, &filter_, &addTrigger_, &list_, &middle_, &side_}) v->setVisible(triggers);
+        showHead(triggers);
         for (draw::View* v : std::initializer_list<draw::View*>{&names_, &addName_, &removeName_, &namedSide_}) v->setVisible(named);
         settingsSide_.setVisible(bad || tab_ == kTriggerSettingsTab);
         showStrip();
@@ -494,22 +394,42 @@ private:
     }
 
     void place() {
-        const int W = width(), gap = kit::px(kGap), rowH = kit::px(kRowH), listW = std::min(kit::px(kListW), W / 3), strip = kit::px(kStripH);
+        const int W = width(), gap = kit::px(kGap), rowH = kit::px(kRowH), listW = std::clamp(W * 22 / 100, kit::px(240), kit::px(380)), strip = kit::px(kStripH);
         const bool stripOn = strip_.visible();
         const int H = height() - (stripOn ? strip : 0);
         const int showW = kit::px(80);
         strip_.setFrame({0, H + gap / 2, W - showW - gap, height()});
         showIssue_.setFrame({W - showW, H + gap / 2, W, height() - gap / 4});
         settingsSide_.setFrame({0, 0, std::min(W, kit::px(620)), std::max(1, H)});
-        // The triggers: the search, the list, its buttons; the trigger; the block.
-        search_.setFrame({0, 0, listW, rowH});
-        const int bottom = H - rowH;
-        list_.setFrame({0, rowH + gap, listW, std::max(rowH + gap + 1, bottom - gap)});
-        int x = 0;
-        for (kit::IconButton* b : {&add_, &copy_, &remove_, &up_, &down_}) b->setFrame({x, bottom, x + rowH, H}), x += rowH + gap / 2;
-        const int sideW = std::min(kit::px(kInspectorW), W / 3);
-        middle_.setFrame({listW + 2 * gap, 0, std::max(listW + 2 * gap + 1, W - sideW - 2 * gap), std::max(1, H)});
-        side_.setFrame({W - sideW, 0, W, std::max(1, H)});
+        const int bottom = H - rowH, col = kit::px(kColGap);
+        // The triggers (StarDraft's three columns): the search and the filter over the list; the selected trigger's name
+        // and players over its conditions and actions; the selected one of these.
+        const int filterW = std::min(kit::px(130), listW / 2), addH = kit::px(28);
+        search_.setFrame({0, 0, listW - filterW - gap, rowH});
+        filter_.setFrame({listW - filterW, 0, listW, rowH});
+        addTrigger_.setFrame({0, rowH + gap, listW, rowH + gap + addH});
+        list_.setFrame({0, rowH + gap + addH, listW, std::max(rowH + gap + addH + 1, H)});
+        const int sideW = std::clamp(W * 30 / 100, kit::px(300), kit::px(520)), x = listW + col, right = std::max(x + kit::px(200), W - sideW - col);
+        side_.setFrame({std::min(W - 1, right + col), 0, W, std::max(1, H)});
+        const int box = kit::px(kit::kIconBox), titleH = kit::px(30), line = kit::px(24);
+        remove_.setFrame({right - box, kit::px(3), right, kit::px(3) + box});
+        draw::Canvas& m = ui::kit_sdl::measuringCanvas();
+        const draw::Font was = m.setFont(m.font(titleFont()));
+        const int titleW = std::min(m.measure(title_.text()) + kit::px(14), (right - x) / 2);
+        m.setFont(was);
+        title_.setFrame({x, 0, x + titleW, titleH});
+        const auto link = [&](kit::Link& l, int from, int top) {
+            const int w = l.preferredWidth(m) + kit::px(4);
+            l.setFrame({from, top, std::max(from + 1, std::min(from + w, right - box - gap)), top + line});
+        };
+        link(name_, x + titleW, kit::px(5));
+        int y = titleH + kit::px(6);
+        players_.setFrame({x, y, right, y + rowH});
+        y += rowH + kit::px(4);
+        link(comment_, x, y);
+        y += line + gap;
+        middle_.setFrame({x, y, right, std::max(y + 1, H)});
+        intro_.setFrame({x, 0, right, std::max(1, intro_.height())});
         // The names.
         names_.setFrame({0, 0, listW, std::max(1, bottom - gap)});
         addName_.setFrame({0, bottom, rowH, H});
@@ -517,35 +437,24 @@ private:
         namedSide_.setFrame({listW + 2 * gap, 0, std::min(W, listW + 2 * gap + kit::px(560)), std::max(1, H)});
     }
 
-    void placePage() {
-        if (placing_ || page_.width() <= 0) return;
-        placing_ = true;
-        draw::Canvas& m = ui::kit_sdl::measuringCanvas();
-        const int W = page_.width() - kit::px(10), gap = kit::px(kGap), rowH = kit::px(kRowH);
-        head_.setFrame({0, 0, W, head_.height()});
-        int y = head_.height() + gap;
-        if (trigger()) {
-            ownersTitle_.setFrame({0, y, W, y + rowH});
-            y += rowH;
-            int x = 0;
-            for (kit::CheckBox& b : owners_) {
-                const int w = b.preferredWidth(m) + kit::px(14);
-                if (x && x + w > W) x = 0, y += rowH;
-                b.setFrame({x, y, x + w, y + rowH});
-                x += w;
-            }
-            y += rowH + gap;
-            for (int a = 0; a < 2; ++a) {
-                const int bw = addBlock_[a].preferredWidth(m);
-                blockTitle_[a].setFrame({0, y, W - bw - gap, y + rowH});
-                addBlock_[a].setFrame({W - bw, y, W, y + rowH});
-                y += rowH + gap;
-                blocks_[a].setFrame({0, y, W, y + blocks_[a].height()});
-                y += blocks_[a].height() + 2 * gap;
-            }
-        }
-        if (page_.height() != y) page_.setSize(page_.width(), y);
-        placing_ = false;
+    // The selected trigger's head, or what to do when there is none.
+    void showHead(bool tab) {
+        const trig::Trigger* t = trigger();
+        for (draw::View* v : std::initializer_list<draw::View*>{&title_, &name_, &comment_, &remove_, &players_, &middle_}) v->setVisible(tab && t);
+        intro_.setVisible(tab && !t);
+        if (!t) return;
+        title_.setText(format(pfe::tr(L"Trigger %d"), sel_ + 1));
+        name_.setText(t->name.empty() ? std::wstring(pfe::tr(L"Add name")) : widen(t->name));
+        name_.setTip(pfe::tr(L"Change the trigger's name"));
+        comment_.setText(t->comment.empty() ? std::wstring(pfe::tr(L"Add comment")) : oneLine(t->comment));
+        comment_.setTip(pfe::tr(L"Change the trigger's comment"));
+        players_.setItems({{ownersText(*t)}});
+        players_.setValue(0);
+        place();
+    }
+    static std::wstring oneLine(std::string s) {
+        std::replace(s.begin(), s.end(), '\n', ' ');
+        return widen(s);
     }
 
     void rebuildTrouble() {
@@ -564,15 +473,27 @@ private:
 
     // ---------------------------------------------------------------- the list of triggers
 
+    // A trigger with no name is known by what it does (StarDraft's TRG-10): its comment, the first condition that says
+    // something, or its first action.
     std::wstring triggerTitle(int i) const {
         const trig::Trigger& t = td_.triggers[size_t(i)];
         if (!t.name.empty()) return widen(t.name);
-        // A trigger with no name is known by what it does: its first action that does something.
-        for (const Value& a : t.actions) {
-            const std::string& type = a.get("type")->text;
-            if (type != "act.preserve" && type != "act.comment") return trig::sentenceText(td_, a);
+        if (!t.comment.empty()) return oneLine(t.comment);
+        for (const Value& c : t.conditions)
+            if (c.get("type")->text != "cond.always") return trig::sentenceText(td_, c);
+        for (const Value& a : t.actions)
+            if (a.get("type")->text != "act.preserve") return format(pfe::tr(L"Always: %ls"), trig::sentenceText(td_, a).c_str());
+        return pfe::tr(L"Always");
+    }
+    std::wstring triggerText(const trig::Trigger& t) const {
+        std::wstring out;
+        for (const std::vector<Value>* l : {&t.conditions, &t.actions}) {
+            out += (out.empty() ? L"" : L"\n") + std::wstring(l == &t.actions ? pfe::tr(L"Actions") : pfe::tr(L"Conditions"));
+            for (size_t k = 0; k < l->size() && k < 8; ++k) out += L"\n   " + trig::sentenceText(td_, (*l)[k]);
+            if (l->size() > 8) out += L"\n   \x2026";
+            if (l->empty()) out += L"\n   " + std::wstring(pfe::tr(L"None"));
         }
-        return pfe::tr(L"Trigger without a name");
+        return out;
     }
     static std::wstring ownersText(const trig::Trigger& t) {
         std::wstring out;
@@ -580,14 +501,19 @@ private:
         return out.empty() ? std::wstring(pfe::tr(L"No player")) : out;
     }
     void rebuildList() {
-        const std::wstring want = lower(search_.text());
+        const std::wstring want = search_.text();
+        const int group = filter_.value() - 1;
         visible_.clear();
         for (size_t i = 0; i < td_.triggers.size(); ++i) {
             const trig::Trigger& t = td_.triggers[i];
-            bool hit = want.empty() || lower(widen(t.name + "\n" + t.comment) + L"\n" + ownersText(t)).find(want) != std::wstring::npos;
-            for (const std::vector<Value>* l : {&t.conditions, &t.actions})
-                for (size_t k = 0; k < l->size() && !hit; ++k) hit = lower(trig::sentenceText(td_, (*l)[k])).find(want) != std::wstring::npos;
-            if (hit) visible_.push_back(int(i));
+            if (group >= 0 && std::find(t.players.begin(), t.players.end(), ownerId(group)) == t.players.end()) continue;
+            if (!want.empty()) {
+                std::wstring all = widen(t.name + " " + t.comment) + L" " + ownersText(t);
+                for (const std::vector<Value>* l : {&t.conditions, &t.actions})
+                    for (const Value& b : *l) all += L" " + trig::sentenceText(td_, b);
+                if (!pfe::matchesWords(all, want)) continue;
+            }
+            visible_.push_back(int(i));
         }
         list_.setEmptyHint(pfe::tr(L"None"));
         list_.setCount(int(visible_.size()));
@@ -598,14 +524,7 @@ private:
             list_.selectOnly(int(at - visible_.begin()));
             list_.ensureVisible(int(at - visible_.begin()));
         }
-        for (kit::IconButton* b : {&copy_, &remove_}) b->setEnabled(trigger() != nullptr);
-        up_.setEnabled(sel_ > 0), down_.setEnabled(sel_ >= 0 && sel_ + 1 < int(td_.triggers.size()));
         list_.invalidate();
-    }
-    static void rowBack(draw::Canvas& c, const Rect& r, const kit::RowState& s) {
-        const kit::Theme& t = kit::theme();
-        if (s.selected) c.roundBox({r.left + 2, r.top + 1, r.right - 2, r.bottom - 1}, t.sel, s.focused ? t.accentLine : t.sel, float(kit::px(6)));
-        else if (s.hot) c.roundBox({r.left + 2, r.top + 1, r.right - 2, r.bottom - 1}, t.rowHot, t.rowHot, float(kit::px(6)));
     }
     static void twoLines(draw::Canvas& c, const Rect& r, const std::wstring& name, const std::wstring& under, int right) {
         const kit::Theme& t = kit::theme();
@@ -613,62 +532,89 @@ private:
         c.text({left, r.top + kit::px(4), right, mid + kit::px(2)}, name, t.text, draw::kMiddle | draw::kEllipsis);
         c.text({left, mid, right, r.bottom - kit::px(4)}, under, t.dim, draw::kMiddle | draw::kEllipsis);
     }
-    void paintTrigger(draw::Canvas& c, int i, Rect r, kit::RowState s) const {
-        const kit::Theme& t = kit::theme();
-        rowBack(c, r, s);
-        int right = r.right - kit::px(8);
-        if (const int level = levelAt(i, nullptr)) {
-            right -= kit::px(20);
-            c.icon({right, r.top, right + kit::px(20), r.bottom}, int(level > 1 ? UiIcon::Error : UiIcon::Warning), level > 1 ? t.bad : t.warn, kit::px(16));
-        }
-        twoLines(c, r, std::to_wstring(i + 1) + L". " + triggerTitle(i), ownersText(td_.triggers[size_t(i)]), right);
-    }
 
+    // Its first condition is selected, so the column at the right has something to change.
+    void selectFirst() {
+        const trig::Trigger* t = trigger();
+        action_ = t && t->conditions.empty();
+        block_ = t && !(t->conditions.empty() && t->actions.empty()) ? 0 : -1;
+        marked_.clear();
+    }
     void selectTrigger(int i) {
         if (i == sel_) return;
-        sel_ = i, block_ = -1;
+        sel_ = i;
+        selectFirst();
         typing_.clear();
         rebuildTrigger();
-        up_.setEnabled(sel_ > 0), down_.setEnabled(sel_ + 1 < int(td_.triggers.size()));
+        middle_.setOffset(0, 0);
+    }
+    // The rows that Ctrl and Shift selected, in order; else the selected trigger.
+    std::vector<int> chosenTriggers() const {
+        std::vector<int> out;
+        for (int i : list_.selection())
+            if (i < int(visible_.size())) out.push_back(visible_[size_t(i)]);
+        if (out.empty() && sel_ >= 0 && sel_ < int(td_.triggers.size())) out.push_back(sel_);
+        return out;
     }
     void listChanged(const char* step) {
         commit(step);
         rebuildList();
         rebuildTrigger();
     }
+    // Puts them after `at`, and selects the last.
+    bool insertTriggers(int at, std::vector<trig::Trigger> add, const char* step) {
+        if (add.empty()) return false;
+        if (td_.triggers.size() + add.size() > size_t(trig::kMaxTriggers)) return app().status(pfe::tr(L"Could not add a trigger because a map has at most 2,048"), 1), false;
+        const int n = int(add.size());
+        at = std::clamp(at + 1, 0, int(td_.triggers.size()));
+        td_.triggers.insert(td_.triggers.begin() + at, std::make_move_iterator(add.begin()), std::make_move_iterator(add.end()));
+        sel_ = at + n - 1;
+        selectFirst();
+        listChanged(step);
+        return true;
+    }
     void addTrigger() {
-        if (int(td_.triggers.size()) >= trig::kMaxTriggers) return app().status(pfe::tr(L"Could not add a trigger because the map has 2,048"), 1);
         trig::Trigger t;
-        t.players = {"All"};
+        // (it runs for the player whose triggers show, so that it shows too)
+        t.players = {ownerId(std::max(0, filter_.value() - 1))};
+        t.conditions.push_back(trig::makeBlock(td_, "cond.always"));
         search_.setText({});
-        sel_ = trigger() ? sel_ + 1 : int(td_.triggers.size());
-        td_.triggers.insert(td_.triggers.begin() + sel_, std::move(t));
-        td_.triggers[size_t(sel_)].conditions.push_back(trig::makeBlock(td_, "cond.always"));
-        action_ = false, block_ = 0;
-        listChanged("Add trigger");
-        app().status(pfe::tr(L"Added a trigger"));
+        if (insertTriggers(trigger() ? sel_ : int(td_.triggers.size()) - 1, {std::move(t)}, "Add trigger")) app().status(pfe::tr(L"Added a trigger"));
+        list_.focus();
     }
-    void duplicateTrigger() {
-        if (!trigger()) return;
-        if (int(td_.triggers.size()) >= trig::kMaxTriggers) return app().status(pfe::tr(L"Could not add a trigger because the map has 2,048"), 1);
-        const trig::Trigger copy = *trigger();
-        td_.triggers.insert(td_.triggers.begin() + ++sel_, copy);
-        listChanged("Duplicate trigger");
-        app().status(pfe::tr(L"Duplicated the trigger"));
+    void duplicateTriggers(const std::vector<int>& which) {
+        std::vector<trig::Trigger> copies;
+        for (int i : which) copies.push_back(td_.triggers[size_t(i)]);
+        if (which.empty() || !insertTriggers(which.back(), std::move(copies), "Duplicate trigger")) return;
+        app().status(which.size() == 1 ? std::wstring(pfe::tr(L"Duplicated the trigger")) : format(pfe::tr(L"Duplicated %d triggers"), int(which.size())));
     }
-    void deleteTrigger() {
-        if (!trigger()) return;
-        td_.triggers.erase(td_.triggers.begin() + sel_);
-        sel_ = std::min(sel_, int(td_.triggers.size()) - 1), block_ = -1;
+    void deleteTriggers(const std::vector<int>& which) {
+        if (which.empty()) return;
+        for (size_t k = which.size(); k-- > 0;) td_.triggers.erase(td_.triggers.begin() + which[k]);
+        sel_ = std::min(which.front(), int(td_.triggers.size()) - 1);
+        selectFirst();
         listChanged("Delete trigger");
-        app().status(pfe::tr(L"Deleted the trigger"));
+        app().status(which.size() == 1 ? std::wstring(pfe::tr(L"Deleted the trigger")) : format(pfe::tr(L"Deleted %d triggers"), int(which.size())));
+    }
+    // From one row of the list to before another, whatever the search hides between them.
+    void dropTrigger(int from, int to) {
+        const int n = int(visible_.size());
+        if (from < 0 || from >= n || to < 0 || to > n) return;
+        const int was = visible_[size_t(from)];
+        int at = to < n ? visible_[size_t(to)] : visible_.back() + 1;
+        if (at > was) --at;
+        if (at == was) return;
+        trig::Trigger t = std::move(td_.triggers[size_t(was)]);
+        td_.triggers.erase(td_.triggers.begin() + was);
+        td_.triggers.insert(td_.triggers.begin() + at, std::move(t));
+        sel_ = at;
+        listChanged("Move trigger");
     }
     void moveTrigger(int by) {
-        const int to = sel_ + by;
-        if (!trigger() || to < 0 || to >= int(td_.triggers.size())) return;
-        std::swap(td_.triggers[size_t(sel_)], td_.triggers[size_t(to)]);
-        sel_ = to;
-        listChanged("Move trigger");
+        const auto at = std::find(visible_.begin(), visible_.end(), sel_);
+        if (at == visible_.end()) return;
+        const int i = int(at - visible_.begin());
+        dropTrigger(i, by < 0 ? i - 1 : i + 2);
     }
     kit::MenuItem menuItem(const wchar_t* label, UiIcon icon, const wchar_t* keys, bool enabled, std::function<void()> run) {
         kit::MenuItem m;
@@ -677,22 +623,20 @@ private:
     }
     std::vector<kit::MenuItem> triggerMenu() {
         const bool on = trigger() != nullptr;
-        return {menuItem(L"Add trigger", UiIcon::Add, L"", true, [this] { addTrigger(); }),
-                menuItem(L"Duplicate", UiIcon::Duplicate, L"", on, [this] { duplicateTrigger(); }),
-                menuItem(L"Move up", UiIcon::MoveUp, L"Alt+Up", on && sel_ > 0, [this] { moveTrigger(-1); }),
-                menuItem(L"Move down", UiIcon::MoveDown, L"Alt+Down", on && sel_ + 1 < int(td_.triggers.size()), [this] { moveTrigger(1); }),
-                menuItem(L"Delete", UiIcon::Delete, L"Delete", on, [this] { deleteTrigger(); })};
+        return {menuItem(L"Add trigger", UiIcon::Add, L"T", true, [this] { addTrigger(); }),
+                menuItem(L"Duplicate", UiIcon::Duplicate, L"Ctrl+D", on, [this] { duplicateTriggers(chosenTriggers()); }),
+                menuItem(L"Copy", UiIcon::Copy, L"Ctrl+C", on, [this] { copyTriggers(); }),
+                menuItem(L"Paste", UiIcon::Paste, L"Ctrl+V", !clip().triggers.empty(), [this] { paste(); }),
+                menuItem(L"Move up", UiIcon::MoveUp, L"Ctrl+Up", on && sel_ > 0, [this] { moveTrigger(-1); }),
+                menuItem(L"Move down", UiIcon::MoveDown, L"Ctrl+Down", on && sel_ + 1 < int(td_.triggers.size()), [this] { moveTrigger(1); }),
+                menuItem(L"Delete", UiIcon::Delete, L"Delete", on, [this] { deleteTriggers(chosenTriggers()); })};
     }
 
     // ---------------------------------------------------------------- the trigger
 
     void rebuildTrigger() {
-        const trig::Trigger* t = trigger();
-        for (draw::View* v : std::initializer_list<draw::View*>{&ownersTitle_, &blockTitle_[0], &blockTitle_[1], &addBlock_[0], &addBlock_[1], &blocks_[0], &blocks_[1]})
-            v->setVisible(t != nullptr);
-        for (kit::CheckBox& b : owners_) b.setVisible(t != nullptr);
         std::vector<FormRow> rows;
-        if (!t) {
+        if (!trigger()) {
             if (!td_.triggers.empty()) rows.push_back(noteRow(pfe::tr(L"Select a trigger.")));
             else {
                 rows.push_back(headingRow(pfe::tr(L"This map has no triggers")));
@@ -700,199 +644,362 @@ private:
                 rows.push_back(noteRow(pfe::tr(L"A map with triggers needs the Triggers plugin for Warcraft II: Remastered. The game does not open the map without it.")));
                 rows.push_back(buttonRow({{pfe::tr(L"Add trigger"), [this] { addTrigger(); }}}));
             }
-        } else {
-            rows.push_back(textRow(L"Name", t->name, 64, [this](const std::string& s) {
-                if (trig::Trigger* now = trigger()) now->name = s, commit("Change trigger", "name" + std::to_string(sel_));
-            }));
-            rows.push_back(textRow(L"Comment", t->comment, 1024, [this](const std::string& s) {
-                if (trig::Trigger* now = trigger()) now->comment = s, commit("Change trigger", "comment" + std::to_string(sel_));
-            }));
-            for (int i = 0; i < 9; ++i) owners_[i].setOn(std::find(t->players.begin(), t->players.end(), ownerId(i)) != t->players.end());
         }
-        head_.setRows(std::move(rows));
+        intro_.setRows(std::move(rows));
+        showHead(tab_ == kTriggersTab && !unreadable());
         rebuildBlocks();
         rebuildInspector();
     }
-    void setOwner(int i, bool on) {
+    void editName(bool comment) {
         trig::Trigger* t = trigger();
         if (!t) return;
-        const std::string id = ownerId(i);
-        // All players has each of them: one or the other.
-        std::vector<std::string> now;
-        for (int k = 0; k < 9; ++k) {
-            const bool was = std::find(t->players.begin(), t->players.end(), ownerId(k)) != t->players.end();
-            if (k == i ? on : was && !(on && (i == 0 || k == 0))) now.push_back(ownerId(k));
+        std::string& now = comment ? t->comment : t->name;
+        trig::Field f;
+        f.kind = trig::Field::Kind::Text, f.label = comment ? pfe::tr(L"Comment") : pfe::tr(L"Name");
+        f.text = now, f.maxLength = comment ? 1024 : 64;
+        Value v;
+        if (askValue(f, comment ? pfe::tr(L"A note for map makers. It does nothing in the game.") : pfe::tr(L"The name in the list of triggers"), false, v) != ValueAnswer::Set) return;
+        if (v.text == now) return;
+        now = v.text;
+        commit("Change trigger");
+        rebuildList();
+        showHead(true);
+    }
+    void editPlayers() {
+        trig::Trigger* t = trigger();
+        if (!t) return;
+        std::vector<PickItem> items;
+        std::vector<bool> on;
+        for (int i = 0; i < 9; ++i) {
+            items.push_back({trig::playerText(ownerId(i)), {}, {}, i - 1});
+            on.push_back(std::find(t->players.begin(), t->players.end(), ownerId(i)) != t->players.end());
         }
+        // (All players has each of them: one or the other)
+        if (!pickMany(players_, {0, 0, players_.width(), players_.height()}, pfe::tr(L"Search players"), std::move(items), on, true)) return;
+        std::vector<std::string> now;
+        for (int i = 0; i < 9; ++i)
+            if (on[size_t(i)]) now.push_back(ownerId(i));
+        if (now == t->players) return;
         t->players = std::move(now);
-        for (int k = 0; k < 9; ++k) owners_[k].setOn(std::find(t->players.begin(), t->players.end(), ownerId(k)) != t->players.end());
         commit("Change trigger players");
+        rebuildList();
+        showHead(true);
         rebuildBlocks();
     }
     void rebuildBlocks() {
         const trig::Trigger* t = trigger();
         for (int a = 0; a < 2; ++a) {
-            std::vector<BlockRow> rows;
-            if (t) {
-                const std::vector<Value>& from = a ? t->actions : t->conditions;
-                for (size_t i = 0; i < from.size(); ++i) {
-                    BlockRow r;
-                    r.parts = trig::sentence(td_, from[i]);
-                    const trig::Place p{sel_, a == 1, int(i)};
-                    r.level = levelAt(sel_, &p, &r.tip);
-                    if (const trig::BlockInfo* info = trig::blockInfo(from[i].get("type")->text)) r.help = pfe::tr(info->help);
-                    rows.push_back(std::move(r));
-                }
-                blockTitle_[a].setText(format(a ? pfe::tr(L"Actions (%d of %d)") : pfe::tr(L"Conditions (%d of %d)"), int(from.size()), a ? trig::kMaxActions : trig::kMaxConditions));
-                addBlock_[a].setEnabled(int(from.size()) < (a ? trig::kMaxActions : trig::kMaxConditions));
+            std::vector<EntryRow> rows;
+            const std::vector<Value> none;
+            const std::vector<Value>& from = !t ? none : a ? t->actions : t->conditions;
+            for (size_t i = 0; i < from.size(); ++i) {
+                EntryRow r;
+                r.parts = trig::sentence(td_, from[i]);
+                const trig::Place p{sel_, a == 1, int(i)};
+                r.level = levelAt(sel_, &p, &r.tip);
+                const trig::BlockInfo* info = trig::blockInfo(from[i].get("type")->text);
+                if (r.tip.empty() && info) r.tip = pfe::tr(info->help);
+                rows.push_back(std::move(r));
             }
-            blocks_[a].setRows(std::move(rows), a ? pfe::tr(L"No actions: the trigger does nothing") : pfe::tr(L"No conditions: the trigger does not run"));
-            blocks_[a].select((a == 1) == action_ ? block_ : -1);
+            entries_.setRows(a == 1, std::move(rows), a ? trig::kMaxActions : trig::kMaxConditions);
         }
-        placePage();
-        page_.invalidate();
+        entries_.select(action_, block_, marked_);
     }
 
     // ---------------------------------------------------------------- the blocks
 
     void selectBlock(bool action, int i) {
-        if (action == action_ && i == block_) return;
-        action_ = action, block_ = i;
-        typing_.clear();
-        for (int a = 0; a < 2; ++a) blocks_[a].select((a == 1) == action_ ? block_ : -1);
-        rebuildInspector();
+        marked_.clear();
+        if (action != action_ || i != block_) {
+            action_ = action, block_ = i;
+            typing_.clear();
+            rebuildInspector();
+        }
+        entries_.select(action_, block_, marked_);
         revealBlock();
     }
-    void revealBlock() {
-        const BlockList& l = blocks_[action_];
-        const Rect r = l.rowRect(block_), f = l.frame();
-        if (!r.empty()) middle_.scrollTo({f.left, f.top + r.top, f.right, f.top + r.bottom});
-    }
-    void blockMenu(bool action) {
-        if (!trigger()) return;
-        std::vector<kit::MenuItem> groups;
-        for (const trig::BlockInfo& b : trig::blocks()) {
-            // (OPT-03: what Warcraft II has no match for shows only in a map that asks for it, in the Settings tab)
-            if (b.action != action || (b.feature && !td_.hasFeature(b.feature))) continue;
-            const std::wstring name = pfe::tr(b.group);
-            auto at = std::find_if(groups.begin(), groups.end(), [&](const kit::MenuItem& m) { return m.label == name; });
-            if (at == groups.end()) {
-                groups.push_back({});
-                groups.back().label = name;
-                at = groups.end() - 1;
-            }
-            kit::MenuItem m;
-            m.label = pfe::tr(b.name), m.tip = pfe::tr(b.help);
-            const std::string type = b.type;
-            m.run = [this, action, type] { insertBlocks(action, {trig::makeBlock(td_, type)}, action ? "Add action" : "Add condition"); };
-            at->sub.push_back(std::move(m));
+    // Ctrl adds a row to the selected ones or takes it out, Shift takes the rows between.
+    void clickBlock(bool action, int i, unsigned mods) {
+        if (!(mods & (draw::kCtrl | draw::kShift)) || action != action_ || block_ < 0) return selectBlock(action, i);
+        std::set<int> marked = marked_.empty() ? std::set<int>{block_} : marked_;
+        if (mods & draw::kShift) {
+            for (int k = std::min(i, block_); k <= std::max(i, block_); ++k) marked.insert(k);
+        } else if (marked.count(i) && marked.size() > 1) {
+            marked.erase(i), i = *marked.begin();
+        } else {
+            marked.insert(i);
         }
-        kit::Button& from = addBlock_[action];
-        kit::Menu::popup(from, {0, from.height()}, groups, kit::Menu::measure(groups, &ui::kit_sdl::measuringCanvas()));
+        selectBlock(action, i);
+        if (marked.size() > 1) marked_ = std::move(marked);
+        entries_.select(action_, block_, marked_);
+    }
+    std::vector<int> chosenBlocks() {
+        if (!block()) return {};
+        if (marked_.empty()) return {block_};
+        return {marked_.begin(), marked_.end()};
+    }
+    void revealBlock() {
+        if (const Rect r = entries_.rowRect(action_, block_); !r.empty()) middle_.scrollTo(r);
+    }
+    bool offered(const trig::BlockInfo& b) const {
+        // (OPT-03: what Warcraft II has no match for shows only in a map that asks for it, in the Settings tab)
+        return !b.feature || td_.hasFeature(b.feature);
+    }
+    // "Add condition..." and "Add action...": a list to search, under the row. What is selected goes at the end.
+    void addBlock(bool action) {
+        trig::Trigger* t = trigger();
+        if (!t) return app().status(pfe::tr(L"Select a trigger first"), 1);
+        if (!room(action, 1)) return;
+        std::vector<PickItem> items;
+        std::vector<std::string> types;
+        for (const trig::BlockInfo& b : trig::blocks())
+            if (b.action == action && offered(b)) items.push_back({pfe::tr(b.name), pfe::tr(b.group), pfe::tr(b.help), -1}), types.push_back(b.type);
+        middle_.scrollTo(entries_.addRect(action));
+        const int i = pickOne(entries_, entries_.addRect(action), action ? pfe::tr(L"Search actions") : pfe::tr(L"Search conditions"), std::move(items));
+        if (i >= 0) insertBlocks(action, {trig::makeBlock(td_, types[size_t(i)])}, action ? "Add action" : "Add condition", int(listOf(*t, action).size()));
+        entries_.focus();
+    }
+    // Q: every condition and action in one list, and what is selected goes after the selected one.
+    void quickAdd() {
+        if (!trigger()) return app().status(pfe::tr(L"Select a trigger first"), 1);
+        std::vector<PickItem> items;
+        std::vector<const trig::BlockInfo*> all;
+        for (const trig::BlockInfo& b : trig::blocks())
+            if (offered(b)) items.push_back({pfe::tr(b.name), b.action ? pfe::tr(L"Actions") : pfe::tr(L"Conditions"), pfe::tr(b.help), -1}), all.push_back(&b);
+        const int x = (width() - kit::px(380)) / 2;
+        const int i = pickOne(*this, {x, 0, x, kit::px(60)}, pfe::tr(L"Add a condition or an action"), std::move(items));
+        if (i >= 0) {
+            const bool action = all[size_t(i)]->action;
+            if (room(action, 1)) insertBlocks(action, {trig::makeBlock(td_, all[size_t(i)]->type)}, action ? "Add action" : "Add condition", afterSelected(action));
+        }
+        entries_.focus();
     }
     void blocksChanged(const char* step) {
+        marked_.clear();
         commit(step);
         rebuildBlocks();
         rebuildInspector();
         revealBlock();
     }
-    void insertBlocks(bool action, std::vector<Value> add, const char* step) {
-        trig::Trigger* t = trigger();
-        if (!t) return;
-        std::vector<Value>& l = listOf(*t, action);
-        if (int(l.size() + add.size()) > (action ? trig::kMaxActions : trig::kMaxConditions))
-            return app().status(action ? pfe::tr(L"Could not add it because a trigger has 64 actions at most") : pfe::tr(L"Could not add it because a trigger has 16 conditions at most"), 1);
-        // After the selected one; a new trigger's Always gives way to the first condition that says more.
-        size_t at = action == action_ && block_ >= 0 ? size_t(block_) + 1 : l.size();
+    bool room(bool action, size_t add) {
+        const size_t most = size_t(action ? trig::kMaxActions : trig::kMaxConditions);
+        if (listOf(*trigger(), action).size() + add <= most) return true;
+        app().status(format(action ? pfe::tr(L"Could not add it because a trigger has at most %d actions") : pfe::tr(L"Could not add it because a trigger has at most %d conditions"), int(most)), 1);
+        return false;
+    }
+    int afterSelected(bool action) {
+        if (action != action_ || block_ < 0) return int(listOf(*trigger(), action).size());
+        return (marked_.empty() ? block_ : *marked_.rbegin()) + 1;
+    }
+    void insertBlocks(bool action, std::vector<Value> add, const char* step, int at) {
+        if (!trigger() || add.empty()) return;
+        std::vector<Value>& l = listOf(*trigger(), action);
+        // A new trigger's Always gives way to the first condition that says more.
         if (!action && l.size() == 1 && l[0].get("type")->text == "cond.always") l.clear(), at = 0;
-        at = std::min(at, l.size());
-        l.insert(l.begin() + std::ptrdiff_t(at), add.begin(), add.end());
-        action_ = action, block_ = int(at + add.size()) - 1;
+        if (!room(action, add.size())) return;
+        at = std::clamp(at, 0, int(l.size()));
+        l.insert(l.begin() + at, add.begin(), add.end());
+        action_ = action, block_ = at + int(add.size()) - 1;
         blocksChanged(step);
     }
-    void removeBlock() {
-        if (!block()) return;
+    void removeBlocks() {
+        const std::vector<int> which = chosenBlocks();
+        if (which.empty()) return;
         std::vector<Value>& l = listOf(*trigger(), action_);
-        l.erase(l.begin() + block_);
-        block_ = std::min(block_, int(l.size()) - 1);
+        for (size_t k = which.size(); k-- > 0;) l.erase(l.begin() + which[k]);
+        block_ = std::min(which.front(), int(l.size()) - 1);
+        if (block_ < 0) selectFirst();
         blocksChanged(action_ ? "Delete action" : "Delete condition");
     }
-    void moveBlock(int by) {
-        if (!block()) return;
-        std::vector<Value>& l = listOf(*trigger(), action_);
-        const int to = block_ + by;
-        if (to < 0 || to >= int(l.size())) return;
-        std::swap(l[size_t(block_)], l[size_t(to)]);
-        block_ = to;
+    std::vector<Value> chosenValues() {
+        std::vector<Value> out;
+        for (int i : chosenBlocks()) out.push_back(listOf(*trigger(), action_)[size_t(i)]);
+        return out;
+    }
+    void duplicateBlocks() {
+        if (block()) insertBlocks(action_, chosenValues(), action_ ? "Duplicate action" : "Duplicate condition", afterSelected(action_));
+    }
+    void dropBlock(bool action, int from, int to) {
+        if (!trigger()) return;
+        std::vector<Value>& l = listOf(*trigger(), action);
+        if (from < 0 || from >= int(l.size()) || to < 0 || to > int(l.size())) return;
+        if (to > from) --to;
+        if (to == from) return;
+        Value v = std::move(l[size_t(from)]);
+        l.erase(l.begin() + from);
+        l.insert(l.begin() + to, std::move(v));
+        action_ = action, block_ = to;
         blocksChanged(action_ ? "Move action" : "Move condition");
     }
-    // One block, for every map open (its names are those of the map it came from: the checker says which are missing).
+    void moveBlock(int by) {
+        if (block()) dropBlock(action_, block_, by < 0 ? block_ - 1 : block_ + 2);
+    }
+    // For every map open (the names are those of the map they came from: the checker says which are missing). Triggers,
+    // or conditions, or actions: what was copied last.
     struct Clip {
-        Value block;
-        bool action = false, full = false;
+        std::vector<trig::Trigger> triggers;
+        std::vector<Value> blocks;
+        bool action = false;
     };
     static Clip& clip() {
         static Clip c;
         return c;
     }
-    void copyBlock() {
-        if (const Value* b = block()) clip() = {*b, action_, true};
+    void copyBlocks() {
+        if (block()) clip() = {{}, chosenValues(), action_};
     }
-    void pasteBlock(bool action) {
-        if (clip().full && clip().action == action) insertBlocks(action, {clip().block}, action ? "Paste action" : "Paste condition");
+    void copyTriggers() {
+        if (!trigger()) return;
+        clip() = {};
+        for (int i : chosenTriggers()) clip().triggers.push_back(td_.triggers[size_t(i)]);
+    }
+    void paste() {
+        if (!clip().triggers.empty()) insertTriggers(trigger() ? sel_ : int(td_.triggers.size()) - 1, clip().triggers, "Paste trigger");
+        else if (trigger() && !clip().blocks.empty())
+            insertBlocks(clip().action, clip().blocks, clip().action ? "Paste action" : "Paste condition", afterSelected(clip().action));
     }
     std::vector<kit::MenuItem> editMenu(bool action) {
         const bool on = block() && action_ == action;
         const int n = trigger() ? int(listOf(*trigger(), action).size()) : 0;
-        return {menuItem(L"Copy", UiIcon::Copy, L"Ctrl+C", on, [this] { copyBlock(); }),
-                menuItem(L"Paste", UiIcon::Paste, L"Ctrl+V", clip().full && clip().action == action, [this, action] { pasteBlock(action); }),
-                menuItem(L"Duplicate", UiIcon::Duplicate, L"", on, [this, action] { insertBlocks(action, {Value(*block())}, action ? "Duplicate action" : "Duplicate condition"); }),
-                menuItem(L"Move up", UiIcon::MoveUp, L"Alt+Up", on && block_ > 0, [this] { moveBlock(-1); }),
-                menuItem(L"Move down", UiIcon::MoveDown, L"Alt+Down", on && block_ + 1 < n, [this] { moveBlock(1); }),
-                menuItem(L"Delete", UiIcon::Delete, L"Delete", on, [this] { removeBlock(); })};
+        return {menuItem(L"Copy", UiIcon::Copy, L"Ctrl+C", on, [this] { copyBlocks(); }),
+                menuItem(L"Paste", UiIcon::Paste, L"Ctrl+V", !clip().blocks.empty() || !clip().triggers.empty(), [this] { paste(); }),
+                menuItem(L"Duplicate", UiIcon::Duplicate, L"Ctrl+D", on, [this] { duplicateBlocks(); }),
+                menuItem(L"Move up", UiIcon::MoveUp, L"Ctrl+Up", on && block_ > 0, [this] { moveBlock(-1); }),
+                menuItem(L"Move down", UiIcon::MoveDown, L"Ctrl+Down", on && block_ + 1 < n, [this] { moveBlock(1); }),
+                menuItem(L"Delete", UiIcon::Delete, L"Delete", on, [this] { removeBlocks(); })};
     }
-    bool blockKey(bool action, const draw::KeyEvent& e) {
-        if (action != action_) return false;
-        if (e.key == draw::Key::Delete && !e.mods) return removeBlock(), true;
-        if (e.mods == draw::kAlt && e.key == draw::Key::Up) return moveBlock(-1), true;
-        if (e.mods == draw::kAlt && e.key == draw::Key::Down) return moveBlock(1), true;
-        if (e.mods == draw::kCtrl && e.key == draw::Key('C')) return copyBlock(), true;
-        if (e.mods == draw::kCtrl && e.key == draw::Key('X')) return copyBlock(), removeBlock(), true;
-        if (e.mods == draw::kCtrl && e.key == draw::Key('V')) return pasteBlock(action), true;
-        return false;
+
+    // ---------------------------------------------------------------- a value of a sentence
+
+    // The rows that edit the value at `path` of the selected one: a choice, a number or a text, or a choice and the
+    // number it has now (a number that can be a variable).
+    struct ValueRows {
+        std::optional<trig::Field> choice, typed;
+        int count = 0;
+    };
+    ValueRows rowsAt(const std::string& path) {
+        ValueRows out;
+        const Value* b = block();
+        if (!b || path.empty()) return out;
+        for (trig::Field& f : trig::fields(td_, *b)) {
+            if (f.path != path) continue;
+            ++out.count;
+            if (f.kind == trig::Field::Kind::Choice) out.choice = std::move(f);
+            else if (f.kind != trig::Field::Kind::Check) out.typed = std::move(f);
+        }
+        return out;
+    }
+    void setValue(const trig::Field& f, const Value& v, const std::string& typing = {}) {
+        Value* now = block();
+        if (!now) return;
+        trig::applyField(td_, *now, f, v);
+        commit(action_ ? "Change action" : "Change condition", typing);
+        rebuildBlocks();
+        list_.invalidate();
+        // (the change can come from one of the rows, or from the wheel over a value)
+        app().later([this] { rebuildInspector(); });
+    }
+    void openValue(bool action, int i, const std::string& path, Rect chip) {
+        selectBlock(action, i);
+        const ValueRows rows = rowsAt(path);
+        // (several rows for one value, as a selection's filters: the column at the right has them)
+        if (!rows.count || rows.count > 2 || (rows.count == 2 && !(rows.choice && rows.typed))) return;
+        if (rows.typed) {
+            const trig::BlockInfo* info = trig::blockInfo(block()->get("type")->text);
+            Value v;
+            const ValueAnswer a = askValue(*rows.typed, info ? pfe::tr(info->help) : L"", rows.choice && rows.choice->options.size() > 1, v);
+            if (a == ValueAnswer::Set) setValue(*rows.typed, v);
+            if (a != ValueAnswer::Variable) return entries_.focus();
+        }
+        if (rows.choice) pickValue(*rows.choice, rows.typed.has_value(), chip);
+        entries_.focus();
+    }
+    void pickValue(const trig::Field& f, bool variables, Rect chip) {
+        std::vector<PickItem> items;
+        const int extra = f.location && !td_.locations.empty() ? 1 : 0, from = variables ? 1 : 0;
+        if (extra) items.push_back({pfe::tr(L"Select on map\x2026"), {}, {}, -1});
+        for (size_t k = size_t(from); k < f.options.size(); ++k) items.push_back({f.options[k].name, {}, {}, f.options[k].player});
+        const int at = pickOne(entries_, chip, f.label, std::move(items), f.chosen < from ? -1 : f.chosen - from + extra);
+        if (at < 0) return;
+        if (at < extra) return selectOnMap(f.path);
+        const int option = at - extra + from;
+        if (option != f.chosen) setValue(f, f.options[size_t(option)].value);
+    }
+    // The wheel over a value: the next of a list (it stops at the ends), or a number up or down.
+    void stepValue(bool action, int i, const std::string& path, int dir) {
+        if (action != action_ || i != block_) selectBlock(action, i);
+        const ValueRows rows = rowsAt(path);
+        const std::string typing = "wheel" + path;
+        if (rows.typed && rows.typed->kind == trig::Field::Kind::Number) {
+            const int64_t n = std::clamp(rows.typed->number - dir, rows.typed->lo, rows.typed->hi);
+            if (n != rows.typed->number) setValue(*rows.typed, Value::number(n), typing);
+        } else if (rows.choice && rows.count == 1 && rows.choice->chosen >= 0) {
+            const int to = std::clamp(rows.choice->chosen + dir, 0, int(rows.choice->options.size()) - 1);
+            if (to != rows.choice->chosen) setValue(*rows.choice, rows.choice->options[size_t(to)].value, typing);
+        }
+    }
+    void selectOnMap(const std::string& path) {
+        showWorkspace(pfe::Workspace::Map);
+        app().main->mapView().pickLocation([this, alive = std::weak_ptr<bool>(alive_), path, trigger = sel_, action = action_, i = block_](int id) {
+            if (alive.expired()) return;
+            showTriggers(kTriggersTab);
+            if (trigger >= int(td_.triggers.size())) return;
+            sel_ = trigger, action_ = action, block_ = i, marked_.clear();
+            rebuildList();
+            rebuildTrigger();
+            if (const ValueRows rows = rowsAt(path); id && rows.choice && rows.choice->location) setValue(*rows.choice, Value::number(id));
+            revealBlock();
+            entries_.focus();
+        });
     }
 
     void rebuildInspector() {
         std::vector<FormRow> rows;
         Value* b = block();
         if (!b) {
-            if (trigger()) rows.push_back(noteRow(pfe::tr(L"Select a condition or an action to change it.")));
-            inspector_.setRows(std::move(rows));
+            inspector_.setRows({});
             return;
         }
-        const trig::BlockInfo* info = trig::blockInfo(b->get("type")->text);
-        rows.push_back(headingRow(info ? std::wstring(pfe::tr(info->name)) : widen(b->get("type")->text)));
-        rows.push_back(noteRow(info ? pfe::tr(info->help) : pfe::tr(L"This version of PUDForge does not know it. Delete it to save the map.")));
-        std::wstring wrong;
-        const trig::Place here{sel_, action_, block_};
-        if (levelAt(sel_, &here, &wrong)) rows.push_back(noteRow(wrong, true));
+        const std::string type = b->get("type")->text;
+        const trig::BlockInfo* info = trig::blockInfo(type);
+        rows.push_back(headingRow(format(action_ ? pfe::tr(L"Action %d of %d") : pfe::tr(L"Condition %d of %d"), block_ + 1, int(listOf(*trigger(), action_).size()))));
+        std::vector<std::wstring> names;
+        std::vector<std::string> types;
+        int chosen = -1;
+        for (const trig::BlockInfo& x : trig::blocks()) {
+            if (x.action != action_ || !(offered(x) || type == x.type)) continue;
+            if (type == x.type) chosen = int(types.size());
+            names.push_back(pfe::tr(x.name)), types.push_back(x.type);
+        }
+        rows.push_back(choiceRow(L"Type", std::move(names), chosen, [this, types](int i) {
+            Value* now = block();
+            if (!now || i < 0 || i >= int(types.size())) return;
+            *now = trig::changeType(td_, *now, types[size_t(i)]);
+            commit(action_ ? "Change action" : "Change condition");
+            rebuildBlocks();
+            app().later([this] { rebuildInspector(); });
+        }));
         std::vector<trig::Field> fields = trig::fields(td_, *b);
         for (size_t i = 0; i < fields.size(); ++i) {
             FormRow r;
             r.field = fields[i];
             const trig::Field f = fields[i];
             r.change = [this, f, i](const Value& v) {
+                const bool typed = f.kind == trig::Field::Kind::Text || f.kind == trig::Field::Kind::Number;
+                if (!typed) return setValue(f, v);
                 Value* now = block();
                 if (!now) return;
                 trig::applyField(td_, *now, f, v);
-                const bool typed = f.kind == trig::Field::Kind::Text || f.kind == trig::Field::Kind::Number;
-                commit(action_ ? "Change action" : "Change condition", typed ? "field" + std::to_string(i) : std::string());
-                rebuildBlocks();
+                commit(action_ ? "Change action" : "Change condition", "field" + std::to_string(i));
                 // What is typed changes no other row, and new rows would take the caret away.
-                if (!typed) app().later([this] { rebuildInspector(); });
+                rebuildBlocks();
             };
             rows.push_back(std::move(r));
         }
-        rows.push_back(buttonRow({{pfe::tr(L"Move up"), [this] { moveBlock(-1); }}, {pfe::tr(L"Move down"), [this] { moveBlock(1); }}, {pfe::tr(L"Delete"), [this] { removeBlock(); }}}));
+        std::wstring wrong;
+        const trig::Place here{sel_, action_, block_};
+        if (levelAt(sel_, &here, &wrong)) rows.push_back(noteRow(wrong, true));
+        rows.push_back(noteRow(info ? pfe::tr(info->help) : pfe::tr(L"This version of PUDForge does not know it. Delete it to save the map.")));
         inspector_.setRows(std::move(rows));
     }
 
@@ -935,7 +1042,7 @@ private:
         }
     }
     void paintNamed(draw::Canvas& c, int i, Rect r, kit::RowState s) const {
-        rowBack(c, r, s);
+        paintRowGround(c, r, s.selected, s.hot);
         twoLines(c, r, namedLabel(i), namedNote(i), r.right - kit::px(8));
     }
     int& chosen() { return chosen_[tab_ == kVariablesTab]; }
@@ -1238,24 +1345,26 @@ private:
     int tab_ = kTriggersTab;
     int sel_ = 0, block_ = -1;
     bool action_ = false;
+    std::set<int> marked_;  // the rows selected with it (empty: only it)
+    std::shared_ptr<bool> alive_ = std::make_shared<bool>(true);
     int chosen_[2] = {0, 0};  // Locations, Variables
     std::vector<int> visible_;
     std::vector<Issue> issues_;
     int issue_ = 0;
     std::string shownIssue_;
-    bool placing_ = false;
 
     kit::TextField search_;
+    kit::Dropdown filter_, players_;
+    AddRow addTrigger_{pfe::tr(L"Add trigger"), L"T", pfe::tr(L"Add a trigger after the selected one (T)")};
     TriggerList list_;
     kit::ListView names_;
-    kit::IconButton add_, copy_, remove_, up_, down_, addName_, removeName_;
+    kit::IconButton remove_, addName_, removeName_;
     kit::ScrollView middle_, side_, namedSide_, settingsSide_;
-    PageView page_;
-    FormView head_, inspector_, namedForm_, settings_;
-    kit::Label ownersTitle_, blockTitle_[2], strip_;
-    kit::CheckBox owners_[9];
-    kit::Button addBlock_[2], showIssue_;
-    BlockList blocks_[2];
+    EntriesView entries_;
+    FormView intro_, inspector_, namedForm_, settings_;
+    kit::Label title_, strip_;
+    kit::Link name_, comment_;
+    kit::Button showIssue_;
 };
 
 }  // namespace

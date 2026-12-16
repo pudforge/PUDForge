@@ -40,86 +40,119 @@ std::wstring nothing() { return tr(L"(not set)"); }
 
 std::wstring valueText(const Names& n, const Arg& a, const Value& v);
 
-std::wstring keyText(const Names& n, const std::vector<Arg>& args, const Value& v, const char* key) {
+using Parts = std::vector<Part>;
+
+void append(Parts& out, Part p) {
+    if (p.text.empty()) return;
+    if (!p.value && !out.empty() && !out.back().value) out.back().text += p.text;
+    else out.push_back(std::move(p));
+}
+Parts chip(std::wstring text, const std::string& path) { return {{std::move(text), true, path}}; }
+// As say(), with parts in place of the texts.
+Parts sayParts(const wchar_t* format, std::initializer_list<Parts> args) {
+    Parts out;
+    auto next = args.begin();
+    for (const wchar_t* p = format; *p; ++p) {
+        if (p[0] == L'%' && p[1] == L'l' && p[2] == L's') {
+            if (next != args.end())
+                for (const Part& x : *next++) append(out, x);
+            p += 2;
+        } else {
+            append(out, {std::wstring(1, *p), false, {}});
+        }
+    }
+    return out;
+}
+
+Parts valueParts(const Names& n, const Arg& a, const Value& v, const std::string& path);
+
+Parts keyParts(const Names& n, const std::vector<Arg>& args, const Value& v, const char* key, const std::string& path) {
     for (const Arg& a : args)
         if (std::string_view(a.key) == key) {
+            const std::string at = path + "/" + key;
             const Value* x = v.get(key);
-            return x ? valueText(n, a, *x) : a.def ? valueText(n, a, defaultOf(a)) : nothing();
+            return x ? valueParts(n, a, *x, at) : a.def ? valueParts(n, a, defaultOf(a), at) : chip(nothing(), at);
         }
     return {};
 }
 
-// A variable, or a unit variable, with its player: "score of Player 1".
-std::wstring scopedText(const Names& n, const std::vector<Arg>& args, const Value& v) {
-    const std::wstring name = keyText(n, args, v, "var"), who = keyText(n, args, v, "player");
-    return who.empty() ? name : say(tr(L"%ls of %ls"), {name, who});
+// A variable, or a unit variable, with its player: "score of Player 1". `name`: what edits which variable it is.
+Parts scopedParts(const Names& n, const std::vector<Arg>& args, const Value& v, const std::string& path, const std::string& name) {
+    Parts var = keyParts(n, args, v, "var", path);
+    for (Part& p : var) p.path = name;
+    const Parts who = keyParts(n, args, v, "player", path);
+    return who.empty() ? var : sayParts(tr(L"%ls of %ls"), {var, who});
 }
 
-std::wstring selectionText(const Names& n, const std::vector<Arg>& args, const Value& v) {
+Parts selectionParts(const Names& n, const std::vector<Arg>& args, const Value& v, const std::string& path) {
     const Value* count = v.get("count");
     const Value* unit = v.get("unit");
     const bool all = !count || (count->integer() && *count->integer() == 0);
     // The groups read as part of the sentence: "all units", not "all Any unit".
-    std::wstring what = keyText(n, args, v, "unit");
+    Parts what = keyParts(n, args, v, "unit", path);
     if (unit && unit->is(Kind::String)) {
         static const Words kMany = {{"any", L"units"}, {"men", L"men"}, {"buildings", L"buildings"}, {"workers", L"workers"}};
-        what = wordText(kMany, unit->text);
+        what = chip(wordText(kMany, unit->text), path + "/unit");
     }
-    std::wstring out = say(tr(L"%ls %ls of %ls"), {all ? std::wstring(tr(L"all")) : keyText(n, args, v, "count"), what, keyText(n, args, v, "player")});
-    if (const Value* l = v.get("location"); l && l->text != "0") out = say(tr(L"%ls at %ls"), {out, keyText(n, args, v, "location")});
+    Parts out = sayParts(tr(L"%ls %ls of %ls"), {all ? chip(tr(L"all"), path + "/count") : keyParts(n, args, v, "count", path), what, keyParts(n, args, v, "player", path)});
+    if (const Value* l = v.get("location"); l && l->text != "0") out = sayParts(tr(L"%ls at %ls"), {out, keyParts(n, args, v, "location", path)});
     if (const Value* w = v.get("where"); w && !w->items.empty())
-        out = say(w->items.size() == 1 ? tr(L"%ls with %ls filter") : tr(L"%ls with %ls filters"), {out, std::to_wstring(w->items.size())});
+        out = sayParts(w->items.size() == 1 ? tr(L"%ls with %ls filter") : tr(L"%ls with %ls filters"), {out, chip(std::to_wstring(w->items.size()), path + "/where")});
     return out;
 }
 
-std::wstring valueText(const Names& n, const Arg& a, const Value& v) {
+// What an argument reads as: one value, or the values inside it with the words round them.
+Parts valueParts(const Names& n, const Arg& a, const Value& v, const std::string& path) {
     const auto inner = [&] {
         bool known = false;
         return argsIn(n, a, v, known);
     };
     const int64_t number = v.integer().value_or(0);
     switch (a.type) {
-    case T::Choice: return wordText(*a.words, v.text);
-    case T::Bool: return a.words ? wordText(*a.words, v.flag ? "true" : "false") : std::wstring();
+    case T::Choice: return chip(wordText(*a.words, v.text), path);
+    case T::Bool: return chip(a.words ? wordText(*a.words, v.flag ? "true" : "false") : std::wstring(), path);
     case T::Player:
-    case T::Players: return playerText(v.text);
-    case T::UnitFilter:
-        if (v.is(Kind::String)) return wordText(kFilterWords, v.text);
-        return unitText(number);
-    case T::UnitType: return unitText(number);
-    case T::Upgrade: return upgradeText(number);
-    case T::Location: return number == 0 && a.lo > 0 ? nothing() : locationText(n, number);
-    case T::Switch: return switchText(n, number);
+    case T::Players: return chip(playerText(v.text), path);
+    case T::UnitFilter: return chip(v.is(Kind::String) ? wordText(kFilterWords, v.text) : unitText(number), path);
+    case T::UnitType: return chip(unitText(number), path);
+    case T::Upgrade: return chip(upgradeText(number), path);
+    case T::Location: return chip(number == 0 && a.lo > 0 ? nothing() : locationText(n, number), path);
+    case T::Switch: return chip(switchText(n, number), path);
     case T::Text:
     case T::Lines: {
         std::string one = v.text;
         std::replace(one.begin(), one.end(), '\n', ' ');
-        return L"\x201C" + wide(one) + L"\x201D";
+        return chip(L"\x201C" + wide(one) + L"\x201D", path);
     }
     case T::Var:
     case T::UnitVar:
-    case T::MapName: return v.text.empty() ? nothing() : wide(v.text);
+    case T::MapName: return chip(v.text.empty() ? nothing() : wide(v.text), path);
     case T::Number:
     case T::UnitRef:
-        if (v.is(Kind::Object)) return scopedText(n, inner(), v);
-        return v.text.empty() ? nothing() : wide(v.text);
+        if (v.is(Kind::Object)) return scopedParts(n, inner(), v, path, path);
+        return chip(v.text.empty() ? nothing() : wide(v.text), path);
     case T::Units:
-        if (!v.is(Kind::Object)) return nothing();
-        return v.get("var") ? scopedText(n, inner(), v) : selectionText(n, inner(), v);
+        if (!v.is(Kind::Object)) return chip(nothing(), path);
+        return v.get("var") ? scopedParts(n, inner(), v, path, path) : selectionParts(n, inner(), v, path);
     case T::Range:
-        if (v.items.size() != 2) return nothing();
-        return say(tr(L"a random number from %ls to %ls"), {wide(v.items[0].text), wide(v.items[1].text)});
+        if (v.items.size() != 2) return chip(nothing(), path);
+        return sayParts(tr(L"a random number from %ls to %ls"), {chip(wide(v.items[0].text), path + "/0"), chip(wide(v.items[1].text), path + "/1")});
     case T::Source: {
         const std::vector<Arg> args = inner();
-        if (v.get("var")) return scopedText(n, args, v);
-        if (v.get("random")) return keyText(n, args, v, "random");
-        if (v.get("mem")) return say(tr(L"%ls of %ls"), {keyText(n, args, v, "mem"), keyText(n, args, v, "player")});
-        if (v.get("count")) return say(tr(L"the count of %ls"), {keyText(n, args, v, "count")});
-        if (v.get("unit")) return say(tr(L"%ls of %ls"), {keyText(n, args, v, "field"), keyText(n, args, v, "unit")});
-        return nothing();
+        if (v.get("var")) return scopedParts(n, args, v, path, path + "/var");
+        if (v.get("random")) return keyParts(n, args, v, "random", path);
+        if (v.get("mem")) return sayParts(tr(L"%ls of %ls"), {keyParts(n, args, v, "mem", path), keyParts(n, args, v, "player", path)});
+        if (v.get("count")) return sayParts(tr(L"the count of %ls"), {keyParts(n, args, v, "count", path)});
+        if (v.get("unit")) return sayParts(tr(L"%ls of %ls"), {keyParts(n, args, v, "field", path), keyParts(n, args, v, "unit", path)});
+        return chip(nothing(), path);
     }
-    default: return wide(v.text);
+    default: return chip(wide(v.text), path);
     }
+}
+std::wstring valueText(const Names& n, const Arg& a, const Value& v) {
+    std::wstring out;
+    for (const Part& p : valueParts(n, a, v, {})) out += p.text;
+    return out;
 }
 
 // ------------------------------------------------------------------ rows
@@ -161,13 +194,20 @@ Value objectOf(std::initializer_list<std::pair<const char*, Value>> kv) {
     return v;
 }
 
+std::string joined(const Path& path, const std::string& key) {
+    std::string out;
+    for (const std::string& k : path) out += k + "/";
+    return out + key;
+}
+
 struct Rows {
     const Names& n;
     std::vector<Field> out;
+    std::string at;  // the path of the argument whose rows are made
 
     Field& row(Field::Kind kind, const wchar_t* label, int indent, std::function<void(Value&, const Value&)> set) {
         Field f;
-        f.kind = kind, f.label = tr(label), f.indent = indent, f.set = std::move(set);
+        f.kind = kind, f.label = tr(label), f.path = at, f.indent = indent, f.set = std::move(set);
         out.push_back(std::move(f));
         return out.back();
     }
@@ -201,6 +241,7 @@ struct Rows {
     }
 
     void argument(const Arg& a, const Value& v, const Path& path, int indent) {
+        at = joined(path, a.key);
         const auto set = setter(path, a.key);
         const std::wstring now = v.is(Kind::Null) ? std::wstring() : valueText(n, a, v);
         switch (a.type) {
@@ -247,6 +288,7 @@ struct Rows {
         }
         case T::Location: {
             Field& f = row(Field::Kind::Choice, a.label, indent, set);
+            f.location = true;
             if (a.lo == 0) f.options.push_back({locationText(n, 0), Value::number(0), -1});
             for (const auto& [id, name] : n.locations) f.options.push_back({wide(name), Value::number(id), -1});
             choose(f, v, now);
@@ -328,7 +370,7 @@ struct Rows {
         case T::Range: {
             Path in = path;
             in.push_back(a.key);
-            for (size_t i = 0; i < 2 && i < v.items.size(); ++i) numberRow(a, i ? L"Highest" : L"Lowest", v.items[i], setter(in, std::to_string(i)), indent);
+            for (size_t i = 0; i < 2 && i < v.items.size(); ++i) at = joined(in, std::to_string(i)), numberRow(a, i ? L"Highest" : L"Lowest", v.items[i], setter(in, std::to_string(i)), indent);
             break;
         }
         case T::Source: {
@@ -374,6 +416,7 @@ struct Rows {
         p.key = "player", p.type = T::Player, p.label = L"Player", p.flag = true;
         const Value* who = v.get("player");
         argument(p, who ? *who : Value::string("Current"), path, indent);
+        out.back().path = joined(path, key) + "/player";
         const auto set = setter(path, key);
         out.back().set = [set, name](Value& b, const Value& x) { set(b, objectOf({{"var", name}, {"player", x}})); };
     }
@@ -382,6 +425,7 @@ struct Rows {
         for (size_t i = 0; i <= v.items.size() && i < 8; ++i) {
             const bool next = i == v.items.size();
             const std::string key = a.key;
+            at = joined(path, key);
             Field& f = row(Field::Kind::Choice, L"Filter", indent, [path, key, i](Value& b, const Value& x) {
                 Value* in = follow(b, path);
                 if (!in) return;
@@ -428,15 +472,11 @@ std::vector<Part> sentence(const Document& d, const Value& block) {
     const Names n = namesOf(d);
     const Value* type = block.get("type");
     const Block* b = type ? blockOf(type->text) : nullptr;
-    if (!b) return {{type ? wide(type->text) : std::wstring(), false}};
+    if (!b) return {{type ? wide(type->text) : std::wstring(), false, {}}};
     const std::vector<Arg> args = argsOf(n, *b, block);
     const std::wstring says = tr(b->says);
     std::vector<Part> out;
-    const auto words = [&out](const std::wstring& t) {
-        if (t.empty()) return;
-        if (!out.empty() && !out.back().value) out.back().text += t;
-        else out.push_back({t, false});
-    };
+    const auto words = [&out](const std::wstring& t) { append(out, {t, false, {}}); };
     const auto argument = [&](const std::wstring& key) -> const Arg* {
         for (const Arg& a : args)
             if (wide(a.key) == key) return &a;
@@ -463,10 +503,9 @@ std::vector<Part> sentence(const Document& d, const Value& block) {
         if (end == std::wstring::npos) break;
         if (const Arg* a = argument(says.substr(i + 1, end - i - 1))) {
             const Value* v = block.get(a->key);
-            const std::wstring t = v ? valueText(n, *a, *v) : a->def ? valueText(n, *a, defaultOf(*a)) : nothing();
             words(run);
             run.clear();
-            if (!t.empty()) out.push_back({t, true});
+            for (Part& p : v ? valueParts(n, *a, *v, a->key) : a->def ? valueParts(n, *a, defaultOf(*a), a->key) : chip(nothing(), a->key)) append(out, std::move(p));
         }
         i = end;
     }
@@ -485,7 +524,7 @@ std::vector<Field> fields(const Document& d, const Value& block) {
     const Value* type = block.get("type");
     const Block* b = type ? blockOf(type->text) : nullptr;
     if (!b) return {};
-    Rows rows{n, {}};
+    Rows rows{n, {}, {}};
     const std::vector<Arg> args = argsOf(n, *b, block);
     for (const Arg& a : args) {
         // An attack goes to a place or to a unit: the row that says which comes before the one that says where.
@@ -495,6 +534,7 @@ std::vector<Field> fields(const Document& d, const Value& block) {
             Arg ref;
             ref.type = T::UnitRef;
             const Value hero = starter(n, ref);
+            rows.at.clear();
             Field& f = rows.row(Field::Kind::Choice, L"Attack", 0, [hero](Value& v, const Value& x) {
                 v.erase("location"), v.erase("target");
                 if (x.flag) v.set("target", hero);

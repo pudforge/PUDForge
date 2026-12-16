@@ -137,7 +137,7 @@ void showOpenFromArchive() {
         refresh();
     };
     refresh();
-    find.focus();
+    d.setFirstFocus(&find);
     if (runDialog(d, L"Open from archive", kit::px(420), kit::px(420)) != kOpen) return;
     const int row = list.cursor() >= 0 ? list.cursor() : 0;
     if (row >= int(rows.size())) return;

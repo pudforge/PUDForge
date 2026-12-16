@@ -391,12 +391,28 @@ Changes go in the map at once, and **Edit ▸ Undo** takes them back.
 | Variables | Variables, unit variables and switches |
 | Settings | The victory rules, the briefing and the optional features |
 
-**Triggers.** Select **+** to add a trigger, and the players it runs for. **Add
-condition…** and **Add action…** list what there is by group. Select a condition
-or an action in the middle to change its values at the right. **Alt+Up** and
-**Alt+Down** move it, **Delete** deletes it, and **Ctrl+C** and **Ctrl+V** copy
-it to another trigger or map. A trigger runs once, unless it has the action
+**Triggers.** The list at the left has the triggers, with a search and a player
+filter. The middle has the selected trigger: its name, its players, its comment,
+its conditions and its actions. A trigger runs once, unless it has the action
 Preserve trigger.
+
+Each condition and action is a sentence. Select a value in it to change it, or
+turn the mouse wheel over it. For a location, **Select on map…** takes the one
+that you click. The column at the right has all the values of the selected
+condition or action, and its type.
+
+| Input | Effect |
+|---|---|
+| **T** | Add a trigger |
+| **C**, **A** | Add a condition or an action |
+| **Q** | Add a condition or an action from one list |
+| Drag, **Ctrl+Up**, **Ctrl+Down** | Move what is selected |
+| **Ctrl**+click, **Shift**+click | Select more than one |
+| **Ctrl+D** | Duplicate |
+| **Ctrl+X**, **Ctrl+C**, **Ctrl+V** | Cut, copy and paste, also to another map |
+| **Delete** | Delete |
+| **Ctrl**+wheel | Change the text size |
+| **Ctrl+Shift+F** | Search the triggers |
 
 **Locations.** Select **+**, then drag on the map. Conditions and actions name
 locations to say where. The map shows them; **View ▸ Display ▸ Locations** hides them.

@@ -87,6 +87,8 @@ public:
     // The triggers' locations (triggers_map.cpp), and the drag that makes one (0) or gives one its tiles again.
     bool showLocations = true;
     void beginLocation(int id);
+    // A click selects a location for a trigger's value: `picked` gets its number, or 0 when the user stops.
+    void pickLocation(std::function<void(int)> picked);
     // The tile the map's menu was opened on (Copy Position).
     int menuTileX() const { return menuX_; }
     int menuTileY() const { return menuY_; }
@@ -176,6 +178,7 @@ private:
         int id = 0;
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
         Document* doc = nullptr;
+        std::function<void(int)> picked;  // set: a click selects a location, and nothing is drawn
     } locating_;
     void drawLocations(draw::Canvas& c);
     bool locateMouse(const draw::MouseEvent& e);

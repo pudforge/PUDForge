@@ -47,7 +47,7 @@ bool promptText(const std::wstring& title, const std::wstring& label, std::wstri
         if (problem().empty() && (o.allowEmpty || !field.text().empty())) d.close(1);
     };
     refresh();
-    field.focus();
+    d.setFirstFocus(&field);
     if (runDialog(d, title, w, form.contentHeight()) != 1) return false;
     text = field.text();
     return true;
@@ -117,7 +117,7 @@ int pickFromList(const std::wstring& title, const std::vector<std::wstring>& ite
     d.setContent(pane);
     d.setButtons({{pfe::tr(L"OK"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}});
     refresh();
-    find.focus();
+    d.setFirstFocus(&find);
     if (runDialog(d, title, kit::px(380), kit::px(400)) != 1) return -1;
     const int row = list.cursor() >= 0 ? list.cursor() : 0;
     return row < int(rows.size()) ? rows[size_t(row)] : -1;

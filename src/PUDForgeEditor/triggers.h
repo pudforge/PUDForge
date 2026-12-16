@@ -166,10 +166,14 @@ const BlockInfo* blockInfo(std::string_view type);
 // A new block with every argument it needs, the document's own names first.
 Value makeBlock(const Document& d, std::string_view type);
 
+// The block as one of another type: what both have keeps its value.
+Value changeType(const Document& d, const Value& block, std::string_view type);
+
 // A block as a sentence: its words, and its arguments (`value`: the view shows it as a chip).
 struct Part {
     std::wstring text;
     bool value = false;
+    std::string path;  // a value's: the Field with the same path edits it
 };
 std::vector<Part> sentence(const Document& d, const Value& block);
 std::wstring sentenceText(const Document& d, const Value& block);
@@ -185,8 +189,10 @@ struct Field {
     enum class Kind { Choice, Number, Text, Check };
     Kind kind = Kind::Choice;
     std::wstring label;
+    std::string path;  // the argument it edits ("units/player"); two rows can share one (a number, or a variable)
     int indent = 0;
     std::vector<Option> options;  // Choice
+    bool location = false;        // a Choice of a location: it can be selected on the map too
     int chosen = -1;
     int64_t number = 0, lo = 0, hi = 0;  // Number
     std::string text;                    // Text

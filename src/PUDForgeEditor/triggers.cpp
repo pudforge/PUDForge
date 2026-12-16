@@ -549,6 +549,25 @@ Value makeBlock(const Document& d, std::string_view type) {
     return v;
 }
 
+Value changeType(const Document& d, const Value& block, std::string_view type) {
+    const Names n = namesOf(d);
+    const Value* was = block.get("type");
+    const Block *from = was ? blockOf(was->text) : nullptr, *to = blockOf(type);
+    Value v = makeBlock(d, type);
+    if (!from || !to) return v;
+    const std::vector<Arg> old = argsOf(n, *from, block);
+    // Twice: an argument can be there only after another one has its value (a variable's player).
+    for (int pass = 0; pass < 2; ++pass) {
+        for (const Arg& a : argsOf(n, *to, v))
+            for (const Arg& b : old)
+                if (const Value* x = block.get(b.key);
+                    x && std::string_view(a.key) == b.key && a.type == b.type && a.words == b.words && a.lo == b.lo && a.hi == b.hi && a.flag == b.flag)
+                    v.set(a.key, *x);
+        arrangeBlock(n, v, true);
+    }
+    return v;
+}
+
 void applyField(const Document& d, Value& block, const Field& f, const Value& v) {
     if (f.set) f.set(block, v);
     arrangeBlock(namesOf(d), block, true);

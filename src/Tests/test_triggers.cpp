@@ -471,6 +471,58 @@ TEST(a_block_reads_as_a_sentence) {
   CHECK(parts[0].value && !parts[1].value && parts[2].value);
 }
 
+// A click on a value edits it: each value of each sentence, what its rows can bring too, has a row of its own path.
+TEST(each_value_of_a_sentence_has_its_row) {
+  const trig::Document d = documentOf(around(""));
+  int seen = 0;
+  const auto all = [&](const Value& block) {
+    const std::vector<trig::Field> rows = trig::fields(d, block);
+    for (const trig::Part& p : trig::sentence(d, block)) {
+      if (!p.value) continue;
+      ++seen;
+      const bool has = std::any_of(rows.begin(), rows.end(), [&](const trig::Field& f) { return f.path == p.path; });
+      if (!has) std::fprintf(stderr, "    \"%s\"  %s\n", p.path.c_str(), trig::writeJson(block).c_str());
+      CHECK(has);
+    }
+  };
+  for (const trig::BlockInfo& b : trig::blocks()) {
+    const Value fresh = trig::makeBlock(d, b.type);
+    all(fresh);
+    for (const trig::Field& f : trig::fields(d, fresh))
+      for (const trig::Option& o : f.options) {
+        Value next = fresh;
+        trig::applyField(d, next, f, o.value);
+        all(next);
+      }
+  }
+  CHECK(seen > 200);
+}
+
+TEST(another_type_keeps_what_both_have) {
+  const trig::Document d = documentOf(around(""));
+  Value b = trig::makeBlock(d, "act.kill");
+  choose(d, b, L"Players", L"Player 3");
+  b = trig::changeType(d, b, "act.remove");
+  CHECK_SAME(b.get("type")->text, std::string("act.remove"));
+  CHECK_SAME(b.get("units")->get("player")->text, std::string("P3"));
+  // The score's player goes with a variable that has one value for all.
+  for (const trig::BlockInfo& from : trig::blocks())
+    for (const trig::BlockInfo& to : trig::blocks()) {
+      if (from.action != to.action) continue;
+      trig::Document e = d;
+      e.features.clear();
+      for (const trig::Feature& f : trig::features()) e.features.push_back(f.id);
+      e.triggers.resize(1);
+      e.triggers[0].players = {"All"};
+      e.triggers[0].conditions = {trig::makeBlock(e, "cond.always")};
+      e.triggers[0].actions.clear();
+      (to.action ? e.triggers[0].actions : e.triggers[0].conditions) = {trig::changeType(e, trig::makeBlock(e, from.type), to.type)};
+      const auto p = trig::check(e);
+      if (p) std::fprintf(stderr, "    %s to %s: %s\n", from.type, to.type, trig::codeName(p->code));
+      CHECK(!p);
+    }
+}
+
 TEST(a_changed_row_puts_right_what_hangs_on_it) {
   const trig::Document d = documentOf(around(""));
   Value b = trig::makeBlock(d, "act.order");
