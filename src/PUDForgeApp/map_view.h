@@ -84,6 +84,9 @@ public:
     bool inGame() const { return inGame_; }
     // The zone round each gold mine where a town hall may not stand (OBJ-81, the Display card).
     bool showMineZones = false;
+    // The triggers' locations (triggers_map.cpp), and the drag that makes one (0) or gives one its tiles again.
+    bool showLocations = true;
+    void beginLocation(int id);
     // The tile the map's menu was opened on (Copy Position).
     int menuTileX() const { return menuX_; }
     int menuTileY() const { return menuY_; }
@@ -166,6 +169,17 @@ private:
     bool applyShade(bool altDown);
 
     void drawOverlays(draw::Canvas& c);
+
+    // triggers_map.cpp
+    struct Locating {
+        bool on = false, down = false;
+        int id = 0;
+        int x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+        Document* doc = nullptr;
+    } locating_;
+    void drawLocations(draw::Canvas& c);
+    bool locateMouse(const draw::MouseEvent& e);
+    bool leaveLocation();
 
     // resize_tool.cpp
     struct ResizeState {

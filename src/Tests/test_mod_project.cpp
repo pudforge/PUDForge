@@ -121,7 +121,7 @@ ModProject newProject(const Sandbox& s, const std::string& name) {
 
 TEST(a_mod_project_rail_has_its_workspaces_in_order_and_help_last) {
   const auto items = pfe::railItems(pfe::DocKind::ModProject);
-  const pfe::Workspace want[] = {pfe::Workspace::Map,      pfe::Workspace::Data,      pfe::Workspace::Properties, pfe::Workspace::Project,
+  const pfe::Workspace want[] = {pfe::Workspace::Map,      pfe::Workspace::Data,      pfe::Workspace::Properties, pfe::Workspace::Triggers, pfe::Workspace::Project,
                                  pfe::Workspace::Files,    pfe::Workspace::Campaign,  pfe::Workspace::Units,      pfe::Workspace::Upgrades,
                                  pfe::Workspace::Icons,    pfe::Workspace::Sprites,   pfe::Workspace::Media,      pfe::Workspace::AiScripts,
                                  pfe::Workspace::Help};
@@ -131,10 +131,10 @@ TEST(a_mod_project_rail_has_its_workspaces_in_order_and_help_last) {
   // The first nine by Ctrl+1 to Ctrl+9; AI Scripts last. The project's map has the map's pages, at the places (and
   // keys) they have in a map's tab (SHL-11, SHL-14).
   const auto map = pfe::railItems(pfe::DocKind::Map);
-  for (pfe::Workspace ws : {pfe::Workspace::Map, pfe::Workspace::Data, pfe::Workspace::Properties})
+  for (pfe::Workspace ws : {pfe::Workspace::Map, pfe::Workspace::Data, pfe::Workspace::Properties, pfe::Workspace::Triggers})
     CHECK_SAME(pfe::railPlaceOf(items, ws), pfe::railPlaceOf(map, ws));
-  CHECK(pfe::railItemAt(items, 4)->ws == pfe::Workspace::Project);
-  CHECK(pfe::railItemAt(items, 5)->ws == pfe::Workspace::Files);
+  CHECK(pfe::railItemAt(items, 5)->ws == pfe::Workspace::Project);
+  CHECK(pfe::railItemAt(items, 6)->ws == pfe::Workspace::Files);
   // A map's tab has none of the project's workspaces.
   for (const auto& it : map) CHECK(it.ws != pfe::Workspace::Project && it.ws != pfe::Workspace::Files);
   // Every command is its own.
@@ -143,12 +143,13 @@ TEST(a_mod_project_rail_has_its_workspaces_in_order_and_help_last) {
 }
 
 TEST(the_maps_commands_are_for_the_workspaces_that_show_the_map) {
-  // Map, Data and Properties show the tab's map; every other workspace of a project gray the map's commands, as their
+  // Map, Data, Properties and Triggers show the tab's map; every other workspace of a project gray the map's commands, as their
   // keys are by scope (MOD_PROJECTS.md 3.6).
   int map = 0;
   for (int i = 0; i < int(pfe::Workspace::Count); ++i)
     if (pfe::isMapWorkspace(pfe::Workspace(i))) ++map;
-  CHECK_SAME(map, 3);
+  CHECK_SAME(map, 4);
+  CHECK(pfe::isMapWorkspace(pfe::Workspace::Triggers));
   CHECK(pfe::isMapWorkspace(pfe::Workspace::Map) && pfe::isMapWorkspace(pfe::Workspace::Data) && pfe::isMapWorkspace(pfe::Workspace::Properties));
   for (pfe::Workspace ws : {pfe::Workspace::Project, pfe::Workspace::Files, pfe::Workspace::Campaign, pfe::Workspace::Units, pfe::Workspace::AiScripts,
                             pfe::Workspace::Help})

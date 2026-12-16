@@ -609,6 +609,7 @@ void MapView::drawOverlays(draw::Canvas& c) {
         }
     drawShapeGhost(c);
     drawReach(c);
+    drawLocations(c);
     if (resize_.on) drawResize(c);
     // The axes and the copies: with symmetry on, an edit also lands where the pointer is not.
     drawSymmetry(c);
@@ -628,6 +629,7 @@ void MapView::setHover(int tx, int ty) {
 bool MapView::mouse(const draw::MouseEvent& e) {
     if (!doc_) return false;
     using draw::MouseKind;
+    if (locateMouse(e)) return true;
     if (resizeStillOn() && resizeMouse(e)) return true;
     switch (e.kind) {
     case MouseKind::Wheel:
@@ -1192,6 +1194,7 @@ bool MapView::applyShade(bool altDown) {
 bool MapView::leaveActiveTool() {
     Editor* e = ed();
     if (!e) return false;
+    if (leaveLocation()) return true;
     if (resize_.on) {
         endResize();
         app().status(pfe::tr(L"Resize Map left. The map was not changed."));
@@ -1308,6 +1311,7 @@ draw::Cursor MapView::cursor(draw::Point pt) {
     if (onMap && host() && (host()->modifiers() & draw::kCtrl) && !e->pasting() && drag_ == Drag::None) return draw::Cursor::Pick;
     if (e->tool() == Tool::kPaint && e->brush_shape == Editor::kShapeFill) return draw::Cursor::Fill;
     if (!onMap) return draw::Cursor::Arrow;
+    if (locating_.on) return draw::Cursor::Cross;
     if (e->pasting() || e->stamping()) return draw::Cursor::Cross;
     switch (e->tool()) {
     case Tool::kSelect: {

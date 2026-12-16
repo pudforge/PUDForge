@@ -5,6 +5,7 @@
 #include "workspace_view.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstring>
 
 #include "app_commands.h"
@@ -15,6 +16,7 @@
 #include "mods/project_tab.h"
 #include "text.h"
 #include "theme.h"
+#include "triggers_ui.h"
 #include "ui_icons.h"
 #include "ui_text.h"
 
@@ -29,6 +31,7 @@ struct DocWorkspaces {
     std::unique_ptr<mapwin::Page> pages[pfe::kMapPageCount];
     int startRow[pfe::kMapPageCount] = {0, 0, 0, 0, 0, 0};  // the row a page is made on (showMapWindow's)
     std::unique_ptr<AiScriptsView> ai;
+    std::unique_ptr<TriggersView> triggers;
     int aiStart = 0;
 };
 
@@ -171,6 +174,7 @@ void forgetMapPages(Document& d) {
         d.workspaces->pages[p].reset();
         d.workspaces->state.forget(p);
     }
+    d.workspaces->triggers.reset();  // (it is the map's too)
 }
 
 std::wstring railTip(const std::vector<pfe::RailItem>& items, size_t i) {
@@ -194,6 +198,17 @@ void showMapWindow(int page, int row) {
     }
     w.state.showPage(page);
     app().main->workspaceChanged();
+}
+
+TriggersView* showTriggers(int tab) {
+    Document* d = app().doc();
+    if (!d || !app().main) return nullptr;
+    if (app().main->startShown()) app().main->showStart(false);
+    DocWorkspaces& w = of(*d);
+    w.state.show(pfe::Workspace::Triggers);
+    w.state.setTab(pfe::Workspace::Triggers, tab);
+    app().main->workspaceChanged();
+    return w.triggers.get();
 }
 
 void showAiScripts(int start) {
@@ -357,6 +372,7 @@ WorkspacePage* WorkspaceView::ownPage() const { return doc_ && doc_->project ? d
 
 void WorkspaceView::focusPage() {
     if (WorkspacePage* p = ownPage()) p->focusFirst();
+    else if (auto* t = dynamic_cast<TriggersView*>(content_)) t->focusList();
     else if (tabs_.visible()) tabs_.focus();
     else if (auto* ai = dynamic_cast<AiScriptsView*>(content_)) ai->focusList();
 }
@@ -373,9 +389,10 @@ void WorkspaceView::sync(bool remake) {
     const pfe::Workspace ws = d ? of(*d).state.shown() : pfe::Workspace::Map;
     draw::View* want = nullptr;
     std::vector<kit::Tab> tabs;
-    if (d && d->project && !(d->map && !pfe::mapPagesOf(ws).empty())) {
+    const bool mapPage = ws != pfe::Workspace::Map && pfe::isMapWorkspace(ws);
+    if (d && d->project && !(d->map && mapPage)) {
         // (a project's map pages with no map: the Map workspace's page, which picks one)
-        want = projectWorkspace(*d, pfe::mapPagesOf(ws).empty() ? ws : pfe::Workspace::Map);
+        want = projectWorkspace(*d, mapPage ? pfe::Workspace::Map : ws);
     } else if (d && ws == pfe::Workspace::AiScripts) {
         DocWorkspaces& w = of(*d);
         if (!w.ai) {
@@ -383,6 +400,18 @@ void WorkspaceView::sync(bool remake) {
             w.ai->select(w.aiStart);
         }
         want = w.ai.get();
+    } else if (d && ws == pfe::Workspace::Triggers) {
+        DocWorkspaces& w = of(*d);
+        if (!w.triggers) {
+            w.triggers = makeTriggersView(*d);
+            // (a snapshot's clicks come before the first paint, which is what places the tabs)
+            if (const char* tab = app().settingsOff ? std::getenv("PUDFORGE_TRIGGERS_TAB") : nullptr) w.state.setTab(ws, std::atoi(tab));
+        } else {
+            w.triggers->sync();
+        }
+        w.triggers->setTab(w.state.tab(ws));
+        for (int i = 0; i < kTriggersTabCount; ++i) tabs.push_back({triggersTabName(i), triggersTabIcon(i)});
+        want = w.triggers.get();
     } else if (d && ws != pfe::Workspace::Map) {
         DocWorkspaces& w = of(*d);
         const std::vector<int> pages = pfe::mapPagesOf(ws);

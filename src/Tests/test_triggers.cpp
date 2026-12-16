@@ -1,0 +1,548 @@
+// A map's triggers: the TRIG section in the PUD (the core's part), and the document in it (PUDForgeEditor/triggers*),
+// by the w2r SDK's docs/map-triggers.md. The rule a test holds is named in it.
+
+#include "harness.hpp"
+
+#include <algorithm>
+#include <functional>
+
+#include "../PUDForgeEditor/triggers.h"
+
+TEST_GROUP("triggers")
+
+#define CHECK_SAME(a, b) CHECK((a) == (b))
+
+namespace trig = pfe::triggers;
+using trig::Code;
+using trig::Value;
+
+namespace {
+
+// The specification's own example (4.3), less its whitespace.
+const char* const kExample =
+    R"({"format":"war2-triggers","cycleTicks":1,"gameRules":"off","requires":[],"locations":[)"
+    R"({"id":1,"name":"Gate","rect":[10,20,14,24],"layers":["land"]},{"id":2,"name":"Castle","rect":[40,8,46,14]}],)"
+    R"("switches":[{"id":1,"name":"Gate opened"}],"vars":[{"name":"score","scope":"player"}],"unitVars":[{"name":"Hero","placed":12}],)"
+    R"("triggers":[{"name":"Open the gate","players":["P1"],"conditions":[)"
+    R"({"type":"cond.command","player":"P1","cmp":"atLeast","n":1,"unit":"men","location":1}],"actions":[)"
+    R"({"type":"act.uvar.set","var":"Hero","pick":"first","units":{"unit":0,"player":"P1","location":1}},)"
+    R"({"type":"act.order","units":{"var":"Hero"},"order":"move","location":2},)"
+    R"({"type":"act.var","var":"score","player":"P1","mod":"add","n":10},)"
+    R"({"type":"act.text","text":"The gate is open. Score: {score:P1}","colour":"yellow"},{"type":"act.preserve"}]}]})";
+
+// A document around one condition or action, with one of each thing to name.
+std::string around(const std::string& block, const std::string& features = "") {
+  const bool action = block.find("\"act.") != std::string::npos;
+  return R"({"format":"war2-triggers",)" + (features.empty() ? std::string() : "\"requires\":[\"" + features + "\"],") +
+         R"("locations":[{"id":1,"name":"Gate","rect":[0,0,4,4]}],"vars":[{"name":"score","scope":"player"},{"name":"wave"},{"name":"debt","signed":true}],)"
+         R"("unitVars":[{"name":"Hero"},{"name":"Scout","scope":"player"}],"triggers":[{"players":["P1"],"conditions":[)" +
+         (action ? std::string() : block) + "],\"actions\":[" + (action ? block : std::string()) + "]}]}";
+}
+
+// The failure's code and where, "ok" for none.
+std::string verdict(const std::string& json, int units = -1) {
+  const auto p = trig::check(json, units);
+  return p ? std::string(trig::codeName(p->code)) + " " + p->at : "ok";
+}
+std::string blockVerdict(const std::string& block, const std::string& features = "") {
+  std::string v = verdict(around(block, features));
+  const std::string at = block.find("\"act.") != std::string::npos ? "/triggers/0/actions/0" : "/triggers/0/conditions/0";
+  if (const size_t i = v.find(at); i != std::string::npos) v.erase(i, at.size());
+  return v;
+}
+
+trig::Document documentOf(const std::string& json) {
+  trig::Document d;
+  trig::Problem why;
+  CHECK(trig::read(json, d, why));
+  return d;
+}
+
+struct Map {
+  pf_map* m = nullptr;
+  Map() {
+    pf_status st = PF_OK;
+    m = pf_map_create(64, 64, 0, &st);
+  }
+  explicit Map(const std::vector<uint8_t>& bytes) {
+    pf_status st = PF_OK;
+    m = pf_map_open(bytes.data(), bytes.size(), &st);
+  }
+  ~Map() { pf_map_free(m); }
+  Map(const Map&) = delete;
+  std::vector<uint8_t> save() const {
+    size_t n = 0;
+    pf_status st = PF_OK;
+    uint8_t* p = pf_map_save(m, &n, &st);
+    std::vector<uint8_t> out(p, p + n);
+    pf_buffer_free(p);
+    return out;
+  }
+  std::string triggers() const {
+    size_t n = 0;
+    uint8_t* p = pf_map_triggers(m, &n);
+    std::string out(reinterpret_cast<const char*>(p ? p : reinterpret_cast<const uint8_t*>("")), n);
+    pf_buffer_free(p);
+    return out;
+  }
+  void set(const std::string& json) { pf_map_set_triggers(m, reinterpret_cast<const uint8_t*>(json.data()), json.size()); }
+};
+
+std::vector<std::string> tagsOf(const std::vector<uint8_t>& pud) {
+  std::vector<std::string> out;
+  for (size_t i = 0; i + 8 <= pud.size();) {
+    out.emplace_back(pud.begin() + std::ptrdiff_t(i), pud.begin() + std::ptrdiff_t(i + 4));
+    i += 8 + (size_t(pud[i + 4]) | size_t(pud[i + 5]) << 8 | size_t(pud[i + 6]) << 16 | size_t(pud[i + 7]) << 24);
+  }
+  return out;
+}
+size_t sectionAt(const std::vector<uint8_t>& pud, const std::string& tag) {
+  for (size_t i = 0; i + 8 <= pud.size();) {
+    if (std::string(pud.begin() + std::ptrdiff_t(i), pud.begin() + std::ptrdiff_t(i + 4)) == tag) return i;
+    i += 8 + (size_t(pud[i + 4]) | size_t(pud[i + 5]) << 8 | size_t(pud[i + 6]) << 16 | size_t(pud[i + 7]) << 24);
+  }
+  return pud.size();
+}
+
+std::string refersTo(int unit) {
+  return R"({"format":"war2-triggers","unitVars":[{"name":"placed","placed": )" + std::to_string(unit) +
+         R"(}],"triggers":[{"name":"say \"placed\": 1","players":["P1"],"conditions":[],"actions":[]}]})";
+}
+
+const trig::Field* fieldNamed(const std::vector<trig::Field>& f, const std::wstring& label) {
+  for (const trig::Field& x : f)
+    if (x.label == label) return &x;
+  return nullptr;
+}
+void choose(const trig::Document& d, Value& block, const std::wstring& label, const std::wstring& option) {
+  const std::vector<trig::Field> rows = trig::fields(d, block);
+  const trig::Field* f = fieldNamed(rows, label);
+  CHECK(f != nullptr);
+  if (!f) return;
+  for (const trig::Option& o : f->options)
+    if (o.name == option) return trig::applyField(d, block, *f, o.value);
+  CHECK(!"the option exists");
+}
+
+}  // namespace
+
+// ------------------------------------------------------------------ the section
+
+TEST(pud_01_triggers_and_the_version_come_and_go_together) {
+  Map map;
+  CHECK_EQ(pf_map_triggers_state(map.m), int(PF_TRIGGERS_NONE));
+  CHECK_EQ(pf_map_version(map.m), 0x13);
+  const std::vector<uint8_t> plain = map.save();
+
+  map.set(kExample);
+  CHECK_EQ(pf_map_version(map.m), 0x14);
+  const std::vector<uint8_t> with = map.save();
+  const std::vector<std::string> tags = tagsOf(with);
+  CHECK(std::find(tags.begin(), tags.end(), "UNIT") < std::find(tags.begin(), tags.end(), "TRIG"));
+  CHECK_EQ(int(std::count(tags.begin(), tags.end(), std::string("TRIG"))), 1);
+  // PUD-02: "W2TR", version 1, no flags, the length, the document.
+  const size_t at = sectionAt(with, "TRIG") + 8;
+  CHECK(std::memcmp(&with[at], "W2TR\x01\x00\x00\x00", 8) == 0);
+  CHECK_EQ(int(with[at + 8] | with[at + 9] << 8), int(std::strlen(kExample)));
+
+  Map again(with);
+  CHECK_EQ(pf_map_triggers_state(again.m), int(PF_TRIGGERS_OK));
+  CHECK_SAME(again.triggers(), std::string(kExample));
+  CHECK(again.save() == with);
+
+  again.set("");
+  CHECK_EQ(pf_map_version(again.m), 0x13);
+  CHECK(again.save() == plain);
+}
+
+TEST(pud_02_a_broken_section_is_told_apart_and_kept) {
+  Map map;
+  map.set(kExample);
+  const std::vector<uint8_t> good = map.save();
+  const size_t at = sectionAt(good, "TRIG") + 8, ver = sectionAt(good, "VER ") + 8;
+  const auto state = [&](const std::function<void(std::vector<uint8_t>&)>& change) {
+    std::vector<uint8_t> bytes = good;
+    change(bytes);
+    Map m(bytes);
+    CHECK(m.save() == bytes);  // PUD-05: whatever it is, it is not ours to change
+    return pf_map_triggers_state(m.m);
+  };
+  CHECK_EQ(state([&](auto& b) { b[at] = 'X'; }), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(state([&](auto& b) { b[at + 6] = 1; }), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(state([&](auto& b) { b[at + 8]++; }), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(state([&](auto& b) { b.insert(b.end(), good.begin() + std::ptrdiff_t(at - 8), good.end()); }), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(state([&](auto& b) { b.resize(at - 8); }), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(state([&](auto& b) { b.resize(at - 8), b[ver] = 0x13; }), int(PF_TRIGGERS_NONE));
+  CHECK_EQ(state([&](auto& b) { b[at + 4] = 2; }), int(PF_TRIGGERS_NEWER));
+}
+
+TEST(edt_04_a_placed_unit_is_followed_when_the_list_moves) {
+  Map map;
+  for (int i = 0; i < 4; ++i) pf_map_add_unit(map.m, 4 + i * 4, 8, 0, 0, 0);
+  map.set(refersTo(2));
+  CHECK_SAME(map.triggers(), refersTo(2));
+
+  pf_map_remove_unit(map.m, 0);
+  CHECK_SAME(map.triggers(), refersTo(1));
+  // The trigger named like a key keeps its name, and the file has the number the list has.
+  CHECK_SAME(Map(map.save()).triggers(), refersTo(1));
+
+  // A unit that changes sides is a new record for the same unit.
+  const int now = pf_map_convert_unit(map.m, 1, 1, 1, 0);
+  CHECK_EQ(now, 2);
+  CHECK_SAME(map.triggers(), refersTo(2));
+  pf_map_add_unit(map.m, 30, 30, 0, 0, 0);
+  CHECK_SAME(map.triggers(), refersTo(2));
+}
+
+TEST(edt_04_a_placed_unit_that_goes_is_an_error_until_undo) {
+  Map map;
+  for (int i = 0; i < 3; ++i) pf_map_add_unit(map.m, 4 + i * 4, 8, 0, 0, 0);
+  map.set(refersTo(2));
+  pf_map_checkpoint(map.m);
+  pf_map_remove_unit(map.m, 2);
+  // A unit placed after it takes its index, and is not it.
+  pf_map_add_unit(map.m, 30, 30, 0, 0, 0);
+  CHECK_SAME(map.triggers(), refersTo(trig::kGonePlaced));
+  CHECK_SAME(verdict(map.triggers(), 3), std::string("bad_value /unitVars/0/placed"));
+  pf_map_undo(map.m);
+  CHECK_SAME(map.triggers(), refersTo(2));
+  pf_map_redo(map.m);
+  CHECK_SAME(map.triggers(), refersTo(trig::kGonePlaced));
+}
+
+TEST(undo_takes_the_triggers_with_the_rest_of_the_map) {
+  Map map;
+  pf_map_checkpoint(map.m);
+  map.set(kExample);
+  pf_map_undo(map.m);
+  CHECK_EQ(pf_map_triggers_state(map.m), int(PF_TRIGGERS_NONE));
+  CHECK_EQ(pf_map_version(map.m), 0x13);
+  pf_map_redo(map.m);
+  CHECK_SAME(map.triggers(), std::string(kExample));
+}
+
+// ------------------------------------------------------------------ the JSON
+
+TEST(doc_01_the_json_is_strict) {
+  const auto parses = [](const std::string& s) {
+    Value v;
+    return trig::parseJson(s, v);
+  };
+  for (const char* good : {"{}", " [1, -0, 1.5e3, \"a\\u00e5\\ud83d\\ude00\", true, null] ", "\"\xC3\xA5\""}) CHECK(parses(good));
+  for (const char* bad : {"", "\xEF\xBB\xBF{}", "{\"a\":1,\"a\":2}", "[1,]", "{\"a\":1,}", "01", "+1", "1.", ".5", "NaN", "'a'", "\"\\ud800\"", "\"\\udc00\"",
+                          "\"\t\"", "\"\xC0\x80\"", "\"\xED\xA0\x80\"", "{} x", "// a\n1", "\"a"})
+    CHECK(!parses(bad));
+  // The root is level 1, and 32 levels are the most.
+  CHECK(parses(std::string(32, '[') + std::string(32, ']')));
+  CHECK(!parses(std::string(33, '[') + std::string(33, ']')));
+}
+
+TEST(a_number_is_whole_only_as_digits) {
+  Value v;
+  trig::parseJson("[7,7.0,7e0,-3,99999999999999999999]", v);
+  CHECK(v.items[0].integer() == std::optional<int64_t>(7));
+  CHECK(!v.items[1].integer());
+  CHECK(!v.items[2].integer());
+  CHECK(v.items[3].integer() == std::optional<int64_t>(-3));
+  CHECK(!v.items[4].integer());
+}
+
+TEST(doc_04_the_document_is_written_canonically) {
+  CHECK_SAME(verdict(kExample), std::string("ok"));
+  const std::string canonical = trig::write(documentOf(kExample));
+  // The defaults go; nothing else moves in the example, whose keys are in order.
+  std::string want = kExample;
+  want.erase(want.find("\"cycleTicks\""), std::strlen("\"cycleTicks\":1,\"gameRules\":\"off\",\"requires\":[],"));
+  CHECK_SAME(canonical, want);
+  CHECK_SAME(trig::write(documentOf(canonical)), canonical);
+
+  // Keys in any order, defaults and whitespace come out the same.
+  const std::string loose = around(R"({ "location": 0, "unit": "any", "n": 1, "cmp": "atLeast", "player": "All", "type": "cond.command" })");
+  CHECK(trig::write(documentOf(loose)).find(R"({"type":"cond.command","player":"All","cmp":"atLeast","n":1,"unit":"any"})") != std::string::npos);
+  const std::string unit = around(R"({"type":"cond.unit.alive","unit":{"var":"Scout","player":"Current"},"alive":true})");
+  CHECK(trig::write(documentOf(unit)).find(R"("unit":"Scout")") != std::string::npos);
+
+  trig::Document d = documentOf(kExample);
+  d.triggers[0].comment = "a\n\"b\" \\ \xC3\xA5";
+  CHECK(trig::write(d).find("\"comment\":\"a\\u000a\\\"b\\\" \\\\ \xC3\xA5\"") != std::string::npos);
+}
+
+// ------------------------------------------------------------------ the checker
+
+TEST(val_01_the_document_is_checked_with_the_engines_codes) {
+  const auto with = [](const std::string& from, const std::string& to) {
+    std::string s = kExample;
+    const size_t at = s.find(from);
+    CHECK(at != std::string::npos);
+    return verdict(s.replace(at, from.size(), to));
+  };
+  CHECK_SAME(verdict("{"), std::string("not_json "));
+  CHECK_SAME(verdict(std::string((1 << 20) + 1, ' ')), std::string("too_large "));
+  CHECK_SAME(with("war2-triggers", "sc"), std::string("bad_value /format"));
+  CHECK_SAME(with("\"cycleTicks\":1", "\"cycleTicks\":0"), std::string("bad_value /cycleTicks"));
+  CHECK_SAME(with("\"cycleTicks\":1", "\"cycleTicks\":\"1\""), std::string("bad_type /cycleTicks"));
+  CHECK_SAME(with("\"cycleTicks\":1", "\"speed\":1"), std::string("unknown_field /speed"));
+  CHECK_SAME(with("\"requires\":[]", "\"requires\":[\"portraits\"]"), std::string("unsupported /requires/0"));
+  CHECK_SAME(with("\"id\":2", "\"id\":1"), std::string("bad_value /locations/1/id"));
+  CHECK_SAME(with("\"id\":2", "\"id\":256"), std::string("bad_value /locations/1/id"));
+  CHECK_SAME(with("[40,8,46,14]", "[46,8,46,14]"), std::string("bad_value /locations/1/rect"));
+  CHECK_SAME(with("[\"land\"]", "[]"), std::string("bad_value /locations/0/layers"));
+  CHECK_SAME(with("\"name\":\"Hero\"", "\"name\":\"score\""), std::string("bad_value /unitVars/0/name"));
+  CHECK_SAME(with("{\"name\":\"score\"", "{\"name\":\"1st\""), std::string("bad_value /vars/0/name"));
+  CHECK_SAME(with("\"name\":\"Hero\",\"placed\"", "\"name\":\"Hero\",\"scope\":\"player\",\"placed\""), std::string("bad_value /unitVars/0/placed"));
+  CHECK_SAME(with("\"players\":[\"P1\"]", "\"players\":[]"), std::string("bad_value /triggers/0/players"));
+  CHECK_SAME(with("\"players\":[\"P1\"]", "\"players\":[\"P1\",\"P1\"]"), std::string("bad_value /triggers/0/players/1"));
+  CHECK_SAME(with("\"players\":[\"P1\"],", ""), std::string("missing_field /triggers/0/players"));
+  CHECK_SAME(with("cond.command", "cond.bring"), std::string("unknown_block /triggers/0/conditions/0/type"));
+  CHECK_SAME(with("cond.command", "act.preserve"), std::string("unknown_block /triggers/0/conditions/0/type"));
+  // The whole document is read before names are resolved, and the first failure in order is the one told.
+  CHECK_SAME(with("\"id\":2", "\"id\":3"), std::string("unknown_name /triggers/0/actions/1/location"));
+  CHECK_SAME(verdict(R"({"format":"war2-triggers","triggers":[]})"), std::string("bad_value /triggers"));
+  CHECK_SAME(verdict(R"({"format":"war2-triggers"})"), std::string("missing_field /triggers"));
+}
+
+TEST(val_01_there_is_a_most_of_everything) {
+  trig::Document d = documentOf(kExample);
+  while (int(d.triggers[0].actions.size()) < trig::kMaxActions) d.triggers[0].actions.push_back(trig::makeBlock(d, "act.preserve"));
+  CHECK(!trig::check(d));
+  d.triggers[0].actions.push_back(trig::makeBlock(d, "act.preserve"));
+  CHECK_SAME(verdict(trig::write(d)), std::string("too_many /triggers/0/actions"));
+}
+
+TEST(a_blocks_arguments_are_checked) {
+  const auto is = [](const char* block, const char* want) {
+    const std::string got = blockVerdict(block);
+    if (got != want) std::fprintf(stderr, "    %s\n    got: %s\n", block, got.c_str());
+    CHECK_SAME(got, std::string(want));
+  };
+  is(R"({"type":"cond.switch","switch":256,"set":false})", "ok");
+  is(R"({"type":"cond.switch","switch":257,"set":false})", "bad_value /switch");
+  is(R"({"type":"cond.switch","switch":1,"set":1})", "bad_type /set");
+  is(R"({"type":"cond.elapsed","cmp":"atLeast","n":2147483648})", "bad_value /n");
+  is(R"({"type":"cond.elapsed","cmp":"moreThan","n":1})", "bad_value /cmp");
+  // VAR-03: a player for a variable that has one value each, and only for that.
+  is(R"({"type":"cond.var","var":"wave","cmp":"exactly","n":1})", "ok");
+  is(R"({"type":"cond.var","var":"wave","player":"P1","cmp":"exactly","n":1})", "unknown_field /player");
+  is(R"({"type":"cond.var","var":"score","cmp":"exactly","n":1})", "missing_field /player");
+  is(R"({"type":"cond.var","var":"score","player":"All","cmp":"exactly","n":1})", "bad_value /player");
+  is(R"({"type":"act.var","var":"score","player":"All","mod":"multiply","n":2})", "ok");
+  is(R"({"type":"act.var","var":"nope","mod":"set","n":2})", "unknown_name /var");
+  // The range is the variable's own.
+  is(R"({"type":"cond.var","var":"debt","cmp":"atMost","n":-5})", "ok");
+  is(R"({"type":"cond.var","var":"wave","cmp":"atMost","n":-5})", "bad_value /n");
+  is(R"({"type":"cond.var","var":"wave","cmp":"atMost","n":4294967295})", "ok");
+  is(R"({"type":"cond.var","var":"debt","cmp":"atMost","n":4294967295})", "bad_value /n");
+  // NUM-01: a variable in place of a number. PLY-02: not Neutral's.
+  is(R"({"type":"cond.accumulate","player":"P1","cmp":"atLeast","n":{"var":"score","player":"P2"},"resource":"all"})", "ok");
+  is(R"({"type":"cond.accumulate","player":"P1","cmp":"atLeast","n":{"var":"score","player":"Neutral"},"resource":"all"})", "bad_value /n/player");
+  is(R"({"type":"cond.mem","value":"kills","player":"Neutral","cmp":"atLeast","n":1})", "bad_value /player");
+  // VAR-02: multiply is a variable's alone. 9.4: what can be written.
+  is(R"({"type":"act.resources","player":"P1","mod":"multiply","n":2,"resource":"gold"})", "bad_value /mod");
+  is(R"({"type":"act.mem","value":"kills","player":"P1","mod":"set","n":2})", "bad_value /value");
+  // An order's place or target.
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"stop"})", "ok");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"stop","location":1})", "unknown_field /location");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack","location":1})", "ok");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack","target":"Scout"})", "ok");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack"})", "missing_field /location");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack","location":1,"target":"Scout"})", "unknown_field /location");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"follow"})", "missing_field /target");
+  // A spell's.
+  is(R"({"type":"act.cast","caster":"Hero","spell":"raiseDead"})", "ok");
+  is(R"({"type":"act.cast","caster":"Hero","spell":"healing","target":{"var":"Scout","player":"P2"},"free":true})", "ok");
+  is(R"({"type":"act.cast","caster":"Hero","spell":"healing","location":1})", "missing_field /target");
+  is(R"({"type":"act.cast","caster":"Hero","spell":"blizzard","location":1})", "ok");
+  is(R"({"type":"act.cast","caster":{"var":"Hero","player":"P2"},"spell":"raiseDead"})", "unknown_field /caster/player");
+  // Selections and their filters.
+  is(R"({"type":"act.kill","units":{"count":2,"unit":"men","player":"Foes","location":1,"where":[{"hp":"atMost","n":50,"percent":true},{"carrying":"gold"}]}})", "ok");
+  is(R"({"type":"act.kill","units":{"unit":110,"player":"Foes"}})", "bad_value /units/unit");
+  is(R"({"type":"act.kill","units":{"unit":"men","player":"Foes","where":[{"armor":1}]}})", "missing_field /units/where/0");
+  is(R"({"type":"act.kill","units":{"unit":"men","player":"Foes","where":[{"hp":"atMost","n":5,"mana":"atMost"}]}})", "unknown_field /units/where/0/mana");
+  is(R"({"type":"act.kill","units":{"player":"Foes"}})", "missing_field /units/unit");
+  is(R"({"type":"act.create","count":0,"unit":0,"location":1,"player":"P1"})", "bad_value /count");
+  is(R"({"type":"act.create","count":1,"unit":0,"location":1,"player":"Neutral"})", "bad_value /player");
+  is(R"({"type":"act.location","location":0,"to":{"var":"Hero"}})", "bad_value /location");
+  // A copied value's five sources.
+  is(R"({"type":"act.var.copy","var":"wave","from":{"random":[1,6]}})", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"random":[6,1]}})", "bad_value /from/random");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"random":[-1,6]}})", "bad_value /from/random/0");
+  is(R"({"type":"act.var.copy","var":"debt","from":{"random":[-1,6]}})", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"count":{"unit":"any","player":"All"}}})", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"unit":"Hero","field":"hp"}})", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"mem":"race","player":"P3"}})", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{}})", "missing_field /from");
+  is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":51,"allow":false})", "ok");
+  is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":52,"allow":false})", "bad_value /id");
+  is(R"({"type":"act.nextScenario","map":"two.pud"})", "ok");
+  is(R"({"type":"act.nextScenario","map":"..\\two.pud"})", "bad_value /map");
+}
+
+TEST(txt_01_placeholders_name_variables) {
+  const auto says = [](const std::string& text) { return blockVerdict(R"({"type":"act.text","text":")" + text + "\"}"); };
+  CHECK_SAME(says("{wave} {score} {score:P8} {{x}}"), std::string("ok"));
+  CHECK_SAME(says("{nope}"), std::string("unknown_name /text"));
+  CHECK_SAME(says("{score:P9}"), std::string("bad_value /text"));
+  CHECK_SAME(says("{wave:P1}"), std::string("bad_value /text"));
+  CHECK_SAME(says("{wave"), std::string("bad_value /text"));
+  CHECK_SAME(says("wave}"), std::string("bad_value /text"));
+  CHECK_SAME(says("\xC3\xA5"), std::string("bad_value /text"));
+  CHECK_SAME(says(std::string(199, 'a')), std::string("ok"));
+  CHECK_SAME(says(std::string(200, 'a')), std::string("bad_value /text"));
+}
+
+TEST(opt_01_a_feature_is_turned_on_before_its_blocks) {
+  const char* timer = R"({"type":"cond.timer","cmp":"exactly","n":0})";
+  CHECK_SAME(blockVerdict(timer), std::string("bad_value /type"));
+  CHECK_SAME(blockVerdict(timer, "timer"), std::string("ok"));
+}
+
+TEST(edt_03_what_the_engine_takes_can_still_be_a_mistake) {
+  trig::Document d = documentOf(kExample);
+  CHECK(trig::warnings(d, 64, 64).empty());
+  CHECK_EQ(int(trig::warnings(d, 32, 32).size()), 1);  // (the castle)
+  d.triggers[0].conditions.clear();
+  d.triggers[0].players = {"All"};
+  d.triggers[0].actions = {trig::makeBlock(d, "act.wait"), trig::makeBlock(d, "act.text")};
+  d.triggers[0].actions[1].set("text", Value::string(std::string(190, 'a') + "{score}"));
+  const std::vector<trig::Warning> w = trig::warnings(d, 64, 64);
+  CHECK_EQ(int(w.size()), 3);
+  CHECK_SAME(w[0].at, std::string("/triggers/0"));
+  CHECK_SAME(w[1].at, std::string("/triggers/0/actions/0"));
+  CHECK_SAME(w[2].at, std::string("/triggers/0/actions/1"));
+}
+
+// ------------------------------------------------------------------ editing
+
+TEST(every_new_block_is_one_the_engine_takes) {
+  trig::Document d = documentOf(kExample);
+  for (const trig::Feature& f : trig::features()) d.features.push_back(f.id);
+  CHECK_EQ(int(trig::blocks().size()), 57);
+  for (const trig::BlockInfo& b : trig::blocks()) {
+    d.triggers[0].conditions.clear(), d.triggers[0].actions.clear();
+    (b.action ? d.triggers[0].actions : d.triggers[0].conditions).push_back(trig::makeBlock(d, b.type));
+    const auto p = trig::check(d);
+    if (p) std::fprintf(stderr, "    %s: %s %s\n", b.type, trig::codeName(p->code), p->at.c_str());
+    CHECK(!p);
+    const std::wstring says = trig::sentenceText(d, trig::makeBlock(d, b.type));
+    CHECK(!says.empty());
+    CHECK(says.find_first_of(L"{}[]") == std::wstring::npos);
+  }
+}
+
+TEST(every_option_of_every_row_gives_a_block_the_engine_takes) {
+  trig::Document d = documentOf(around(""));
+  for (const trig::Feature& f : trig::features()) d.features.push_back(f.id);
+  for (const trig::BlockInfo& b : trig::blocks()) {
+    const Value fresh = trig::makeBlock(d, b.type);
+    const auto try_ = [&](const Value& from, const trig::Field& f, const Value& v) {
+      Value block = from;
+      trig::applyField(d, block, f, v);
+      d.triggers[0].conditions.clear(), d.triggers[0].actions.clear();
+      (b.action ? d.triggers[0].actions : d.triggers[0].conditions).push_back(block);
+      const auto p = trig::check(d);
+      if (p) std::fprintf(stderr, "    %s: %s %s  %s\n", b.type, trig::codeName(p->code), p->at.c_str(), trig::writeJson(block).c_str());
+      CHECK(!p);
+      return block;
+    };
+    for (const trig::Field& f : trig::fields(d, fresh))
+      for (const trig::Option& o : f.options) {
+        // One level further: the rows that the option brought.
+        const Value next = try_(fresh, f, o.value);
+        if (f.options.size() > 20) continue;
+        for (const trig::Field& g : trig::fields(d, next)) {
+          if (g.kind == trig::Field::Kind::Choice) CHECK(g.chosen >= 0 && g.chosen < int(g.options.size()));
+          if (g.options.size() <= 20)
+            for (const trig::Option& q : g.options) try_(next, g, q.value);
+        }
+      }
+  }
+}
+
+TEST(a_block_reads_as_a_sentence) {
+  const trig::Document d = documentOf(kExample);
+  const trig::Trigger& t = d.triggers[0];
+  CHECK_SAME(trig::sentenceText(d, t.conditions[0]), std::wstring(L"Player 1 controls at least 1 of Men at Gate"));
+  CHECK_SAME(trig::sentenceText(d, t.actions[0]), std::wstring(L"Set Hero to the first of all Footman of Player 1 at Gate"));
+  CHECK_SAME(trig::sentenceText(d, t.actions[1]), std::wstring(L"Order Hero to move at Castle"));
+  CHECK_SAME(trig::sentenceText(d, t.actions[2]), std::wstring(L"score of Player 1: add 10"));
+  CHECK_SAME(trig::sentenceText(d, t.actions[3]), std::wstring(L"Show \x201CThe gate is open. Score: {score:P1}\x201D in yellow"));
+  const std::vector<trig::Part> parts = trig::sentence(d, t.conditions[0]);
+  CHECK(parts[0].value && !parts[1].value && parts[2].value);
+}
+
+TEST(a_changed_row_puts_right_what_hangs_on_it) {
+  const trig::Document d = documentOf(around(""));
+  Value b = trig::makeBlock(d, "act.order");
+  choose(d, b, L"Order", L"stop");
+  CHECK(!b.get("location"));
+  choose(d, b, L"Order", L"attack");
+  CHECK(b.get("location") && !b.get("target"));
+  choose(d, b, L"Attack", L"A unit");
+  CHECK(!b.get("location") && b.get("target"));
+  b = trig::makeBlock(d, "act.cast");
+  choose(d, b, L"Spell", L"Healing");
+  CHECK(b.get("target") && !b.get("location"));
+
+  // One value each needs a player, and one for all has none.
+  b = trig::makeBlock(d, "cond.var");
+  CHECK(b.get("player") != nullptr);
+  choose(d, b, L"Variable", L"wave");
+  CHECK(!b.get("player"));
+  choose(d, b, L"Amount", L"Variable score");
+  CHECK_SAME(trig::writeJson(*b.get("n")), std::string(R"({"var":"score","player":"Current"})"));
+
+  b = trig::makeBlock(d, "act.kill");
+  choose(d, b, L"Filter", L"Hit points");
+  CHECK_EQ(int(b.get("units")->get("where")->items.size()), 1);
+  choose(d, b, L"Filter", L"None");
+  CHECK(!b.get("units")->get("where"));
+  b = trig::makeBlock(d, "cond.unit.alive");
+  choose(d, b, L"Unit variable", L"Scout");
+  choose(d, b, L"Player", L"Player 2");
+  CHECK_SAME(trig::writeJson(*b.get("unit")), std::string(R"({"var":"Scout","player":"P2"})"));
+  choose(d, b, L"Player", L"Current player");
+  CHECK_SAME(trig::writeJson(*b.get("unit")), std::string("\"Scout\""));
+}
+
+TEST(a_name_is_found_and_changed_wherever_it_is_used) {
+  trig::Document d = documentOf(kExample);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Variable, "score").size()), 2);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::UnitVariable, "Hero").size()), 2);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Location, "1").size()), 2);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Switch, "1").size()), 0);
+  trig::rename(d, trig::NameKind::Variable, "score", "points");
+  trig::rename(d, trig::NameKind::UnitVariable, "Hero", "Leader");
+  CHECK(!trig::check(d));
+  CHECK(trig::write(d).find("score") == std::string::npos);
+  CHECK(trig::write(d).find("{points:P1}") != std::string::npos);
+
+  // A variable that stops having one value each takes its players out of the blocks.
+  d.vars[0].perPlayer = false;
+  trig::repairAll(d);
+  CHECK(!d.triggers[0].actions[2].get("player"));
+}
+
+TEST(a_location_moves_with_the_ground_when_the_map_is_resized) {
+  Map map;
+  map.set(kExample);
+  pf_status st = PF_OK;
+  CHECK(pf_map_resize(map.m, 32, 32, -8, -8, &st) >= 0);
+  trig::mapResized(map.m, -8, -8);
+  const trig::Document d = documentOf(map.triggers());
+  CHECK(d.locations[0].left == 2 && d.locations[0].top == 12 && d.locations[0].right == 6 && d.locations[0].bottom == 16);
+  // The castle is off the map: a tile at the edge keeps it for the action that names it.
+  CHECK(d.locations[1].left == 31 && d.locations[1].right == 32 && d.locations[1].top == 0 && d.locations[1].bottom == 6);
+}
+
+TEST(a_document_with_a_refused_block_still_opens_to_be_put_right) {
+  trig::Document d = documentOf(around(R"({"type":"act.later","x":1})"));
+  CHECK_SAME(verdict(trig::write(d)), std::string("unknown_block /triggers/0/actions/0/type"));
+  CHECK(trig::write(d).find(R"({"type":"act.later","x":1})") != std::string::npos);
+  trig::Problem why;
+  CHECK(!trig::read(R"({"format":"war2-triggers","speed":1,"triggers":[]})", d, why));
+  CHECK_SAME(why.at, std::string("/speed"));
+  const trig::Place p = trig::placeOf("/triggers/12/actions/3/units");
+  CHECK(p.trigger == 12 && p.action && p.index == 3);
+  CHECK_EQ(trig::placeOf("/vars/0").trigger, -1);
+}

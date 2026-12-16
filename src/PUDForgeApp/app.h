@@ -51,6 +51,8 @@ struct Document {
     bool placed = false;  // the camera was set (a new map fits itself first)
     // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
     bool blank = false;
+    // The triggers as the file has them: a save that leaves them alone is not held up by what is wrong with them.
+    std::string triggersInFile;
     // The units last picked for this map, newest first (the Units palette's Recent row; pfe::recentPicked).
     std::vector<int> recentUnits;
     // The workspace that shows and the map pages' working copies (workspace_view.cpp): each tab its own.

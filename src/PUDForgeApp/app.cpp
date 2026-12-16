@@ -24,6 +24,7 @@
 #include "sound.h"
 #include "terrain_panel.h"
 #include "text.h"
+#include "triggers_ui.h"
 #include "ui_text.h"
 #include "workspace_view.h"
 
@@ -139,6 +140,10 @@ void App::attachMap(Document& d, pf_map* map, const std::string& symmetryName) {
     d.sprites = pf_sprite_set_create();
     if (d.sprites) data.addMissingSprites(map, d.sprites);
     d.ed->MarkClean();
+    size_t n = 0;
+    uint8_t* triggers = pf_map_triggers(map, &n);
+    d.triggersInFile = triggers ? std::string(reinterpret_cast<const char*>(triggers), n) : std::string();
+    pf_buffer_free(triggers);
     pf_map_set_tileset_art(map, data.tileset(pf_map_tileset(map)));
 }
 
@@ -205,21 +210,10 @@ void App::newMap(int width, int height, int tileset) {
 }
 
 bool App::save(Document& d, const std::string& path) {
-    size_t len = 0;
-    pf_status st = PF_OK;
-    // REGM is what the AI reads to decide whether a target needs a transport. The core relabels only when terrain
-    // changes, so that an open and a save with nothing between are byte for byte; a save is the other moment, where
-    // the right answer matters more than the identical one.
-    pf_map_rebuild_regions(d.map);
-    uint8_t* bytes = pf_map_save(d.map, &len, &st);
-    if (!bytes) {
-        message(pfe::tr(L"Save"), format(pfe::tr(L"Could not save the map: %ls"), widen(pf_status_message(st)).c_str()), true);
-        return false;
-    }
+    std::string bytes;
+    if (!mapFileBytes(d, bytes)) return false;
     std::string error;
-    const bool ok = pfe::writeFile(pathOf(path), std::string_view(reinterpret_cast<const char*>(bytes), len), error);
-    pf_buffer_free(bytes);
-    if (!ok) {
+    if (!pfe::writeFile(pathOf(path), bytes, error)) {
         message(pfe::tr(L"Save"), format(pfe::tr(L"Could not write %ls.\n\n%ls"), widen(path).c_str(), widen(error).c_str()), true);
         return false;
     }

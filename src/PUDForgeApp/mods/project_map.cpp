@@ -18,6 +18,7 @@
 #include "mods/project_tab.h"
 #include "recent_files.h"
 #include "text.h"
+#include "triggers_ui.h"
 #include "theme.h"
 #include "ui_icons.h"
 #include "ui_text.h"
@@ -293,16 +294,8 @@ bool reloadProjectMap(Document& d) {
 bool saveProjectMap(Document& d) {
     if (!d.project || !d.map || d.project->mapPath.empty()) return false;
     ProjectTab& t = *d.project;
-    pf_map_rebuild_regions(d.map);  // (as App::save: what the AI reads is right in a saved map)
-    size_t len = 0;
-    pf_status st = PF_OK;
-    uint8_t* raw = pf_map_save(d.map, &len, &st);
-    if (!raw) {
-        message(pfe::tr(L"Save"), format(pfe::tr(L"Could not save the map: %ls"), widen(pf_status_message(st)).c_str()), true);
-        return false;
-    }
-    const std::string bytes(reinterpret_cast<const char*>(raw), len);
-    pf_buffer_free(raw);
+    std::string bytes;
+    if (!mapFileBytes(d, bytes)) return false;
     const std::string path = t.mapPath;
     const bool first = !t.project.hasOverride(path);
     // A map saved as the game has it is no change: the project keeps no copy of it (DAT-88).
@@ -326,18 +319,9 @@ bool saveProjectMapCopy(Document& d) {
     if (!d.project || !d.map) return false;
     const std::string path = saveFileDialog(pfe::fileNameOf(d.project->mapPath));
     if (path.empty()) return false;
-    pf_map_rebuild_regions(d.map);
-    size_t len = 0;
-    pf_status st = PF_OK;
-    uint8_t* raw = pf_map_save(d.map, &len, &st);
-    if (!raw) {
-        message(pfe::tr(L"Save"), format(pfe::tr(L"Could not save the map: %ls"), widen(pf_status_message(st)).c_str()), true);
-        return false;
-    }
-    std::string error;
-    const bool ok = pfe::writeFile(pathOf(path), std::string_view(reinterpret_cast<const char*>(raw), len), error);
-    pf_buffer_free(raw);
-    if (!ok) {
+    std::string bytes, error;
+    if (!mapFileBytes(d, bytes)) return false;
+    if (!pfe::writeFile(pathOf(path), bytes, error)) {
         message(pfe::tr(L"Save"), format(pfe::tr(L"Could not write %ls.\n\n%ls"), widen(path).c_str(), widen(error).c_str()), true);
         return false;
     }

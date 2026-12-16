@@ -1130,6 +1130,35 @@ int pf_map_height(const pf_map* map) { return map ? map->map->height() : 0; }
 int pf_map_tileset(const pf_map* map) { return map ? map->map->tileset() : 0; }
 int pf_map_version(const pf_map* map) { return map ? map->map->version() : 0; }
 
+int pf_map_triggers_state(const pf_map* map) {
+  if (!map) return PF_TRIGGERS_NONE;
+  switch (map->map->triggers_state()) {
+    case pf::TriggersState::Ok: return PF_TRIGGERS_OK;
+    case pf::TriggersState::BadSection: return PF_TRIGGERS_BAD_SECTION;
+    case pf::TriggersState::Newer: return PF_TRIGGERS_NEWER;
+    default: return PF_TRIGGERS_NONE;
+  }
+}
+
+uint8_t* pf_map_triggers(const pf_map* map, size_t* out_len) {
+  if (out_len) *out_len = 0;
+  if (!map || map->map->triggers_state() != pf::TriggersState::Ok) return nullptr;
+  const std::string json = map->map->triggers_document();
+  uint8_t* out = static_cast<uint8_t*>(std::malloc(json.size() + 1));
+  if (!out) return nullptr;
+  std::memcpy(out, json.c_str(), json.size() + 1);
+  if (out_len) *out_len = json.size();
+  return out;
+}
+
+pf_status pf_map_set_triggers(pf_map* map, const uint8_t* json, size_t len) {
+  if (!map || (!json && len)) return PF_ERR_INVALID_ARG;
+  // Far past the format's own 1 MiB, which is the validator's to report.
+  if (len > (size_t(16) << 20)) return PF_ERR_OUT_OF_RANGE;
+  map->map->set_triggers(len ? std::string(reinterpret_cast<const char*>(json), len) : std::string());
+  return PF_OK;
+}
+
 pf_status pf_map_set_tileset(pf_map* map, int tileset) {
   if (!map) return PF_ERR_INVALID_ARG;
   if (tileset < 0 || tileset > 3) return PF_ERR_OUT_OF_RANGE;
@@ -1564,6 +1593,18 @@ int pf_map_add_unit(pf_map* map, int x, int y, int type, int owner, int value) {
 pf_status pf_map_remove_unit(pf_map* map, int index) {
   if (!map) return PF_ERR_INVALID_ARG;
   return map->map->remove_unit(index) ? PF_OK : PF_ERR_OUT_OF_RANGE;
+}
+
+int pf_map_convert_unit(pf_map* map, int index, int type, int owner, int value) {
+  if (!map) return -1;
+  const auto& units = map->map->units();
+  if (index < 0 || size_t(index) >= units.size()) return -1;
+  const pf::Unit was = units[size_t(index)];
+  const int ref = map->map->trigger_ref(index);
+  map->map->remove_unit(index);
+  const int added = pf_map_add_unit(map, was.x, was.y, type, owner, value);
+  if (added >= 0) map->map->set_trigger_ref(added, ref);
+  return added;
 }
 
 pf_status pf_map_set_unit_value(pf_map* map, int index, int value) {

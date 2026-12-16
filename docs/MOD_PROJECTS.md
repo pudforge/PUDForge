@@ -986,9 +986,9 @@ writes to the game folder or the vault. Where it differs from the plan or from R
   first save is the copy (copy on write), and a map saved as the game has it is not kept. Save As
   writes a copy elsewhere and the tab keeps the project's map. Switching maps and closing the tab
   ask the save question.
-- The project's map has the map tab's Data and Properties workspaces (units, upgrades, restrictions;
-  properties, players, statistics), second and third on the rail as in a map's tab, so Ctrl+2 and
-  Ctrl+3 are the same in both; the project's own workspaces follow. With no map they show the Map
+- The project's map has the map tab's Data, Properties and Triggers workspaces (units, upgrades,
+  restrictions; properties, players, statistics; the map's triggers), second to fourth on the rail as in
+  a map's tab, so Ctrl+2 to Ctrl+4 are the same in both; the project's own workspaces follow. With no map they show the Map
   workspace's picker. Apply puts a page's changes in the map as undo steps; Save writes the map into
   the project. Switching maps and closing the tab ask about pages that are not applied, then about
   the map. Edit > Undo there undoes the map.

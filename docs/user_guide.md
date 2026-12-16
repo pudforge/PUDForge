@@ -322,7 +322,7 @@ enable it to graft a fragment into a coastline.
 ## Workspaces
 
 The rail at the left edge of the window shows the workspaces of the map in the
-active tab. **Ctrl+1** to **Ctrl+5** open them in order, and **View ▸
+active tab. **Ctrl+1** to **Ctrl+6** open them in order, and **View ▸
 Workspaces** lists them. **View ▸ Workspace rail** hides the rail.
 
 | Workspace | Contents |
@@ -330,6 +330,7 @@ Workspaces** lists them. **View ▸ Workspace rail** hides the rail.
 | Map | The map and its panels |
 | Data | The Units, Upgrades and Restrictions tabs |
 | Properties | The Map, Players and Statistics tabs |
+| Triggers | The map's triggers, locations, variables and switches |
 | AI Scripts | The AI script table the map's players refer to |
 | Help | Opens this guide |
 
@@ -370,6 +371,47 @@ the game's table. Clearing it gives the map an editable copy to change.
 The Units and Upgrades tabs import and export raw section files (`.un`, `.up`),
 the PUDDraft plugin format. The buttons are on the tab that shows the section
 they carry.
+
+## Triggers
+
+A trigger runs its actions when all its conditions are true: show a message,
+create units, change a variable, or end the game. The Triggers workspace edits
+them.
+
+A map with triggers needs the Triggers plugin for Warcraft II: Remastered. The
+game does not open such a map without the plugin. A map whose triggers are all
+deleted is an ordinary map again.
+
+Changes go in the map at once, and **Edit ▸ Undo** takes them back.
+
+| Tab | Contents |
+|---|---|
+| Triggers | The list of triggers, the selected trigger, and the selected condition or action |
+| Locations | Named rectangles of tiles |
+| Variables | Variables, unit variables and switches |
+| Settings | The victory rules, the briefing and the optional features |
+
+**Triggers.** Select **+** to add a trigger, and the players it runs for. **Add
+condition…** and **Add action…** list what there is by group. Select a condition
+or an action in the middle to change its values at the right. **Alt+Up** and
+**Alt+Down** move it, **Delete** deletes it, and **Ctrl+C** and **Ctrl+V** copy
+it to another trigger or map. A trigger runs once, unless it has the action
+Preserve trigger.
+
+**Locations.** Select **+**, then drag on the map. Conditions and actions name
+locations to say where. The map shows them; **View ▸ Display ▸ Locations** hides them.
+
+**Variables.** A variable holds a number, a unit variable holds a unit, and a
+switch is set or cleared. A variable can have one value for each player. The
+triggers follow a new name. A location or a variable that a trigger uses cannot
+be deleted.
+
+**Settings.** The optional features have no match in Warcraft II. Their
+conditions and actions are in the lists only after you turn them on.
+
+The line at the bottom shows the first problem, and **Show** goes to it. An
+error (red) stops the save, because the game cannot run the triggers. A warning
+(yellow) does not.
 
 ## Navigation
 
@@ -503,6 +545,7 @@ The rail of a project tab has these workspaces, in this order. **Ctrl+1** to
 | Map | The map of the project that is open for editing |
 | Data | The map's Units, Upgrades and Restrictions tabs, as in a map's tab |
 | Properties | The map's Map, Players and Statistics tabs, as in a map's tab |
+| Triggers | The map's triggers, as in a map's tab |
 | Project | The mod's details, the cover, and Build |
 | Files | Every game file and every file of the project |
 | Campaign | The missions: text, recordings, objectives, rules and maps |

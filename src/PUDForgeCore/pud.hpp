@@ -109,7 +109,28 @@ struct Unit {
   /// map re-derives the same values from the positions it stored.
   uint16_t seed_x = 0;
   uint16_t seed_y = 0;
+
+  /// The index the triggers know this unit by: its place in the list when they
+  /// were last read or set, and -1 for a unit placed since. Not written to the
+  /// file; `serialize` and `triggers_document` turn it into today's index.
+  int trigger_ref = -1;
 };
+
+/// What a map's `TRIG` section and its version say together (docs/map-triggers.md
+/// in the w2r SDK, PUD-01 to PUD-04).
+enum class TriggersState {
+  None,        ///< no section, and a version that asks for none
+  Ok,          ///< a section in the format this build reads
+  BadSection,  ///< 0x14 without a section, two sections, or a broken header
+  Newer,       ///< a format this build does not know, kept as it is
+};
+
+/// `VER` of a map with triggers, which the game refuses without the engine.
+constexpr int kTriggersVersion = 0x14;
+constexpr int kPlainVersion = 0x13;
+constexpr uint16_t kTriggersFormat = 1;
+/// The `placed` number of a unit that is gone: past any index a map can hold.
+constexpr int kGoneUnit = 65535;
 
 /// A section we do not model, preserved verbatim.
 struct RawSection {
@@ -191,9 +212,21 @@ class Map {
   const std::vector<Unit>& units() const { return units_; }
   int add_unit(int x, int y, int type, int owner, int value);
   bool remove_unit(int index);
+  /// What the triggers know a unit by. A conversion (a remove and an add) hands
+  /// it from the old record to the new one, so a reference stays with the unit.
+  int trigger_ref(int index) const;
+  void set_trigger_ref(int index, int ref);
   /// Topmost unit covering a tile, or -1.
   int unit_at(int x, int y) const;
   void unit_footprint(int type, int& w, int& h) const;
+
+  TriggersState triggers_state() const;
+  /// The trigger document (JSON), its `placed` numbers those of the units as
+  /// they are listed now. Empty unless the state is Ok.
+  std::string triggers_document() const;
+  /// Write a document as the map's one `TRIG` section with `VER` 0x14; an empty
+  /// one removes both (PUD-01: together, or neither).
+  void set_triggers(const std::string& document);
 
   /// Resize the map, keeping content at (offset_x, offset_y) in the new grid.
   ///
@@ -215,6 +248,9 @@ class Map {
   bool in_range(int player) const { return player >= 0 && player < kPlayerCount; }
   void read_type(const uint8_t* payload, size_t len);
   void normalize_layers();
+  /// The section's bytes with today's unit numbers: the very bytes read when no
+  /// unit moved in the list.
+  std::vector<uint8_t> triggers_payload() const;
 
   std::string magic_ = "WAR2 MAP";
   uint8_t type_unused_[2] = {0x0a, 0xff};
@@ -247,6 +283,10 @@ class Map {
   UnitData udta_;
   std::vector<uint8_t> ugrd_;
   std::vector<uint8_t> alow_;
+  /// The first `TRIG` section's payload; a second one stays in `extra_`.
+  bool has_triggers_ = false;
+  std::vector<uint8_t> triggers_;
+  size_t triggers_units_ = 0;  ///< how many units there were when the refs were set
   /// Battle.net map signature, written after `UNIT`. -1 when absent.
   int64_t sign_ = -1;
 

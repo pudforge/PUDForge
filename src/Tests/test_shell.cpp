@@ -151,11 +151,12 @@ TEST(crash_reports_are_asked_about_until_they_are_done) {
 
 TEST(a_map_rail_has_its_workspaces_in_order_and_help_last) {
   const auto items = pfe::railItems(pfe::DocKind::Map);
-  CHECK_SAME(items.size(), size_t(5));
+  CHECK_SAME(items.size(), size_t(6));
   CHECK(items[0].ws == pfe::Workspace::Map);
   CHECK(items[1].ws == pfe::Workspace::Data);
   CHECK(items[2].ws == pfe::Workspace::Properties);
-  CHECK(items[3].ws == pfe::Workspace::AiScripts);
+  CHECK(items[3].ws == pfe::Workspace::Triggers);
+  CHECK(items[4].ws == pfe::Workspace::AiScripts);
   CHECK(items.back().ws == pfe::Workspace::Help);
   for (const auto& it : items) CHECK(pfe::railItemOf(it.ws) != nullptr);
 }
@@ -176,8 +177,8 @@ TEST(ctrl_and_a_digit_opens_the_item_at_that_place) {
   CHECK_SAME(pfe::railKeyPlace("view.grid"), 0);
   const auto items = pfe::railItems(pfe::DocKind::Map);
   CHECK(pfe::railItemAt(items, 2)->ws == pfe::Workspace::Data);
-  CHECK(pfe::railItemAt(items, 5)->ws == pfe::Workspace::Help);
-  CHECK(pfe::railItemAt(items, 6) == nullptr && pfe::railItemAt(items, 0) == nullptr);
+  CHECK(pfe::railItemAt(items, 6)->ws == pfe::Workspace::Help);
+  CHECK(pfe::railItemAt(items, 7) == nullptr && pfe::railItemAt(items, 0) == nullptr);
   CHECK_SAME(pfe::railPlaceOf(items, pfe::Workspace::Properties), 3);
   // With no map, Help is Ctrl+1, and the map's places have nothing.
   const auto none = pfe::railItems(pfe::DocKind::None);
@@ -215,6 +216,8 @@ TEST(a_map_page_opens_its_workspace_at_its_tab_and_help_is_never_shown) {
   CHECK(w.shown() == pfe::Workspace::Data);
   w.setTab(pfe::Workspace::Data, 7);
   CHECK_SAME(w.tab(pfe::Workspace::Data), 2);
+  w.setTab(pfe::Workspace::Triggers, 9);  // (tabs of its own, no map pages)
+  CHECK_SAME(w.tab(pfe::Workspace::Triggers), pfe::kTriggersTabs - 1);
 }
 
 TEST(a_page_with_edits_marks_its_workspace_until_applied_or_reverted) {

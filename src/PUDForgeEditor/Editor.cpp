@@ -1,5 +1,7 @@
 #include "Editor.hpp"
 
+#include "triggers.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -1707,8 +1709,7 @@ int Editor::SetUnitOwnerAndValue(int index, int owner, int value) {
     MarkMapChanged();
     return index;
   }
-  pf_map_remove_unit(map_, index);
-  const int added = pf_map_add_unit(map_, unit.x, unit.y, becomes, owner, value);
+  const int added = pf_map_convert_unit(map_, index, becomes, owner, value);
   // The selection is by index and the indices have all moved, so it is found
   // again by the one thing that did not: where the unit stands.
   ClearSelection();
@@ -1739,8 +1740,7 @@ bool Editor::SetSelectedOwner(int owner) {
       if (pf_map_set_unit_owner(map_, index, owner) == PF_OK) changed = true;
       continue;
     }
-    pf_map_remove_unit(map_, index);
-    if (pf_map_add_unit(map_, unit.x, unit.y, becomes, owner, unit.value) >= 0) {
+    if (pf_map_convert_unit(map_, index, becomes, owner, unit.value) >= 0) {
       changed = converted = true;
     }
   }
@@ -2191,9 +2191,7 @@ Editor::BulkResult Editor::ReplaceUnitType(int from, int to, bool selected_only)
   Checkpoint("Replace units");
   // Back to front: removing a unit renumbers the ones after it.
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
-    pf_map_remove_unit(map_, it->index);
-    if (pf_map_add_unit(map_, it->unit.x, it->unit.y, to, it->unit.owner,
-                        it->unit.value) >= 0) {
+    if (pf_map_convert_unit(map_, it->index, to, it->unit.owner, it->unit.value) >= 0) {
       result.changed++;
     } else {
       result.skipped++;
@@ -2232,9 +2230,7 @@ Editor::BulkResult Editor::SwitchPlayerRace(int owner, int race) {
 
   Checkpoint("Switch race");
   for (auto it = legal.rbegin(); it != legal.rend(); ++it) {
-    pf_map_remove_unit(map_, it->index);
-    if (pf_map_add_unit(map_, it->unit.x, it->unit.y, it->other, it->unit.owner,
-                        it->unit.value) >= 0) {
+    if (pf_map_convert_unit(map_, it->index, it->other, it->unit.owner, it->unit.value) >= 0) {
       result.changed++;
     } else {
       result.skipped++;
@@ -2545,6 +2541,7 @@ int Editor::ResizeMap(const ResizeFrame& f) {
     last_refusal = "the map could not be resized";
     return -1;
   }
+  pfe::triggers::mapResized(map_, -f.x, -f.y);
   ClearSelection();
   ClearTerrainSelection();
   // The protection moves with the ground it was on (TER-43).

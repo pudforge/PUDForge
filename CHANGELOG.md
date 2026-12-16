@@ -45,6 +45,8 @@ section therefore covers all the commits after the previous tag.
 **New**
 
 - PUDForge runs on Windows, macOS and Linux.
+- The Triggers workspace edits a map's triggers, locations, variables and
+  switches. A map with triggers needs the Triggers plugin for Remastered.
 - Mod projects make mods for Warcraft II Remastered only. File, New Remastered
   Mod Project.
 - RuneFoundry is now part of PUDForge. Its projects, mods and backup vault

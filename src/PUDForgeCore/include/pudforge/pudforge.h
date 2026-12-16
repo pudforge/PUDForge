@@ -717,6 +717,28 @@ PF_API void pf_buffer_free(uint8_t *buffer);
 
 PF_API int pf_map_width(const pf_map *map);
 PF_API int pf_map_height(const pf_map *map);
+/**
+ * The map's triggers: its `TRIG` section, a JSON document after a small header,
+ * and `VER` 0x14, which keeps the map out of a game without the trigger engine.
+ * The document's rules are the editor library's (PUDForgeEditor/triggers.h);
+ * here it is bytes, except its `placed` numbers, which are unit indices and
+ * follow their units (a unit that is gone is 65535, which no map has).
+ */
+enum {
+  PF_TRIGGERS_NONE = 0,
+  PF_TRIGGERS_OK = 1,
+  PF_TRIGGERS_BAD_SECTION = 2, /* 0x14 without a section, two, a broken header */
+  PF_TRIGGERS_NEWER = 3        /* a later format: kept as it is, never edited */
+};
+PF_API int pf_map_triggers_state(const pf_map *map);
+/**
+ * The document, not terminated, in a buffer for `pf_buffer_free`. NULL unless
+ * the state is PF_TRIGGERS_OK.
+ */
+PF_API uint8_t *pf_map_triggers(const pf_map *map, size_t *out_len);
+/** Write the document and version 0x14; `len` 0 removes both, back to 0x13. */
+PF_API pf_status pf_map_set_triggers(pf_map *map, const uint8_t *json, size_t len);
+
 /** Resolved tileset — `ERAX` wins over `ERA ` when both are present. */
 PF_API int pf_map_tileset(const pf_map *map);
 PF_API pf_status pf_map_set_tileset(pf_map *map, int tileset);
@@ -906,6 +928,13 @@ PF_API pf_status pf_map_unit(const pf_map *map, int index, pf_unit *out);
 PF_API int pf_map_add_unit(pf_map *map, int x, int y, int type, int owner, int value);
 PF_API pf_status pf_map_remove_unit(pf_map *map, int index);
 PF_API pf_status pf_map_move_unit(pf_map *map, int index, int x, int y);
+/**
+ * Replace a unit by another type, owner and value where it stands: a remove and
+ * an add, so its index moves to the end, but the triggers still know it as the
+ * same unit. @return the new index, or -1 when the new one cannot stand there
+ * (the old one is gone, as with the two calls).
+ */
+PF_API int pf_map_convert_unit(pf_map *map, int index, int type, int owner, int value);
 /**
  * Set a placed unit's `value`.
  *

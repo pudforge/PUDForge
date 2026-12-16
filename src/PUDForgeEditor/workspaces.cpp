@@ -10,6 +10,8 @@ const RailItem kMap{Workspace::Map, "workspace.map", "map", L"Map", L"Map: the t
 const RailItem kData{Workspace::Data, "workspace.data", "data", L"Data", L"Data: the map's unit stats and upgrades, and what each player can build"};
 const RailItem kProperties{Workspace::Properties, "workspace.properties", "tag", L"Properties",
                            L"Properties: the map's title, size and tileset, the players and the statistics"};
+const RailItem kTriggers{Workspace::Triggers, "workspace.triggers", "triggers", L"Triggers",
+                         L"Triggers: what happens in the game and when, and the map's locations and variables"};
 const RailItem kAiScripts{Workspace::AiScripts, "workspace.ai", "flow", L"AI Scripts", L"AI Scripts: what each computer player does"};
 const RailItem kProject{Workspace::Project, "workspace.project", "project", L"Project",
                         L"Project: the mod's name, version, author, description and cover, and Build .w2mod"};
@@ -31,10 +33,10 @@ struct Rail {
 };
 const std::vector<Rail>& rails() {
     static const std::vector<Rail> r = {
-        {DocKind::Map, {&kMap, &kData, &kProperties, &kAiScripts}},
-        // docs/MOD_PROJECTS.md 3.6. The project's map has the map's pages at the map's places (Ctrl+2, Ctrl+3), as an
+        {DocKind::Map, {&kMap, &kData, &kProperties, &kTriggers, &kAiScripts}},
+        // docs/MOD_PROJECTS.md 3.6. The project's map has the map's pages at the map's places (Ctrl+2 to Ctrl+4), as an
         // EUD project's has in StarDraft (SHL-11); the project's own follow, AI Scripts last.
-        {DocKind::ModProject, {&kMap, &kData, &kProperties, &kProject, &kFiles, &kCampaign, &kUnits, &kUpgrades, &kIcons, &kSprites, &kMedia, &kAiScripts}},
+        {DocKind::ModProject, {&kMap, &kData, &kProperties, &kTriggers, &kProject, &kFiles, &kCampaign, &kUnits, &kUpgrades, &kIcons, &kSprites, &kMedia, &kAiScripts}},
     };
     return r;
 }
@@ -46,7 +48,9 @@ bool workspaceBuilt(DocKind kind, Workspace ws) {
     return true;
 }
 
-bool isMapWorkspace(Workspace ws) { return ws == Workspace::Map || ws == Workspace::Data || ws == Workspace::Properties; }
+bool isMapWorkspace(Workspace ws) {
+    return ws == Workspace::Map || ws == Workspace::Data || ws == Workspace::Properties || ws == Workspace::Triggers;
+}
 
 std::vector<RailItem> railItems(DocKind kind, bool covered) {
     std::vector<RailItem> out;
@@ -106,6 +110,8 @@ std::vector<int> mapPagesOf(Workspace ws) {
     }
 }
 
+int tabsOf(Workspace ws) { return ws == Workspace::Triggers ? kTriggersTabs : int(mapPagesOf(ws).size()); }
+
 void Workspaces::show(Workspace ws) {
     if (ws != Workspace::Help && ws != Workspace::Count) shown_ = ws;
 }
@@ -117,7 +123,7 @@ void Workspaces::showPage(int page) {
 }
 
 void Workspaces::setTab(Workspace ws, int tab) {
-    const int n = int(mapPagesOf(ws).size());
+    const int n = tabsOf(ws);
     if (ws < Workspace::Count) tab_[size_t(ws)] = n ? std::clamp(tab, 0, n - 1) : 0;
 }
 

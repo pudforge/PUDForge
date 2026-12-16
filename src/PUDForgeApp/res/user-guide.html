@@ -93,6 +93,7 @@
 <li><a href="#copy-and-paste">Copy and paste</a></li>
 <li><a href="#workspaces">Workspaces</a></li>
 <li><a href="#map-properties">Map properties</a></li>
+<li><a href="#triggers">Triggers</a></li>
 <li><a href="#navigation">Navigation</a></li>
 <li><a href="#checking-a-map">Checking a map</a></li>
 <li><a href="#generating-a-map">Generating a map</a></li>
@@ -393,7 +394,7 @@ Path=D:\Games\Warcraft II</pre>
 <p>A fragment stores corner terrains rather than tile values, which is what allows it to be rotated without the artwork facing the wrong way. A selection with holes keeps its holes, and the map shows through where the paste will not write.</p>
 <p><strong>Tools ▸ Options ▸ Map ▸ Adjust edges when pasting</strong> controls whether the seam is refitted into the terrain it lands on. Disable it to move a fragment unchanged; enable it to graft a fragment into a coastline.</p>
 <h2 id="workspaces">Workspaces</h2>
-<p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+5</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace rail</strong> hides the rail.</p>
+<p>The rail at the left edge of the window shows the workspaces of the map in the active tab. <strong>Ctrl+1</strong> to <strong>Ctrl+6</strong> open them in order, and <strong>View ▸ Workspaces</strong> lists them. <strong>View ▸ Workspace rail</strong> hides the rail.</p>
 <table><thead><tr>
 <th>Workspace</th>
 <th>Contents</th>
@@ -409,6 +410,10 @@ Path=D:\Games\Warcraft II</pre>
 <tr>
 <td>Properties</td>
 <td>The Map, Players and Statistics tabs</td>
+</tr>
+<tr>
+<td>Triggers</td>
+<td>The map's triggers, locations, variables and switches</td>
 </tr>
 <tr>
 <td>AI Scripts</td>
@@ -465,6 +470,36 @@ Path=D:\Games\Warcraft II</pre>
 </ul>
 <p>The Units, Upgrades and Restrictions tabs each carry a <strong>Use the game default</strong> checkbox. Ticking it removes the map's own copy of that section, so the map uses the game's table. Clearing it gives the map an editable copy to change.</p>
 <p>The Units and Upgrades tabs import and export raw section files (<code>.un</code>, <code>.up</code>), the PUDDraft plugin format. The buttons are on the tab that shows the section they carry.</p>
+<h2 id="triggers">Triggers</h2>
+<p>A trigger runs its actions when all its conditions are true: show a message, create units, change a variable, or end the game. The Triggers workspace edits them.</p>
+<p>A map with triggers needs the Triggers plugin for Warcraft II: Remastered. The game does not open such a map without the plugin. A map whose triggers are all deleted is an ordinary map again.</p>
+<p>Changes go in the map at once, and <strong>Edit ▸ Undo</strong> takes them back.</p>
+<table><thead><tr>
+<th>Tab</th>
+<th>Contents</th>
+</tr></thead><tbody>
+<tr>
+<td>Triggers</td>
+<td>The list of triggers, the selected trigger, and the selected condition or action</td>
+</tr>
+<tr>
+<td>Locations</td>
+<td>Named rectangles of tiles</td>
+</tr>
+<tr>
+<td>Variables</td>
+<td>Variables, unit variables and switches</td>
+</tr>
+<tr>
+<td>Settings</td>
+<td>The victory rules, the briefing and the optional features</td>
+</tr>
+</tbody></table>
+<p><strong>Triggers.</strong> Select <strong>+</strong> to add a trigger, and the players it runs for. <strong>Add condition…</strong> and <strong>Add action…</strong> list what there is by group. Select a condition or an action in the middle to change its values at the right. <strong>Alt+Up</strong> and <strong>Alt+Down</strong> move it, <strong>Delete</strong> deletes it, and <strong>Ctrl+C</strong> and <strong>Ctrl+V</strong> copy it to another trigger or map. A trigger runs once, unless it has the action Preserve trigger.</p>
+<p><strong>Locations.</strong> Select <strong>+</strong>, then drag on the map. Conditions and actions name locations to say where. The map shows them; <strong>View ▸ Display ▸ Locations</strong> hides them.</p>
+<p><strong>Variables.</strong> A variable holds a number, a unit variable holds a unit, and a switch is set or cleared. A variable can have one value for each player. The triggers follow a new name. A location or a variable that a trigger uses cannot be deleted.</p>
+<p><strong>Settings.</strong> The optional features have no match in Warcraft II. Their conditions and actions are in the lists only after you turn them on.</p>
+<p>The line at the bottom shows the first problem, and <strong>Show</strong> goes to it. An error (red) stops the save, because the game cannot run the triggers. A warning (yellow) does not.</p>
 <h2 id="navigation">Navigation</h2>
 <table><thead><tr>
 <th>Input</th>
@@ -556,6 +591,10 @@ Path=D:\Games\Warcraft II</pre>
 <tr>
 <td>Properties</td>
 <td>The map's Map, Players and Statistics tabs, as in a map's tab</td>
+</tr>
+<tr>
+<td>Triggers</td>
+<td>The map's triggers, as in a map's tab</td>
 </tr>
 <tr>
 <td>Project</td>

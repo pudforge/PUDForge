@@ -140,6 +140,7 @@ add_executable(pf_tests
   Tests/test_mod_workspaces.cpp
   Tests/test_scenario.cpp
   Tests/test_camera.cpp
+  Tests/test_triggers.cpp
   # The editor's state is window-free, which is what lets its behaviour be
   # tested with no window at all; the releases feed likewise.
   PUDForgeEditor/Editor.cpp
@@ -154,6 +155,11 @@ add_executable(pf_tests
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/workspaces.cpp
+  PUDForgeEditor/triggers.cpp
+  PUDForgeEditor/triggers_json.cpp
+  PUDForgeEditor/triggers_blocks.cpp
+  PUDForgeEditor/triggers_check.cpp
+  PUDForgeEditor/triggers_view.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
   PUDForgeEditor/win32_settings.cpp
@@ -196,7 +202,7 @@ target_include_directories(pf_tests PRIVATE PUDForgeEditor)  # (the mods library
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli w2r_art mods mod_project mod_install mod_workspaces scenario camera)
+foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing cli w2r_art mods mod_project mod_install mod_workspaces scenario camera triggers)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -237,6 +243,11 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
   PUDForgeEditor/workspaces.cpp
+  PUDForgeEditor/triggers.cpp
+  PUDForgeEditor/triggers_json.cpp
+  PUDForgeEditor/triggers_blocks.cpp
+  PUDForgeEditor/triggers_check.cpp
+  PUDForgeEditor/triggers_view.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
   PUDForgeEditor/win32_settings.cpp

@@ -15,7 +15,7 @@ namespace {
 const char* const kWriteOrder[] = {
     "TYPE", "VER ", "DESC", "OWNR", "ERA ", "ERAX", "DIM ", "UDTA", "UGRD",
     "ALOW", "SIDE", "SGLD", "SLBR", "SOIL", "AIPL", "MTXM", "SQM ", "OILM",
-    "REGM", "UNIT", "SIGN",
+    "REGM", "UNIT", "SIGN", "TRIG",
 };
 
 /// Byte offset of the `unitSize` field inside a `UDTA` payload:
@@ -274,6 +274,133 @@ bool Map::remove_unit(int index) {
   return true;
 }
 
+int Map::trigger_ref(int index) const {
+  return index >= 0 && size_t(index) < units_.size() ? units_[size_t(index)].trigger_ref : -1;
+}
+
+void Map::set_trigger_ref(int index, int ref) {
+  if (index >= 0 && size_t(index) < units_.size()) units_[size_t(index)].trigger_ref = ref;
+}
+
+// -------------------------------------------------------------- triggers
+
+namespace {
+
+constexpr size_t kTriggersHeader = 12;  // "W2TR", version, flags, length
+
+uint32_t word_at(const std::vector<uint8_t>& v, size_t at) {
+  return uint32_t(v[at]) | uint32_t(v[at + 1]) << 8 | uint32_t(v[at + 2]) << 16 |
+         uint32_t(v[at + 3]) << 24;
+}
+
+/// Rewrite the number after every `"placed":` key. Only strings are told apart
+/// from the rest, so a name or a message that happens to say it is left alone,
+/// and so is every byte that is not one of those numbers.
+template <class F>
+std::string renumber_placed(const std::string& json, F&& now) {
+  std::string out;
+  out.reserve(json.size());
+  auto space = [](char c) { return c == ' ' || c == '\t' || c == '\n' || c == '\r'; };
+  for (size_t i = 0; i < json.size();) {
+    if (json[i] != '"') { out.push_back(json[i++]); continue; }
+    size_t end = i + 1;
+    while (end < json.size() && json[end] != '"') end += json[end] == '\\' ? 2 : 1;
+    if (end >= json.size()) { out.append(json, i, std::string::npos); break; }
+    const bool placed = json.compare(i, end - i + 1, "\"placed\"") == 0;
+    size_t at = end + 1;
+    if (placed) {
+      while (at < json.size() && space(json[at])) at++;
+      if (at < json.size() && json[at] == ':') {
+        at++;
+        while (at < json.size() && space(json[at])) at++;
+        size_t stop = at;
+        while (stop < json.size() && json[stop] >= '0' && json[stop] <= '9') stop++;
+        if (stop > at && stop - at <= 5) {
+          out.append(json, i, at - i);
+          out += std::to_string(now(std::stoi(json.substr(at, stop - at))));
+          i = stop;
+          continue;
+        }
+      }
+      at = end + 1;
+    }
+    out.append(json, i, at - i);
+    i = at;
+  }
+  return out;
+}
+
+}  // namespace
+
+TriggersState Map::triggers_state() const {
+  if (!has_triggers_) return version_ == kTriggersVersion ? TriggersState::BadSection : TriggersState::None;
+  for (const RawSection& s : extra_) if (s.tag == "TRIG") return TriggersState::BadSection;
+  if (triggers_.size() < kTriggersHeader || std::memcmp(triggers_.data(), "W2TR", 4) != 0) {
+    return TriggersState::BadSection;
+  }
+  const int format = triggers_[4] | (triggers_[5] << 8);
+  // Before the rest of the header: a later format may mean something else by it.
+  if (format > kTriggersFormat) return TriggersState::Newer;
+  const int flags = triggers_[6] | (triggers_[7] << 8);
+  if (format != kTriggersFormat || flags != 0 ||
+      word_at(triggers_, 8) != triggers_.size() - kTriggersHeader) {
+    return TriggersState::BadSection;
+  }
+  return TriggersState::Ok;
+}
+
+std::string Map::triggers_document() const {
+  if (triggers_state() != TriggersState::Ok) return {};
+  const std::string json(triggers_.begin() + kTriggersHeader, triggers_.end());
+  // Nothing moved: the bytes as they were read, whatever they say.
+  bool moved = units_.size() != triggers_units_;
+  std::vector<int> now;  // by the number the document has, today's
+  for (size_t i = 0; i < units_.size(); i++) {
+    const int ref = units_[i].trigger_ref;
+    if (ref != int(i)) moved = true;
+    if (ref < 0) continue;
+    if (size_t(ref) >= now.size()) now.resize(size_t(ref) + 1, kGoneUnit);
+    now[size_t(ref)] = int(i);
+  }
+  if (!moved) return json;
+  return renumber_placed(json, [&](int n) { return size_t(n) < now.size() ? now[size_t(n)] : kGoneUnit; });
+}
+
+std::vector<uint8_t> Map::triggers_payload() const {
+  if (triggers_state() != TriggersState::Ok) return triggers_;
+  const std::string json = triggers_document();
+  Writer w;
+  w.raw(triggers_.data(), 8);
+  w.u32(uint32_t(json.size()));
+  w.raw(reinterpret_cast<const uint8_t*>(json.data()), json.size());
+  return w.take();
+}
+
+void Map::set_triggers(const std::string& document) {
+  extra_.erase(std::remove_if(extra_.begin(), extra_.end(),
+                              [](const RawSection& s) { return s.tag == "TRIG"; }),
+               extra_.end());
+  // One place for it, after UNIT: the writer finds that place again.
+  section_order_.erase(std::remove(section_order_.begin(), section_order_.end(), std::string("TRIG")),
+                       section_order_.end());
+  has_triggers_ = !document.empty();
+  triggers_.clear();
+  if (has_triggers_) {
+    Writer w;
+    w.raw(reinterpret_cast<const uint8_t*>("W2TR"), 4);
+    w.u16(kTriggersFormat);
+    w.u16(0);
+    w.u32(uint32_t(document.size()));
+    w.raw(reinterpret_cast<const uint8_t*>(document.data()), document.size());
+    triggers_ = w.take();
+    version_ = kTriggersVersion;
+  } else if (version_ == kTriggersVersion) {
+    version_ = kPlainVersion;
+  }
+  for (size_t i = 0; i < units_.size(); i++) units_[i].trigger_ref = int(i);
+  triggers_units_ = units_.size();
+}
+
 int Map::unit_at(int x, int y) const {
   for (int i = int(units_.size()) - 1; i >= 0; i--) {
     const Unit& u = units_[size_t(i)];
@@ -392,6 +519,9 @@ Map* Map::parse(const uint8_t* data, size_t len, Status& status) {
         u.seed_y = u.y;
         map->units_.push_back(u);
       }
+    } else if (tag == "TRIG" && !map->has_triggers_) {
+      map->has_triggers_ = true;
+      map->triggers_.assign(payload, payload + take);
     } else if (tag == "SIGN") {
       map->sign_ = take >= 4 ? int64_t(p.u32()) : 0;
     } else {
@@ -418,6 +548,8 @@ Map* Map::parse(const uint8_t* data, size_t len, Status& status) {
     return nullptr;
   }
 
+  for (size_t i = 0; i < map->units_.size(); i++) map->units_[i].trigger_ref = int(i);
+  map->triggers_units_ = map->units_.size();
   map->normalize_layers();
   return map;
 }
@@ -574,6 +706,7 @@ std::vector<uint8_t> Map::serialize() const {
       w.u16(u.x); w.u16(u.y); w.u8(u.type); w.u8(u.owner); w.u16(u.value);
     }
     put("UNIT", std::move(w)); }
+  if (has_triggers_) parts.emplace_back("TRIG", triggers_payload());
   if (sign_ >= 0) { Writer w; w.u32(uint32_t(sign_)); put("SIGN", std::move(w)); }
 
   // Unmodelled sections are emitted by tag too, so they land back in their

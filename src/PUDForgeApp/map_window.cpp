@@ -19,6 +19,7 @@
 #include "map_window_pages.h"
 #include "text.h"
 #include "theme.h"
+#include "triggers.h"
 #include "ui_text.h"
 
 namespace pfapp::mapwin {
@@ -385,6 +386,7 @@ public:
                 pf_map_undo(map);  // an operation that did nothing must not take an undo step
                 out.resizeFailed = true;
             } else {
+                pfe::triggers::mapResized(map, ox, oy);
                 out.resized = true;
                 out.droppedUnits = dropped;
                 note = dropped == 0 ? format(pfe::tr(L"Resized to %d x %d"), size_, size_)

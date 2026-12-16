@@ -14,12 +14,13 @@ namespace pfe {
 // there and its workspaces, nothing else.
 enum class DocKind { None, Map, ModProject };
 
-// Every workspace a rail can show. A map's are Map, Data, Properties and AI Scripts; Help is in every rail. A mod
-// project's tab has the map's Map, Data and Properties (its map) and its own, which come after them (docs/MOD_PROJECTS.md): keep the order, a workspace's number is kept in no file.
+// Every workspace a rail can show. A map's are Map, Data, Properties, Triggers and AI Scripts; Help is in every rail. A mod
+// project's tab has the map's Map, Data, Properties and Triggers (its map) and its own, which come after them (docs/MOD_PROJECTS.md): keep the order, a workspace's number is kept in no file.
 enum class Workspace {
     Map,
     Data,        // the map's unit stats, upgrades and restrictions (the Map window's Units, Upgrades, Restrictions)
     Properties,  // the map's properties, players and statistics (the Map window's other pages)
+    Triggers,    // the map's triggers, locations and variables (PUDForgeEditor/triggers.h)
     AiScripts,   // the game's AI scripts
     // A mod project's own (docs/MOD_PROJECTS.md 3.6). Campaign is phase 7's: until then its page says what it will
     // hold.
@@ -49,7 +50,7 @@ struct RailItem {
 // docs/MOD_PROJECTS.md fills Campaign). A mod project's AI Scripts is the project's ai.bin, not the map's viewer.
 bool workspaceBuilt(DocKind kind, Workspace ws);
 
-// The workspaces that show the map of the tab: Map and the map's pages (Data, Properties). In a mod project's tab the
+// The workspaces that show the map of the tab: Map, the map's pages (Data, Properties) and Triggers. In a mod project's tab the
 // map's commands are for these only, as the map's keys are (MOD_PROJECTS.md 3.6); elsewhere they are gray.
 bool isMapWorkspace(Workspace ws);
 
@@ -79,6 +80,9 @@ struct PagePlace {
 PagePlace placeOfMapPage(int page);
 // The pages of a workspace in their tabs' order (none: a workspace with no map pages).
 std::vector<int> mapPagesOf(Workspace ws);
+// How many tabs a workspace has (0: none): its map pages, or Triggers' own.
+constexpr int kTriggersTabs = 4;
+int tabsOf(Workspace ws);
 
 // A tab's workspaces: the one that shows, the tab each shows, and the working copies' state (VIEW-67). A page reads
 // the map when it is made and holds its edits until Apply puts them in the map or Revert drops them.
