@@ -88,6 +88,7 @@
 <li><a href="#terrain-mode">Terrain mode</a></li>
 <li><a href="#unit-mode">Unit mode</a></li>
 <li><a href="#movement-mode">Movement mode</a></li>
+<li><a href="#locations-mode">Locations mode</a></li>
 <li><a href="#symmetry">Symmetry</a></li>
 <li><a href="#selections">Selections</a></li>
 <li><a href="#copy-and-paste">Copy and paste</a></li>
@@ -360,6 +361,62 @@ Path=D:\Games\Warcraft II</pre>
 <p>The palette carries fourteen values. Eight are the ones Blizzard's own maps use. <strong>Land and water</strong> stops nothing, so a walker and a ship may both be on it, and <strong>No walking or flying</strong> stops both, which is the only barrier nothing crosses. The rest stop one thing at a time: ground no flier may cross, water no platform may be built on, and so on.</p>
 <p>The first cell of the palette, <strong>Reset</strong>, is not a value but the absence of one. Painting with it puts each tile back to what its terrain implies, which is how a single override comes off.</p>
 <p>A value you paint here survives a terrain edit over the same tile, and a save and a reload. Nothing in the format records which tiles you meant, and nothing needs to: a value that disagrees with the tile under it is the answer.</p>
+<h2 id="locations-mode">Locations mode</h2>
+<p><strong>View ▸ Mode ▸ Locations</strong> (L) edits the locations that triggers use. A location is a named rectangle of tiles. The <strong>Locations</strong> panel lists them all.</p>
+<table><thead><tr>
+<th>Action</th>
+<th>Result</th>
+</tr></thead><tbody>
+<tr>
+<td>Drag on free ground</td>
+<td>Make a location</td>
+</tr>
+<tr>
+<td>Click</td>
+<td>Select a location, the smallest one under the pointer</td>
+</tr>
+<tr>
+<td>Drag a location</td>
+<td>Move the selected locations</td>
+</tr>
+<tr>
+<td>Drag an edge or a corner</td>
+<td>Resize the selected location</td>
+</tr>
+<tr>
+<td>Double-click, or <strong>Enter</strong></td>
+<td>Rename</td>
+</tr>
+<tr>
+<td><strong>Shift</strong>+click, <strong>Ctrl</strong>+click</td>
+<td>Add to the selection or remove from it</td>
+</tr>
+<tr>
+<td><strong>Alt</strong>+drag</td>
+<td>Select by box</td>
+</tr>
+<tr>
+<td>Arrows, <strong>Shift</strong>+arrows</td>
+<td>Move by one tile, by four tiles</td>
+</tr>
+<tr>
+<td><strong>Ctrl+D</strong></td>
+<td>Duplicate</td>
+</tr>
+<tr>
+<td><strong>Ctrl+X</strong>, <strong>Ctrl+C</strong>, <strong>Ctrl+V</strong></td>
+<td>Cut, copy and paste, also to another map</td>
+</tr>
+<tr>
+<td><strong>Delete</strong></td>
+<td>Delete</td>
+</tr>
+<tr>
+<td><strong>Esc</strong></td>
+<td>Stop the drag, then select none</td>
+</tr>
+</tbody></table>
+<p>Right-click a location to set whether it holds land units, ships or flying units, or to show it in the Triggers workspace. A location that a trigger uses cannot be deleted.</p>
 <h2 id="symmetry">Symmetry</h2>
 <p>With symmetry on, each edit is also made at each copy: painting, the movement layer, the bucket, placing, erasing, moving and deleting units, and paste. The mirrors and the turns combine. For example, left to right and a half turn give four copies, and one mirror with quarter turns gives eight. One edit with all its copies is one undo step.</p>
 <p><strong>Edit ▸ Symmetry</strong> has the mirrors (F5 to F8), a half turn (F9), quarter turns (Shift+F9) and None (Shift+F5). Quarter turns require a square map: a turn makes a tall map wide, so most of each copy would be off the map.</p>
@@ -542,7 +599,7 @@ Path=D:\Games\Warcraft II</pre>
 <td>Search the triggers</td>
 </tr>
 </tbody></table>
-<p><strong>Locations.</strong> Select <strong>+</strong>, then drag on the map. Conditions and actions name locations to say where. The map shows them; <strong>View ▸ Display ▸ Locations</strong> hides them.</p>
+<p><strong>Locations.</strong> Select <strong>+</strong>, then drag on the map; see <strong>Locations mode</strong>. Conditions and actions name locations to say where. The map shows them; <strong>View ▸ Display ▸ Locations</strong> hides them.</p>
 <p><strong>Variables.</strong> A variable holds a number, a unit variable holds a unit, and a switch is set or cleared. A variable can have one value for each player. The triggers follow a new name. A location or a variable that a trigger uses cannot be deleted.</p>
 <p><strong>Settings.</strong> The optional features have no match in Warcraft II. Their conditions and actions are in the lists only after you turn them on.</p>
 <p>The line at the bottom shows the first problem, and <strong>Show</strong> goes to it. An error (red) stops the save, because the game cannot run the triggers. A warning (yellow) does not.</p>

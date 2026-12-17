@@ -284,6 +284,7 @@ std::string panelAnchor(const std::string& id) {
     static const std::pair<const char*, const char*> kPanels[] = {
         {"minimap", "navigation"},      {"terrain", "terrain-mode"},    {"units", "unit-mode"},        {"movement", "movement-mode"},
         {"inspector", "the-panels"},    {"history", "the-panels"},      {"log", "the-log"},            {"customTerrain", "the-panels"},
+        {"locations", "locations-mode"},
     };
     for (const auto& [p, anchor] : kPanels)
         if (kind.rfind(p, 0) == 0) return anchor;
@@ -298,7 +299,7 @@ void openGuide() {
             if (auto* p = dynamic_cast<Panel*>(v)) anchor = panelAnchor(p->id());
         if (anchor.empty() && app().doc()) {
             const Editor* e = app().ed();
-            anchor = e->mode() == Mode::kUnit ? "unit-mode" : e->mode() == Mode::kMovement ? "movement-mode" : "terrain-mode";
+            anchor = e->mode() == Mode::kUnit ? "unit-mode" : e->mode() == Mode::kMovement ? "movement-mode" : e->mode() == Mode::kLocation ? "locations-mode" : "terrain-mode";
         }
     }
     openGuideAt(anchor);

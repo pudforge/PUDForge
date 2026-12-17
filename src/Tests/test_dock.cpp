@@ -278,3 +278,12 @@ TEST(touching_a_units_panel_takes_its_mode_tool_and_player) {
     s.forgetPanel("units");
     CHECK(s.active(&doc).empty());
 }
+
+TEST(a_layout_from_before_the_locations_palette_gets_it_beside_the_others) {
+  DockLayout d;
+  d.left.groups = {{{"terrain", "units", "movement", "customTerrain"}, 3, 0}};
+  d.right.groups = {{{"minimap"}, 0, 0}};
+  d.normalize({"terrain", "units", "movement", "customTerrain", "minimap", "locations"}, DockSide::Right, {});
+  CHECK(d.left.groups[0].panels == (std::vector<std::string>{"terrain", "units", "movement", "locations", "customTerrain"}));
+  CHECK_EQ(d.left.groups[0].selected, 4);  // (still Custom Terrain)
+}

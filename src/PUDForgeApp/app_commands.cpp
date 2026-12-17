@@ -10,6 +10,7 @@
 #include "custom_terrain_ui.h"
 #include "dialog_kit.h"
 #include "dialogs.h"
+#include "location_tool.h"
 #include "main_window.h"
 #include "recent_files.h"
 #include "symmetry_window.h"
@@ -267,7 +268,7 @@ void registerCommands() {
         [] { return haveDoc() && E().tool() == Tool::kRect; });
     def("edit.selectUnits", "Se&lect units", "Edit", {"Ctrl+U"}, [] { setTool(Tool::kSelect); }, haveDoc,
         [] { return haveDoc() && E().tool() == Tool::kSelect; });
-    def("edit.duplicate", "D&uplicate selected unit", "Edit", {"Ctrl+D"}, [] {
+    def("edit.duplicate", "D&uplicate selection", "Edit", {"Ctrl+D"}, [] {
             if (E().PickUnitTypeOf(E().SelectedUnit()) >= 0) {
                 E().SetMode(Mode::kUnit);
                 E().SetTool(Tool::kPlace);
@@ -276,7 +277,7 @@ void registerCommands() {
             changed();
         },
         [] { return haveDoc() && E().HasSelection(); });
-    def("edit.delete", "&Delete selected units", "Edit", {"Del"}, [] { if (E().DeleteSelected()) edited(); },
+    def("edit.delete", "&Delete selection", "Edit", {"Del"}, [] { if (E().DeleteSelected()) edited(); },
         [] { return haveDoc() && E().HasSelection(); });
 
     // ---- View
@@ -286,6 +287,8 @@ void registerCommands() {
         true, pfe::KeyScope::Map);
     def("mode.movement", "&Movement", "View/Mode", {"M"}, [] { setMode(Mode::kMovement); }, haveDoc,
         [] { return haveDoc() && E().mode() == Mode::kMovement; }, true, pfe::KeyScope::Map);
+    def("mode.locations", "&Locations", "View/Mode", {"L"}, [] { setMode(Mode::kLocation); }, haveDoc,
+        [] { return haveDoc() && E().mode() == Mode::kLocation; }, true, pfe::KeyScope::Map);
     def("tool.paint", "Paint", "", {"B"}, [] { setTool(Tool::kPaint); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kPaint; }, true,
         pfe::KeyScope::Map);
     def("tool.rect", "Select tiles", "", {}, [] { setTool(Tool::kRect); }, haveDoc, [] { return haveDoc() && E().tool() == Tool::kRect; }, true);
@@ -433,6 +436,19 @@ void registerCommands() {
     whys().emplace("file.archive", [] { return std::string("Select the Warcraft II data first (Tools > Select Warcraft II Data)"); });
     for (Def& d : defs())
         if (auto w = whys().find(d.cmd.id); w != whys().end() && !d.cmd.whyNot) d.cmd.whyNot = w->second;
+    // In Locations mode the same commands are about the locations (location_tool.cpp).
+    for (Def& d : defs())
+        if (const LocationCommand* l = locationCommand(d.cmd.id)) {
+            d.cmd.run = [l, run = d.cmd.run] {
+                if (!locationMode() || !l->can(*app().doc()) || !l->run(*app().doc())) run();
+            };
+            d.cmd.enabled = [l, id = d.cmd.id, can = d.cmd.enabled] {
+                const bool own = locationMode();
+                if (own && l->can(*app().doc())) return true;
+                return (!own || id == "edit.paste") && (!can || can());
+            };
+            d.cmd.whyNot = [why = d.cmd.whyNot] { return locationMode() ? std::string("Select a location first") : why ? why() : std::string(); };
+        }
     for (const Def& d : defs()) app().commands.add(d.cmd);
     std::vector<pfe::KeyCommand> keys;
     for (const Def& d : defs()) {

@@ -246,6 +246,30 @@ A value you paint here survives a terrain edit over the same tile, and a save
 and a reload. Nothing in the format records which tiles you meant, and nothing
 needs to: a value that disagrees with the tile under it is the answer.
 
+## Locations mode
+
+**View ▸ Mode ▸ Locations** (L) edits the locations that triggers use. A
+location is a named rectangle of tiles. The **Locations** panel lists them all.
+
+| Action | Result |
+|---|---|
+| Drag on free ground | Make a location |
+| Click | Select a location, the smallest one under the pointer |
+| Drag a location | Move the selected locations |
+| Drag an edge or a corner | Resize the selected location |
+| Double-click, or **Enter** | Rename |
+| **Shift**+click, **Ctrl**+click | Add to the selection or remove from it |
+| **Alt**+drag | Select by box |
+| Arrows, **Shift**+arrows | Move by one tile, by four tiles |
+| **Ctrl+D** | Duplicate |
+| **Ctrl+X**, **Ctrl+C**, **Ctrl+V** | Cut, copy and paste, also to another map |
+| **Delete** | Delete |
+| **Esc** | Stop the drag, then select none |
+
+Right-click a location to set whether it holds land units, ships or flying
+units, or to show it in the Triggers workspace. A location that a trigger uses
+cannot be deleted.
+
 ## Symmetry
 
 With symmetry on, each edit is also made at each copy: painting, the
@@ -414,7 +438,7 @@ condition or action, and its type.
 | **Ctrl**+wheel | Change the text size |
 | **Ctrl+Shift+F** | Search the triggers |
 
-**Locations.** Select **+**, then drag on the map. Conditions and actions name
+**Locations.** Select **+**, then drag on the map; see **Locations mode**. Conditions and actions name
 locations to say where. The map shows them; **View ▸ Display ▸ Locations** hides them.
 
 **Variables.** A variable holds a number, a unit variable holds a unit, and a

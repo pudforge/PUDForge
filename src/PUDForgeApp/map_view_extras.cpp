@@ -113,6 +113,7 @@ void MapView::stackRelease(bool moved) {
 // ------------------------------------------------------------------ Esc, the overview, the in-game view
 
 bool MapView::escapeStroke() {
+    if (cancelLocationDrag()) return true;
     // A shape or a lasso is put down by leaveActiveTool (no edit); a stroke ends here as the one undo step it is.
     if (drag_ == Drag::None || drag_ == Drag::Pan || drag_ == Drag::Shape || drag_ == Drag::Lasso || drag_ == Drag::Resize) return false;
     const bool edits = drag_ == Drag::Paint || drag_ == Drag::Spray || drag_ == Drag::Place || drag_ == Drag::Stamp || drag_ == Drag::Move;
@@ -270,6 +271,9 @@ void MapView::drawModMark(draw::Canvas& c) {
     }
     case Mode::kMovement:
         if (ctrl) mark = int(UiIcon::Pipette);
+        break;
+    case Mode::kLocation:
+        if (shift || ctrl) mark = int(UiIcon::Add);
         break;
     }
     if (mark < 0) return;

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "app.h"
+#include "location_edit.h"
 #include "map_camera.h"
 #include "pathing.h"
 #include "unit_tools.h"
@@ -84,7 +85,7 @@ public:
     bool inGame() const { return inGame_; }
     // The zone round each gold mine where a town hall may not stand (OBJ-81, the Display card).
     bool showMineZones = false;
-    // The triggers' locations (triggers_map.cpp), and the drag that makes one (0) or gives one its tiles again.
+    // The triggers' locations (triggers_map.cpp), and the drag that gives one its tiles again.
     bool showLocations = true;
     void beginLocation(int id);
     // A click selects a location for a trigger's value: `picked` gets its number, or 0 when the user stops.
@@ -107,7 +108,7 @@ public:
     void captureLost() override;
 
 private:
-    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize, Shape, Lasso, Contour, MoveTiles, Measure };
+    enum class Drag { None, Pan, Paint, Spray, Rect, Band, Move, Place, Stamp, Resize, Shape, Lasso, Contour, MoveTiles, Measure, Location };
     struct Chunk {
         draw::Bitmap bmp;
         bool dirty = true;
@@ -180,6 +181,19 @@ private:
         Document* doc = nullptr;
         std::function<void(int)> picked;  // set: a click selects a location, and nothing is drawn
     } locating_;
+    // location_tool.cpp: Locations mode
+    struct LocationDrag;
+    std::shared_ptr<LocationDrag> locDrag_;
+    const Document* locNudgeDoc_ = nullptr;  // the arrows' burst: one undo step
+    int locNudgeRevision_ = -1;
+    uint64_t locNudgeAt_ = 0;
+    void locationPress(const draw::MouseEvent& e, int tx, int ty);
+    void locationMove(draw::Point p);
+    void locationRelease();
+    bool cancelLocationDrag();
+    bool locationArrowKey(const draw::KeyEvent& k);
+    pfe::triggers::LocationGrip locationGrip(draw::Point p) const;
+    draw::Cursor locationCursor(draw::Point p) const;
     void drawLocations(draw::Canvas& c);
     bool locateMouse(const draw::MouseEvent& e);
     bool leaveLocation();

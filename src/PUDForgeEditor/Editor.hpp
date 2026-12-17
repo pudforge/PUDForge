@@ -21,7 +21,7 @@ namespace pfwin {
 /// The halves of map making, which barely overlap: you are shaping terrain,
 /// placing units, or saying where things may walk. The mode decides what the
 /// palette shows.
-enum class Mode { kTerrain, kUnit, kMovement };
+enum class Mode { kTerrain, kUnit, kMovement, kLocation };
 
 /// What a click on the map does. Tools are grouped under the modes.
 enum class Tool {
@@ -35,6 +35,7 @@ enum class Tool {
   kLasso,    ///< terrain mode: draw round the tiles to select
   kWand,     ///< terrain mode: click to select the connected tiles of a terrain
   kMeasure,  ///< terrain mode: a ruler or an area (measure_kind); reads the map, never edits it
+  kLocation, ///< location mode: make, select, move and resize the triggers' locations
 };
 
 /// What the shape tool paints (StarDraft's TER-32 to TER-35, on square tiles).

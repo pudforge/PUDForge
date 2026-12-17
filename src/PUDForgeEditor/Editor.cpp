@@ -85,6 +85,7 @@ Mode Editor::ModeOfTool(Tool tool) {
     case Tool::kMeasure:
       return Mode::kTerrain;
     case Tool::kWalkable: return Mode::kMovement;
+    case Tool::kLocation: return Mode::kLocation;
     default: return Mode::kUnit;
   }
 }
@@ -95,6 +96,7 @@ void Editor::SetMode(Mode mode) {
   if (ModeOfTool(tool_) != mode) {
     tool_ = mode == Mode::kTerrain    ? Tool::kPaint
             : mode == Mode::kMovement ? Tool::kWalkable
+            : mode == Mode::kLocation ? Tool::kLocation
                                       : Tool::kSelect;
   }
   if (!IsTerrainSelectTool(tool_)) ClearTerrainSelection();

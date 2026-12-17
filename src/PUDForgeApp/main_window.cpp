@@ -683,7 +683,7 @@ public:
 MainWindow::MainWindow()
     : toolbar_(std::make_unique<Toolbar>()), rail_(std::make_unique<RailView>()), work_(std::make_unique<WorkspaceView>()),
       status_(std::make_unique<StatusBar>()) {
-    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeInspectorPanel, makeUnitsListPanel, makeHistoryPanel, makeLogPanel,
+    for (auto make : {makeMinimapPanel, makeTerrainPanel, makeUnitsPanel, makeMovementPanel, makeLocationsPanel, makeInspectorPanel, makeUnitsListPanel, makeHistoryPanel, makeLogPanel,
                       makeCustomTerrainPanel})
         if (auto p = make()) panels_.push_back(std::move(p));
     add(menuBar_, {});
@@ -790,7 +790,7 @@ std::string MainWindow::activePalette() const {
     if (!id.empty()) return id;
     Editor* e = app().ed();
     const Mode m = e ? e->mode() : Mode::kTerrain;
-    return m == Mode::kUnit ? "units" : m == Mode::kMovement ? "movement" : "terrain";
+    return m == Mode::kUnit ? "units" : m == Mode::kMovement ? "movement" : m == Mode::kLocation ? "locations" : "terrain";
 }
 
 void MainWindow::invalidateTree() {
@@ -1465,7 +1465,7 @@ void MainWindow::editorChanged() {
             lastMode_ = e->mode();
             palettes_.modeChanged(app().doc(), *e);
             std::string id = palettes_.active(app().doc());
-            if (id.empty()) id = lastMode_ == Mode::kUnit ? "units" : lastMode_ == Mode::kMovement ? "movement" : "terrain";
+            if (id.empty()) id = lastMode_ == Mode::kUnit ? "units" : lastMode_ == Mode::kMovement ? "movement" : lastMode_ == Mode::kLocation ? "locations" : "terrain";
             pfe::DockSide side;
             int g = 0, t = 0;
             if (dock_.find(id, side, g, t) && dock_.column(side).groups[size_t(g)].selected != t) {

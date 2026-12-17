@@ -159,6 +159,7 @@ add_executable(pf_tests
   PUDForgeEditor/triggers_json.cpp
   PUDForgeEditor/triggers_blocks.cpp
   PUDForgeEditor/triggers_check.cpp
+  PUDForgeEditor/location_edit.cpp
   PUDForgeEditor/triggers_view.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp
@@ -247,6 +248,7 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/triggers_json.cpp
   PUDForgeEditor/triggers_blocks.cpp
   PUDForgeEditor/triggers_check.cpp
+  PUDForgeEditor/location_edit.cpp
   PUDForgeEditor/triggers_view.cpp
   PUDForgeEditor/instance_text.cpp
   PUDForgeEditor/crash_report.cpp

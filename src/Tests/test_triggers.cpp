@@ -3,10 +3,12 @@
 
 #include "harness.hpp"
 
+#include <set>
 #include <algorithm>
 #include <functional>
 
 #include "../PUDForgeEditor/triggers.h"
+#include "location_edit.h"
 
 TEST_GROUP("triggers")
 
@@ -597,4 +599,95 @@ TEST(a_document_with_a_refused_block_still_opens_to_be_put_right) {
   const trig::Place p = trig::placeOf("/triggers/12/actions/3/units");
   CHECK(p.trigger == 12 && p.action && p.index == 3);
   CHECK_EQ(trig::placeOf("/vars/0").trigger, -1);
+}
+
+// ------------------------------------------------------------------ locations on the map
+
+namespace {
+trig::Document twoLocations() {
+  trig::Document d;
+  d.locations = {{1, "Base", 10, 10, 30, 30}, {2, "Gate", 12, 14, 16, 17}};
+  return d;
+}
+}  // namespace
+
+TEST(a_press_takes_the_smallest_location_or_its_edge) {
+  using G = trig::LocationGrip;
+  const trig::Document d = twoLocations();
+  CHECK_EQ(trig::locationAt(d, 13, 15), 2);
+  CHECK_EQ(trig::locationAt(d, 16, 15), 1);  // (right and bottom are past the last tile)
+  CHECK_EQ(trig::locationAt(d, 5, 5), 0);
+  const trig::Location& base = d.locations[0];
+  CHECK(trig::gripAt(base, 10.2, 20, 0.5) == G::Left);
+  CHECK(trig::gripAt(base, 29.8, 30.3, 0.5) == G::BottomRight);
+  CHECK(trig::gripAt(base, 20, 9.7, 0.5) == G::Top);
+  CHECK(trig::gripAt(base, 20, 20, 0.5) == G::None);
+  CHECK(trig::gripAt(base, 9, 20, 0.5) == G::None);
+  // Seen from far, the reach is more than the location: its middle still moves it.
+  CHECK(trig::gripAt(d.locations[1], 14, 15.5, 3) == G::None);
+}
+
+TEST(a_location_resizes_to_a_tile_and_to_the_maps_edge) {
+  using G = trig::LocationGrip;
+  const trig::Location l{1, "Gate", 12, 14, 16, 17};
+  const trig::LocationRoom room{64, 64};
+  trig::Location r = trig::resized(l, G::Left, 40, 0, room);
+  CHECK_EQ(r.left, 15);
+  CHECK_EQ(r.right, 16);
+  CHECK_EQ(r.top, 14);
+  r = trig::resized(l, G::BottomRight, 900, 900, room);
+  CHECK_EQ(r.right, 64);
+  CHECK_EQ(r.bottom, 64);
+  CHECK_EQ(r.left, 12);
+  r = trig::resized(l, G::TopLeft, -5, -5, room);
+  CHECK_EQ(r.left, 0);
+  CHECK_EQ(r.top, 0);
+}
+
+TEST(locations_move_as_one_and_stop_at_the_edge) {
+  trig::Document d = twoLocations();
+  CHECK(trig::moveLocations(d, {1, 2}, -50, 5, {64, 64}));
+  CHECK_EQ(d.locations[0].left, 0);
+  CHECK_EQ(d.locations[1].left, 2);
+  CHECK_EQ(d.locations[1].top, 19);
+  CHECK(!trig::moveLocations(d, {1, 2}, -1, 0, {64, 64}));
+  CHECK(!trig::moveLocations(d, {}, 1, 1, {64, 64}));
+  CHECK(trig::locationsIn(d, 0, 0, 1, 64) == std::set<int>{1});
+  CHECK(trig::locationsIn(d, 0, 0, 2, 64) == (std::set<int>{1, 2}));
+}
+
+TEST(a_copied_location_is_whole_and_has_its_own_name) {
+  trig::Document d = twoLocations();
+  d.locations[1].layers = trig::kAir;
+  const std::set<int> made = trig::addCopies(d, {d.locations[1]}, 1, 1, {64, 64});
+  CHECK(made == std::set<int>{3});
+  CHECK_SAME(d.location(3)->name, std::string("Gate copy"));
+  CHECK_EQ(d.location(3)->left, 13);
+  CHECK_EQ(d.location(3)->layers, unsigned(trig::kAir));
+  CHECK_SAME(trig::copyName(d, "Gate"), std::string("Gate copy 2"));
+  // A name of 64 bytes whose cut would fall in the middle of a letter.
+  const std::string full = trig::copyName(d, std::string(58, 'a') + "\xC3\xA9\xC3\xA9\xC3\xA9");
+  CHECK_SAME(full, std::string(58, 'a') + " copy");
+  // From a bigger map.
+  CHECK(trig::addCopies(d, {{9, "Far", 100, 100, 120, 120}}, 0, 0, {32, 32}) == std::set<int>{4});
+  CHECK_EQ(d.location(4)->right, 32);
+  // No room for both: none.
+  while (d.locations.size() < size_t(trig::kMaxLocations) - 1) trig::addCopies(d, {d.locations[0]}, 0, 0, {64, 64});
+  const size_t before = d.locations.size();
+  CHECK(trig::addCopies(d, {d.locations[0], d.locations[1]}, 0, 0, {64, 64}).empty());
+  CHECK_EQ(d.locations.size(), before);
+}
+
+TEST(a_location_that_a_trigger_uses_is_not_deleted) {
+  trig::Document d = twoLocations();
+  trig::Trigger t;
+  t.players = {"All"};
+  t.conditions = {trig::makeBlock(d, "cond.always")};
+  Value order = trig::makeBlock(d, "act.order");
+  order.set("order", Value::string("move"));  // (a stop has no location)
+  order.set("location", Value::number(2));
+  t.actions.push_back(order);
+  d.triggers.push_back(t);
+  CHECK(trig::deleteLocations(d, {1, 2}) == std::set<int>{2});
+  CHECK_EQ(d.locations.size(), size_t(1));
 }

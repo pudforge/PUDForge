@@ -20,6 +20,7 @@ namespace kit = ui::kit;
 bool promptText(const std::wstring& title, const std::wstring& label, std::wstring& text, const TextPromptOptions& o) {
     kit::TextField field;
     field.setText(text);
+    field.model().selectAll();  // (typing replaces it)
     if (!o.placeholder.empty()) field.setPlaceholder(o.placeholder);
     if (o.maxLength) field.setMaxLength(o.maxLength);
     kit::Label why;

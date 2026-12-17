@@ -4,6 +4,7 @@
 
 #include "app.h"
 #include "app_commands.h"
+#include "location_tool.h"
 #include "native_shell.h"
 #include "text.h"
 #include "theme.h"
@@ -109,6 +110,15 @@ std::vector<KeyHint> mapKeyHints() {
         add(L"Alt+wheel", pfe::tr(L"Brush size"), draw::kAlt);
         add(pfe::tr(L"Space"), pfe::tr(L"Whole map"));
         break;
+    case Mode::kLocation:
+        add(pfe::tr(L"Drag"), pfe::tr(L"New location"));
+        add(L"Shift+click", pfe::tr(L"Add to selection"), draw::kShift);
+        add(L"Alt+drag", pfe::tr(L"Select by box"), draw::kAlt);
+        if (!app().doc()->locations.empty()) {
+            add(pfe::tr(L"Arrows"), pfe::tr(L"Move"));
+            add(pfe::tr(L"Enter"), pfe::tr(L"Rename"));
+        }
+        break;
     }
     // (the wheel zooms at the mouse with or without Ctrl: VIEW-21, pfe::MapCamera)
     add(pfe::tr(L"Wheel"), pfe::tr(L"Zoom"));
@@ -170,6 +180,7 @@ std::wstring modeToolText() {
     case Mode::kUnit:
         return e->tool() == Tool::kSelect ? pfe::tr(L"Units: Select") : e->tool() == Tool::kErase ? pfe::tr(L"Units: Erase") : pfe::tr(L"Units: Place");
     case Mode::kMovement: return pfe::tr(L"Movement: Paint");
+    case Mode::kLocation: return pfe::tr(L"Locations: Select");
     }
     return {};
 }
@@ -177,6 +188,8 @@ std::wstring modeToolText() {
 std::wstring selectionText() {
     Editor* e = app().ed();
     if (!e) return {};
+    if (locationMode())
+        if (const int n = int(selectedLocations(*app().doc()).size())) return plural(n, L"location", L"locations") + L" selected";
     if (e->HasSelection()) return plural(int(e->selected().size()), L"unit", L"units") + L" selected";
     const pfwin::TileRect& r = e->terrain_selection();
     // A lasso or a wand makes a region that is not its box: then the count, which is what Fill will paint.

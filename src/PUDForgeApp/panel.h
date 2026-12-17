@@ -60,6 +60,7 @@ std::unique_ptr<Panel> makeUnitsListPanel();
 std::unique_ptr<Panel> makeTerrainPanel();
 std::unique_ptr<Panel> makeUnitsPanel();
 std::unique_ptr<Panel> makeMovementPanel();
+std::unique_ptr<Panel> makeLocationsPanel();
 std::unique_ptr<Panel> makeInspectorPanel();
 std::unique_ptr<Panel> makeHistoryPanel();
 std::unique_ptr<Panel> makeLogPanel();

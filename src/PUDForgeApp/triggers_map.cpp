@@ -58,6 +58,7 @@ void storeTriggers(Document& d, const trig::Document& doc, const char* step, boo
 int setLocationRect(Document& d, int id, int left, int top, int right, int bottom) {
     trig::Document doc;
     if (const auto now = mapTriggers(d)) doc = *now;
+    else if (pf_map_triggers_state(d.map) != PF_TRIGGERS_NONE) return 0;  // (what cannot be read is not written over)
     const bool fresh = !doc.location(id);
     if (fresh) {
         id = trig::freeLocation(doc);
@@ -128,40 +129,7 @@ bool mapFileBytes(Document& d, std::string& out) {
     return true;
 }
 
-// ------------------------------------------------------------------ the locations on the map
-
-namespace {
-constexpr draw::Color kLocation = draw::rgb(90, 200, 220);
-
-// A name on a dark plate: the map under it is any color.
-void drawName(draw::Canvas& c, const Rect& r, const std::wstring& name) {
-    const int pad = kit::px(4), h = kit::px(18), w = std::min(c.measure(name) + 2 * pad, std::max(kit::px(24), r.width()));
-    const Rect box{r.left, r.top, r.left + w, r.top + h};
-    c.fill(box, draw::rgb(0, 0, 0), 170);
-    c.text({box.left + pad, box.top, box.right - pad / 2, box.bottom}, name, draw::rgb(235, 250, 252), draw::kMiddle | draw::kEllipsis);
-}
-}  // namespace
-
-void MapView::drawLocations(draw::Canvas& c) {
-    if (showLocations || locating_.on)
-        if (const auto doc = mapTriggers(*doc_))
-            for (const trig::Location& l : doc->locations) {
-                if (locating_.on && locating_.down && l.id == locating_.id) continue;
-                const Rect r = tileRect(l.left, l.top, l.right - l.left, l.bottom - l.top);
-                if (r.right < 0 || r.bottom < 0 || r.left > width() || r.top > height()) continue;
-                c.fill(r, kLocation, 28);
-                c.frame(r, kLocation, locating_.on && l.id == locating_.id ? 2 : 1);
-                drawName(c, r, widen(l.name));
-            }
-    if (locating_.on && locating_.down) {
-        const int x = std::min(locating_.x0, locating_.x1), y = std::min(locating_.y0, locating_.y1);
-        const int w = std::abs(locating_.x1 - locating_.x0) + 1, h = std::abs(locating_.y1 - locating_.y0) + 1;
-        const Rect r = tileRect(x, y, w, h);
-        c.fill(r, kLocation, 60);
-        c.frame(r, draw::rgb(255, 255, 255), 2, draw::LineStyle::Dash);
-        drawName(c, r, format(L"%d x %d", w, h));
-    }
-}
+// ------------------------------------------------------------------ a location drawn again, or selected for a trigger
 
 void MapView::beginLocation(int id) {
     if (!doc_) return;
@@ -250,7 +218,9 @@ namespace {
 void addTriggerCommands() {
     defineCommand("map.drawLocation", "Draw &location", "Map", {}, [] {
             showWorkspace(pfe::Workspace::Map);
-            app().main->mapView().beginLocation(0);
+            app().ed()->SetMode(Mode::kLocation);
+            app().editorChanged();
+            app().status(pfe::tr(L"Drag over the tiles of the location"));
         });
     defineCommand("view.locations", "&Locations", "View/&Display", {}, [] {
             MapView& v = app().main->mapView();

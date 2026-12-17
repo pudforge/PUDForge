@@ -9,7 +9,7 @@ namespace pfe {
 DockLayout DockLayout::defaults() {
     DockLayout d;
     d.left.width = 300;
-    d.left.groups = {{{"terrain", "units", "movement", "customTerrain"}, 0, 0}};
+    d.left.groups = {{{"terrain", "units", "movement", "locations", "customTerrain"}, 0, 0}};
     d.right.width = 280;
     // The minimap's height 0: its shape decides (the window lays it out, SHL-7) until a splitter is dragged.
     d.right.groups = {{{"minimap"}, 0, 0}, {{"inspector", "unitsList", "history", "log"}, 0, 0}};
@@ -149,6 +149,15 @@ void DockLayout::normalize(const std::vector<std::string>& known, DockSide fallb
     hidden.erase(std::remove_if(hidden.begin(), hidden.end(), [&](const std::string& p) { return isCopy(p) || !keep(p); }), hidden.end());
     for (const std::string& p : known)
         if (!seen.count(p)) {
+            // The Locations palette goes with the other modes' palettes, where the user has those.
+            DockSide side = DockSide::Left;
+            int g = 0, t = 0;
+            if (p == "locations" && find("movement", side, g, t)) {
+                DockGroup& with = column(side).groups[size_t(g)];
+                with.panels.insert(with.panels.begin() + t + 1, p);
+                if (with.selected > t) ++with.selected;
+                continue;
+            }
             auto& gs = column(fallback).groups;
             if (gs.empty()) gs.push_back({{p}, 0, 0});
             else gs.back().panels.push_back(p);

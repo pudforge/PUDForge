@@ -11,10 +11,10 @@ std::string baseOf(const std::string& id) { return id.substr(0, id.find('#')); }
 bool isCopy(const std::string& id) { return id.find('#') != std::string::npos; }
 
 // The tool a panel of mode `m` goes back to when its own is not one of the mode's.
-Tool defaultTool(Mode m) { return m == Mode::kTerrain ? Tool::kPaint : m == Mode::kMovement ? Tool::kWalkable : Tool::kSelect; }
+Tool defaultTool(Mode m) { return m == Mode::kTerrain ? Tool::kPaint : m == Mode::kMovement ? Tool::kWalkable : m == Mode::kLocation ? Tool::kLocation : Tool::kSelect; }
 Tool toolFor(Mode m, Tool t) { return Editor::ModeOfTool(t) == m ? t : defaultTool(m); }
 
-const char* originalOf(Mode m) { return m == Mode::kUnit ? "units" : m == Mode::kMovement ? "movement" : "terrain"; }
+const char* originalOf(Mode m) { return m == Mode::kUnit ? "units" : m == Mode::kMovement ? "movement" : m == Mode::kLocation ? "locations" : "terrain"; }
 
 }  // namespace
 
@@ -24,10 +24,13 @@ PaletteKind paletteKindOf(const std::string& panelId) {
     if (b == "units") return PaletteKind::Units;
     if (b == "movement") return PaletteKind::Movement;
     if (b == "customTerrain") return PaletteKind::CustomTerrain;
+    if (b == "locations") return PaletteKind::Locations;
     return PaletteKind::None;
 }
 
-Mode paletteMode(PaletteKind k) { return k == PaletteKind::Units ? Mode::kUnit : k == PaletteKind::Movement ? Mode::kMovement : Mode::kTerrain; }
+Mode paletteMode(PaletteKind k) {
+    return k == PaletteKind::Units ? Mode::kUnit : k == PaletteKind::Movement ? Mode::kMovement : k == PaletteKind::Locations ? Mode::kLocation : Mode::kTerrain;
+}
 
 PaletteState PaletteState::of(const Editor& e) {
     PaletteState s;
@@ -67,6 +70,7 @@ void PaletteState::keep(PaletteKind k, const Editor& e) {
         // What is armed is this panel's while the map is in its mode; another mode put the stamp down.
         if (e.mode() == Mode::kTerrain) stamping = e.stamping(), stamp = e.stamp();
         break;
+    case PaletteKind::Locations:
     case PaletteKind::None: break;
     }
 }
@@ -86,6 +90,7 @@ void PaletteState::apply(PaletteKind k, Editor& e, bool tools) const {
         e.placing_type = placingType, e.placing_owner = placingOwner;
         break;
     case PaletteKind::CustomTerrain:
+    case PaletteKind::Locations:
     case PaletteKind::None: break;
     }
     if (!tools || k == PaletteKind::None) return;

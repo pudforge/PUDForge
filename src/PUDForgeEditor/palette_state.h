@@ -17,7 +17,7 @@ namespace pfe {
 using pfwin::Editor;
 
 // What a palette panel holds. None: the panel has no state of its own (the minimap, the log).
-enum class PaletteKind { None, Terrain, Units, Movement, CustomTerrain };
+enum class PaletteKind { None, Terrain, Units, Movement, CustomTerrain, Locations };
 PaletteKind paletteKindOf(const std::string& panelId);
 pfwin::Mode paletteMode(PaletteKind k);
 

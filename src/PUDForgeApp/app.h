@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -55,6 +56,8 @@ struct Document {
     std::string triggersInFile;
     // The units last picked for this map, newest first (the Units palette's Recent row; pfe::recentPicked).
     std::vector<int> recentUnits;
+    // The locations selected on the map, by number (location_tool.h: read them with selectedLocations).
+    std::set<int> locations;
     // The workspace that shows and the map pages' working copies (workspace_view.cpp): each tab its own.
     std::shared_ptr<DocWorkspaces> workspaces;
     // A mod project tab's project and pages (mods/project_tab.h); null for a map.

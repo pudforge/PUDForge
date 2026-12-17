@@ -1,4 +1,7 @@
 #include "map_view.h"
+
+#include "location_tool.h"
+#include "triggers_ui.h"
 #include "floating_card.h"
 #include "immersive.h"
 #include "radial.h"
@@ -660,6 +663,15 @@ bool MapView::mouse(const draw::MouseEvent& e) {
                 return true;
             }
         }
+        if (e.kind == MouseKind::DoubleClick && e.button == 0 && locationMode() && !(e.mods & (draw::kShift | draw::kCtrl | draw::kAlt))) {
+            const auto doc = mapTriggers(*doc_);
+            int tx = 0, ty = 0;
+            if (const int id = doc && tileAt(e.pt, tx, ty) ? pfe::triggers::locationAt(*doc, tx, ty) : 0) {
+                selectLocations(*doc_, {id});
+                app().run("unit.properties");  // (Enter's command: the name)
+                return true;
+            }
+        }
         // Only the middle button moves the map (StarDraft's tradeoff: the right button is for the menu).
         if (e.button == 2) {
             if (midPan_.on) return true;  // (a press goes on)
@@ -723,6 +735,7 @@ bool MapView::mouse(const draw::MouseEvent& e) {
             if (nx != shapeX_ || ny != shapeY_) shapeX_ = nx, shapeY_ = ny, invalidate();
             break;
         }
+        case Drag::Location: locationMove(e.pt); break;
         case Drag::MoveTiles:
         case Drag::Measure:
             if (on) measureMove(tx, ty);  // terrain_overlays.cpp
@@ -840,6 +853,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         if (leaveActiveTool()) rightConsumed_ = true;
         return;
     }
+    if (ed_->mode() == Mode::kLocation) return locationPress(e, tx, ty);
     applyShade((e.mods & draw::kAlt) != 0);
     // Ctrl and the left button: the eyedropper.
     if (e.mods & draw::kCtrl) {
@@ -892,6 +906,7 @@ void MapView::press(const draw::MouseEvent& e, int tx, int ty) {
         shapePress(e, tx, ty);
         return;
     case Tool::kMeasure:
+    case Tool::kLocation:
         return;
     case Tool::kRect:
         drag_ = Drag::Rect;
@@ -1013,6 +1028,8 @@ void MapView::endDrag() {
         tileMoveRelease();
     } else if (d == Drag::Measure) {
         measureRelease();
+    } else if (d == Drag::Location) {
+        locationRelease();
     }
     movePendingX_ = movePendingY_ = 0;
     invalidate();
@@ -1194,7 +1211,7 @@ bool MapView::applyShade(bool altDown) {
 bool MapView::leaveActiveTool() {
     Editor* e = ed();
     if (!e) return false;
-    if (leaveLocation()) return true;
+    if (leaveLocation() || cancelLocationDrag()) return true;
     if (resize_.on) {
         endResize();
         app().status(pfe::tr(L"Resize Map left. The map was not changed."));
@@ -1284,7 +1301,7 @@ bool MapView::key(const draw::KeyEvent& k) {
         return true;
     }
     if (k.mods & (draw::kCtrl | draw::kAlt)) return false;
-    if (unitArrowKey(k)) return true;
+    if (unitArrowKey(k) || locationArrowKey(k)) return true;
     double dx = 0, dy = 0;
     switch (k.key) {
     case draw::Key::Left: dx = -1; break;
@@ -1305,6 +1322,7 @@ draw::Cursor MapView::cursor(draw::Point pt) {
     if (draw::Cursor rc; resizeCursor(pt, rc)) return rc;
     Editor* e = ed();
     if (!e) return draw::Cursor::Arrow;
+    if (e->mode() == Mode::kLocation && !locating_.on && !e->pasting()) return locationCursor(pt);
     // What a click does: Ctrl picks (an eyedropper), a tool aims at a tile (a cross), a selected unit moves.
     int tx = 0, ty = 0;
     const bool onMap = tileAt(pt, tx, ty);
@@ -1326,6 +1344,7 @@ draw::Cursor MapView::cursor(draw::Point pt) {
     case Tool::kWand:
     case Tool::kPlace:
     case Tool::kMeasure:
+    case Tool::kLocation:
     case Tool::kErase: return draw::Cursor::Cross;
     }
     return draw::Cursor::Arrow;
@@ -1335,6 +1354,14 @@ void MapView::showContextMenu(draw::Point at) {
     Editor* e = ed();
     if (!e) return;
     if (!tileAt(at, menuX_, menuY_)) menuX_ = menuY_ = -1;
+    if (e->mode() == Mode::kLocation) {
+        // (on one that is not selected: that one first, as StarDraft's VIEW-12)
+        const auto doc = mapTriggers(*doc_);
+        const int id = doc && menuX_ >= 0 ? pfe::triggers::locationAt(*doc, menuX_, menuY_) : 0;
+        if (!id) selectLocations(*doc_, {});
+        else if (!selectedLocations(*doc_).count(id)) selectLocations(*doc_, {id});
+        return contextMenu(*this, at, locationMenu(*doc_), pfe::tr(L"the map"));
+    }
     std::vector<kit::MenuItem> items;
     auto add = [&](const char* id) { items.push_back(app().item(id)); };
     auto sep = [&] {
