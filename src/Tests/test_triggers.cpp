@@ -516,7 +516,7 @@ TEST(another_type_keeps_what_both_have) {
       e.triggers[0].players = {"All"};
       e.triggers[0].conditions = {trig::makeBlock(e, "cond.always")};
       e.triggers[0].actions.clear();
-      (to.action ? e.triggers[0].actions : e.triggers[0].conditions) = {trig::changeType(e, trig::makeBlock(e, from.type), to.type)};
+      (to.action ? e.triggers[0].actions : e.triggers[0].conditions).assign(1, trig::changeType(e, trig::makeBlock(e, from.type), to.type));
       const auto p = trig::check(e);
       if (p) std::fprintf(stderr, "    %s to %s: %s\n", from.type, to.type, trig::codeName(p->code));
       CHECK(!p);
