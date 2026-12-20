@@ -130,8 +130,9 @@ void ListView::userScroll(int p) {
 void ListView::ensureVisible(int i) {
     if (i < 0 || i >= count_) return;
     const int rh = rowPx(), t = i * rh, b = t + rh, vh = viewH();
-    // Before the list has its size (a page that selects as it is made): the row at the top, not one row too far.
-    if (vh <= 0) return setScrollTop(t);
+    // Before the list has its size (a page that selects as it is made), or while it is shorter than a row: the
+    // row at the top, not one row too far.
+    if (vh < rh) return setScrollTop(t);
     if (t < top_) setScrollTop(t);
     else if (b > top_ + vh) setScrollTop(b - vh);
 }

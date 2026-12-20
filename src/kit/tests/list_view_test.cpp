@@ -273,6 +273,24 @@ KIT_TEST(list_ensure_visible) {
     CHECK(list.scrollTop() == 3 * kRow);
 }
 
+// A list laid out shorter than a row (a page made before its last layout) keeps the first row in view: it was
+// one row down when it grew (the Triggers workspace hid trigger 1).
+KIT_TEST(list_ensure_visible_before_its_height) {
+    draw::View root;
+    FakeHost host(root);
+    kit::ListView list;
+    root.add(list, {0, 0, 200, 10});
+    list.label = [](int i) { return L"Row " + std::to_wstring(i); };
+    list.setCount(40);
+    list.ensureVisible(0);
+    CHECK(list.scrollTop() == 0);
+    list.ensureVisible(5);
+    CHECK(list.scrollTop() == 5 * kRow);
+    list.setFrame({0, 0, 200, 260});
+    list.ensureVisible(0);
+    CHECK(list.scrollTop() == 0);
+}
+
 KIT_TEST(list_keyboard_end_scrolls_to_cursor) {
     draw::View root;
     FakeHost host(root);
