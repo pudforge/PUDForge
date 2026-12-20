@@ -402,9 +402,16 @@ A trigger runs its actions when all its conditions are true: show a message,
 create units, change a variable, or end the game. The Triggers workspace edits
 them.
 
-A map with triggers needs the Triggers plugin for Warcraft II: Remastered. The
-game does not open such a map without the plugin. A map whose triggers are all
-deleted is an ordinary map again.
+A map with triggers is a W2R map. It opens only in Warcraft II: Remastered with
+the [W2R Mod Loader](https://w2r.gg/) and its Triggers plugin. PUDForge asks
+before a standard map becomes a W2R map: when you add a trigger, a location, a
+variable or another trigger setting to it. Select **Do not ask again** to stop
+the question; **Options ▸ Map ▸ Triggers** brings it back.
+
+**Map version** in **Properties ▸ Map** shows which kind the map is. Set it to
+**Standard** to delete all trigger data and make the map a standard map again.
+PUDForge asks first, and **Edit ▸ Undo** brings the data back. Set it to **W2R**
+to start a map's triggers with one trigger.
 
 Changes go in the map at once, and **Edit ▸ Undo** takes them back.
 

@@ -117,7 +117,7 @@ void addLocations(Document& d, const std::vector<trig::Location>& from, int dx, 
     if (!openTriggers(d, doc)) return;
     const std::set<int> made = trig::addCopies(doc, from, dx, dy, locationRoom(d));
     if (made.empty()) return app().status(format(pfe::tr(L"Could not add the locations because a map can have %d"), trig::kMaxLocations), 1);
-    storeTriggers(d, doc, step);
+    if (!storeTriggers(d, doc, step)) return;
     selectLocations(d, made);
     app().status(format(said, countText(int(made.size())).c_str()));
 }
@@ -328,6 +328,7 @@ void MapView::locationRelease() {
     if (!d || !d->moved || d->kind == Kind::Box) return;
     if (d->kind == Kind::Make) {
         const int id = setLocationRect(*doc_, 0, std::min(d->x0, d->x1), std::min(d->y0, d->y1), std::max(d->x0, d->x1) + 1, std::max(d->y0, d->y1) + 1);
+        if (id < 0) return;
         if (!id) return app().status(format(pfe::tr(L"Could not add a location because the map has %d"), trig::kMaxLocations), 1);
         selectLocations(*doc_, {id});
         return app().status(pfe::tr(L"Added a location"));

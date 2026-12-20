@@ -14,12 +14,15 @@
 #include <iterator>
 
 #include "dialog.h"
+#include "dialog_kit.h"
 #include "dialogs.h"
+#include "link.h"
 #include "main_window.h"
 #include "map_window_pages.h"
 #include "text.h"
 #include "theme.h"
 #include "triggers.h"
+#include "triggers_ui.h"
 #include "ui_text.h"
 
 namespace pfapp::mapwin {
@@ -314,6 +317,14 @@ public:
             refreshResize();
         };
         anchor_.onChange = [this] { refreshResize(); };
+        // The version follows what the map holds: any trigger data makes it a triggers map (PUD-01).
+        hadTriggers_ = pf_map_triggers_state(map) != PF_TRIGGERS_NONE;
+        version_ = hadTriggers_ ? 1 : 0;
+        versionBox_.setItems({{pfe::tr(L"Standard")}, {pfe::tr(L"W2R")}});
+        versionBox_.setValue(version_);
+        versionBox_.onChange = [this](int v) { pickVersion(v); };
+        versionNote_.setTone(kit::LabelTone::Dim);
+        refreshVersion();
         now_.setText(format(L"The map is %d x %d tiles.", pf_map_width(map), pf_map_height(map)));
         room_.setTone(kit::LabelTone::Dim);
 
@@ -321,6 +332,10 @@ public:
         form_.addRow(pfe::tr(L"Map description"), descBox_);
         form_.addRow(L"", room_);
         form_.addRow(pfe::tr(L"Tileset"), tilesetWrap_);
+        form_.addRow(pfe::tr(L"Map version"), versionWrap_);
+        form_.addRow(L"", versionNote_);
+        loaderLink_.setTip(L"https://w2r.gg/");
+        form_.addRow(L"", loaderWrap_);
         form_.addSpace(8);
         form_.addSection(pfe::tr(L"Size"));
         form_.addRow(pfe::tr(L"Size"), now_);
@@ -354,7 +369,8 @@ public:
 
     bool edited() const override {
         const char* was = pf_map_description(map_);
-        return desc_.text() != (was ? widen(was) : L"") || tileset_ != pf_map_tileset(map_) || size_ != pf_map_width(map_);
+        return desc_.text() != (was ? widen(was) : L"") || tileset_ != pf_map_tileset(map_) || size_ != pf_map_width(map_) ||
+               version_ != (hadTriggers_ ? 1 : 0);
     }
     int apply(pf_map* map, Editor& ed, std::wstring& note, Outcome& out) override {
         int steps = 0;
@@ -373,6 +389,26 @@ public:
                 note = pfe::tr(L"Map properties updated");
             }
             if (!named) note = pfe::tr(L"The description was left as it was because the game cannot show every character in it.");
+            ++steps;
+        }
+        // The version is its own step too: undoing it brings the triggers back.
+        if (version_ != (pf_map_triggers_state(map) != PF_TRIGGERS_NONE ? 1 : 0)) {
+            ed.Checkpoint("Map version");
+            if (version_ == 0) {
+                pf_map_set_triggers(map, nullptr, 0);
+                note = pfe::tr(L"Map version set to Standard. The trigger data was deleted.");
+            } else {
+                // A document needs a trigger (DOC-01's 1 to 2,048): the first one, for the Triggers workspace to fill in.
+                namespace trig = pfe::triggers;
+                trig::Document doc;
+                trig::Trigger t;
+                t.players = {"P1"};
+                t.conditions.push_back(trig::makeBlock(doc, "cond.always"));
+                doc.triggers.push_back(std::move(t));
+                const std::string json = trig::write(doc);
+                pf_map_set_triggers(map, reinterpret_cast<const uint8_t*>(json.data()), json.size());
+                note = pfe::tr(L"Map version set to W2R, with one trigger to start");
+            }
             ++steps;
         }
         // The resize is its own undo step: undoing a resize and undoing a renaming are not one thought.
@@ -399,6 +435,28 @@ public:
     }
 
 private:
+    void pickVersion(int v) {
+        if (v == version_) return;
+        if (v == 0 && hadTriggers_) {
+            const int r = ask(pfe::tr(L"Map version"),
+                              format(pfe::tr(L"A standard map cannot keep trigger data. When you select Apply, this deletes %ls from the map.\n\n"
+                                             L"Edit \u25B8 Undo brings it back."),
+                                     triggerContents(map_).c_str()),
+                              {{pfe::tr(L"&Delete trigger data"), 1}, {pfe::tr(L"Cancel"), 0, true, true}}, MsgIcon::Warning);
+            if (r != 1) return versionBox_.setValue(version_);
+        } else if (v == 1 && !hadTriggers_ && !confirmTriggerMap()) {
+            return versionBox_.setValue(version_);
+        }
+        version_ = v;
+        refreshVersion();
+    }
+    void refreshVersion() {
+        versionBox_.setChanged(version_ != (hadTriggers_ ? 1 : 0));
+        versionNote_.setText(version_ == 0 ? pfe::tr(L"Every version of Warcraft II opens the map.")
+                                           : pfe::tr(L"Opens only in Warcraft II: Remastered with the W2R Mod Loader and its Triggers plugin."));
+        versionNote_.setTone(version_ == 1 ? kit::LabelTone::Warn : kit::LabelTone::Dim);
+    }
+
     void refreshRoom() {
         const int used = pf_map_description_bytes(narrow(desc_.text()).c_str());
         if (refused_) {
@@ -470,6 +528,13 @@ private:
     kit::Label room_;
     kit::Dropdown tilesetBox_;
     Narrow tilesetWrap_{tilesetBox_, 200};
+    bool hadTriggers_ = false;
+    int version_ = 0;  // 0 standard, 1 triggers
+    kit::Dropdown versionBox_;
+    Narrow versionWrap_{versionBox_, 200};
+    kit::Label versionNote_;
+    kit::Link loaderLink_{pfe::tr(L"W2R Mod Loader (w2r.gg)"), [] { openUrl("https://w2r.gg/"); }};
+    Narrow loaderWrap_{loaderLink_, 200};
     kit::Label now_;
     kit::Dropdown sizeBox_;
     Narrow sizeWrap_{sizeBox_, 200};

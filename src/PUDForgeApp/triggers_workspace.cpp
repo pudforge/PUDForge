@@ -312,7 +312,11 @@ private:
     // The document as it is now goes in the map. `field`: the field typed in; the next change of it is the same step.
     void commit(const char* step, const std::string& field = {}) {
         const bool same = !field.empty() && field == typing_ && seen_ == doc_.ed->revision() && doc_.ed->Dirty();
-        storeTriggers(doc_, td_, step, same);
+        if (!storeTriggers(doc_, td_, step, same)) {
+            // (kept a standard map: what was added goes again, after the row that asked is done)
+            app().later([this] { load(); });
+            return;
+        }
         seen_ = doc_.ed->revision();
         typing_ = field;
         findIssues();

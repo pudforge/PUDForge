@@ -79,9 +79,17 @@ TriggersView* showTriggers(int tab);
 // The document of the map as it is now; null: none, or one that cannot be read.
 std::shared_ptr<const pfe::triggers::Document> mapTriggers(const Document& d);
 // Puts a document in the map as an undo step of that name (`sameStep`: in the step before it, for typing). An empty
-// one takes the section out. The views are told.
-void storeTriggers(Document& d, const pfe::triggers::Document& doc, const char* step, bool sameStep = false);
+// one takes the section out. The views are told. False: the map had no triggers and the user kept it a standard map
+// (confirmTriggerMap), so nothing changed.
+bool storeTriggers(Document& d, const pfe::triggers::Document& doc, const char* step, bool sameStep = false);
+// Asks before a standard map becomes a triggers map, which the game opens only with the Triggers plugin; "Do not ask
+// again" is kTriggerMapAsk. True: go on. (The UI calls it the W2R version.)
+bool confirmTriggerMap();
+inline constexpr const char* kTriggerMapAsk = "Triggers/AskTriggerMap";
+// What a map's trigger section holds, for a question about removing it: "3 triggers, 2 locations".
+std::wstring triggerContents(pf_map* map);
 // Makes a rectangle of tiles the location `id`'s (0: a new one). Returns its number, 0 when all are taken.
+// -1: the map had no triggers and the user kept it a standard map.
 int setLocationRect(Document& d, int id, int left, int top, int right, int bottom);
 
 // The map's file, as each way of saving writes it: the regions right, the triggers checked (EDT-02: a document the

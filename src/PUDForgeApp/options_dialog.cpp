@@ -26,6 +26,7 @@
 #include "scroll_view.h"
 #include "slider.h"
 #include "sound.h"
+#include "triggers_ui.h"
 #include "ui_text.h"
 #include "res/ui_icons.h"
 #include "text.h"
@@ -616,6 +617,9 @@ void showOptionsAt(int tab) {
     // (the save's question about missing start locations has "Do not ask again": this asks again)
     map.addRow(pfe::tr(L"Start locations"), tick(pfe::tr(L"Ask to place missing start locations before a save"), app().number("Save/AskStartLocations", 1) != 0, 1,
                                                  [](bool v) { app().setNumber("Save/AskStartLocations", v ? 1 : 0); }));
+    // (the question when a standard map gets trigger data has "Do not ask again": this asks again)
+    map.addRow(pfe::tr(L"Triggers"), tick(pfe::tr(L"Ask before a standard map becomes a W2R map"), app().number(kTriggerMapAsk, 1) != 0, 1,
+                                          [](bool v) { app().setNumber(kTriggerMapAsk, v ? 1 : 0); }));
 
     // ---- Mods: PUDForge's own answer about changing a running game (docs/MOD_PROJECTS.md 3.10), and forgetting it.
     kit::Form& mods = pane.addPage();

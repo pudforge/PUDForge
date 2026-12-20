@@ -46,13 +46,50 @@ std::shared_ptr<const trig::Document> mapTriggers(const Document& d) {
     return read;
 }
 
-void storeTriggers(Document& d, const trig::Document& doc, const char* step, bool sameStep) {
+bool confirmTriggerMap() {
+    if (app().number(kTriggerMapAsk, 1) == 0) return true;
+    bool quiet = false;
+    const int r = askWithCheck(pfe::tr(L"W2R map"),
+                               pfe::tr(L"This makes the map a W2R map. It opens only in Warcraft II: Remastered with the W2R Mod Loader "
+                                       L"(https://w2r.gg/) and its Triggers plugin turned on. Without them, the game does not open the map.\n\n"
+                                       L"To make it a standard map again, set Map version to Standard in Map Properties."),
+                               {{pfe::tr(L"&Make it a W2R map"), 1, true}, {pfe::tr(L"Cancel"), 0, false, true}}, pfe::tr(L"Do not ask again"), quiet,
+                               MsgIcon::Warning);
+    if (r != 1) return false;
+    // (only an answer is remembered; Options > Map editing asks again)
+    if (quiet) app().setNumber(kTriggerMapAsk, 0);
+    return true;
+}
+
+std::wstring triggerContents(pf_map* map) {
+    if (pf_map_triggers_state(map) != PF_TRIGGERS_OK) return pfe::tr(L"trigger data that cannot be read");
+    trig::Document doc;
+    trig::Problem why;
+    if (!trig::read(documentText(map), doc, why)) return pfe::tr(L"trigger data that cannot be read");
+    std::vector<std::wstring> parts;
+    const auto count = [&](size_t n, const wchar_t* one, const wchar_t* many) {
+        if (n) parts.push_back(n == 1 ? pfe::tr(one) : format(pfe::tr(many), int(n)));
+    };
+    count(doc.triggers.size(), L"1 trigger", L"%d triggers");
+    count(doc.locations.size(), L"1 location", L"%d locations");
+    count(doc.vars.size() + doc.unitVars.size(), L"1 variable", L"%d variables");
+    count(doc.switches.size(), L"1 switch name", L"%d switch names");
+    if (doc.briefing) parts.push_back(pfe::tr(L"the briefing"));
+    if (parts.empty()) return pfe::tr(L"the trigger settings");
+    std::wstring out;
+    for (size_t i = 0; i < parts.size(); ++i) out += (i == 0 ? L"" : i + 1 == parts.size() ? pfe::tr(L" and ") : L", ") + parts[i];
+    return out;
+}
+
+bool storeTriggers(Document& d, const trig::Document& doc, const char* step, bool sameStep) {
     const std::string json = doc.empty() ? std::string() : trig::write(doc);
-    if (json == documentText(d.map)) return;
+    if (json == documentText(d.map)) return true;
+    if (pf_map_triggers_state(d.map) == PF_TRIGGERS_NONE && !confirmTriggerMap()) return false;
     if (!sameStep) d.ed->Checkpoint(step);
     setDocumentText(d.map, json);
     d.ed->MarkMapChanged();
     app().mapEdited();
+    return true;
 }
 
 int setLocationRect(Document& d, int id, int left, int top, int right, int bottom) {
@@ -70,8 +107,7 @@ int setLocationRect(Document& d, int id, int left, int top, int right, int botto
     }
     for (trig::Location& l : doc.locations)
         if (l.id == id) l.left = left, l.top = top, l.right = right, l.bottom = bottom;
-    storeTriggers(d, doc, fresh ? "Add location" : "Change location");
-    return id;
+    return storeTriggers(d, doc, fresh ? "Add location" : "Change location") ? id : -1;
 }
 
 // ------------------------------------------------------------------ saving
