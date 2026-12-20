@@ -233,7 +233,7 @@ the section length; a compressed document that does not unpack, fails its checks
 | top | `format` | string | `"war2-triggers"` |
 | top | `cycleTicks` | number | 1–255, default 1 |
 | top | `gameRules` | string | `"off"` (default) or `"keep"` |
-| top | `briefing` | object | optional: `title`?, `text`, `background`, `objectives`? (BRF-01) |
+| top | `briefing` | object | optional: `title`?, `text`, `background`, `objectives`?, `music`? (BRF-01) |
 | top | `requires` | array | optional features the document uses (OPT-01), distinct, default empty |
 | top | `locations`, `switches`, `vars`, `unitVars` | array | default empty |
 | top | `triggers` | array | 1 to 2,048 |
@@ -334,6 +334,8 @@ an engine need not implement them.
 | `cues` | `act.center`, `act.ping`, `act.sound` | view, minimap and sound cues are local effects the engine adds |
 | `pause` | `act.pause` | a map cannot pause the game |
 | `aiScripts` | `act.ai` | starts a computer player on another of the game's AI scripts |
+| `objectives` | `act.objectives`; a briefing's `objectives` also set the player's (OBJ-01) | the game shows no objectives during a match; the engine keeps them and draws them on the HUD |
+| `music` | a briefing's `music` (BRF-01) | a map cannot choose the song of its briefing |
 
 - OPT-01 A document lists in `requires` every feature whose blocks it uses. A block of a feature not listed is
   `bad_value`. A listed feature the engine does not implement fails the load (`unsupported`).
@@ -387,7 +389,8 @@ to every selected unit, in selection order.
 | `act.wait` | `n` (Ticks) | §2 `exec(act.wait)` | – |
 | `act.comment` | `text` | nothing | – |
 | `act.text` | `text`, `colour`: `default` / `yellow` = `default`, `seconds` (1–60) = 8 | TXT-02 | W |
-| `act.briefing` | `title` (Text)?, `text`, `background`, `objectives`? | BRF-02 | C |
+| `act.briefing` | `title` (Text)?, `text`, `background`, `objectives`?, `music`? | BRF-02 | C |
+| `act.objectives` | `objectives` (0 to 8 texts) | OBJ-01 (feature `objectives`) | C |
 | `act.pause` | | pauses the game as a player does (feature `pause`) | C |
 | `act.center` | `player` (Players), `location` | centers those players' view on the location (feature `cues`) | – |
 | `act.ping` | `player` (Players), `location` | pings the location on those players' minimap (feature `cues`) | – |
@@ -409,6 +412,17 @@ to every selected unit, in selection order.
   newlines, at most 2,000 bytes, placeholders as TXT-01) in the scrolling panel, and the chosen `background`:
   `human`, `orc`, `humanExpansion`, `orcExpansion` (the campaign briefing backgrounds; list to confirm, §13).
   `objectives` is up to 8 texts (placeholders as TXT-01), each at most 120 bytes as shown, listed under the text.
+  With feature `objectives`, they also set the player's objectives (OBJ-01).
+  `music` (feature `music`) is the song played while the briefing shows: `human1` to `human6`, `orc1` to `orc6`,
+  `human_war_room`, `orc_war_room`, `human_victory`, `orc_victory`, `human_defeat`, `orc_defeat`, `disco`, or
+  `silence` for none. Left out, it is the war room song for the background. Another value is `bad_value`.
+- OBJ-01 (feature `objectives`) Each player has one objectives list. `act.objectives` makes its texts the list of
+  the player the trigger runs for, in place of the one before; an empty list clears it. There is no `player` key.
+  The limits are a briefing's (BRF-01), and a text may not be empty. A briefing that lists `objectives` sets the
+  list too: the document's `briefing` for every player from the start, an `act.briefing` for the player it runs
+  for; a briefing that lists none shows the player's list. The HUD shows the first 3 texts in the top-left corner,
+  each cut at 64 bytes (the host gives a plugin 4 HUD lines of 64 bytes, and the countdown keeps one), with the
+  placeholders printed again at every step.
 - BRF-02 The document's `briefing` is shown before the first game step of a single-player match, as a campaign
   mission's briefing; the match starts when the player continues. `act.briefing` shows a briefing during a
   single-player match and pauses the game until the player continues. In a networked match neither is shown and

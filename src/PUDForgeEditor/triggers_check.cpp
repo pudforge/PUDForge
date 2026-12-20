@@ -191,6 +191,17 @@ struct Checker {
                 if (!objective(v.items[i], at + "/" + std::to_string(i), label)) return false;
             return true;
         }
+        case T::HudObjectives: {
+            if (!v.is(Kind::Array)) return wrongType(at, label);
+            if (v.items.size() > kObjectivesMax) return fail(Code::TooMany, at, say(tr(L"A player can have %ls objectives at most"), {num(int64_t(kObjectivesMax))}));
+            for (size_t i = 0; i < v.items.size(); ++i) {
+                const std::string here = at + "/" + std::to_string(i);
+                if (!objective(v.items[i], here, label)) return false;
+                // (an empty line would be no line on the screen)
+                if (v.items[i].text.empty()) return fail(Code::BadValue, here, say(tr(L"%ls cannot have an empty line"), {label}));
+            }
+            return true;
+        }
         default: return true;  // (the types that depend on the block are another one by here)
         }
         return nested(a, v, at, label);
@@ -212,10 +223,18 @@ struct Checker {
             known.push_back(a.key);
             const std::string here = at + "/" + a.key;
             const Value* x = v.get(a.key);
+            if (x && a.feature && !n.features.count(a.feature)) return needsFeature(tr(a.label), a.feature, here);
             if (x && !value(a, *x, here)) return false;
             if (!x && !a.def && !a.optional) return missing(here, tr(a.label));
         }
         return noOthers(v, known, at);
+    }
+
+    // OPT-01: what a feature that is off has is bad_value.
+    bool needsFeature(const std::wstring& what, std::string_view feature, const std::string& at) {
+        for (const Feature& f : features())
+            if (feature == f.id) return fail(Code::BadValue, at, say(tr(L"%ls needs the optional feature %ls, which is off in the Settings tab"), {what, tr(f.name)}));
+        return fail(Code::BadValue, at, what);
     }
 
     // ---------------------------------------------------------------- the document
@@ -228,10 +247,7 @@ struct Checker {
         const Block* b = blockOf(type->text);
         if (!b || b->info.action != action)
             return fail(Code::UnknownBlock, at + "/type", say(action ? tr(L"There is no action \"%ls\"") : tr(L"There is no condition \"%ls\""), {wide(type->text)}));
-        if (b->info.feature && !n.features.count(b->info.feature))
-            for (const Feature& f : features())
-                if (std::string_view(f.id) == b->info.feature)
-                    return fail(Code::BadValue, at + "/type", say(tr(L"%ls needs the optional feature %ls, which is off in the Settings tab"), {tr(b->info.name), tr(f.name)}));
+        if (b->info.feature && !n.features.count(b->info.feature)) return needsFeature(tr(b->info.name), b->info.feature, at + "/type");
         return arguments(argsOf(n, *b, v), v, at, {"type"});
     }
 
@@ -342,9 +358,10 @@ struct Checker {
                 title.key = "title", title.type = T::Text, title.label = L"Title", title.optional = true;
                 text.key = "text", text.type = T::Lines, text.label = L"Text";
                 back.key = "background", back.label = L"Background", back.words = &kBackgroundWords;
-                Arg goals;
+                Arg goals, music;
                 goals.key = "objectives", goals.type = T::Objectives, goals.label = L"Objectives", goals.optional = true;
-                return std::vector<Arg>{title, text, back, goals};
+                music.key = "music", music.label = L"Music", music.words = &kSongWords, music.optional = true, music.feature = "music";
+                return std::vector<Arg>{title, text, back, goals, music};
             }();
             if (!arguments(kBriefing, *b, "/briefing", {})) return false;
         }

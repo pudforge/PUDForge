@@ -15,6 +15,8 @@ const std::vector<Feature>& features() {
         {"cues", L"View and sound cues", L"Centering the view, minimap pings and sounds come from the trigger engine, not from the game's own triggers."},
         {"pause", L"Pause", L"A map cannot pause the game in Warcraft II."},
         {"aiScripts", L"AI scripts", L"Starting a computer player on another AI script is not a StarCraft action. The trigger engine adds it."},
+        {"objectives", L"Objectives", L"The game shows no objectives during a match. The trigger engine keeps them for each player and shows them in the top-left corner."},
+        {"music", L"Briefing music", L"A map cannot choose the song that plays during its briefing. The trigger engine plays it."},
     };
     return f;
 }
@@ -34,6 +36,25 @@ const Words kSpellWords = {{"holyVision", L"Holy Vision"}, {"healing", L"Healing
                            {"haste", L"Haste"}, {"raiseDead", L"Raise Dead"}, {"whirlwind", L"Whirlwind"}, {"unholyArmor", L"Unholy Armor"},
                            {"deathAndDecay", L"Death and Decay"}, {"fireball", L"Fireball"}};
 // The stock AI scripts that have a name (Rez\ai.bin); the others go by their number.
+// The game's songs (w2r-triggers SONGS): a briefing's music.
+const Words kSongWords = {{"human1", L"Human 1"}, {"human2", L"Human 2"}, {"human3", L"Human 3"}, {"human4", L"Human 4"},
+                          {"human5", L"Human 5"}, {"human6", L"Human 6"}, {"orc1", L"Orc 1"}, {"orc2", L"Orc 2"}, {"orc3", L"Orc 3"},
+                          {"orc4", L"Orc 4"}, {"orc5", L"Orc 5"}, {"orc6", L"Orc 6"}, {"human_war_room", L"Human war room"},
+                          {"orc_war_room", L"Orc war room"}, {"human_victory", L"Human victory"}, {"orc_victory", L"Orc victory"},
+                          {"human_defeat", L"Human defeat"}, {"orc_defeat", L"Orc defeat"}, {"disco", L"Disco"}, {"silence", L"Silence"}};
+}  // namespace detail
+
+const std::vector<Song>& songs() {
+    static const std::vector<Song> s = [] {
+        std::vector<Song> out;
+        for (const detail::Word& w : detail::kSongWords) out.push_back({w.id, w.name});
+        return out;
+    }();
+    return s;
+}
+
+namespace detail {
+
 const Words kAiScripts = {{"landAttack", L"Land attack"}, {"passive", L"Passive"}, {"sea", L"Sea attack"}, {"air", L"Air attack"}};
 
 int spellTarget(std::string_view spell) {
@@ -107,6 +128,8 @@ Arg var() { return {"var", T::Var, L"Variable"}; }
 Arg scoped() { return {"player", T::ScopedPlayer, L"Player"}; }
 Arg percent() { return yes("percent", L"Percent of maximum", "false"); }
 Arg mutual(const char* def) { return yes("mutual", L"Both directions", def); }
+// Left out: the war room song for the background.
+Arg music() { return {"music", T::Choice, L"Music", nullptr, true, 0, 0, &kSongWords, false, "music"}; }
 
 const wchar_t* const kGeneral = L"General";
 const wchar_t* const kPlayersG = L"Players";
@@ -200,7 +223,10 @@ void addActions(std::vector<Block>& s) {
         {text("text", L"Message"), choice("colour", L"Color", kTextColor, "\"default\""), {"seconds", T::Small, L"Seconds", "8", false, 1, 60}});
     add("act.briefing", kShow, L"Show briefing", L"Show the briefing {text}", L"Shows a briefing screen and pauses the game, in single-player games only",
         {text("title", L"Title", T::Text, true), text("text", L"Text", T::Lines), choice("background", L"Background", kBackgroundWords),
-         {"objectives", T::Objectives, L"Objectives", nullptr, true}});
+         {"objectives", T::Objectives, L"Objectives", nullptr, true}, music()});
+    add("act.objectives", kShow, L"Set objectives", L"Objectives: {objectives}",
+        L"Sets the objectives of the current player. The first 3 show in the top-left corner of the screen, and a briefing with no objectives shows them.",
+        {{"objectives", T::HudObjectives, L"Objectives"}}, "objectives");
 
     add("act.switch", kVars, L"Change switch", L"{switch}: {do}", L"Sets, clears or toggles a switch", {aSwitch(), choice("do", L"Change", kSwitchDo)});
     add("act.var", kVars, L"Change variable", L"{var}[ of {player}]: {mod} {n}", L"Changes the value of a variable",
@@ -286,6 +312,8 @@ std::vector<Arg> argsOf(const Names& n, const Block& b, const Value& v) {
     const bool isSigned = named != n.vars.end() && named->second.isSigned;
     std::vector<Arg> out;
     for (Arg a : b.args) {
+        // (an argument of a feature that is off is still there when the block has it: the checker says what is wrong)
+        if (a.feature && !n.features.count(a.feature) && !v.get(a.key)) continue;
         switch (a.type) {
         case T::ScopedPlayer:
             if (named == n.vars.end() || !named->second.perPlayer) continue;

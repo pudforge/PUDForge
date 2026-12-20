@@ -1322,12 +1322,29 @@ private:
                 commit("Change briefing", "briefingObjectives");
             }, true));
             rows.push_back(noteRow(pfe::tr(L"One objective on each line, 8 at most")));
+            if (td_.hasFeature("objectives"))
+                rows.push_back(noteRow(pfe::tr(L"These are also each player's objectives at the start. The first 3 show in the top-left corner of the screen, cut at 64 characters.")));
             static const char* const kBack[] = {"human", "orc", "humanExpansion", "orcExpansion"};
             const int now = int(std::find(std::begin(kBack), std::end(kBack), td_.briefing->background) - std::begin(kBack));
             rows.push_back(choiceRow(L"Background", {pfe::tr(L"Human"), pfe::tr(L"Orc"), pfe::tr(L"Human expansion"), pfe::tr(L"Orc expansion")}, now < 4 ? now : -1, [this](int i) {
                 td_.briefing->background = kBack[std::clamp(i, 0, 3)];
                 commit("Change briefing");
             }));
+            // (a song set while the feature is off stays in sight: the check says what is wrong)
+            if (td_.hasFeature("music") || !td_.briefing->music.empty()) {
+                std::vector<std::wstring> names{pfe::tr(L"(default)")};
+                int song = td_.briefing->music.empty() ? 0 : -1;
+                for (const trig::Song& s : trig::songs()) {
+                    if (td_.briefing->music == s.id) song = int(names.size());
+                    names.push_back(pfe::tr(s.name));
+                }
+                rows.push_back(choiceRow(L"Music", std::move(names), song, [this](int i) {
+                    const std::vector<trig::Song>& all = trig::songs();
+                    td_.briefing->music = i >= 1 && size_t(i) <= all.size() ? all[size_t(i) - 1].id : "";
+                    commit("Change briefing");
+                }));
+                rows.push_back(noteRow(pfe::tr(L"Default: the war room song for the background.")));
+            }
         }
 
         rows.push_back(headingRow(pfe::tr(L"Optional features")));

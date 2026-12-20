@@ -455,9 +455,12 @@ be deleted.
 
 **Settings.** The briefing shows before the game starts. Write its
 objectives one on each line, 8 at most. The optional features have no match in
-Warcraft II: score, view and sound cues, pause, AI scripts, the countdown timer
-and others. Their conditions and actions are in the lists only after you turn
-them on.
+Warcraft II: score, view and sound cues, pause, AI scripts, objectives,
+briefing music, the countdown timer and others. Their conditions and actions
+are in the lists only after you turn them on. With Objectives on, each player
+has objectives: the briefing's at the start, then those of the Set objectives
+action. The first 3 show in the top-left corner of the screen. With Briefing
+music on, a briefing can play a song of the game.
 
 The line at the bottom shows the first problem, and **Show** goes to it. An
 error (red) stops the save, because the game cannot run the triggers. A warning

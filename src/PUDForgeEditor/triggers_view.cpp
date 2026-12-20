@@ -152,6 +152,12 @@ Parts valueParts(const Names& n, const Arg& a, const Value& v, const std::string
     case T::AiScript: return chip(v.is(Kind::String) ? wordText(kAiScripts, v.text) : say(tr(L"number %ls"), {std::to_wstring(number)}), path);
     case T::Objectives:
         return chip(v.items.empty() ? nothing() : v.items.size() == 1 ? tr(L"1 objective") : say(tr(L"%ls objectives"), {std::to_wstring(v.items.size())}), path);
+    case T::HudObjectives: {
+        if (v.items.empty()) return chip(tr(L"none"), path);
+        std::wstring all;
+        for (const Value& x : v.items) all += (all.empty() ? L"\x201C" : L", \x201C") + wide(x.text) + L"\x201D";
+        return chip(all, path);
+    }
     default: return chip(wide(v.text), path);
     }
 }
@@ -253,6 +259,7 @@ struct Rows {
         switch (a.type) {
         case T::Choice: {
             Field& f = row(Field::Kind::Choice, a.label, indent, set);
+            if (a.optional) f.options.push_back({tr(L"(default)"), Value{}, -1});
             words(f, *a.words);
             choose(f, v, now);
             break;
@@ -340,12 +347,15 @@ struct Rows {
             choose(f, v, now);
             break;
         }
-        case T::Objectives: {
+        case T::Objectives:
+        case T::HudObjectives: {
+            const bool hud = a.type == T::HudObjectives;
             Field& f = row(Field::Kind::Text, a.label, indent, nullptr);
             for (const Value& x : v.items) f.text += (f.text.empty() ? "" : "\n") + x.text;
             f.lines = true;
             f.maxLength = (kObjectiveMax * 2 + 1) * kObjectivesMax;
-            f.set = [set](Value& b, const Value& x) {
+            // (act.objectives needs its list, an empty one too: that hides them)
+            f.set = [set, hud](Value& b, const Value& x) {
                 Value list = Value::array();
                 size_t from = 0;
                 while (from <= x.text.size()) {
@@ -353,7 +363,7 @@ struct Rows {
                     if (end > from) list.items.push_back(Value::string(x.text.substr(from, end - from)));
                     from = end + 1;
                 }
-                set(b, list.items.empty() ? Value{} : list);
+                set(b, list.items.empty() && !hud ? Value{} : list);
             };
             break;
         }

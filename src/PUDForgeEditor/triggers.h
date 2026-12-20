@@ -108,6 +108,7 @@ struct Trigger {
 struct Briefing {
     std::string title, text, background = "human";
     std::vector<std::string> objectives;  // up to 8
+    std::string music;                    // one of the game's songs (feature music); empty: the war room song for the background
 };
 struct Document {
     int cycleTicks = 1;
@@ -151,6 +152,12 @@ struct Feature {
     const wchar_t* why;  // why it does not fit Warcraft II (OPT-03)
 };
 const std::vector<Feature>& features();
+// The songs a briefing can play (feature music), by their id in the document, and what a person reads.
+struct Song {
+    const char* id;
+    const wchar_t* name;
+};
+const std::vector<Song>& songs();
 
 struct BlockInfo {
     const char* type;  // "cond.command"

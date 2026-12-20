@@ -50,6 +50,8 @@ section therefore covers all the commits after the previous tag.
 - Maps with compressed triggers open.
 - New trigger blocks from the Triggers plugin: Score, Rank, Fewest units controlled, Change score, Run AI script, Center view, Ping minimap, Play sound and Pause game. Each is an optional feature in the Settings tab.
 - A briefing can have objectives.
+- Set objectives, a trigger action, changes a player's objectives. The first 3 show on the screen during the game.
+- A briefing can play a song of the game.
 - Map version in Properties: Standard or W2R. A W2R map has triggers and needs the W2R Mod Loader and its Triggers plugin. Set Standard to delete the trigger data.
 - PUDForge asks before a standard map becomes a W2R map. You can turn off the question.
 - The spell Fireball is available in the Cast spell action.

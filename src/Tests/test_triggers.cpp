@@ -454,7 +454,7 @@ TEST(opt_01_a_feature_is_turned_on_before_its_blocks) {
   CHECK_SAME(blockVerdict(timer, "timer"), std::string("ok"));
 }
 
-// The blocks the engine added after draft 1 (w2r-triggers 0.8 to 0.13), as its own maps write them.
+// The blocks the engine added after draft 1 (w2r-triggers 0.8 to 0.14), as its own maps write them.
 TEST(the_engines_later_blocks_are_read_as_it_reads_them) {
   const auto is = [](const std::string& block, const char* features, const std::string& want) { CHECK_SAME(blockVerdict(block, features), want); };
   is(R"({"type":"act.ping","player":"P1","location":1})", "cues", "ok");
@@ -491,6 +491,79 @@ TEST(a_briefing_keeps_its_objectives) {
   CHECK_SAME(trig::write(d), json);
 }
 
+// w2r-triggers 0.14: objectives on the screen, and a briefing's music.
+TEST(the_objectives_on_the_screen_and_a_briefings_music) {
+  const auto is = [](const std::string& block, const char* features, const std::string& want) { CHECK_SAME(blockVerdict(block, features), want); };
+  is(R"({"type":"act.objectives","objectives":["Hold the gate","Wave {wave}","Score {score:P1}"]})", "objectives", "ok");
+  is(R"({"type":"act.objectives","objectives":[]})", "objectives", "ok");  // (it hides them)
+  is(R"({"type":"act.objectives","objectives":["a"]})", "", "bad_value /type");
+  is(R"({"type":"act.objectives"})", "objectives", "missing_field /objectives");
+  is(R"({"type":"act.objectives","objectives":["a","b","c","d","e","f","g","h"]})", "objectives", "ok");  // (a briefing's limits)
+  is(R"({"type":"act.objectives","objectives":["a","b","c","d","e","f","g","h","i"]})", "objectives", "too_many /objectives");
+  is(R"({"type":"act.objectives","objectives":["a",""]})", "objectives", "bad_value /objectives/1");
+  is(R"({"type":"act.objectives","objectives":[")" + std::string(120, 'a') + R"("]})", "objectives", "ok");
+  is(R"({"type":"act.objectives","objectives":[")" + std::string(121, 'a') + R"("]})", "objectives", "bad_value /objectives/0");
+  is(R"({"type":"act.objectives","objectives":["{nope}"]})", "objectives", "unknown_name /objectives/0");
+  is(R"({"type":"act.objectives","objectives":["a"],"player":"P1"})", "objectives", "unknown_field /player");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","music":"orc3"})", "music", "ok");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","music":"orc3"})", "", "bad_value /music");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","music":"orc7"})", "music", "bad_value /music");
+
+  const std::string json =
+      R"({"format":"war2-triggers","briefing":{"text":"Run","background":"orc","objectives":["Keep Bob alive"],"music":"disco"},)"
+      R"("requires":["objectives","music"],"vars":[{"name":"wave"}],"triggers":[{"players":["P1"],"conditions":[{"type":"cond.always"}],"actions":[)"
+      R"({"type":"act.objectives","objectives":["Survive wave {wave}","Keep {{Bob}} alive"]},{"type":"act.objectives","objectives":[]},)"
+      R"({"type":"act.briefing","text":"Next","background":"human","music":"human_victory"}]}]})";
+  CHECK(!trig::check(json));
+  trig::Document d = documentOf(json);
+  CHECK_SAME(d.briefing->music, std::string("disco"));
+  CHECK_SAME(trig::write(d), json);
+  // A song needs its feature, in the document's briefing too; what uses a feature keeps it on.
+  CHECK_SAME(verdict(R"({"format":"war2-triggers","briefing":{"text":"Run","background":"orc","music":"disco"},)"
+                     R"("triggers":[{"players":["P1"],"conditions":[{"type":"cond.always"}],"actions":[{"type":"act.victory"}]}]})"),
+             std::string("bad_value /briefing/music"));
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Feature, "music").size()), 2);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Feature, "objectives").size()), 2);
+  CHECK_EQ(int(trig::usesOf(d, trig::NameKind::Variable, "wave").size()), 1);
+  trig::rename(d, trig::NameKind::Variable, "wave", "round");
+  CHECK_SAME(d.triggers[0].actions[0].get("objectives")->items[0].text, std::string("Survive wave {round}"));
+  CHECK_EQ(int(trig::songs().size()), 20);
+}
+
+TEST(the_music_is_offered_with_its_feature_and_left_out_by_default) {
+  trig::Document d = documentOf(around(""));
+  const auto rowOf = [&](const Value& block, const char* path) -> const trig::Field* {
+    static std::vector<trig::Field> f;
+    f = trig::fields(d, block);
+    for (const trig::Field& x : f)
+      if (x.path == path) return &x;
+    return nullptr;
+  };
+  Value b = trig::makeBlock(d, "act.briefing");
+  CHECK(!rowOf(b, "music"));
+  d.features.push_back("music");
+  const trig::Field* music = rowOf(b, "music");
+  CHECK(music && music->chosen == 0 && music->options.size() == 21);
+  if (!music) return;
+  const trig::Field row = *music;
+  trig::applyField(d, b, row, row.options[3].value);
+  CHECK_SAME(b.get("music")->text, std::string("human3"));
+  trig::applyField(d, b, row, row.options[0].value);
+  CHECK(!b.get("music"));
+
+  d.features.push_back("objectives");
+  Value o = trig::makeBlock(d, "act.objectives");
+  CHECK(o.get("objectives") && o.get("objectives")->items.empty());
+  const trig::Field* goals = rowOf(o, "objectives");
+  CHECK(goals != nullptr);
+  if (!goals) return;
+  const trig::Field g = *goals;
+  trig::applyField(d, o, g, Value::string("One\n\nTwo"));
+  CHECK_EQ(int(o.get("objectives")->items.size()), 2);
+  trig::applyField(d, o, g, Value::string(""));
+  CHECK(o.get("objectives") && o.get("objectives")->items.empty());
+}
+
 TEST(edt_03_what_the_engine_takes_can_still_be_a_mistake) {
   trig::Document d = documentOf(kExample);
   CHECK(trig::warnings(d, 64, 64).empty());
@@ -511,7 +584,7 @@ TEST(edt_03_what_the_engine_takes_can_still_be_a_mistake) {
 TEST(every_new_block_is_one_the_engine_takes) {
   trig::Document d = documentOf(kExample);
   for (const trig::Feature& f : trig::features()) d.features.push_back(f.id);
-  CHECK_EQ(int(trig::blocks().size()), 66);
+  CHECK_EQ(int(trig::blocks().size()), 67);
   for (const trig::BlockInfo& b : trig::blocks()) {
     d.triggers[0].conditions.clear(), d.triggers[0].actions.clear();
     (b.action ? d.triggers[0].actions : d.triggers[0].conditions).push_back(trig::makeBlock(d, b.type));

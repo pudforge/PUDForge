@@ -48,6 +48,7 @@ enum class T {
     AiScript,     // one of the game's AI scripts: a name the stock ones go by, or its number 0 to 127
     Sound,        // a sound's name, printable ASCII, 1 to 64 bytes
     Objectives,   // a briefing's objectives: up to 8 texts of 120 bytes
+    HudObjectives,  // act.objectives: a briefing's limits, none empty; the list may be empty (it clears them)
 };
 
 struct Arg {
@@ -59,6 +60,7 @@ struct Arg {
     int64_t lo = 0, hi = 0;
     const Words* words = nullptr;
     bool flag = false;
+    const char* feature = nullptr;  // the optional feature the argument needs (OPT-01): without it, it is not offered
 };
 
 struct Names {
@@ -105,7 +107,7 @@ void arrangeBlock(const Names& n, Value& block, bool fix);
 using Visitor = std::function<void(const Arg&, Value&, const std::string&)>;
 void visit(const Names& n, Value& block, const std::string& at, const Visitor& f);
 
-extern const Words kPlayerWords, kGroupWords, kFilterWords, kSpellWords, kBackgroundWords, kAiScripts;
+extern const Words kPlayerWords, kGroupWords, kFilterWords, kSpellWords, kBackgroundWords, kAiScripts, kSongWords;
 int spellTarget(std::string_view spell);  // 0 none, 1 a unit, 2 a location, -1 no such spell
 
 // The {placeholders} of a text (TXT-01): the variable and the player it names (-1: none). False: its braces do not

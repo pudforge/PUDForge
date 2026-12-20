@@ -75,7 +75,8 @@ Value starter(const Names& n, const Arg& a) {
     case T::MapName: return Value::string("next.pud");
     case T::AiScript: return Value::string("passive");
     case T::Sound: return Value::string("chime");
-    case T::Objectives: return Value::array();
+    case T::Objectives:
+    case T::HudObjectives: return Value::array();
     case T::Var: return Value::string(n.varOrder.empty() ? "" : n.varOrder.front());
     case T::UnitVar:
     case T::UnitRef: return Value::string(n.unitVarOrder.empty() ? "" : n.unitVarOrder.front());
@@ -405,6 +406,7 @@ bool readDocument(const Value& root, Document& d) {
                 if (!x.is(Kind::String)) return false;
                 d.briefing->objectives.push_back(x.text);
             }
+        in.text("music", d.briefing->music);
         if (!in.done()) return false;
     }
     if (const Value* a = t.take("requires", Kind::Array))
@@ -479,6 +481,7 @@ std::string write(const Document& d) {
             for (const std::string& s : d.briefing->objectives) o.items.push_back(text(s));
             b.set("objectives", std::move(o));
         }
+        if (!d.briefing->music.empty()) b.set("music", text(d.briefing->music));
         root.set("briefing", std::move(b));
     }
     const auto list = [&root](const char* key, Value v) {
@@ -596,6 +599,7 @@ void eachBlock(Document& d, F&& f) {
     }
 }
 bool hasPlaceholders(const Arg& a) { return a.type == T::Text || a.type == T::Lines; }
+bool isObjectives(const Arg& a) { return a.type == T::Objectives || a.type == T::HudObjectives; }
 }  // namespace
 
 void repairAll(Document& d) {
@@ -613,13 +617,17 @@ std::vector<std::string> usesOf(const Document& doc, NameKind kind, const std::s
         placeholders(n, text, found, lo, hi);
         return std::any_of(found.begin(), found.end(), [&](const Placeholder& p) { return p.name == name; });
     };
+    if (kind == NameKind::Feature && name == "music" && d.briefing && !d.briefing->music.empty()) out.push_back("/briefing");
     if (kind == NameKind::Variable && d.briefing &&
         (inText(d.briefing->text) || inText(d.briefing->title) || std::any_of(d.briefing->objectives.begin(), d.briefing->objectives.end(), inText)))
         out.push_back("/briefing");
     eachBlock(d, [&](Value& b, const std::string& at) {
         if (kind == NameKind::Feature) {
-            const BlockInfo* info = blockInfo(b.get("type")->text);
-            if (info && info->feature && name == info->feature) out.push_back(at);
+            const Block* block = blockOf(b.get("type")->text);
+            if (!block) return;
+            bool used = block->info.feature && name == block->info.feature;
+            for (const Arg& a : block->args) used |= a.feature && name == a.feature && b.get(a.key);
+            if (used) out.push_back(at);
             return;
         }
         bool used = false;
@@ -629,7 +637,7 @@ std::vector<std::string> usesOf(const Document& doc, NameKind kind, const std::s
             case NameKind::Switch: used |= a.type == T::Switch && v.text == name; break;
             case NameKind::Variable:
                 used |= (a.type == T::Var && v.text == name) || (hasPlaceholders(a) && inText(v.text)) ||
-                        (a.type == T::Objectives && std::any_of(v.items.begin(), v.items.end(), [&](const Value& x) { return inText(x.text); }));
+                        (isObjectives(a) && std::any_of(v.items.begin(), v.items.end(), [&](const Value& x) { return inText(x.text); }));
                 break;
             case NameKind::UnitVariable: used |= (a.type == T::UnitVar || a.type == T::UnitRef) && v.text == name; break;
             default: break;
@@ -658,7 +666,7 @@ void rename(Document& d, NameKind kind, const std::string& from, const std::stri
                 if (v.text == from) v.text = to;
             } else if (!units && hasPlaceholders(a)) {
                 text(v.text);
-            } else if (!units && a.type == T::Objectives) {
+            } else if (!units && isObjectives(a)) {
                 for (Value& x : v.items) text(x.text);
             }
         });
