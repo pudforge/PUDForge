@@ -47,6 +47,7 @@ section therefore covers all the commits after the previous tag.
 - PUDForge runs on Windows, macOS and Linux.
 - The Triggers workspace edits a map's triggers, locations, variables and
   switches. A map with triggers needs the Triggers plugin for Remastered.
+- Maps with compressed triggers open.
 - Locations mode on the View menu makes, moves, resizes and names locations on
   the map.
 - Conditions and actions are sentences. Select a value in one to change it.

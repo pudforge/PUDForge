@@ -286,6 +286,13 @@ class Map {
   /// The first `TRIG` section's payload; a second one stays in `extra_`.
   bool has_triggers_ = false;
   std::vector<uint8_t> triggers_;
+  /// The document in `triggers_`, unpacked when the section is compressed;
+  /// `triggers_json_ok_` false when that fails.
+  std::string triggers_json_;
+  bool triggers_json_ok_ = false;
+  void unpack_triggers();
+  bool triggers_packed() const;
+  bool units_moved() const;
   size_t triggers_units_ = 0;  ///< how many units there were when the refs were set
   /// Battle.net map signature, written after `UNIT`. -1 when absent.
   int64_t sign_ = -1;

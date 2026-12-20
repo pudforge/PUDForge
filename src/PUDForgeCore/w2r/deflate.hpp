@@ -22,8 +22,9 @@ std::vector<uint8_t> deflate_raw(const uint8_t* data, size_t length);
 /// Decodes a raw DEFLATE stream, stored, fixed and dynamic blocks alike.
 /// False when the stream does not decode; `out` then holds what came before
 /// the fault. `consumed`, when given, is how many input bytes the stream used.
-/// `size_hint` only reserves memory.
+/// `size_hint` only reserves memory. Past `limit` bytes of output it stops and
+/// gives false: a stream that a stranger made can unpack to anything.
 bool inflate_raw(const uint8_t* data, size_t length, std::vector<uint8_t>& out,
-                 size_t* consumed = nullptr, size_t size_hint = 0);
+                 size_t* consumed = nullptr, size_t size_hint = 0, size_t limit = SIZE_MAX);
 
 }  // namespace pf

@@ -182,8 +182,10 @@ How arguments are written. An argument is required unless it has a default (`= โ
 
 - PUD-01 A map with triggers has exactly one `TRIG` section, after `UNIT`, and `VER` = `0x14`. A map without
   triggers has neither (`VER` = `0x13`).
-- PUD-02 Layout, little-endian: `"W2TR"`, u16 format version (1), u16 flags (0), u32 document length `n`, then `n`
-  bytes of UTF-8 JSON (ยง4.3). The section length is `12 + n`.
+- PUD-02 Layout, little-endian: `"W2TR"`, u16 format version (1), u16 flags, u32 length `n`, then `n` bytes:
+  UTF-8 JSON (ยง4.3), or with flag bit 0 set, that JSON as a zlib stream (RFC 1950, with its Adler-32). The
+  section length is `12 + n`. No other flag is defined. A reader may refuse a document that unpacks to more
+  than 16 MiB; PUDForge does. A writer keeps a map's document compressed when it came compressed.
 - PUD-03 The engine makes the game accept `0x14` by replacing the `VER` entry of both section tables (full and
   header-only) with its own reader. That reader accepts `0x11`, `0x13` and `0x14` and stores `0x13` as the game's
   map version. It replaces the `UNIT` entry with a reader that runs the game's `UNIT` reader, then reads the
@@ -193,8 +195,8 @@ How arguments are written. An argument is required unless it has a default (`= โ
   an older engine would misread a document.
 - PUD-05 Editors that do not know `TRIG` keep it unchanged.
 
-`bad_section`: `0x14` without `TRIG`; two `TRIG` sections; magic not `W2TR`; flags not 0; `12 + n` not the
-section length.
+`bad_section`: `0x14` without `TRIG`; two `TRIG` sections; magic not `W2TR`; a flag other than bit 0; `12 + n` not
+the section length; a compressed document that does not unpack, fails its checksum or is too big.
 
 ### 4.3 Document
 

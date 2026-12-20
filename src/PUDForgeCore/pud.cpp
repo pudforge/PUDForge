@@ -1,6 +1,8 @@
 #include "pud.hpp"
 
 #include "constants.hpp"
+#include "png.hpp"
+#include "w2r/deflate.hpp"
 #include "terrain.hpp"
 
 #include <algorithm>
@@ -287,6 +289,12 @@ void Map::set_trigger_ref(int index, int ref) {
 namespace {
 
 constexpr size_t kTriggersHeader = 12;  // "W2TR", version, flags, length
+// PUD-02 flags: bit 0, the document is a zlib stream (RFC 1950). The rest are
+// not defined, so a section with one set is not ours to read.
+constexpr int kTriggersZlib = 1;
+// What a compressed document may unpack to. The biggest seen (260 triggers)
+// is 100 KB; this is far past any map and far short of hurting.
+constexpr size_t kTriggersUnpacked = 16u << 20;
 
 uint32_t word_at(const std::vector<uint8_t>& v, size_t at) {
   return uint32_t(v[at]) | uint32_t(v[at + 1]) << 8 | uint32_t(v[at + 2]) << 16 |
@@ -332,6 +340,33 @@ std::string renumber_placed(const std::string& json, F&& now) {
 
 }  // namespace
 
+bool Map::triggers_packed() const {
+  return triggers_.size() >= kTriggersHeader && (triggers_[6] & kTriggersZlib) != 0;
+}
+
+void Map::unpack_triggers() {
+  triggers_json_.clear();
+  triggers_json_ok_ = false;
+  if (triggers_.size() < kTriggersHeader) return;
+  const uint8_t* data = triggers_.data() + kTriggersHeader;
+  const size_t n = triggers_.size() - kTriggersHeader;
+  if (!triggers_packed()) {
+    triggers_json_.assign(data, data + n);
+    triggers_json_ok_ = true;
+    return;
+  }
+  // The zlib wrapper as png_decode reads it, and its checksum, which a PNG
+  // reader can do without and a document cannot.
+  if (n < 6 || (data[0] & 0x0f) != 8 || ((uint32_t(data[0]) << 8 | data[1]) % 31) != 0 || (data[1] & 0x20)) return;
+  std::vector<uint8_t> out;
+  size_t used = 0;
+  if (!inflate_raw(data + 2, n - 2, out, &used, 0, kTriggersUnpacked) || 2 + used + 4 > n) return;
+  const uint8_t* sum = data + 2 + used;
+  if ((uint32_t(sum[0]) << 24 | uint32_t(sum[1]) << 16 | uint32_t(sum[2]) << 8 | sum[3]) != adler32(out.data(), out.size())) return;
+  triggers_json_.assign(out.begin(), out.end());
+  triggers_json_ok_ = true;
+}
+
 TriggersState Map::triggers_state() const {
   if (!has_triggers_) return version_ == kTriggersVersion ? TriggersState::BadSection : TriggersState::None;
   for (const RawSection& s : extra_) if (s.tag == "TRIG") return TriggersState::BadSection;
@@ -342,37 +377,45 @@ TriggersState Map::triggers_state() const {
   // Before the rest of the header: a later format may mean something else by it.
   if (format > kTriggersFormat) return TriggersState::Newer;
   const int flags = triggers_[6] | (triggers_[7] << 8);
-  if (format != kTriggersFormat || flags != 0 ||
-      word_at(triggers_, 8) != triggers_.size() - kTriggersHeader) {
+  if (format != kTriggersFormat || (flags & ~kTriggersZlib) != 0 ||
+      word_at(triggers_, 8) != triggers_.size() - kTriggersHeader || !triggers_json_ok_) {
     return TriggersState::BadSection;
   }
   return TriggersState::Ok;
 }
 
+bool Map::units_moved() const {
+  if (units_.size() != triggers_units_) return true;
+  for (size_t i = 0; i < units_.size(); i++)
+    if (units_[i].trigger_ref != int(i)) return true;
+  return false;
+}
+
 std::string Map::triggers_document() const {
   if (triggers_state() != TriggersState::Ok) return {};
-  const std::string json(triggers_.begin() + kTriggersHeader, triggers_.end());
+  const std::string& json = triggers_json_;
   // Nothing moved: the bytes as they were read, whatever they say.
-  bool moved = units_.size() != triggers_units_;
+  if (!units_moved()) return json;
   std::vector<int> now;  // by the number the document has, today's
   for (size_t i = 0; i < units_.size(); i++) {
     const int ref = units_[i].trigger_ref;
-    if (ref != int(i)) moved = true;
     if (ref < 0) continue;
     if (size_t(ref) >= now.size()) now.resize(size_t(ref) + 1, kGoneUnit);
     now[size_t(ref)] = int(i);
   }
-  if (!moved) return json;
   return renumber_placed(json, [&](int n) { return size_t(n) < now.size() ? now[size_t(n)] : kGoneUnit; });
 }
 
 std::vector<uint8_t> Map::triggers_payload() const {
-  if (triggers_state() != TriggersState::Ok) return triggers_;
+  // (unchanged: the bytes as they came, so a compressed one keeps its own stream)
+  if (triggers_state() != TriggersState::Ok || !units_moved()) return triggers_;
   const std::string json = triggers_document();
+  const std::vector<uint8_t> body = triggers_packed() ? zlib_compress(reinterpret_cast<const uint8_t*>(json.data()), json.size())
+                                                      : std::vector<uint8_t>(json.begin(), json.end());
   Writer w;
   w.raw(triggers_.data(), 8);
-  w.u32(uint32_t(json.size()));
-  w.raw(reinterpret_cast<const uint8_t*>(json.data()), json.size());
+  w.u32(uint32_t(body.size()));
+  w.raw(body.data(), body.size());
   return w.take();
 }
 
@@ -383,16 +426,24 @@ void Map::set_triggers(const std::string& document) {
   // One place for it, after UNIT: the writer finds that place again.
   section_order_.erase(std::remove(section_order_.begin(), section_order_.end(), std::string("TRIG")),
                        section_order_.end());
+  // A map whose document came compressed keeps it so (PUD-02).
+  const bool packed = has_triggers_ && triggers_packed();
   has_triggers_ = !document.empty();
   triggers_.clear();
+  triggers_json_.clear();
+  triggers_json_ok_ = false;
   if (has_triggers_) {
+    const std::vector<uint8_t> body = packed ? zlib_compress(reinterpret_cast<const uint8_t*>(document.data()), document.size())
+                                             : std::vector<uint8_t>(document.begin(), document.end());
     Writer w;
     w.raw(reinterpret_cast<const uint8_t*>("W2TR"), 4);
     w.u16(kTriggersFormat);
-    w.u16(0);
-    w.u32(uint32_t(document.size()));
-    w.raw(reinterpret_cast<const uint8_t*>(document.data()), document.size());
+    w.u16(packed ? kTriggersZlib : 0);
+    w.u32(uint32_t(body.size()));
+    w.raw(body.data(), body.size());
     triggers_ = w.take();
+    triggers_json_ = document;
+    triggers_json_ok_ = true;
     version_ = kTriggersVersion;
   } else if (version_ == kTriggersVersion) {
     version_ = kPlainVersion;
@@ -522,6 +573,7 @@ Map* Map::parse(const uint8_t* data, size_t len, Status& status) {
     } else if (tag == "TRIG" && !map->has_triggers_) {
       map->has_triggers_ = true;
       map->triggers_.assign(payload, payload + take);
+      map->unpack_triggers();
     } else if (tag == "SIGN") {
       map->sign_ = take >= 4 ? int64_t(p.u32()) : 0;
     } else {

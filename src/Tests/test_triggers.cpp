@@ -9,6 +9,7 @@
 
 #include "../PUDForgeEditor/triggers.h"
 #include "location_edit.h"
+#include "png.hpp"
 
 TEST_GROUP("triggers")
 
@@ -176,6 +177,60 @@ TEST(pud_02_a_broken_section_is_told_apart_and_kept) {
   CHECK_EQ(state([&](auto& b) { b.resize(at - 8); }), int(PF_TRIGGERS_BAD_SECTION));
   CHECK_EQ(state([&](auto& b) { b.resize(at - 8), b[ver] = 0x13; }), int(PF_TRIGGERS_NONE));
   CHECK_EQ(state([&](auto& b) { b[at + 4] = 2; }), int(PF_TRIGGERS_NEWER));
+}
+
+namespace {
+// A map whose TRIG section holds `stream` with these flags (the section's own length kept right).
+std::vector<uint8_t> withTrig(const std::vector<uint8_t>& stream, int flags) {
+  Map map;
+  map.set(kExample);
+  std::vector<uint8_t> pud = map.save();
+  const size_t at = sectionAt(pud, "TRIG");
+  pud.resize(at);
+  std::vector<uint8_t> s = {'W', '2', 'T', 'R', 1, 0, uint8_t(flags), 0};
+  for (int i = 0; i < 4; ++i) s.push_back(uint8_t(stream.size() >> (8 * i)));
+  s.insert(s.end(), stream.begin(), stream.end());
+  const char tag[] = "TRIG";
+  pud.insert(pud.end(), tag, tag + 4);
+  for (int i = 0; i < 4; ++i) pud.push_back(uint8_t(s.size() >> (8 * i)));
+  pud.insert(pud.end(), s.begin(), s.end());
+  return pud;
+}
+std::vector<uint8_t> packed(const std::string& json) { return pf::zlib_compress(reinterpret_cast<const uint8_t*>(json.data()), json.size()); }
+}  // namespace
+
+TEST(pud_03_a_compressed_document_is_read_and_stays_compressed) {
+  const std::vector<uint8_t> bytes = withTrig(packed(kExample), 1);
+  Map map(bytes);
+  CHECK_EQ(pf_map_triggers_state(map.m), int(PF_TRIGGERS_OK));
+  CHECK_SAME(map.triggers(), std::string(kExample));
+  CHECK(map.save() == bytes);  // (unchanged: its own stream, byte for byte)
+
+  // A change is written compressed too.
+  const std::string next = refersTo(0);
+  map.set(next);
+  const std::vector<uint8_t> saved = map.save();
+  const size_t at = sectionAt(saved, "TRIG") + 8;
+  CHECK_EQ(int(saved[at + 6]), 1);
+  CHECK_SAME(Map(saved).triggers(), next);
+  // A new map's document is plain.
+  Map fresh;
+  fresh.set(next);
+  const std::vector<uint8_t> plain = fresh.save();
+  CHECK_EQ(int(plain[sectionAt(plain, "TRIG") + 8 + 6]), 0);
+}
+
+TEST(pud_03_a_compressed_document_that_is_wrong_is_a_broken_section) {
+  std::vector<uint8_t> z = packed(kExample);
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(z, 2)).m), int(PF_TRIGGERS_BAD_SECTION));  // (an unknown flag)
+  std::vector<uint8_t> sum = z;
+  sum.back() ^= 1;
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(sum, 1)).m), int(PF_TRIGGERS_BAD_SECTION));
+  z.resize(z.size() / 2);
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(z, 1)).m), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(std::vector<uint8_t>(kExample, kExample + 20), 1)).m), int(PF_TRIGGERS_BAD_SECTION));
+  // A small stream that unpacks to more than any map has.
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(packed(std::string(17u << 20, ' ')), 1)).m), int(PF_TRIGGERS_BAD_SECTION));
 }
 
 TEST(edt_04_a_placed_unit_is_followed_when_the_list_moves) {

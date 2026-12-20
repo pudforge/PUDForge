@@ -206,8 +206,9 @@ const int kDistExtra[30] = {0, 0, 0, 0, 1, 1, 2, 2,  3,  3,  4,  4,  5,  5,  6,
                             6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13};
 
 bool inflate_block(BitReader& in, const Huffman& lit, const Huffman& dist,
-                   std::vector<uint8_t>& out) {
+                   std::vector<uint8_t>& out, size_t limit) {
   for (;;) {
+    if (out.size() > limit) return false;
     const int symbol = lit.decode(in);
     if (symbol < 0) return false;
     if (symbol < 256) {
@@ -374,7 +375,7 @@ std::vector<uint8_t> deflate_raw(const uint8_t* data, size_t length) {
 }
 
 bool inflate_raw(const uint8_t* data, size_t length, std::vector<uint8_t>& out,
-                 size_t* consumed, size_t size_hint) {
+                 size_t* consumed, size_t size_hint, size_t limit) {
   if (consumed) *consumed = 0;
   if (!data) return false;
   if (size_hint) out.reserve(out.size() + size_hint);
@@ -391,13 +392,13 @@ bool inflate_raw(const uint8_t* data, size_t length, std::vector<uint8_t>& out,
       if (in.at + 4 > in.length) return false;
       const uint32_t len = uint32_t(in.data[in.at]) | (uint32_t(in.data[in.at + 1]) << 8);
       in.at += 4;                                    // length, then its complement
-      if (in.at + len > in.length) return false;
+      if (in.at + len > in.length || out.size() + len > limit) return false;
       out.insert(out.end(), in.data + in.at, in.data + in.at + len);
       in.at += len;
     } else if (kind == 1 || kind == 2) {
       Huffman lit, dist;
       const bool built = kind == 1 ? fixed_trees(lit, dist) : dynamic_trees(in, lit, dist);
-      if (!built || !inflate_block(in, lit, dist, out)) return false;
+      if (!built || !inflate_block(in, lit, dist, out, limit)) return false;
     } else {
       return false;
     }
