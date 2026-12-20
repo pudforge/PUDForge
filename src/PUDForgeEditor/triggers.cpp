@@ -73,6 +73,9 @@ Value starter(const Names& n, const Arg& a) {
     case T::Small: return Value::number(a.lo);
     case T::Number: return Value::number(std::max<int64_t>(1, a.lo));
     case T::MapName: return Value::string("next.pud");
+    case T::AiScript: return Value::string("passive");
+    case T::Sound: return Value::string("chime");
+    case T::Objectives: return Value::array();
     case T::Var: return Value::string(n.varOrder.empty() ? "" : n.varOrder.front());
     case T::UnitVar:
     case T::UnitRef: return Value::string(n.unitVarOrder.empty() ? "" : n.unitVarOrder.front());
@@ -397,6 +400,11 @@ bool readDocument(const Value& root, Document& d) {
         in.text("title", d.briefing->title);
         in.text("text", d.briefing->text);
         in.text("background", d.briefing->background);
+        if (const Value* o = in.take("objectives", Kind::Array))
+            for (const Value& x : o->items) {
+                if (!x.is(Kind::String)) return false;
+                d.briefing->objectives.push_back(x.text);
+            }
         if (!in.done()) return false;
     }
     if (const Value* a = t.take("requires", Kind::Array))
@@ -466,6 +474,11 @@ std::string write(const Document& d) {
         if (!d.briefing->title.empty()) b.set("title", text(d.briefing->title));
         b.set("text", text(d.briefing->text));
         b.set("background", text(d.briefing->background));
+        if (!d.briefing->objectives.empty()) {
+            Value o = Value::array();
+            for (const std::string& s : d.briefing->objectives) o.items.push_back(text(s));
+            b.set("objectives", std::move(o));
+        }
         root.set("briefing", std::move(b));
     }
     const auto list = [&root](const char* key, Value v) {
@@ -600,7 +613,9 @@ std::vector<std::string> usesOf(const Document& doc, NameKind kind, const std::s
         placeholders(n, text, found, lo, hi);
         return std::any_of(found.begin(), found.end(), [&](const Placeholder& p) { return p.name == name; });
     };
-    if (kind == NameKind::Variable && d.briefing && (inText(d.briefing->text) || inText(d.briefing->title))) out.push_back("/briefing");
+    if (kind == NameKind::Variable && d.briefing &&
+        (inText(d.briefing->text) || inText(d.briefing->title) || std::any_of(d.briefing->objectives.begin(), d.briefing->objectives.end(), inText)))
+        out.push_back("/briefing");
     eachBlock(d, [&](Value& b, const std::string& at) {
         if (kind == NameKind::Feature) {
             const BlockInfo* info = blockInfo(b.get("type")->text);
@@ -612,7 +627,10 @@ std::vector<std::string> usesOf(const Document& doc, NameKind kind, const std::s
             switch (kind) {
             case NameKind::Location: used |= a.type == T::Location && v.text == name; break;
             case NameKind::Switch: used |= a.type == T::Switch && v.text == name; break;
-            case NameKind::Variable: used |= (a.type == T::Var && v.text == name) || (hasPlaceholders(a) && inText(v.text)); break;
+            case NameKind::Variable:
+                used |= (a.type == T::Var && v.text == name) || (hasPlaceholders(a) && inText(v.text)) ||
+                        (a.type == T::Objectives && std::any_of(v.items.begin(), v.items.end(), [&](const Value& x) { return inText(x.text); }));
+                break;
             case NameKind::UnitVariable: used |= (a.type == T::UnitVar || a.type == T::UnitRef) && v.text == name; break;
             default: break;
             }
@@ -640,10 +658,15 @@ void rename(Document& d, NameKind kind, const std::string& from, const std::stri
                 if (v.text == from) v.text = to;
             } else if (!units && hasPlaceholders(a)) {
                 text(v.text);
+            } else if (!units && a.type == T::Objectives) {
+                for (Value& x : v.items) text(x.text);
             }
         });
     });
-    if (!units && d.briefing) text(d.briefing->title), text(d.briefing->text);
+    if (!units && d.briefing) {
+        text(d.briefing->title), text(d.briefing->text);
+        for (std::string& s : d.briefing->objectives) text(s);
+    }
     if (units) {
         for (UnitVariable& v : d.unitVars)
             if (v.name == from) v.name = to;

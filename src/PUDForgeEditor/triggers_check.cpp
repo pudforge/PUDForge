@@ -104,6 +104,15 @@ struct Checker {
         return true;
     }
 
+    bool objective(const Value& v, const std::string& at, const std::wstring& label) {
+        if (!message(v, false, at, label)) return false;
+        std::vector<Placeholder> in;
+        size_t shortest = 0, widest = 0;
+        placeholders(n, v.text, in, shortest, widest);
+        if (shortest > kObjectiveMax) return fail(Code::BadValue, at, say(tr(L"%ls can have %ls characters at most"), {label, num(int64_t(kObjectiveMax))}));
+        return true;
+    }
+
     bool value(const Arg& a, const Value& v, const std::string& at) {
         const std::wstring label = tr(a.label);
         const bool isObject = v.is(Kind::Object);
@@ -169,6 +178,17 @@ struct Checker {
                 if (!whole(v.items[i], a.lo, a.hi, at + "/" + std::to_string(i), label)) return false;
             if (*v.items[0].integer() > *v.items[1].integer())
                 return fail(Code::BadValue, at, say(tr(L"%ls must start with its lowest number"), {label}));
+            return true;
+        }
+        case T::AiScript:
+            if (v.is(Kind::String)) return wordOf(kAiScripts, v.text) || fail(Code::BadValue, at, say(tr(L"%ls cannot be \"%ls\" here"), {label, wide(v.text)}));
+            return whole(v, 0, 127, at, label);
+        case T::Sound: return bytes(v, 1, 64, true, at, label);
+        case T::Objectives: {
+            if (!v.is(Kind::Array)) return wrongType(at, label);
+            if (v.items.size() > kObjectivesMax) return fail(Code::TooMany, at, say(tr(L"A briefing can have %ls objectives at most"), {num(int64_t(kObjectivesMax))}));
+            for (size_t i = 0; i < v.items.size(); ++i)
+                if (!objective(v.items[i], at + "/" + std::to_string(i), label)) return false;
             return true;
         }
         default: return true;  // (the types that depend on the block are another one by here)
@@ -322,7 +342,9 @@ struct Checker {
                 title.key = "title", title.type = T::Text, title.label = L"Title", title.optional = true;
                 text.key = "text", text.type = T::Lines, text.label = L"Text";
                 back.key = "background", back.label = L"Background", back.words = &kBackgroundWords;
-                return std::vector<Arg>{title, text, back};
+                Arg goals;
+                goals.key = "objectives", goals.type = T::Objectives, goals.label = L"Objectives", goals.optional = true;
+                return std::vector<Arg>{title, text, back, goals};
             }();
             if (!arguments(kBriefing, *b, "/briefing", {})) return false;
         }

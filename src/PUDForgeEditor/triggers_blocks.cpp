@@ -11,6 +11,10 @@ const std::vector<Feature>& features() {
         {"invincible", L"Invincible units", L"The game has no invincible units. An engine can leave this out."},
         {"commandMost", L"Most units", L"Controlling the most units is a StarCraft rule, rare in Warcraft II maps."},
         {"terrain", L"Terrain changes", L"Removing trees, rocks or walls changes the paths of every unit. An engine can leave this out."},
+        {"score", L"Score", L"The game has no score that a map can change. The trigger engine keeps one."},
+        {"cues", L"View and sound cues", L"Centering the view, minimap pings and sounds come from the trigger engine, not from the game's own triggers."},
+        {"pause", L"Pause", L"A map cannot pause the game in Warcraft II."},
+        {"aiScripts", L"AI scripts", L"Starting a computer player on another AI script is not a StarCraft action. The trigger engine adds it."},
     };
     return f;
 }
@@ -28,12 +32,14 @@ const Words kSpellWords = {{"holyVision", L"Holy Vision"}, {"healing", L"Healing
                            {"slow", L"Slow"}, {"invisibility", L"Invisibility"}, {"polymorph", L"Polymorph"}, {"blizzard", L"Blizzard"},
                            {"eyeOfKilrogg", L"Eye of Kilrogg"}, {"bloodlust", L"Bloodlust"}, {"runes", L"Runes"}, {"deathCoil", L"Death Coil"},
                            {"haste", L"Haste"}, {"raiseDead", L"Raise Dead"}, {"whirlwind", L"Whirlwind"}, {"unholyArmor", L"Unholy Armor"},
-                           {"deathAndDecay", L"Death and Decay"}};
+                           {"deathAndDecay", L"Death and Decay"}, {"fireball", L"Fireball"}};
+// The stock AI scripts that have a name (Rez\ai.bin); the others go by their number.
+const Words kAiScripts = {{"landAttack", L"Land attack"}, {"passive", L"Passive"}, {"sea", L"Sea attack"}, {"air", L"Air attack"}};
 
 int spellTarget(std::string_view spell) {
     for (const char* s : {"eyeOfKilrogg", "raiseDead"})
         if (spell == s) return 0;
-    for (const char* s : {"holyVision", "blizzard", "runes", "whirlwind", "deathAndDecay"})
+    for (const char* s : {"holyVision", "blizzard", "runes", "whirlwind", "deathAndDecay", "fireball"})
         if (spell == s) return 2;
     for (const Word& w : kSpellWords)
         if (spell == w.id) return 1;
@@ -70,6 +76,9 @@ const Words kMemory = {{"gold", L"gold"}, {"lumber", L"lumber"}, {"oil", L"oil"}
                        {"kills", L"units killed"}, {"razings", L"buildings destroyed"}, {"rescued", L"units rescued"}, {"delivered", L"units delivered"},
                        {"race", L"race"}, {"controller", L"controller"}};
 const Words kMemoryWrite = {{"gold", L"gold"}, {"lumber", L"lumber"}, {"oil", L"oil"}};
+const Words kRankOf = {{"kills", L"units killed"}, {"razings", L"buildings destroyed"}, {"both", L"units and buildings destroyed"},
+                       {"custom", L"score"}, {"gold", L"gold"}, {"lumber", L"lumber"}, {"oil", L"oil"}};
+const Words kRank = {{"most", L"the most"}, {"least", L"the least"}};
 
 constexpr int64_t kTicksMax = 2147483647LL;
 
@@ -79,8 +88,14 @@ Arg number(const wchar_t* label = L"Amount") { return {"n", T::Number, label, nu
 Arg ticks() { return {"n", T::Number, L"Game ticks", nullptr, false, 0, kTicksMax}; }
 Arg cmp() { return choice("cmp", L"Comparison", kCmp); }
 Arg mod() { return choice("mod", L"Change", kMod); }
-Arg one(const char* key, const wchar_t* label, bool noNeutral = false) { return {key, T::Player, label, nullptr, false, 0, 0, nullptr, noNeutral}; }
-Arg many(const char* key, const wchar_t* label, bool noNeutral = false) { return {key, T::Players, label, nullptr, false, 0, 0, nullptr, noNeutral}; }
+Arg one(const char* key, const wchar_t* label, bool noNeutral = false, bool optional = false) {
+    return {key, T::Player, label, nullptr, optional, 0, 0, nullptr, noNeutral};
+}
+Arg many(const char* key, const wchar_t* label, bool noNeutral = false, bool optional = false) {
+    return {key, T::Players, label, nullptr, optional, 0, 0, nullptr, noNeutral};
+}
+// Left out: the current player (PLY-02).
+Arg current(const char* key, const wchar_t* label, bool groups) { return groups ? many(key, label, true, true) : one(key, label, true, true); }
 Arg place(const char* def = nullptr, int64_t lo = 0) { return {"location", T::Location, L"Location", def, false, lo, 255}; }
 Arg ref(const char* key, const wchar_t* label, bool optional = false) { return {key, T::UnitRef, label, nullptr, optional}; }
 Arg units(const char* key = "units", const wchar_t* label = L"Units") { return {key, T::Units, label}; }
@@ -118,6 +133,12 @@ void addConditions(std::vector<Block>& s) {
         {many("player", L"Players"), cmp(), number(L"Count"), kind("unit", L"Unit type"), place("0")});
     add("cond.commandMost", kPlayersG, L"Most units controlled", L"The current player controls the most of {unit}[ at {location}]",
         L"The current player has more of these units than each other player. A tie does not count.", {kind("unit", L"Unit type"), place("0")}, "commandMost");
+    add("cond.commandLeast", kPlayersG, L"Fewest units controlled", L"The current player controls the fewest of {unit}[ at {location}]",
+        L"The current player has fewer of these units than each other player. A tie does not count.", {kind("unit", L"Unit type"), place("0")}, "commandMost");
+    add("cond.score", kPlayersG, L"Score", L"Score of {player} is {cmp} {n}", L"The score that the Change score action keeps for each player",
+        {one("player", L"Player"), cmp(), number()}, "score");
+    add("cond.rank", kPlayersG, L"Rank", L"The current player has {rank} {of}", L"The current player is ahead of, or behind, each other player. A tie does not count.",
+        {choice("of", L"Counted", kRankOf), choice("rank", L"Rank", kRank)}, "score");
     add("cond.accumulate", kPlayersG, L"Resources", L"{player} has {cmp} {n} {resource}", L"The resources these players have stored, added together",
         {many("player", L"Players"), cmp(), number(), choice("resource", L"Resource", kResource)});
     add("cond.kills", kPlayersG, L"Kills", L"{player} destroyed {cmp} {n} {of}", L"The units killed and buildings destroyed by these players, added together",
@@ -126,8 +147,8 @@ void addConditions(std::vector<Block>& s) {
         L"The players still in the game that are not allied with this player", {one("player", L"Player"), cmp(), number(L"Count")});
     add("cond.allied", kPlayersG, L"Alliance", L"{player} is allied with {with}[ in both directions{mutual}]",
         L"This player treats each of the other players as an ally", {one("player", L"Player"), many("with", L"Other players"), mutual("false")});
-    add("cond.mem", kPlayersG, L"Game statistic", L"{value} of {player} is {cmp} {n}", L"A number that the game keeps for each player",
-        {choice("value", L"Statistic", kMemory), one("player", L"Player", true), cmp(), number()});
+    add("cond.mem", kPlayersG, L"Game statistic", L"{value}[ of {player}] is {cmp} {n}", L"A number that the game keeps for each player",
+        {choice("value", L"Statistic", kMemory), current("player", L"Player", false), cmp(), number()});
 
     add("cond.switch", kVars, L"Switch", L"{switch} is {set}", L"The switch is set or cleared", {aSwitch(), yes("set", L"State", nullptr, &kSetWords)});
     add("cond.var", kVars, L"Variable", L"{var}[ of {player}] is {cmp} {n}", L"The value of a variable", {var(), scoped(), cmp(), number()});
@@ -161,6 +182,13 @@ void addActions(std::vector<Block>& s) {
         {mod(), ticks()}, "timer");
     add("act.timer.pause", kGeneral, L"Pause countdown", L"Pause the countdown timer", L"Stops the countdown timer until it is resumed", {}, "timer");
     add("act.timer.resume", kGeneral, L"Resume countdown", L"Resume the countdown timer", L"Starts the countdown timer again", {}, "timer");
+    add("act.pause", kGeneral, L"Pause game", L"Pause the game", L"Pauses the game, as a player does", {}, "pause");
+    add("act.center", kShow, L"Center view", L"Center the view of {player} on {location}", L"Moves the view of these players to the location",
+        {many("player", L"Players"), place()}, "cues");
+    add("act.ping", kShow, L"Ping minimap", L"Ping {location} on the minimap of {player}", L"Marks the location on the minimap of these players",
+        {many("player", L"Players"), place()}, "cues");
+    add("act.sound", kShow, L"Play sound", L"Play {sound} for {player}", L"Plays a sound for these players", {many("player", L"Players"), {"sound", T::Sound, L"Sound"}},
+        "cues");
 
     add("act.victory", kEnd, L"Victory", L"Victory", L"The current player wins. Players with no result lose.", {});
     add("act.defeat", kEnd, L"Defeat", L"Defeat", L"The current player loses", {});
@@ -171,7 +199,8 @@ void addActions(std::vector<Block>& s) {
         L"Shows a message to the current player. A variable's name in braces shows its value.",
         {text("text", L"Message"), choice("colour", L"Color", kTextColor, "\"default\""), {"seconds", T::Small, L"Seconds", "8", false, 1, 60}});
     add("act.briefing", kShow, L"Show briefing", L"Show the briefing {text}", L"Shows a briefing screen and pauses the game, in single-player games only",
-        {text("title", L"Title", T::Text, true), text("text", L"Text", T::Lines), choice("background", L"Background", kBackgroundWords)});
+        {text("title", L"Title", T::Text, true), text("text", L"Text", T::Lines), choice("background", L"Background", kBackgroundWords),
+         {"objectives", T::Objectives, L"Objectives", nullptr, true}});
 
     add("act.switch", kVars, L"Change switch", L"{switch}: {do}", L"Sets, clears or toggles a switch", {aSwitch(), choice("do", L"Change", kSwitchDo)});
     add("act.var", kVars, L"Change variable", L"{var}[ of {player}]: {mod} {n}", L"Changes the value of a variable",
@@ -181,8 +210,12 @@ void addActions(std::vector<Block>& s) {
 
     add("act.resources", kPlayersG, L"Change resources", L"{resource} of {player}: {mod} {n}", L"Changes the resources these players have stored",
         {many("player", L"Players"), mod(), number(), choice("resource", L"Resource", kResource)});
-    add("act.mem", kPlayersG, L"Change statistic", L"{value} of {player}: {mod} {n}", L"Changes a number that the game keeps for each player",
-        {choice("value", L"Statistic", kMemoryWrite), many("player", L"Players", true), mod(), number()});
+    add("act.mem", kPlayersG, L"Change statistic", L"{value}[ of {player}]: {mod} {n}", L"Changes a number that the game keeps for each player",
+        {choice("value", L"Statistic", kMemoryWrite), current("player", L"Players", true), mod(), number()});
+    add("act.score", kPlayersG, L"Change score", L"Score[ of {player}]: {mod} {n}", L"Changes the score of these players, the current player when none is set",
+        {current("player", L"Players", true), mod(), number()}, "score");
+    add("act.ai", kPlayersG, L"Run AI script", L"Run the AI script {script} for {player}", L"Starts these computer players again on one of the game's AI scripts",
+        {many("player", L"Players"), {"script", T::AiScript, L"Script"}}, "aiScripts");
     add("act.alliance", kPlayersG, L"Change alliance", L"Make {player} {do} {with}[ in one direction only{mutual}]", L"Sets how these players treat the other players",
         {many("player", L"Players"), many("with", L"Other players"), choice("do", L"Alliance", kAllyDo), mutual("true")});
     add("act.vision", kPlayersG, L"Change shared vision", L"Vision of {player} is {do} with {with}[ in one direction only{mutual}]",
@@ -346,7 +379,7 @@ std::vector<Arg> argsIn(const Names& n, const Arg& a, const Value& v, bool& know
     case T::Source:
         if (v.get("var")) return scopedVar();
         if (v.get("random")) return {{"random", T::Range, L"Range", nullptr, false, a.flag ? kSignedMin : 0, a.flag ? kSignedMax : kUnsignedMax}};
-        if (v.get("mem")) return {choice("mem", L"Statistic", kMemory), one("player", L"Player", true)};
+        if (v.get("mem")) return {choice("mem", L"Statistic", kMemory), current("player", L"Player", false)};
         if (v.get("count")) return {units("count")};
         if (v.get("unit")) return {ref("unit", L"Unit variable"), choice("field", L"Value", kUnitField)};
         break;

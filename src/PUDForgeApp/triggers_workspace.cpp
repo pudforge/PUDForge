@@ -1306,6 +1306,18 @@ private:
                 td_.briefing->text = s;
                 commit("Change briefing", "briefingText");
             }, true));
+            std::string goals;
+            for (const std::string& o : td_.briefing->objectives) goals += (goals.empty() ? "" : "\n") + o;
+            rows.push_back(textRow(L"Objectives", goals, 8 * 121, [this](const std::string& s) {
+                td_.briefing->objectives.clear();
+                for (size_t from = 0; from <= s.size();) {
+                    const size_t end = std::min(s.find('\n', from), s.size());
+                    if (end > from) td_.briefing->objectives.push_back(s.substr(from, end - from));
+                    from = end + 1;
+                }
+                commit("Change briefing", "briefingObjectives");
+            }, true));
+            rows.push_back(noteRow(pfe::tr(L"One objective on each line, 8 at most")));
             static const char* const kBack[] = {"human", "orc", "humanExpansion", "orcExpansion"};
             const int now = int(std::find(std::begin(kBack), std::end(kBack), td_.briefing->background) - std::begin(kBack));
             rows.push_back(choiceRow(L"Background", {pfe::tr(L"Human"), pfe::tr(L"Orc"), pfe::tr(L"Human expansion"), pfe::tr(L"Orc expansion")}, now < 4 ? now : -1, [this](int i) {

@@ -185,7 +185,7 @@ How arguments are written. An argument is required unless it has a default (`= �
 - PUD-02 Layout, little-endian: `"W2TR"`, u16 format version (1), u16 flags, u32 length `n`, then `n` bytes:
   UTF-8 JSON (§4.3), or with flag bit 0 set, that JSON as a zlib stream (RFC 1950, with its Adler-32). The
   section length is `12 + n`. No other flag is defined. A reader may refuse a document that unpacks to more
-  than 16 MiB; PUDForge does. A writer keeps a map's document compressed when it came compressed.
+  than the document limit (1 MiB, DOC-01); PUDForge does. A writer keeps a map's document compressed when it came compressed.
 - PUD-03 The engine makes the game accept `0x14` by replacing the `VER` entry of both section tables (full and
   header-only) with its own reader. That reader accepts `0x11`, `0x13` and `0x14` and stores `0x13` as the game's
   map version. It replaces the `UNIT` entry with a reader that runs the game's `UNIT` reader, then reads the
@@ -233,7 +233,7 @@ the section length; a compressed document that does not unpack, fails its checks
 | top | `format` | string | `"war2-triggers"` |
 | top | `cycleTicks` | number | 1–255, default 1 |
 | top | `gameRules` | string | `"off"` (default) or `"keep"` |
-| top | `briefing` | object | optional: `title`?, `text`, `background` (BRF-01) |
+| top | `briefing` | object | optional: `title`?, `text`, `background`, `objectives`? (BRF-01) |
 | top | `requires` | array | optional features the document uses (OPT-01), distinct, default empty |
 | top | `locations`, `switches`, `vars`, `unitVars` | array | default empty |
 | top | `triggers` | array | 1 to 2,048 |
@@ -330,6 +330,10 @@ an engine need not implement them.
 | `invincible` | `act.invincible` | the game has no invincible units; needs a unit flag that may not exist (§13) |
 | `commandMost` | `cond.commandMost` | a StarCraft king-of-the-hill idiom; rare in Warcraft II maps |
 | `terrain` | `act.terrain` | changing the map during play touches pathing and the minimap; engines may leave it out |
+| `score` | `cond.score`, `cond.rank`, `act.score` | the game has no score a map can change; the engine keeps one per player |
+| `cues` | `act.center`, `act.ping`, `act.sound` | view, minimap and sound cues are local effects the engine adds |
+| `pause` | `act.pause` | a map cannot pause the game |
+| `aiScripts` | `act.ai` | starts a computer player on another of the game's AI scripts |
 
 - OPT-01 A document lists in `requires` every feature whose blocks it uses. A block of a feature not listed is
   `bad_value`. A listed feature the engine does not implement fails the load (`unsupported`).
@@ -352,6 +356,9 @@ an engine need not implement them.
 | `cond.elapsed` | `cmp`, `n` (Ticks) | `elapsed` compares to `n` | – |
 | `cond.command` | `player` (Players), `cmp`, `n` (Int), `unit`, `location` = 0 | their finished matching units in the location compare to `n` | R |
 | `cond.commandMost` | `unit`, `location` = 0 | `current` has more finished matching units there than each other `inGame` player; a tie is false | R |
+| `cond.commandLeast` | `unit`, `location` = 0 | as `cond.commandMost`, with fewer (feature `commandMost`) | R |
+| `cond.score` | `player` (Player), `cmp`, `n` (Int) | the player's score (`act.score`) compares to `n` (feature `score`) | – |
+| `cond.rank` | `of`: `kills` / `razings` / `both` / `custom` / `gold` / `lumber` / `oil`, `rank`: `most` / `least` | `current` has more (or fewer) than each other `inGame` player; `custom` is the score; a tie is false (feature `score`) | R |
 | `cond.accumulate` | `player` (Players), `cmp`, `n` (Int), `resource` | their stored resources compare to `n` | R |
 | `cond.kills` | `player` (Players), `cmp`, `n` (Int), `of`: `units` / `buildings` / `both` | the game's kills, razings, or both compare to `n` | R |
 | `cond.opponents` | `player` (Player), `cmp`, `n` (Int) | the `inGame` players other than `player` and not allied with it compare to `n` | R |
@@ -380,7 +387,12 @@ to every selected unit, in selection order.
 | `act.wait` | `n` (Ticks) | §2 `exec(act.wait)` | – |
 | `act.comment` | `text` | nothing | – |
 | `act.text` | `text`, `colour`: `default` / `yellow` = `default`, `seconds` (1–60) = 8 | TXT-02 | W |
-| `act.briefing` | `title` (Text)?, `text`, `background` | BRF-02 | C |
+| `act.briefing` | `title` (Text)?, `text`, `background`, `objectives`? | BRF-02 | C |
+| `act.pause` | | pauses the game as a player does (feature `pause`) | C |
+| `act.center` | `player` (Players), `location` | centers those players' view on the location (feature `cues`) | – |
+| `act.ping` | `player` (Players), `location` | pings the location on those players' minimap (feature `cues`) | – |
+| `act.sound` | `player` (Players), `sound` (1–64 bytes, printable ASCII) | plays the named sound for those players (feature `cues`) | – |
+| `act.score` | `player` (Players)?, `mod`, `n` (Int) | changes the score (feature `score`) | – |
 | `act.nextScenario` | `map` (string) | NXT-01 | – |
 | `act.switch` | `switch`, `do`: `set` / `clear` / `toggle` / `random` | changes the switch; `random` sets it to `next() & 1` | – |
 | `act.var` | `var`, `player`?, `mod`, `n` (Int) | changes the variable (VAR-02) | – |
@@ -396,6 +408,7 @@ to every selected unit, in selection order.
 - BRF-01 A briefing uses the game's campaign briefing screen: `title` at the top, `text` (printable ASCII and
   newlines, at most 2,000 bytes, placeholders as TXT-01) in the scrolling panel, and the chosen `background`:
   `human`, `orc`, `humanExpansion`, `orcExpansion` (the campaign briefing backgrounds; list to confirm, §13).
+  `objectives` is up to 8 texts (placeholders as TXT-01), each at most 120 bytes as shown, listed under the text.
 - BRF-02 The document's `briefing` is shown before the first game step of a single-player match, as a campaign
   mission's briefing; the match starts when the player continues. `act.briefing` shows a briefing during a
   single-player match and pauses the game until the player continues. In a networked match neither is shown and
@@ -422,6 +435,7 @@ to every selected unit, in selection order.
 | `act.mine` | `units`, `mod`, `n` (Int) | changes the gold or oil left in selected gold mines, oil patches and platforms (VAR-04) | W |
 | `act.resources` | `player` (Players), `mod`, `n` (Int), `resource` | changes stored resources (VAR-04) | W |
 | `act.mem` | `value`, `player`?, `mod`, `n` (Int) | changes a writable memory value (VAR-04) | W |
+| `act.ai` | `player` (Players), `script`: `landAttack` / `passive` / `sea` / `air`, or a number 0–127 | starts those computer players on the game's AI script (named ones are 0, 1, 25, 26) (feature `aiScripts`) | W |
 | `act.uvar.set` | `var` (UnitRef), `pick`, `units` | UV-05 | R |
 | `act.uvar.copy` | `var`, `from` (UnitRef) | copies the reference | – |
 | `act.uvar.clear` | `var` (UnitRef) | empties it | – |
@@ -444,7 +458,7 @@ to every selected unit, in selection order.
 | `invisibility` | unit | `raiseDead` | none |
 | `polymorph` | unit | `whirlwind` | location |
 | `blizzard` | location | `unholyArmor` | unit |
-| | | `deathAndDecay` | location |
+| `fireball` | location | `deathAndDecay` | location |
 
 A missing target, or one of the wrong kind, is `bad_value`.
 
@@ -570,11 +584,10 @@ The engine is a native W2R Mod Loader plugin built on the W2R SDK ABI ([abi.md](
 
 - Kill counts by unit type (needs a unit-death hook).
 - For-each-unit loops, unit groups, if/else, arrays, expressions, unit-variable text placeholders.
-- Sound, center view, minimap ping, transmission, portraits, AI scripts, leader boards, briefings in networked matches.
+- Transmission, portraits, leader boards, briefings in networked matches.
 - Raw memory by address; changing unit type data during play.
-- StarCraft blocks left out on purpose: Deaths, Set deaths, Score, Set score (variables replace them); Command the
-  least, Most/Least kills, Most/Least resources, Highest/Lowest score (rare; a variable does it); Draw, Pause game,
-  Mute, Set doodad state, shields, hangar, debug mode, mission objectives.
+- StarCraft blocks left out on purpose: Deaths, Set deaths (variables replace them); Draw,
+  Mute, Set doodad state, shields, hangar, debug mode.
 
 ---
 

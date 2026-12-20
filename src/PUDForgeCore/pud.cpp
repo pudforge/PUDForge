@@ -293,8 +293,8 @@ constexpr size_t kTriggersHeader = 12;  // "W2TR", version, flags, length
 // not defined, so a section with one set is not ours to read.
 constexpr int kTriggersZlib = 1;
 // What a compressed document may unpack to. The biggest seen (260 triggers)
-// is 100 KB; this is far past any map and far short of hurting.
-constexpr size_t kTriggersUnpacked = 16u << 20;
+// is 100 KB; the document limit (DOC-01) is 1 MiB.
+constexpr size_t kTriggersUnpacked = size_t(1) << 20;  // DOC-01, as the engine
 
 uint32_t word_at(const std::vector<uint8_t>& v, size_t at) {
   return uint32_t(v[at]) | uint32_t(v[at + 1]) << 8 | uint32_t(v[at + 2]) << 16 |

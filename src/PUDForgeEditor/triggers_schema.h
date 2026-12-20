@@ -45,6 +45,9 @@ enum class T {
     ScopedPlayer, // Player or Players by the block, there only when the variable is one for each player (VAR-03)
     OrderPlace, OrderTarget, SpellPlace, SpellTarget,  // there by the order, by the spell
     AllowId,      // a unit type, an upgrade or a spell, by `what`
+    AiScript,     // one of the game's AI scripts: a name the stock ones go by, or its number 0 to 127
+    Sound,        // a sound's name, printable ASCII, 1 to 64 bytes
+    Objectives,   // a briefing's objectives: up to 8 texts of 120 bytes
 };
 
 struct Arg {
@@ -102,7 +105,7 @@ void arrangeBlock(const Names& n, Value& block, bool fix);
 using Visitor = std::function<void(const Arg&, Value&, const std::string&)>;
 void visit(const Names& n, Value& block, const std::string& at, const Visitor& f);
 
-extern const Words kPlayerWords, kGroupWords, kFilterWords, kSpellWords, kBackgroundWords;
+extern const Words kPlayerWords, kGroupWords, kFilterWords, kSpellWords, kBackgroundWords, kAiScripts;
 int spellTarget(std::string_view spell);  // 0 none, 1 a unit, 2 a location, -1 no such spell
 
 // The {placeholders} of a text (TXT-01): the variable and the player it names (-1: none). False: its braces do not
@@ -119,7 +122,7 @@ std::wstring say(const wchar_t* format, std::initializer_list<std::wstring> args
 std::wstring wide(std::string_view utf8);
 
 constexpr int kUnitTypes = 110, kUpgrades = 52;
-constexpr size_t kTextMax = 199, kLinesMax = 2000;
+constexpr size_t kTextMax = 199, kLinesMax = 2000, kObjectivesMax = 8, kObjectiveMax = 120;
 constexpr int64_t kUnsignedMax = 4294967295LL, kSignedMin = -2147483648LL, kSignedMax = 2147483647LL;
 
 }  // namespace pfe::triggers::detail

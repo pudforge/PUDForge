@@ -446,8 +446,11 @@ switch is set or cleared. A variable can have one value for each player. The
 triggers follow a new name. A location or a variable that a trigger uses cannot
 be deleted.
 
-**Settings.** The optional features have no match in Warcraft II. Their
-conditions and actions are in the lists only after you turn them on.
+**Settings.** The briefing shows before the game starts. Write its
+objectives one on each line, 8 at most. The optional features have no match in
+Warcraft II: score, view and sound cues, pause, AI scripts, the countdown timer
+and others. Their conditions and actions are in the lists only after you turn
+them on.
 
 The line at the bottom shows the first problem, and **Show** goes to it. An
 error (red) stops the save, because the game cannot run the triggers. A warning

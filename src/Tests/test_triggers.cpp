@@ -230,7 +230,7 @@ TEST(pud_03_a_compressed_document_that_is_wrong_is_a_broken_section) {
   CHECK_EQ(pf_map_triggers_state(Map(withTrig(z, 1)).m), int(PF_TRIGGERS_BAD_SECTION));
   CHECK_EQ(pf_map_triggers_state(Map(withTrig(std::vector<uint8_t>(kExample, kExample + 20), 1)).m), int(PF_TRIGGERS_BAD_SECTION));
   // A small stream that unpacks to more than any map has.
-  CHECK_EQ(pf_map_triggers_state(Map(withTrig(packed(std::string(17u << 20, ' ')), 1)).m), int(PF_TRIGGERS_BAD_SECTION));
+  CHECK_EQ(pf_map_triggers_state(Map(withTrig(packed(std::string((1u << 20) + 1, ' ')), 1)).m), int(PF_TRIGGERS_BAD_SECTION));
 }
 
 TEST(edt_04_a_placed_unit_is_followed_when_the_list_moves) {
@@ -454,6 +454,43 @@ TEST(opt_01_a_feature_is_turned_on_before_its_blocks) {
   CHECK_SAME(blockVerdict(timer, "timer"), std::string("ok"));
 }
 
+// The blocks the engine added after draft 1 (w2r-triggers 0.8 to 0.13), as its own maps write them.
+TEST(the_engines_later_blocks_are_read_as_it_reads_them) {
+  const auto is = [](const std::string& block, const char* features, const std::string& want) { CHECK_SAME(blockVerdict(block, features), want); };
+  is(R"({"type":"act.ping","player":"P1","location":1})", "cues", "ok");
+  is(R"({"type":"act.center","player":"All","location":1})", "cues", "ok");
+  is(R"({"type":"act.sound","player":"P2","sound":"alert"})", "cues", "ok");
+  is(R"({"type":"act.sound","player":"P2","sound":""})", "cues", "bad_value /sound");
+  is(R"({"type":"act.ping","player":"P1","location":1})", "timer", "bad_value /type");  // (its feature is off)
+  is(R"({"type":"act.pause"})", "pause", "ok");
+  is(R"({"type":"act.ai","player":"P2","script":"passive"})", "aiScripts", "ok");
+  is(R"({"type":"act.ai","player":"P2","script":42})", "aiScripts", "ok");
+  is(R"({"type":"act.ai","player":"P2","script":128})", "aiScripts", "bad_value /script");
+  is(R"({"type":"act.ai","player":"P2","script":"rush"})", "aiScripts", "bad_value /script");
+  is(R"({"type":"act.score","mod":"add","n":5})", "score", "ok");
+  is(R"({"type":"act.score","player":"P3","mod":"multiply","n":5})", "score", "bad_value /mod");
+  is(R"({"type":"cond.score","player":"P1","cmp":"atLeast","n":100})", "score", "ok");
+  is(R"({"type":"cond.rank","of":"custom","rank":"most"})", "score", "ok");
+  is(R"({"type":"cond.rank","of":"wood","rank":"most"})", "score", "bad_value /of");
+  is(R"({"type":"cond.commandLeast","unit":"men"})", "commandMost", "ok");
+  is(R"({"type":"cond.mem","value":"gold","cmp":"atLeast","n":1})", "", "ok");
+  is(R"({"type":"act.mem","value":"lumber","mod":"set","n":0})", "", "ok");
+  is(R"({"type":"act.var.copy","var":"wave","from":{"mem":"gold"}})", "", "ok");
+  is(R"({"type":"act.cast","caster":"Hero","spell":"fireball","location":1})", "", "ok");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","objectives":["Hold the gate","Score {wave}"]})", "", "ok");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","objectives":["a","b","c","d","e","f","g","h","i"]})", "", "too_many /objectives");
+  is(R"({"type":"act.briefing","text":"Go","background":"orc","objectives":[")" + std::string(121, 'a') + R"("]})", "", "bad_value /objectives/0");
+}
+
+TEST(a_briefing_keeps_its_objectives) {
+  const std::string json = R"({"format":"war2-triggers","briefing":{"title":"Bob","text":"Run","background":"human","objectives":["Keep Bob alive","Kill the last wave"]},)"
+                           R"("triggers":[{"players":["P1"],"conditions":[{"type":"cond.always"}],"actions":[{"type":"act.victory"}]}]})";
+  CHECK(!trig::check(json));
+  const trig::Document d = documentOf(json);
+  CHECK_EQ(d.briefing->objectives.size(), size_t(2));
+  CHECK_SAME(trig::write(d), json);
+}
+
 TEST(edt_03_what_the_engine_takes_can_still_be_a_mistake) {
   trig::Document d = documentOf(kExample);
   CHECK(trig::warnings(d, 64, 64).empty());
@@ -474,7 +511,7 @@ TEST(edt_03_what_the_engine_takes_can_still_be_a_mistake) {
 TEST(every_new_block_is_one_the_engine_takes) {
   trig::Document d = documentOf(kExample);
   for (const trig::Feature& f : trig::features()) d.features.push_back(f.id);
-  CHECK_EQ(int(trig::blocks().size()), 57);
+  CHECK_EQ(int(trig::blocks().size()), 66);
   for (const trig::BlockInfo& b : trig::blocks()) {
     d.triggers[0].conditions.clear(), d.triggers[0].actions.clear();
     (b.action ? d.triggers[0].actions : d.triggers[0].conditions).push_back(trig::makeBlock(d, b.type));

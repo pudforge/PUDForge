@@ -141,11 +141,17 @@ Parts valueParts(const Names& n, const Arg& a, const Value& v, const std::string
         const std::vector<Arg> args = inner();
         if (v.get("var")) return scopedParts(n, args, v, path, path + "/var");
         if (v.get("random")) return keyParts(n, args, v, "random", path);
-        if (v.get("mem")) return sayParts(tr(L"%ls of %ls"), {keyParts(n, args, v, "mem", path), keyParts(n, args, v, "player", path)});
+        if (v.get("mem")) {
+            if (!v.get("player")) return keyParts(n, args, v, "mem", path);  // (the current player's)
+            return sayParts(tr(L"%ls of %ls"), {keyParts(n, args, v, "mem", path), keyParts(n, args, v, "player", path)});
+        }
         if (v.get("count")) return sayParts(tr(L"the count of %ls"), {keyParts(n, args, v, "count", path)});
         if (v.get("unit")) return sayParts(tr(L"%ls of %ls"), {keyParts(n, args, v, "field", path), keyParts(n, args, v, "unit", path)});
         return chip(nothing(), path);
     }
+    case T::AiScript: return chip(v.is(Kind::String) ? wordText(kAiScripts, v.text) : say(tr(L"number %ls"), {std::to_wstring(number)}), path);
+    case T::Objectives:
+        return chip(v.items.empty() ? nothing() : v.items.size() == 1 ? tr(L"1 objective") : say(tr(L"%ls objectives"), {std::to_wstring(v.items.size())}), path);
     default: return chip(wide(v.text), path);
     }
 }
@@ -325,6 +331,33 @@ struct Rows {
             scopeRow(a, v, path, a.key, indent + 1);
             break;
         }
+        case T::AiScript: {
+            Field& f = row(Field::Kind::Choice, a.label, indent, set);
+            for (const Word& w : kAiScripts) f.options.push_back({tr(w.name), Value::string(w.id), -1});
+            // (the scripts with a name are these numbers: the list has each script once)
+            for (int i = 0; i <= 127; ++i)
+                if (i != 0 && i != 1 && i != 0x19 && i != 0x1a) f.options.push_back({say(tr(L"Script %ls"), {std::to_wstring(i)}), Value::number(i), -1});
+            choose(f, v, now);
+            break;
+        }
+        case T::Objectives: {
+            Field& f = row(Field::Kind::Text, a.label, indent, nullptr);
+            for (const Value& x : v.items) f.text += (f.text.empty() ? "" : "\n") + x.text;
+            f.lines = true;
+            f.maxLength = (kObjectiveMax * 2 + 1) * kObjectivesMax;
+            f.set = [set](Value& b, const Value& x) {
+                Value list = Value::array();
+                size_t from = 0;
+                while (from <= x.text.size()) {
+                    const size_t end = std::min(x.text.find('\n', from), x.text.size());
+                    if (end > from) list.items.push_back(Value::string(x.text.substr(from, end - from)));
+                    from = end + 1;
+                }
+                set(b, list.items.empty() ? Value{} : list);
+            };
+            break;
+        }
+        case T::Sound:
         case T::Text:
         case T::Lines:
         case T::MapName: {
@@ -332,7 +365,7 @@ struct Rows {
             f.text = v.text;
             f.lines = a.type == T::Lines;
             // (room for a doubled brace or a long name: the checker measures what the game shows)
-            f.maxLength = a.type == T::MapName ? 64 : f.lines ? kLinesMax * 2 : kTextMax * 2;
+            f.maxLength = a.type == T::MapName || a.type == T::Sound ? 64 : f.lines ? kLinesMax * 2 : kTextMax * 2;
             const bool optional = a.optional;
             f.set = [set, optional](Value& b, const Value& x) { set(b, optional && x.text.empty() ? Value{} : x); };
             break;

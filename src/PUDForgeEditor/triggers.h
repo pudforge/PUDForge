@@ -107,6 +107,7 @@ struct Trigger {
 };
 struct Briefing {
     std::string title, text, background = "human";
+    std::vector<std::string> objectives;  // up to 8
 };
 struct Document {
     int cycleTicks = 1;

@@ -48,6 +48,10 @@ section therefore covers all the commits after the previous tag.
 - The Triggers workspace edits a map's triggers, locations, variables and
   switches. A map with triggers needs the Triggers plugin for Remastered.
 - Maps with compressed triggers open.
+- New trigger blocks from the Triggers plugin: Score, Rank, Fewest units controlled, Change score, Run AI script, Center view, Ping minimap, Play sound and Pause game. Each is an optional feature in the Settings tab.
+- A briefing can have objectives.
+- The spell Fireball is available in the Cast spell action.
+- Memory conditions and actions can leave out the player. Then they use the current player.
 - Locations mode on the View menu makes, moves, resizes and names locations on
   the map.
 - Conditions and actions are sentences. Select a value in one to change it.
