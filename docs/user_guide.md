@@ -1081,6 +1081,10 @@ PUDForge.exe --version
 With `--art remastered`, a size and no `--tile-px`, the picture is drawn at 96
 pixels a tile when 64 would have to be stretched to reach that size.
 
+`--settings <file>` uses that settings file in place of yours. `--silent`
+starts the editor for a recording: no sound, no questions at the start, no
+update check and no crash recovery. The video tools in `tools/video` use them.
+
 `--crash-test` stops the editor with an error on purpose, to check that a
 crash report is written.
 

@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- The release video's cards (tools/video/make_cards.py renders them with headless Chrome): the title card, a
+     caption bar over a clip, and the end card. The look is Warcraft II's: a dark wood brown, gold, IM Fell English SC for titles (an old
+     printer's capitals), Alegreya Sans for text, IBM Plex Mono for keys, and PUDForge's first logo, the pixel scroll (logo.png, 32 x 32,
+     drawn with its pixels square).
+     The page's query string picks the card and its texts: ?card=title&version=0.2.0&items=Overlays|Map only|Start page,
+     ?card=title&category=Paint terrain&number=01&items=... (a feature showcase video's title card),
+     ?card=feature&category=Ramps&number=01.03&text=One line&label=New (a feature's card: tools/video/showcase.py),
+     ?card=caption&label=New&text=...&keys=F11, ?card=end&version=0.2.0; &t=<seconds> on the title: its animation. -->
+<html>
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Cormorant+Garamond:wght@600&family=IM+Fell+English:ital@0;1&family=IBM+Plex+Mono:wght@500&family=Alegreya+Sans:wght@400;500;700&display=block" rel="stylesheet">
+<style>
+:root { --bg: #120d08; --raise: #1c140c; --line: #3a2a18; --text: #f2e6c8; --muted: #a8977a; --accent: #e0aa48; --on-accent: #1a1006; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1600px; height: 1016px; overflow: hidden; background: transparent; font-family: "Alegreya Sans", sans-serif; color: var(--text); }
+.full { position: absolute; inset: 0; background: var(--bg); overflow: hidden; }
+/* the map grid: square tiles, as a Warcraft II map, fading out from the middle */
+.grid { position: absolute; inset: -200px; opacity: .55;
+  background-image: linear-gradient(0deg, rgba(224,170,72,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(224,170,72,.09) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: radial-gradient(ellipse 55% 60% at 50% 50%, #000 0%, transparent 75%); }
+.glow { position: absolute; width: 900px; height: 900px; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(224,170,72,.20) 0%, rgba(224,170,72,.06) 35%, transparent 65%); }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%); }
+.title { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+.logo { width: 192px; height: 192px; image-rendering: pixelated; filter: drop-shadow(0 0 40px rgba(224,170,72,.45)); }
+.name { font-family: "IM Fell English SC"; font-weight: 400; font-size: 40px; letter-spacing: .24em; color: var(--muted); margin-top: 6px; }
+.version { font-family: "IM Fell English SC"; font-weight: 400; font-size: 132px; font-variant-numeric: lining-nums; line-height: 1; letter-spacing: .02em;
+  background: linear-gradient(180deg, #fff3cf 0%, var(--accent) 100%); -webkit-background-clip: text; color: transparent; }
+.version.num { font-family: "Cormorant Garamond"; font-weight: 600; font-size: 150px; font-variant-numeric: lining-nums; }
+.version.category { font-size: 104px; text-align: center; max-width: 1400px; padding-bottom: .08em; }
+.version.feature { font-size: 92px; }
+.line { font-size: 34px; font-weight: 500; color: var(--text); max-width: 1200px; text-align: center; line-height: 1.3; }
+.mark { position: absolute; left: 48px; bottom: 44px; width: 64px; height: 64px; image-rendering: pixelated; opacity: .9; }
+.sub {font-family: "IM Fell English SC"; font-weight: 500; font-size: 30px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+.items { display: flex; gap: 14px; margin-top: 18px; flex-wrap: wrap; justify-content: center; max-width: 1200px; }
+.chip { font-size: 22px; font-weight: 500; padding: 10px 20px; border: 1px solid var(--line); background: rgba(28,20,12,.85); border-radius: 999px; color: var(--text); }
+.chip b { color: var(--accent); font-weight: 600; margin-right: 10px; font-family: "IBM Plex Mono"; }
+/* the caption bar: bottom left, over the clip */
+.caption { position: absolute; left: 48px; bottom: 54px; max-width: 1180px; display: flex; align-items: stretch;
+  background: rgba(18,13,8,.93); border: 1px solid var(--line); border-radius: 14px; overflow: hidden;
+  box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(224,170,72,.06); backdrop-filter: blur(6px); }
+.caption .bar { width: 6px; background: var(--accent); box-shadow: 0 0 18px rgba(224,170,72,.7); }
+.caption .body { padding: 18px 26px 20px 22px; display: flex; flex-direction: column; gap: 6px; }
+.caption .label { font-family: "IM Fell English SC"; font-weight: 400; font-size: 20px; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+.caption .text { font-size: 32px; font-weight: 500; line-height: 1.25; }
+kbd { font-family: "IBM Plex Mono"; font-weight: 500; font-size: .78em; padding: .12em .5em; margin: 0 .12em; border-radius: 7px;
+  background: #241a10; border: 1px solid #4a3820; border-bottom-width: 3px; color: var(--text); vertical-align: .08em; }
+.caption .corner { position: absolute; right: 18px; top: 16px; }
+/* the end card */
+.end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 26px; }
+.end .logo { width: 128px; height: 128px; }
+.end h1 { font-family: "IM Fell English SC"; font-weight: 400; font-size: 72px; letter-spacing: .02em; }
+.end h1 span { color: var(--accent); font-family: "Cormorant Garamond"; font-weight: 600; font-size: 1.08em; font-variant-numeric: lining-nums; }
+.end .how { font-size: 28px; color: var(--muted); }
+.end .how kbd { font-size: 24px; color: var(--text); }
+.end .url { font-family: "IBM Plex Mono"; font-size: 26px; color: var(--accent); padding: 12px 26px; border: 1px solid rgba(224,170,72,.35); border-radius: 12px; background: rgba(224,170,72,.06); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const card = q.get("card") || "title";
+const esc = s => s.replace(/[&<>]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]));
+// [F11] in a text becomes a key cap
+const keys = s => esc(s).replace(/\[([^\]]+)\]/g, "<kbd>$1</kbd>");
+const root = document.getElementById("root");
+if (card === "title") {
+  const items = (q.get("items") || "").split("|").filter(Boolean);
+  root.innerHTML = `<div class="full"><div class="grid"></div><div class="glow"></div><div class="vignette"></div>
+    <div class="title"><img class="logo" src="logo.png"><div class="name">PUDForge</div>
+    ${q.get("category")
+      ? `<div class="sub">Feature ${esc(q.get("number") || "")}</div><div class="version category">${esc(q.get("category"))}</div>`
+      : `<div class="version num">${esc(q.get("version") || "")}</div><div class="sub">What's new</div>`}
+    <div class="items">${items.map((t, i) => `<div class="chip"><b>${String(i + 1).padStart(2, "0")}</b>${esc(t)}</div>`).join("")}</div></div></div>`;
+} else if (card === "feature") {
+  // a feature's card (the showcase): its number, its name, one line, and New or Experimental
+  const label = q.get("label");
+  root.innerHTML = `<div class="full"><div class="grid"></div><div class="glow"></div><div class="vignette"></div>
+    <div class="title"><div class="sub">${esc(q.get("number") || "")}${label ? ` · ${esc(label)}` : ""}</div>
+    <div class="version category feature">${esc(q.get("category") || "")}</div>
+    <div class="line">${keys(q.get("text") || "")}</div></div>
+    <img class="mark" src="logo.png"></div>`;
+} else if (card === "caption") {
+  const label = q.get("label");
+  root.innerHTML = `<div class="caption"><div class="bar"></div><div class="body">
+    ${label ? `<div class="label">${esc(label)}</div>` : ""}<div class="text">${keys(q.get("text") || "")}</div></div></div>`;
+} else {
+  root.innerHTML = `<div class="full"><div class="grid"></div><div class="glow"></div><div class="vignette"></div>
+    <div class="end"><img class="logo" src="logo.png"><h1>PUDForge <span>${esc(q.get("version") || "")}</span></h1>
+    <div class="how">Get it with <kbd>Help</kbd> › <kbd>Check for updates</kbd></div>
+    <div class="url">github.com/pudforge/PUDForge</div></div></div>`;
+}
+// ?t=<seconds>: the title card at that moment of its animation (make_cards.py title_frames renders it frame by frame):
+// a quiet reveal. The logo comes into focus, then the name, the version, "What's new" and the items fade up one after
+// another; the whole card moves in slowly.
+if (card === "title" && q.has("t")) {
+  const t = parseFloat(q.get("t"));
+  const clamp = x => Math.min(1, Math.max(0, x));
+  const ease = x => x * x * (3 - 2 * x);  // (smoothstep)
+  const span = (a, b) => ease(clamp((t - a) / (b - a)));
+  const $ = s => root.querySelector(s);
+  $(".grid").style.opacity = .55 * span(0, 1.6);
+  $(".glow").style.opacity = span(0.2, 2.0);
+  $(".title").style.transform = `scale(${1 + 0.025 * t / 4})`;
+  const l = span(0.1, 1.3), logo = $(".logo");
+  logo.style.opacity = l;
+  logo.style.transform = `scale(${0.94 + 0.06 * l})`;
+  logo.style.filter = `blur(${(1 - l) * 8}px) drop-shadow(0 0 40px rgba(224,170,72,${.45 * l}))`;
+  const rise = (el, a, b) => { const k = span(a, b); el.style.opacity = k; el.style.transform = `translateY(${(1 - k) * 10}px)`; };
+  rise($(".name"), 0.7, 1.5);
+  rise($(".version"), 0.9, 1.8);
+  rise($(".sub"), 1.3, 2.1);
+  root.querySelectorAll(".chip").forEach((c, i) => rise(c, 1.7 + 0.25 * i, 2.5 + 0.25 * i));
+}
+document.fonts.ready.then(() => document.body.setAttribute("data-ready", "1"));
+</script>
+</body>
+</html>

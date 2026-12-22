@@ -209,6 +209,8 @@ App* appIfAny();
 
 // The settings file: %APPDATA%/PUDForge/settings.json, ~/Library/Application Support/PUDForge, $XDG_CONFIG_HOME/PUDForge.
 std::string settingsPath();
+// --settings <file>: the run's settings file in place of the user's (a demo recording: tools/video/demo_video.py).
+void useSettingsFile(const std::string& path);
 // The folder for crash reports and caches (the user's local data).
 std::string dataDir();
 

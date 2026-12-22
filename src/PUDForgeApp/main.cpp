@@ -20,6 +20,10 @@
 //   printed. --pinch <x>,<y>,<scale>[:Alt]: a trackpad's pinch there. --smartzoom <x>,<y>: macOS's smart zoom there.
 //   --middle <x1>,<y1>,<x2>,<y2>[,pan]: the middle button held from one point to the other (pan: Pan map, 0.5 s).
 //   --space <x>,<y>[,<x2>,<y2>]: Space held on the map with the mouse there (then moved): the held palette shows.
+//   --settings <file>: the run reads and writes this settings file, not the user's.
+//   --silent: a run for a recording or a test, in a window: no sound, no question at the start (the game folder comes
+//   from --settings), no update check, no crash recovery, no last maps or session, no handing maps to an open
+//   PUDForge, and the window's place is not kept. --demo: the same (tools/video/demo_video.py passes both).
 //   --crash-test [<folder>]: crashes on purpose after the crash handler is in, with no window; the report goes to
 //   <folder>/<time>/report.txt (default: the settings folder's crashes/, which the next start asks about).
 //
@@ -252,6 +256,7 @@ int main(int argc, char** argv) {
     std::string themeArg;  // --theme dark, light or system; --accent 0 to 7 (a snapshot's look, not saved)
     int accentArg = -1;
     std::string langArg;
+    bool silent = false;  // --silent, --demo (main.cpp's usage)
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         auto next = [&] { return i + 1 < argc ? std::string(argv[++i]) : std::string(); };
@@ -295,6 +300,8 @@ int main(int argc, char** argv) {
         else if (a == "--theme") themeArg = next();
         else if (a == "--accent") accentArg = std::atoi(next().c_str());
         else if (a == "--lang") langArg = next();
+        else if (a == "--settings") useSettingsFile(next());
+        else if (a == "--silent" || a == "--demo") silent = true;
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
     if (!snapshot.empty() && !std::getenv("SDL_VIDEODRIVER")) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");
@@ -302,7 +309,7 @@ int main(int argc, char** argv) {
     SDL_SetAppMetadata("PUDForge", PF_APP_VERSION_STR, "io.github.pudforge.PUDForge");
     if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO)) return std::fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()), 1;
     // A picture or a test is a program of its own; a start with maps while PUDForge is open gives them to it and ends.
-    if (snapshot.empty() && !crashTestRun) {
+    if (snapshot.empty() && !crashTestRun && !silent) {
         const InstanceStart is = sendOrListen(files, [](std::vector<std::string> got) {
             if (App* a = appIfAny())
                 a->later([got] {
@@ -337,10 +344,12 @@ int main(int argc, char** argv) {
             crashTest();
         }
         if (snapshot.empty()) installCrashHandler();
-        importWin32Settings(a);  // the first run on Windows: the Win32 client's settings
-        importRuneFoundrySettings(a);  // and RuneFoundry's, once (mods/project_tab.cpp)
+        if (!silent) {
+            importWin32Settings(a);  // the first run on Windows: the Win32 client's settings
+            importRuneFoundrySettings(a);  // and RuneFoundry's, once (mods/project_tab.cpp)
+        }
         // A snapshot is a picture: it plays nothing.
-        setSoundsSilent(!snapshot.empty());
+        setSoundsSilent(!snapshot.empty() || silent);
         if (immersive && !snapshot.empty()) forceImmersive();
         chooseUiLanguage(langArg.empty() && !snapshot.empty() ? std::string("en") : langArg);
         loadAppearance(themeArg, accentArg, !snapshot.empty());
@@ -368,7 +377,7 @@ int main(int argc, char** argv) {
 #endif
         win.menusChanged();
         for (const std::string& f : files) a.openPath(f);
-        if (files.empty() && snapshot.empty() && !reopenSession()) openLastMap();  // (Options > General: SHL-125's order)
+        if (files.empty() && snapshot.empty() && !silent && !reopenSession()) openLastMap();  // (Options > General: SHL-125's order)
         win.documentsChanged();
         if (!snapshot.empty()) {
             SDL_GPUTextureCreateInfo ti{};
@@ -468,7 +477,7 @@ int main(int argc, char** argv) {
             SDL_ReleaseGPUTexture(device, tex);
         } else {
             // The window where it was last time (placeWindow, before it shows), and maximized again after.
-            host.setWindowMadeHook([](SDL_Window* w) { placeWindow(w); });
+            if (!silent) host.setWindowMadeHook([](SDL_Window* w) { placeWindow(w); });
             const bool shown = host.show(win, L"PUDForge", width, height);
             host.setWindowMadeHook(nullptr);
             if (!shown) return std::fprintf(stderr, "could not open a window\n"), 1;
@@ -480,22 +489,24 @@ int main(int argc, char** argv) {
             a.updateTitle();
             // Where Warcraft II is: asked on the first run even when one was found (two products can be installed, with
             // different artwork), and on any run where the remembered folder has gone. Quit closes the program.
-            const bool firstRun = a.number("Game/SetupSeen", 0) == 0;
+            const bool firstRun = a.number("Game/SetupSeen", 0) == 0 && !silent;
             if ((firstRun || !a.data.ready()) && !showGameSetup(true)) {
                 code = 1;
             } else {
                 a.setNumber("Game/SetupSeen", 1);
-                if (firstRun) offerFileTypesOnce();
-                askAboutCrashes();
-                startRecovery();
-                removeOldUpdateFiles();
-                startQuietUpdateCheck();
-                completeInstall();  // (Windows: after the Win32 client's updater, which brings only the exe)
+                if (!silent) {
+                    if (firstRun) offerFileTypesOnce();
+                    askAboutCrashes();
+                    startRecovery();
+                    removeOldUpdateFiles();
+                    startQuietUpdateCheck();
+                    completeInstall();  // (Windows: after the Win32 client's updater, which brings only the exe)
+                }
                 if (a.docs.empty()) a.status(a.data.ready() ? L"Warcraft II data: " + widen(a.data.folder()) : L"");
                 host.run();
                 // An end the user chose: each map was saved or its changes dropped.
                 for (auto& d : a.docs) forgetRecovery(*d);
-                saveWindowPlace(host.mainWindow());
+                if (!silent) saveWindowPlace(host.mainWindow());
             }
         }
         a.main = nullptr;

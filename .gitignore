@@ -14,3 +14,4 @@ build-*/
 /PUDForge Testing.exe
 /PUDForge Testing.pdb
 /.testing/
+__pycache__/

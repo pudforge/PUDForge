@@ -44,7 +44,14 @@ std::string nameOf(const std::string& path) {
 App& app() { return *gApp; }
 App* appIfAny() { return gApp; }
 
+namespace {
+std::string gSettingsFile;
+}
+
+void useSettingsFile(const std::string& path) { gSettingsFile = path; }
+
 std::string settingsPath() {
+    if (!gSettingsFile.empty()) return gSettingsFile;
     char* pref = SDL_GetPrefPath("", "PUDForge");
     std::string dir = pref ? pref : "";
     SDL_free(pref);
