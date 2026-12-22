@@ -18,6 +18,20 @@ void paintFocusRing(draw::Canvas& c, draw::Rect r, int radius) {
     c.roundBox(r, draw::kNone, theme().accent, float(radius < 0 ? px(kRadius) : radius), std::max(2, px(2)));
 }
 
+void paintRoundMask(draw::Canvas& c, draw::Rect r, int radius, Color ground) {
+    radius = std::min({radius, r.width() / 2, r.height() / 2});
+    for (int y = 0; y < radius; ++y) {
+        // What the row leaves out at each side: whole pixels, then one pixel covered in part (its alpha).
+        const double dy = radius - y - 0.5, out = radius - std::sqrt(double(radius) * radius - dy * dy);
+        const int whole = int(out);
+        const auto part = uint8_t(std::lround((out - whole) * 255));
+        for (const int top : {r.top + y, r.bottom - 1 - y}) {
+            if (whole > 0) c.fill({r.left, top, r.left + whole, top + 1}, ground), c.fill({r.right - whole, top, r.right, top + 1}, ground);
+            if (part) c.fill({r.left + whole, top, r.left + whole + 1, top + 1}, ground, part), c.fill({r.right - whole - 1, top, r.right - whole, top + 1}, ground, part);
+        }
+    }
+}
+
 namespace {
 
 int red(Color c) { return int(c & 255); }
@@ -102,11 +116,12 @@ void setThemeColors(bool light, int accent, double hue) {
     Theme& t = theme();
     t.light = light;
     if (!light) {
-        t.bg = rgb(32, 32, 32), t.panel = rgb(28, 28, 30), t.ctl = rgb(43, 43, 43), t.ctlHot = rgb(52, 52, 56), t.ctlDown = rgb(36, 36, 38);
-        t.readOnly = rgb(30, 30, 32), t.readOnlyLine = rgb(48, 48, 52);
-        t.text = rgb(224, 224, 224), t.dim = rgb(148, 148, 148), t.faint = rgb(90, 90, 96);
-        t.border = rgb(60, 60, 64), t.borderHot = rgb(88, 88, 94), t.borderStrong = rgb(110, 110, 118);
-        t.rowHot = rgb(46, 46, 50), t.hot = rgb(62, 62, 66);
+        t.backdrop = rgb(18, 19, 22);
+        t.bg = rgb(28, 29, 33), t.panel = rgb(29, 30, 35), t.ctl = rgb(43, 45, 51), t.ctlHot = rgb(54, 56, 64), t.ctlDown = rgb(36, 37, 43);
+        t.readOnly = rgb(32, 33, 38), t.readOnlyLine = rgb(48, 50, 57);
+        t.text = rgb(230, 231, 235), t.dim = rgb(156, 159, 168), t.faint = rgb(98, 101, 110);
+        t.border = rgb(54, 56, 64), t.borderHot = rgb(88, 91, 102), t.borderStrong = rgb(108, 111, 122);
+        t.rowHot = rgb(44, 46, 53), t.hot = rgb(56, 58, 67);
         t.good = rgb(127, 201, 138), t.goodFill = rgb(28, 49, 34), t.goodLine = rgb(61, 107, 71), t.warn = rgb(224, 164, 88), t.bad = rgb(232, 104, 96);
         t.accent = ownHue ? hueSwatch(hue) : accentSwatch(accent);
         t.accentBright = color(0.807, 0.105, h), t.accentLine = color(0.515, 0.094, h), t.accentFill = t.accentLine;
@@ -119,7 +134,8 @@ void setThemeColors(bool light, int accent, double hue) {
             t.chip = rgb(34, 42, 52), t.chipLine = rgb(52, 66, 80), t.accentBright = rgb(130, 200, 255), t.accentLine = t.accentFill = rgb(47, 109, 153),
             t.sel = rgb(23, 48, 63), t.selHot = rgb(30, 62, 82), t.onText = rgb(230, 240, 250);
     } else {
-        t.bg = rgb(243, 243, 245), t.panel = rgb(236, 236, 239), t.ctl = rgb(255, 255, 255), t.ctlHot = rgb(244, 245, 248), t.ctlDown = rgb(230, 231, 235);
+        t.backdrop = rgb(224, 226, 231);
+        t.bg = rgb(245, 246, 248), t.panel = rgb(250, 250, 252), t.ctl = rgb(255, 255, 255), t.ctlHot = rgb(244, 245, 248), t.ctlDown = rgb(230, 231, 235);
         t.readOnly = rgb(238, 238, 241), t.readOnlyLine = rgb(214, 214, 220);
         t.text = rgb(28, 28, 32), t.dim = rgb(98, 98, 106), t.faint = rgb(158, 158, 166);
         t.border = rgb(208, 208, 214), t.borderHot = rgb(162, 162, 172), t.borderStrong = rgb(128, 128, 138);

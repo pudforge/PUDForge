@@ -40,9 +40,9 @@ KIT_TEST(dialog_layout_and_paint) {
     CHECK(dlg.result() == kit::kDialogClosed && !dlg.closed());
 
     auto c = host.paintWindow(0);
-    CHECK(c.drew("fill 0,0,300,150 0x202020 255"));  // the window's ground
+    CHECK(c.drew("fill 0,0,300,150 0x211d1c 255"));  // the window's ground
     CHECK(c.drew("roundBox 100,106,188,134 0x3f3017"));  // OK: the primary face (sel)
-    CHECK(c.drew("roundBox 196,106,284,134 0x2b2b2b"));  // Cancel: a normal face (ctl)
+    CHECK(c.drew("roundBox 196,106,284,134 0x332d2b"));  // Cancel: a normal face (ctl)
     CHECK(c.texts().size() == 2 && c.texts()[0] == "OK" && c.texts()[1] == "Cancel");
     CHECK(body.frame().left == 16 && body.frame().top == 16);
     CHECK(body.frame().right == 284 && body.frame().bottom == 82);

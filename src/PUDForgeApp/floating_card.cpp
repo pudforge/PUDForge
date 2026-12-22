@@ -87,14 +87,14 @@ void FloatingCard::place() {
     const draw::Rect a = m ? draw::Rect{0, 0, m->width(), m->height()} : draw::Rect{};
     const bool on = shown_ && a.width() > 0 && a.height() > 0;
     if (on) {
-        const int w = std::min(size_.x + 2, a.width()), h = std::min(size_.y + headerH() + 1, a.height());
+        const int w = std::min(size_.x + 2, a.width()), h = std::min(size_.y + headerH() + kit::px(6), a.height());
         if (at_.x < 0) at_ = firstPlace();
         // Partly out of the map's area if the user puts it there; 96 px of its header stay in, so the mouse can take it.
         const int keep = std::min(w, kit::px(96));
         at_.x = std::clamp(at_.x, keep - w, std::max(keep - w, a.width() - keep));
         at_.y = std::clamp(at_.y, 0, std::max(0, a.height() - headerH()));
         setFrame({at_.x, at_.y, at_.x + w, at_.y + h});
-        content_.setFrame({1, headerH(), w - 1, h - 1});
+        content_.setFrame({1, headerH(), w - 1, h - kit::px(6)});  // (its square corners end above the card's round ones)
     }
     if (visible() != on) setVisible(on);
     invalidate();
@@ -149,9 +149,7 @@ std::wstring FloatingCard::tip(draw::Point pt) { return closeRect().contains(pt)
 void FloatingCard::paint(draw::Canvas& c) {
     const kit::Theme& t = kit::theme();
     const int W = width(), H = height();
-    // Square: a view is opaque, so round corners would show the window's background over the map.
-    c.fill({0, 0, W, H}, t.panel);
-    c.frame({0, 0, W, H}, t.borderStrong);
+    c.roundBox({0, 0, W, H}, t.panel, t.borderStrong, float(kit::px(kit::kPanelRadius)));
     c.text({kit::px(12), 0, W - kit::px(44), headerH()}, title_, t.text, draw::kMiddle | draw::kEllipsis);
     const draw::Rect cr = closeRect();
     if (closeHot_) c.roundBox(cr, t.rowHot, t.rowHot, float(cr.height()) / 2);

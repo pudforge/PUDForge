@@ -18,7 +18,7 @@ KIT_TEST(focus_ring_only_after_a_key_moved_the_focus) {
     FakeHost host(root);
     kit::Button a(L"A", kit::Tone::Normal, nullptr), b(L"B", kit::Tone::Normal, nullptr);
     root.add(a, {0, 0, 88, 28}), root.add(b, {100, 0, 188, 28});
-    const std::string ring = " " + C(draw::kNone) + " " + C(th.accent) + " 4 2";
+    const std::string ring = " " + C(draw::kNone) + " " + C(th.accent) + " 6 2";
     host.click(10, 10);  // the mouse gives A the focus: no ring
     CHECK(a.hasFocus());
     CHECK(!host.paint().drew("roundBox 0,0,88,28" + ring));

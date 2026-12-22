@@ -404,12 +404,12 @@ KIT_TEST(menu_paints_labels_icons_checks_and_chevrons) {
     CHECK(countOps(p, "polyline ", "0x") == 1);  // the chevron of Recent
     CHECK(countOps(p, "fill ", "0x") >= 1);      // the separator's line
 #if defined(_WIN32)
-    CHECK(countOps(p, "fill 0,0,", "0x202020") == 1);  // the panel's ground (square: the system rounds the window)
+    CHECK(countOps(p, "fill 0,0,", "0x211d1c") == 1);  // the panel's ground (square: the system rounds the window)
 #else
-    CHECK(countOps(p, "roundBox 0,0,", "0x202020") == 1);  // the panel's ground
+    CHECK(countOps(p, "roundBox 0,0,", "0x211d1c") == 1);  // the panel's ground
 #endif
-    CHECK(p.drew("'Print' 0x605a5a"));           // a disabled item is faint
-    CHECK(p.drew("'Open' 0xe0e0e0"));
+    CHECK(p.drew("'Print' 0x6e6562"));           // a disabled item is faint
+    CHECK(p.drew("'Open' 0xebe7e6"));
     host.runTimers();
 }
 

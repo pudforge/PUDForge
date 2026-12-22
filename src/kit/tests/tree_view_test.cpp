@@ -596,8 +596,8 @@ KIT_TEST(tree_paint_and_cursor) {
     CHECK(c.drew("fill 0,0,200,26 0x3f3017 255"));  // the theme's sel
     CHECK(c.drew("fill 0,0,2,26 0xf0b062 255"));
     CHECK(c.drew("polyline 3 0x"));                   // arrows: a chevron down for A (open), right for shut nodes
-    CHECK(c.drew("icon 22,78,38,104 7 0xe0e0e0"));          // B's icon, in the text color
-    CHECK(c.drew("text 44,78,194,104 'B' 0xe0e0e0 12"));    // the label after the icon (the icon column is kept)
+    CHECK(c.drew("icon 22,78,38,104 7 0xebe7e6"));          // B's icon, in the text color
+    CHECK(c.drew("text 44,78,194,104 'B' 0xebe7e6 12"));    // the label after the icon (the icon column is kept)
     CHECK(c.drew("text 44,104,194,130 'C' 0x030201 12"));   // C's own color, and its label in the same column
     CHECK(c.drew("frame 0,0,200,130 0xf0b062"));           // the click gave the tree the focus: its frame shows
     CHECK(tv.cursor({10, 13}) == draw::Cursor::Hand);

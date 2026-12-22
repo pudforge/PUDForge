@@ -534,7 +534,7 @@ int MenuBar::nameAt(Point pt) const {
 
 void MenuBar::paint(Canvas& c) {
     const Theme& th = theme();
-    c.fill({0, 0, width(), height()}, th.bg);
+    c.fill({0, 0, width(), height()}, th.backdrop);
     // The text is measured once (the menus are long: every label and shortcut), again only at another scale.
     const float scale = host() ? host()->scale() : 1.0f;
     if (!measured_ || scale != measuredScale_) layout(c), measured_ = true, measuredScale_ = scale;

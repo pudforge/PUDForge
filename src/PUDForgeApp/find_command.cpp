@@ -43,6 +43,21 @@ struct Row {
     int order = 0;
 };
 
+// The commands found here before, newest first ("Find/Recent" in the settings).
+constexpr size_t kRecentKept = 8;
+std::vector<std::string> recentCommands() {
+    const auto l = app().settingsOff ? std::nullopt : app().settings().list("Find/Recent");
+    return l ? *l : std::vector<std::string>{};
+}
+void rememberCommand(const std::string& id) {
+    if (app().settingsOff) return;
+    std::vector<std::string> l = recentCommands();
+    l.erase(std::remove(l.begin(), l.end(), id), l.end());
+    l.insert(l.begin(), id);
+    if (l.size() > kRecentKept) l.resize(kRecentKept);
+    app().settings().set("Find/Recent", l);
+}
+
 // Every command a user can give: those in a menu, and the tools of the modes' panels.
 std::vector<Row> allRows() {
     std::vector<Row> rows;
@@ -79,6 +94,11 @@ std::vector<Row> allRows() {
         r.hay = lower(r.name + L" " + r.path + r.hay);
         r.order = int(i);
     }
+    // The commands run from here last, first (an empty search lists the table as it is).
+    const std::vector<std::string> recent = recentCommands();
+    std::stable_sort(rows.begin(), rows.end(), [&](const Row& a, const Row& b) {
+        return std::find(recent.begin(), recent.end(), a.id) - recent.begin() < std::find(recent.begin(), recent.end(), b.id) - recent.begin();
+    });
     return rows;
 }
 
@@ -279,6 +299,7 @@ void showFindCommand() {
     const pfe::Command* c = app().commands.find(pick.chosen);
     if (!c) return;
     if (!app().canRun(c->id)) return app().refused(c->id);
+    rememberCommand(c->id);
     app().run(c->id);
 }
 

@@ -292,14 +292,14 @@ KIT_TEST(dropdown_paints_value_number_icon_and_chevron) {
     kit::Dropdown dd({item(L"Alpha", -1, 9), item(L"Beta", 3, 9)}, 1);
     root.add(dd, {10, 10, 210, 34});
     auto c = host.paint();
-    CHECK(c.drew("'Beta' 0xe0e0e0"));
-    CHECK(c.drew("'3' 0x949494"));  // the number in dim
+    CHECK(c.drew("'Beta' 0xebe7e6"));
+    CHECK(c.drew("'3' 0xa89f9c"));  // the number in dim
     CHECK(c.drew(" 9 0x"));  // the item's icon
     CHECK(c.drew(" 82 0x"));  // the chevron down (UiIcon::Dropdown)
     CHECK(!c.drew("'Alpha'"));
     dd.setValue(0);
     c = host.paint();
-    CHECK(c.drew("'Alpha' 0xe0e0e0"));
+    CHECK(c.drew("'Alpha' 0xebe7e6"));
     CHECK(!c.drew("'Beta'"));
 }
 
@@ -318,7 +318,7 @@ KIT_TEST(dropdown_disabled_is_faint_and_does_not_open) {
     CHECK(dd.focusable());
     CHECK(dd.tip(draw::Point{1, 1}) == L"Colour");
     dd.setEnabled(false);
-    CHECK(host.paint().drew("'Alpha' 0x605a5a"));
+    CHECK(host.paint().drew("'Alpha' 0x6e6562"));
     CHECK(!host.paint().drew(" 82 0x"));  // no chevron when disabled
     CHECK(!dd.key(draw::KeyEvent{Key::Down, true, false, 0}));
     host.runTimers();

@@ -409,7 +409,7 @@ KIT_TEST(list_empty_hint) {
     CHECK(c.texts() == std::vector<std::string>{"No files yet"});
     // The hint's box: 16 px in from the sides, 16 px high and centered: (104 - 16) / 2 = 44.
     CHECK(c.drew("text 16,44,184,60 'No files yet' "));
-    CHECK(c.drew("0x949494"));  // dim
+    CHECK(c.drew("0xa89f9c"));  // dim
     list.setCount(2);
     CHECK(!host.paint().drew("No files yet"));
     list.setCount(0);

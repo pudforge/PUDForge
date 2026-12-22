@@ -156,7 +156,7 @@ void TabStrip::paint(draw::Canvas& c) {
     const Theme& th = theme();
     const int n = count(), w = width(), h = height(), rad = px(kRadius);
     if (n == 0 && !onAdd) return;
-    if (look_ != TabLook::Segmented) c.fill({0, h - px(1), w, h}, th.border);  // the line under the flat tabs (their bars cover it)
+    if (look_ != TabLook::Segmented && baseline) c.fill({0, h - px(1), w, h}, th.border);  // the line under the flat tabs (their bars cover it)
     c.pushClip({0, 0, scrolls ? tabsWidth() : w, h});
     for (int i = 0; i < n; ++i) {
         const draw::Rect box = boxRect(i);
@@ -167,9 +167,13 @@ void TabStrip::paint(draw::Canvas& c) {
             else if (hot) c.roundBox(box, th.ctlHot, th.borderHot, rad);
             else c.roundBox(box, th.ctl, th.border, rad);
         } else {
-            if (sel) c.fill(box, th.ctl);
-            else if (hot) c.fill(box, th.hot);
-            if (sel) c.fill({box.left, box.bottom - px(2), box.right, box.bottom}, th.accent);
+            if (baseline) {
+                if (sel) c.fill(box, th.ctl);
+                else if (hot) c.fill(box, th.hot);
+                if (sel) c.fill({box.left, box.bottom - px(2), box.right, box.bottom}, th.accent);
+            } else if (sel || hot) {  // on the window's backdrop: a round box of its own
+                c.roundBox({box.left + px(2), box.top + px(2), box.right - px(2), box.bottom - px(3)}, sel ? th.ctl : th.rowHot, sel ? th.border : draw::kNone, rad);
+            }
         }
         const Color col = look_ == TabLook::Segmented ? (sel ? th.accent : th.text) : (sel || hot ? th.text : th.dim);
         drawTab(c, i, box, col);

@@ -235,8 +235,7 @@ constexpr int kItemH = 54, kItemGap = 4, kItemPad = 6;
 
 void RailView::paint(draw::Canvas& c) {
     const kit::Theme& t = kit::theme();
-    c.fill({0, 0, width(), height()}, t.panel);
-    c.fill({width() - 1, 0, width(), height()}, t.border);
+    c.fill({0, 0, width(), height()}, t.backdrop);
     const std::vector<pfe::RailItem> items = activeRailItems();
     const pfe::Workspace on = shownWorkspace();
     Document* d = shownDoc();
@@ -251,8 +250,7 @@ void RailView::paint(draw::Canvas& c) {
         if (it.ws == pfe::Workspace::Help) y = std::max(y, height() - kit::px(8) - itemH);
         const Rect r{m, y, width() - m - 1, y + itemH};
         const bool lit = d && it.ws == on && it.ws != pfe::Workspace::Help, hot = hot_ == int(i);
-        if (lit || hot) c.roundBox(r, lit ? t.sel : t.rowHot, draw::kNone, float(kit::px(9)) / 2.0f);
-        if (lit) c.fill({0, r.top + kit::px(12), kit::px(3), r.bottom - kit::px(12)}, t.accent);
+        if (lit || hot) c.roundBox(r, lit ? t.sel : t.rowHot, draw::kNone, float(kit::px(kit::kPanelRadius)));
         c.icon({r.left, r.top + kit::px(6), r.right, r.top + kit::px(30)}, uiIconOf(it.icon), lit ? t.accent : t.text, kit::px(20));
         c.text({r.left, r.top + kit::px(30), r.right, r.bottom - kit::px(4)}, pfe::tr(it.label), lit ? t.accent : t.dim,
                draw::kCenter | draw::kMiddle | draw::kEllipsis);
@@ -506,6 +504,8 @@ void WorkspaceView::paint(draw::Canvas& c) {
     if (apply_.enabled() != changed) apply_.setEnabled(changed);
     if (revert_.enabled() != changed) revert_.setEnabled(changed);
 }
+
+void WorkspaceView::paintOver(draw::Canvas& c) { paintIsland(c, *this); }
 
 void WorkspaceView::apply() {
     if (!doc_) return;

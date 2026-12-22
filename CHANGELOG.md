@@ -87,9 +87,11 @@ section therefore covers all the commits after the previous tag.
   ring of unit groups.
 - A trackpad moves the map with two fingers and zooms with a pinch.
 - The title bar shows the version, the commit and the build date.
+- A search box in the tool bar finds each command. The commands that you used last are first.
 
 **Changed**
 
+- A new look: the panels, the map and the workspaces are round cards on a darker window, in the dark and the light theme.
 - Menus, buttons, titles and undo steps use sentence case and "…", by StarDraft's text rules. Some names are shorter: **Copy terrain**, **Generate map**, **Report issue**, **Release notes**, **Install mod**.
 - The editor is tighter: the Terrain panel takes only the height it needs and the Units palette gets the rest. Bars and panel headers are lower, and the palettes show 5 terrains and 5 units in a row.
 - The start page shows the recent maps as pictures, or as a list: the two buttons beside **Recent** switch. It also has a Discord link, as does **Help ▸ Discord**.

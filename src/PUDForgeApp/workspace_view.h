@@ -81,6 +81,7 @@ public:
     void forget(Document* d);
 
     void paint(draw::Canvas& c) override;
+    void paintOver(draw::Canvas& c) override;
     void resized() override { place(); }
 
 private:

@@ -34,15 +34,15 @@ KIT_TEST(form_paints_headings_labels_and_marks) {
     f.addRow(L"Name", a);
     f.addRow(L"Size", b, kit::RowMark::Changed);
     auto c = host.paint();
-    CHECK(c.drew("text 0,0,300,32 'Name' 0xe0e0e0 4"));  // the heading, in the text color, centered on its row
-    CHECK(c.drew("fill 0,31,300,32 0x403c3c 255"));      // a line under it, in the border color
-    CHECK(c.drew("text 0,38,152,70 'Name' 0x949494 12"));  // a dim label, 8 px short of the field column
+    CHECK(c.drew("text 0,0,300,32 'Name' 0xebe7e6 4"));  // the heading, in the text color, centered on its row
+    CHECK(c.drew("fill 0,31,300,32 0x403836 255"));      // a line under it, in the border color
+    CHECK(c.drew("text 0,38,152,70 'Name' 0xa89f9c 12"));  // a dim label, 8 px short of the field column
     CHECK(c.drew("text 0,70,152,102 'Size' 0x8ac97f 12"));  // a changed value: its label is green
     f.setMark(a, kit::RowMark::Disabled);
     c = host.paint();
-    CHECK(c.drew("text 0,38,152,70 'Name' 0x605a5a 12"));  // cannot be changed now: faint
+    CHECK(c.drew("text 0,38,152,70 'Name' 0x6e6562 12"));  // cannot be changed now: faint
     f.setMark(a, kit::RowMark::Normal);
-    CHECK(host.paint().drew("text 0,38,152,70 'Name' 0x949494 12"));
+    CHECK(host.paint().drew("text 0,38,152,70 'Name' 0xa89f9c 12"));
 }
 
 KIT_TEST(form_notes_and_space) {
@@ -61,8 +61,8 @@ KIT_TEST(form_notes_and_space) {
     f.addNote(L"line one\nline two");  // two lines, 32 + 8
     CHECK(f.contentHeight() == 162);
     auto c = host.paint();
-    CHECK(c.drew("text 0,36,300,52 'short' 0x949494 16"));  // the note's text, 4 px under its top
-    CHECK(c.drew("text 0,60,300,108 '" + std::string(100, 'x') + "' 0x949494 16"));  // wrapped in its three lines
+    CHECK(c.drew("text 0,36,300,52 'short' 0xa89f9c 16"));  // the note's text, 4 px under its top
+    CHECK(c.drew("text 0,60,300,108 '" + std::string(100, 'x') + "' 0xa89f9c 16"));  // wrapped in its three lines
 }
 
 KIT_TEST(form_label_width_and_resize) {

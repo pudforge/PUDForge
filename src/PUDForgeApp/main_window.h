@@ -28,6 +28,9 @@ class FloatFrame;
 class RailView;
 class WorkspaceView;
 
+// The round corners and the line of a view on the window's backdrop (a dock group, the map, a workspace), over it.
+void paintIsland(draw::Canvas& c, const draw::View& v);
+
 class MainWindow : public draw::View {
 public:
     MainWindow();

@@ -100,6 +100,7 @@ public:
     void endResize();
 
     void paint(draw::Canvas& c) override;
+    void paintOver(draw::Canvas& c) override;
     bool mouse(const draw::MouseEvent& e) override;
     bool key(const draw::KeyEvent& e) override;
     draw::Cursor cursor(draw::Point) override;

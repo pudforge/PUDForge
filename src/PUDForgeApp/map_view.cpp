@@ -1,4 +1,5 @@
 #include "map_view.h"
+#include "main_window.h"
 
 #include "location_tool.h"
 #include "triggers_ui.h"
@@ -393,6 +394,10 @@ void MapView::paint(draw::Canvas& c) {
         }
     }
     drawOverlays(c);
+}
+
+void MapView::paintOver(draw::Canvas& c) {
+    if (app().main && !app().main->mapOnly()) paintIsland(c, *this);
 }
 
 void MapView::drawSelectionShape(draw::Canvas& c) {

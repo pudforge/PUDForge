@@ -51,6 +51,8 @@ public:
     bool fitText = false;
     // true (Tabs look): tabs that do not all fit keep their widths and scroll (see above), the + stays at the right.
     bool scrolls = false;
+    // The line under the flat tabs. Off: the strip lies on the window's backdrop, and its tabs are round boxes on it.
+    bool baseline = true;
     // How far the row is scrolled (0: the first tab at the left edge).
     int scrollX() const { return scroll_; }
 

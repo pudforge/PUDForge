@@ -27,11 +27,18 @@ namespace kit = ui::kit;
 using draw::Rect;
 
 namespace {
-constexpr int kMenuH = 28, kToolH = 34, kTabsH = 28, kStatusH = 24, kHeaderH = 28, kSplit = 5, kDragSlop = 6;
+constexpr int kMenuH = 28, kToolH = 34, kTabsH = 28, kStatusH = 24, kHeaderH = 32, kSplit = 6, kDragSlop = 6;
 constexpr int kRailW = 64;  // StarDraft's SHL-2
 // A floating panel's title strip (StarDraft's PanelStripView), and the panels a user can make copies of.
 constexpr int kStripH = 26;
 const std::vector<std::string> kCopyable = {"terrain", "units", "movement", "customTerrain"};
+}
+
+// A view that lies on the window's backdrop: its square corners cut round, and a quiet line about it.
+void paintIsland(draw::Canvas& c, const draw::View& v) {
+    const Rect r{0, 0, v.width(), v.height()};
+    kit::paintRoundMask(c, r, kit::px(kit::kPanelRadius), kit::theme().backdrop);
+    c.smoothRoundOutline(r, float(kit::px(kit::kPanelRadius)), kit::theme().border);
 }
 
 // ------------------------------------------------------------------ splitter
@@ -41,7 +48,15 @@ class Splitter : public draw::View {
 public:
     Splitter(bool vertical, std::function<void(int delta)> drag, std::function<void()> done)
         : vertical_(vertical), drag_(std::move(drag)), done_(std::move(done)) {}
-    void paint(draw::Canvas& c) override { c.fill({0, 0, width(), height()}, hot_ || active_ ? kit::theme().accentLine : kit::theme().bg); }
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        c.fill({0, 0, width(), height()}, t.backdrop);
+        if (!hot_ && !active_) return;
+        // A short bar in the gap, not the whole gap: it says where to take it.
+        const int th = std::max(2, kit::px(3)), len = std::min(kit::px(64), (vertical_ ? height() : width()) / 2), cx = width() / 2, cy = height() / 2;
+        const Rect bar = vertical_ ? Rect{cx - th / 2, cy - len / 2, cx - th / 2 + th, cy + len / 2} : Rect{cx - len / 2, cy - th / 2, cx + len / 2, cy - th / 2 + th};
+        c.roundBox(bar, active_ ? t.accent : t.borderStrong, draw::kNone, float(th) / 2);
+    }
     draw::Cursor cursor(draw::Point) override { return vertical_ ? draw::Cursor::SizeWE : draw::Cursor::SizeNS; }
     bool mouse(const draw::MouseEvent& e) override {
         const draw::Point o = origin();
@@ -185,8 +200,7 @@ public:
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         const int hh = kit::px(kHeaderH);
-        c.fill({0, 0, width(), hh}, t.bg);
-        c.fill({0, hh - 1, width(), hh}, t.border);
+        c.fill({0, hh - 1, width(), hh}, t.rowLine);
         const pfe::DockGroup& g = group();
         const std::vector<TabPlace> places = placeTabs([&c](const std::wstring& s) { return c.measure(s); });
         const std::string inUse = app().doc() ? win_.activePalette() : std::string();
@@ -196,10 +210,9 @@ public:
             const Rect& r = tp.r;
             const bool shown = i == g.selected, hot = i == hot_;
             const bool active = shown && !inUse.empty() && g.panels[size_t(i)] == inUse;
-            if (active) c.fill({r.left, r.top, r.right, r.bottom - 1}, t.sel);
-            else if (hot) c.fill({r.left, r.top, r.right, r.bottom - 1}, t.rowHot);
-            if (active) c.fill({r.left, r.bottom - kit::px(2), r.right, r.bottom}, t.accent);
-            else if (shown) c.fill({r.left, r.bottom - std::max(1, kit::px(1)), r.right, r.bottom}, t.borderStrong);
+            const Rect pill{r.left + kit::px(3), r.top + kit::px(4), r.right - kit::px(2), r.bottom - kit::px(4)};
+            if (active) c.roundBox(pill, t.sel, draw::kNone, float(kit::px(kit::kRadius)));
+            else if ((shown && places.size() > 1) || hot) c.roundBox(pill, shown ? t.ctl : t.rowHot, draw::kNone, float(kit::px(kit::kRadius)));
             const draw::Color col = active ? t.accent : shown || hot ? t.text : t.dim;
             const int textW = tp.named ? tp.textW : 0;
             const int iconW = tp.icon >= 0 ? is + (tp.named ? gap : 0) : 0;
@@ -220,7 +233,10 @@ public:
         Panel* panel = win_.panel(g.panels[size_t(i)]);
         return panel ? panel->name() : std::wstring();
     }
-    void paintOver(draw::Canvas&) override { muted_.end(); }
+    void paintOver(draw::Canvas& c) override {
+        muted_.end();
+        paintIsland(c, *this);
+    }
 
     int tabAt(draw::Point p) {
         if (placedW_ != width() || placedN_ != int(group().panels.size()))  // (not painted since the layout changed)
@@ -519,6 +535,34 @@ SDL_HitTestResult floatHitTest(SDL_Window* win, const SDL_Point* p, void* data) 
 
 // ------------------------------------------------------------------ the tool bar
 
+// The way to every command, in sight: the tool bar's search box opens Find Command (Ctrl+P).
+class CommandBox : public draw::View {
+public:
+    void paint(draw::Canvas& c) override {
+        const kit::Theme& t = kit::theme();
+        const Rect r{0, 0, width(), height()};
+        c.roundBox(r, hot_ ? t.ctlHot : t.ctl, hot_ ? t.borderHot : t.border, float(height()) / 2);
+        const int is = kit::px(16), pad = kit::px(12);
+        c.icon({pad, 0, pad + is, height()}, int(UiIcon::Search), t.dim, is);
+        const auto& keys = app().keymap.keys("view.findCommand");
+        const std::wstring key = keys.empty() ? std::wstring() : widen(pfe::keysText(keys.front()));
+        const int kw = key.empty() ? 0 : c.measure(key) + pad;
+        c.text({pad + is + kit::px(8), 0, width() - pad - kw, height()}, pfe::tr(L"Search commands"), t.dim, draw::kMiddle | draw::kEllipsis);
+        if (kw) c.text({width() - pad - kw, 0, width() - pad, height()}, key, t.faint, draw::kMiddle | draw::kRight);
+    }
+    bool mouse(const draw::MouseEvent& e) override {
+        if (e.kind == draw::MouseKind::Move && !hot_) hot_ = true, invalidate();
+        if (e.kind == draw::MouseKind::Leave) hot_ = false, invalidate();
+        if (e.kind == draw::MouseKind::Up && e.button == 0) app().run("view.findCommand");
+        return !(e.kind == draw::MouseKind::Up && e.button == 1);  // (the right button: the window's Report feedback)
+    }
+    draw::Cursor cursor(draw::Point) override { return draw::Cursor::Hand; }
+    std::wstring tip(draw::Point) override { return commandTip("view.findCommand"); }
+
+private:
+    bool hot_ = false;
+};
+
 // The top bar has the program's general commands only (StarDraft's SHL-57: file, history, clipboard, delete, the view):
 // the modes are the side bars' tabs and each mode's tools are in its own panel, so nothing here changes with the mode.
 class Toolbar : public draw::View {
@@ -554,6 +598,7 @@ public:
             if (pasteButton(e.command)) b->setVisible(false);
             buttons_.push_back(std::move(b));
         }
+        add(find_, {});
         add(feedback_, {});
         add(update_, {});
         update_.setVisible(false);
@@ -599,12 +644,16 @@ public:
         // Report Feedback at the right end, apart from the editing (StarDraft's SHL-61).
         feedback_.setFrame({width() - kit::px(6) - s, y, width() - kit::px(6), y + s});
         update_.setFrame({width() - kit::px(6) - 2 * s - gap, y, width() - kit::px(6) - s - gap, y + s});
+        // The search box in the window's middle, or in what the buttons leave of it; too narrow to read: none.
+        const int from = x + kit::px(12), to = update_.frame().left - kit::px(12), fw = std::min(kit::px(340), to - from), fh = kit::px(26);
+        const int fx = std::clamp((width() - fw) / 2, from, std::max(from, to - fw));
+        find_.setVisible(fw >= kit::px(150));
+        if (find_.visible()) find_.setFrame({fx, (height() - fh) / 2, fx + fw, (height() - fh) / 2 + fh});
     }
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
-        c.fill({0, 0, width(), height()}, t.bg);
+        c.fill({0, 0, width(), height()}, t.backdrop);
         for (int x : seps_) c.fill({x, kit::px(9), x + 1, height() - kit::px(9)}, t.border);
-        c.fill({0, height() - 1, width(), height()}, t.border);
     }
     // The Display eye has a dot while an overlay is on (StarDraft's OBJ-77), so a map that looks wrong shows why.
     void paintOver(draw::Canvas& c) override {
@@ -614,7 +663,7 @@ public:
                 const Rect f = buttons_[i]->frame();
                 const int d = kit::px(7);
                 c.ellipse({f.right - d - kit::px(2), f.top + kit::px(2), f.right - kit::px(2), f.top + kit::px(2) + d}, kit::theme().accent,
-                          kit::theme().bg);
+                          kit::theme().backdrop);
             }
     }
 
@@ -623,6 +672,7 @@ private:
     std::vector<std::unique_ptr<kit::IconButton>> buttons_;
     std::vector<int> seps_;
     bool pasting_ = false;
+    CommandBox find_;
     kit::IconButton feedback_{kit::IconGlyph::ofIcon(int(UiIcon::Feedback)), kit::IconStyle::Bare, L"Report feedback",
                               [] { app().later([] { reportFeedback({}); }); }};
     kit::IconButton update_{kit::IconGlyph::ofIcon(int(UiIcon::Update)), kit::IconStyle::Bare, L"", [] { app().later(showReleaseNotes); },
@@ -636,8 +686,7 @@ public:
     int hx = -1, hy = -1;
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
-        c.fill({0, 0, width(), height()}, t.bg);
-        c.fill({0, 0, width(), 1}, t.border);
+        c.fill({0, 0, width(), height()}, t.backdrop);
         // The cells from the right, each as wide as it needs; the message takes what is left.
         std::vector<std::wstring> cells;
         Document* d = app().doc();
@@ -694,6 +743,7 @@ MainWindow::MainWindow()
     add(start_, {});
     add(*work_, {});
     add(*status_, {});
+    docTabs_.baseline = false;
     docTabs_.scrolls = true;  // (many maps: the tabs scroll and the active one comes into view, SHL-44)
     docTabs_.onSelect = [](int i) { app().activate(i); };
     docTabs_.onAdd = [this] { app().later([this] { showStart(true); }); };
@@ -987,7 +1037,7 @@ void MainWindow::layout() {
     for (auto& s : splitters_) remove(*s);
     splitters_.clear();
     if (!mapWs) {
-        center_ = {railW, y, w, bottom};
+        center_ = {railW ? railW : kit::px(kSplit), y, w - kit::px(kSplit), bottom};
         leftCol_ = rightCol_ = {};
         work_->setFrame(center_);
         work_->sync(false);
@@ -999,22 +1049,24 @@ void MainWindow::layout() {
     }
     const int sp = kit::px(kSplit);
     // The columns, each no wider than leaves the map a third of the window.
-    const int areaW = w - railW;
+    // Everything lies on the backdrop with the splitters' gap round it (the rail and the bars are backdrop themselves).
+    const int x0 = railW ? railW : sp, x1 = w - sp;
+    const int areaW = x1 - x0;
     auto colW = [&](const pfe::DockColumn& c) { return c.groups.empty() || !docked ? 0 : std::min(kit::px(c.width), areaW / 3); };
     const int lw = colW(dock_.left), rw = colW(dock_.right);
-    leftCol_ = {railW, y, railW + lw, bottom};
-    rightCol_ = {w - rw, y, w, bottom};
-    center_ = {lw ? railW + lw + sp : railW, y, rw ? w - rw - sp : w, bottom};
+    leftCol_ = {x0, y, x0 + lw, bottom};
+    rightCol_ = {x1 - rw, y, x1, bottom};
+    center_ = {lw ? x0 + lw + sp : x0, y, rw ? x1 - rw - sp : x1, bottom};
     auto addSplitter = [&](bool vertical, Rect r, std::function<void(int)> drag) {
         auto s = std::make_unique<Splitter>(vertical, std::move(drag), [this] { saveLayout(); });
         add(*s, r);
         splitters_.push_back(std::move(s));
     };
-    if (lw) addSplitter(true, {railW + lw, y, railW + lw + sp, bottom}, [this](int d) {
+    if (lw) addSplitter(true, {x0 + lw, y, x0 + lw + sp, bottom}, [this](int d) {
             dock_.left.width = std::clamp(dock_.left.width + d * 96 / kit::theme().dpi, 160, 900);
             layout();
         });
-    if (rw) addSplitter(true, {w - rw - sp, y, w - rw, bottom}, [this](int d) {
+    if (rw) addSplitter(true, {x1 - rw - sp, y, x1 - rw, bottom}, [this](int d) {
             dock_.right.width = std::clamp(dock_.right.width - d * 96 / kit::theme().dpi, 160, 900);
             layout();
         });
@@ -1093,7 +1145,7 @@ void MainWindow::layout() {
     invalidate();
 }
 
-void MainWindow::paint(draw::Canvas& c) { c.fill({0, 0, width(), height()}, kit::theme().bg); }
+void MainWindow::paint(draw::Canvas& c) { c.fill({0, 0, width(), height()}, kit::theme().backdrop); }
 
 void MainWindow::paintOver(draw::Canvas& c) {
     const kit::Theme& t = kit::theme();
