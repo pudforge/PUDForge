@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PUDForge 0.5 — the Warcraft II map editor and mod tools</title>
+<meta name="description" content="PUDForge is the Warcraft II map editor and mod tools for Windows, macOS and Linux. See what is new in 0.5, and a walkthrough of every feature.">
+<meta property="og:title" content="PUDForge 0.5">
+<meta property="og:description" content="The Warcraft II map editor and mod tools. What's new in 0.5, and a walkthrough of every feature.">
+<meta property="og:image" content="img/whats-new.jpg">
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Cormorant+Garamond:wght@600&family=IBM+Plex+Mono:wght@500&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root { --bg: #120d08; --raise: #1c140c; --line: #3a2a18; --text: #f2e6c8; --muted: #a8977a; --accent: #e0aa48; --on-accent: #1a1006; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { background: var(--bg); color: var(--text); font-family: "Alegreya Sans", sans-serif; font-size: 18px; line-height: 1.5; }
+body { min-height: 100vh; position: relative; overflow-x: hidden; }
+/* the map grid and the glow of the video's cards */
+body::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 900px; pointer-events: none; opacity: .55;
+  background-image: linear-gradient(0deg, rgba(224,170,72,.09) 1px, transparent 1px), linear-gradient(90deg, rgba(224,170,72,.09) 1px, transparent 1px);
+  background-size: 48px 48px; -webkit-mask-image: radial-gradient(ellipse 60% 70% at 50% 30%, #000 0%, transparent 75%);
+  mask-image: radial-gradient(ellipse 60% 70% at 50% 30%, #000 0%, transparent 75%); }
+body::after { content: ""; position: absolute; left: 50%; top: 260px; width: 1000px; height: 1000px; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(circle, rgba(224,170,72,.18) 0%, rgba(224,170,72,.05) 35%, transparent 65%); }
+main { position: relative; z-index: 1; max-width: 1120px; margin: 0 auto; padding: 72px 24px 64px; }
+header { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; }
+.logo { width: 128px; height: 128px; image-rendering: pixelated; filter: drop-shadow(0 0 32px rgba(224,170,72,.45)); }
+.name { font-family: "IM Fell English SC"; font-size: 30px; letter-spacing: .24em; color: var(--muted); }
+.version { font-family: "Cormorant Garamond"; font-weight: 600; font-size: 104px; line-height: 1; font-variant-numeric: lining-nums;
+  background: linear-gradient(180deg, #fff3cf 0%, var(--accent) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.sub, h2 .n { font-family: "IM Fell English SC"; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
+.sub { font-size: 24px; }
+.lede { font-size: 22px; max-width: 720px; color: var(--text); }
+.actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+.btn { font-weight: 700; font-size: 18px; text-decoration: none; padding: 12px 26px; border-radius: 12px; border: 1px solid rgba(224,170,72,.35); color: var(--accent); background: rgba(224,170,72,.06); }
+.btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(224,170,72,.35); }
+.btn:hover { filter: brightness(1.1); }
+section { margin-top: 72px; }
+h2 { font-family: "IM Fell English SC"; font-weight: 400; font-size: 44px; line-height: 1.15; display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+h2 .n { font-size: 18px; }
+.meta { color: var(--muted); margin-bottom: 20px; }
+.frame { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: #000; box-shadow: 0 18px 50px rgba(0,0,0,.55), 0 0 0 1px rgba(224,170,72,.06); }
+.frame iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; }
+.chapters { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
+.chapter { display: flex; flex-direction: column; text-align: left; background: rgba(28,20,12,.85); border: 1px solid var(--line); border-radius: 14px;
+  overflow: hidden; cursor: pointer; color: inherit; font: inherit; transition: border-color .15s; }
+.chapter:hover, .chapter.on { border-color: var(--accent); }
+.chapter img { width: 100%; aspect-ratio: 1600 / 1016; object-fit: cover; display: block; }
+.chapter .t { display: flex; align-items: baseline; gap: 12px; padding: 12px 16px 14px; border-left: 4px solid transparent; }
+.chapter.on .t { border-left-color: var(--accent); }
+.chapter b { font-family: "IBM Plex Mono"; color: var(--accent); font-weight: 500; }
+.chapter span { font-weight: 500; font-size: 19px; flex: 1; }
+.chapter i { font-style: normal; color: var(--muted); font-size: 15px; }
+#player { margin-bottom: 22px; }
+footer { position: relative; z-index: 1; text-align: center; color: var(--muted); padding: 32px 24px 48px; border-top: 1px solid var(--line); font-size: 15px; }
+footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo" src="img/logo.png" alt="">
+    <div class="name">PUDForge</div>
+    <div class="version">0.5</div>
+    <div class="sub">What's new</div>
+    <p class="lede">The Warcraft II map editor and mod tools, now on Windows, macOS and Linux. Make maps and triggers, and mods for Warcraft II Remastered.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/pudforge/PUDForge/releases/latest">Download PUDForge</a>
+      <a class="btn" href="https://github.com/pudforge/PUDForge">Source on GitHub</a>
+    </div>
+  </header>
+
+  <section>
+    <h2><span class="n">The release</span>What's new in 0.5</h2>
+    <p class="meta">8 minutes: the start page, the new map tools, triggers, mod projects, and building and playing a mod.</p>
+    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/DZdHb1NmiUU?rel=0" title="PUDForge 0.5: what's new" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+  </section>
+
+  <section>
+    <h2><span class="n">The walkthrough</span>Every feature, chapter by chapter</h2>
+    <p class="meta">16 minutes. Select a chapter to go to it.</p>
+    <div class="frame" id="player"><iframe src="https://www.youtube-nocookie.com/embed/xc1_jMfXpys?rel=0" title="PUDForge 0.5: the full walkthrough" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="chapters" id="chapters"></div>
+  </section>
+</main>
+<footer>
+  The game is required: PUDForge uses its artwork. Mod projects need Warcraft II Remastered.<br>
+  Music: Warcraft II remixes by Frontline Tales. Warcraft is a trademark of Blizzard Entertainment; PUDForge is not made by Blizzard.
+</footer>
+<script>
+// [number, name, length, where it starts in the walkthrough, in seconds]
+const chapters = [["01", "Start", 66, 4], ["02", "Terrain", 123, 69], ["03", "Units", 71, 192], ["04", "Movement and locations", 59, 264],
+  ["05", "Checking a map", 90, 323], ["06", "Triggers", 99, 413], ["07", "Mod projects", 311, 513], ["08", "Build and play", 69, 824],
+  ["09", "Your editor", 93, 893]];
+const list = document.getElementById("chapters"), frame = document.querySelector("#player iframe");
+const time = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+chapters.forEach(([n, name, s, at]) => {
+  const b = document.createElement("button");
+  b.className = "chapter";
+  b.innerHTML = `<img src="img/${n}.jpg" alt="" loading="lazy"><div class="t"><b>${n}</b><span>${name}</span><i>${time(s)}</i></div>`;
+  b.onclick = () => {
+    list.querySelectorAll(".chapter").forEach(x => x.classList.remove("on"));
+    b.classList.add("on");
+    frame.src = `https://www.youtube-nocookie.com/embed/xc1_jMfXpys?rel=0&autoplay=1&start=${at}`;
+    document.getElementById("player").scrollIntoView({behavior: "smooth", block: "start"});
+  };
+  list.append(b);
+});
+</script>
+</body>
+</html>
