@@ -51,6 +51,9 @@ public:
     };
     Viewport viewport() const;
 
+    // Where tiles are in the view (they may be out of it).
+    draw::Rect tilesOnScreen(int tx, int ty, int w, int h) const { return tileRect(tx, ty, w, h); }
+
     int hoverX() const { return hoverX_; }
     int hoverY() const { return hoverY_; }
     void setWaterAnimated(bool on);

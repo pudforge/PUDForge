@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "main_window.h"
+#include "selection_bar.h"
 #include "theme.h"
 #include "ui_icons.h"
 #include "work_pill.h"
@@ -177,6 +178,7 @@ draw::Rect FloatingCard::closeRect() const {
 void floatingCardsPlace() {
     for (FloatingCard* c : cards()) c->place();
     workPillsPlace();
+    selectionBarPlace();
 }
 
 bool closeLastFloatingCard() {

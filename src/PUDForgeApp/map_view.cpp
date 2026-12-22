@@ -6,6 +6,7 @@
 #include "floating_card.h"
 #include "immersive.h"
 #include "radial.h"
+#include "selection_bar.h"
 #include "symmetry_window.h"
 #include "display_card.h"
 #include "unit_icons.h"
@@ -637,6 +638,8 @@ void MapView::setHover(int tx, int ty) {
 bool MapView::mouse(const draw::MouseEvent& e) {
     if (!doc_) return false;
     using draw::MouseKind;
+    // (after the event: a press takes the selection bar away, its end brings it back where the selection is then)
+    if (e.kind == MouseKind::Down || e.kind == MouseKind::Up) app().later(selectionBarPlace);
     if (locateMouse(e)) return true;
     if (resizeStillOn() && resizeMouse(e)) return true;
     switch (e.kind) {

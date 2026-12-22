@@ -15,6 +15,7 @@
 #include "native_shell.h"
 #include "overview_card.h"
 #include "sdl_host.h"
+#include "selection_bar.h"
 #include "text.h"
 #include "theme.h"
 #include "tips.h"
@@ -1542,6 +1543,7 @@ void MainWindow::mapChanged(bool full) {
         menusChanged();
         if (app().doc() && app().active < docTabs_.count()) docTabs_.setChanged(app().active, app().doc()->ed->Dirty());
         app().updateTitle();
+        selectionBarPlace();
     }
     status_->invalidate();
 }
@@ -1574,9 +1576,11 @@ void MainWindow::editorChanged() {
     toolbar_->refresh();
     menusChanged();
     status_->invalidate();
+    selectionBarPlace();
 }
 
 void MainWindow::viewChanged() {
+    selectionBarPlace();
     for (auto& p : panels_) p->viewChanged();
     status_->invalidate();
 }

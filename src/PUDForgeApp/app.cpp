@@ -22,6 +22,7 @@
 #include "recent_files.h"
 #include "recovery_app.h"
 #include "sdl_host.h"
+#include "selection_bar.h"
 #include "sound.h"
 #include "terrain_panel.h"
 #include "text.h"
@@ -352,6 +353,7 @@ void App::status(const std::wstring& t, int level) {
     statusLevel_ = level;
     if (!t.empty()) log(t, level);  // (every message: SHL-118)
     if (main) main->statusChanged();
+    if (main && level > 0) showNotice(t, level);
 }
 
 void App::log(const std::wstring& t, int level) {

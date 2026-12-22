@@ -76,6 +76,22 @@ The dividers between the panels and the map can be dragged. Double-clicking a
 divider restores that panel's default width. Right-clicking a panel offers to
 move it to the other side of the window.
 
+### The selection bar
+
+While units or tiles are selected, a small bar on the map next to them has the
+commands for them. Rest the mouse on a button to see its name and its key.
+
+| Selected | Buttons |
+|---|---|
+| Units | Player, unit properties, duplicate, copy, select the same type, delete |
+| Tiles | Fill, copy, save as custom terrain, randomize light and dark, grow, shrink, clear |
+| A paste on the pointer | Turn, flip, mirror, cancel |
+
+The bar goes while you drag. **View ▸ Selection bar on map** hides it for good.
+
+When something cannot be done, the reason shows at the bottom of the map for a
+few seconds, as well as in the status bar. Click it to close it.
+
 ### The status bar
 
 | Cell | Contents |
