@@ -21,6 +21,7 @@
 #include "form.h"
 #include "label.h"
 #include "slider.h"
+#include "surprise_map.h"
 #include "tab_strip.h"
 #include "text.h"
 #include "text_field.h"
@@ -526,6 +527,33 @@ NewMapChoices& choices() {
     return c;
 }
 
+// Generated before any artwork was attached, the generator chose from all sixteen variations of every group and most of
+// the map came out as blank megatiles: re-chosen against what the tileset can draw. Let go of the artwork again, because
+// the map only borrows it and a change of the game's folder frees it.
+void fitToArtwork(pf_map* made) {
+    if (pf_tileset_art* art = app().data.tileset(pf_map_tileset(made))) {
+        pf_map_set_tileset_art(made, art);
+        pf_map_refit(made);
+        pf_map_set_tileset_art(made, nullptr);
+    }
+}
+
+void surprise() {
+    // (a snapshot's picture is the same each time)
+    static uint32_t rolls = 0;
+    const pfe::SurpriseMap s = pfe::surpriseMap(++rolls + (app().settingsOff ? 0u : uint32_t(SDL_GetPerformanceCounter())));
+    if (!s.map) return app().status(pfe::tr(L"Did not find a map this time: try again"), 1);
+    fitToArtwork(s.map);
+    const int size = pf_map_width(s.map), set = pf_map_tileset(s.map);
+    app().adoptMap(s.map, {}, s.name);
+    // Untouched, it gives its tab to the next one: rolling until one appeals leaves one tab, not ten.
+    if (Document* d = app().doc()) d->blank = true;
+    app().status(format(pfe::tr(L"Made %ls: %d players, %d x %d, %ls"), widen(s.name).c_str(), s.players, size, size, tilesetName(set)));
+}
+
+void addCommands() { defineCommand("file.surprise", "S&urprise map", "File", {"Ctrl+Alt+G"}, surprise, [] { return true; }); }
+MoreCommands reg(addCommands);
+
 void showNewMapAt(bool generate) {
     NewMapChoices& was = choices();
     if (!was.known) {
@@ -602,14 +630,7 @@ void showNewMapAt(bool generate) {
     }
     pf_map* made = gen.take();
     if (!made) return;
-    // Generated before any artwork was attached, the generator chose from all sixteen variations of every group and
-    // most of the map came out as blank megatiles: re-chosen against what the tileset can draw. Let go of the artwork
-    // again, because the map only borrows it and a change of the game's folder frees it.
-    if (pf_tileset_art* art = app().data.tileset(pf_map_tileset(made))) {
-        pf_map_set_tileset_art(made, art);
-        pf_map_refit(made);
-        pf_map_set_tileset_art(made, nullptr);
-    }
+    fitToArtwork(made);
     app().adoptMap(made, {}, {});
     app().status(pfe::tr(L"Generated the map"));
 }

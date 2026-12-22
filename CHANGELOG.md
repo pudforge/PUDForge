@@ -87,6 +87,7 @@ section therefore covers all the commits after the previous tag.
   ring of unit groups.
 - A trackpad moves the map with two fingers and zooms with a pinch.
 - The title bar shows the version, the commit and the build date.
+- **File ▸ Surprise map** makes a map that is ready to play: 2 or 4 players, mirrored, with gold near each start and a way on foot between them. Do it again for another one.
 - A bar next to the selection on the map has its commands: player, properties, duplicate, copy, same type and delete for units, and fill, copy, save as custom terrain, grow and shrink for tiles. **View ▸ Selection bar on map** hides it.
 - A message shows on the map when something cannot be done.
 - PUDForge keeps a copy of each map with unsaved changes. After a crash or a power loss, the next start offers to restore them. You can turn this off in Options.
@@ -99,6 +100,7 @@ section therefore covers all the commits after the previous tag.
 - A new look: the panels, the map and the workspaces are round cards on a darker window, in the dark and the light theme.
 - Menus, buttons, titles and undo steps use sentence case and "…", by StarDraft's text rules. Some names are shorter: **Copy terrain**, **Generate map**, **Report issue**, **Release notes**, **Install mod**.
 - The editor is tighter: the Terrain panel takes only the height it needs and the Units palette gets the rest. Bars and panel headers are lower, and the palettes show 5 terrains and 5 units in a row.
+- The start page has large cards for a new map, an open and a surprise map, and small cards for the other ways to a map.
 - The start page shows the recent maps as pictures, or as a list: the two buttons beside **Recent** switch. It also has a Discord link, as does **Help ▸ Discord**.
 - The Units panel's **Units from all races** and **Unused and special units** are in the menu of the new filter button beside the search box, and in the palette's right-click menu.
 - The alpha track: when `next` has changed, an alpha build is published for Windows, Linux and macOS. **Tools ▸ Options ▸ General ▸ Alpha builds** offers them as updates. On the alpha track, PUDForge looks for updates at every start and then every three hours. The alpha builds replace the previews.

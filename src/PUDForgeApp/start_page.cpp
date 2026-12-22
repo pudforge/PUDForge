@@ -33,11 +33,14 @@ struct CardDef {
 const CardDef kCards[] = {
     {"file.new", UiIcon::New, L"New map", L"A blank map, of the size and terrain you set."},
     {"file.open", UiIcon::Open, L"Open", L"A map (.pud) from your computer."},
-    {"file.generate", UiIcon::Generate, L"Generate", L"A new map with land, water, gold and start locations made for you."},
-    {"file.archive", UiIcon::Archive, L"Open from archive", L"A map from inside the game's own files."},
-    {"file.newModProject", UiIcon::NewProject, L"Mod project", L"Warcraft II Remastered only: a mod's units, rules, art and sounds."},
+    {"file.surprise", UiIcon::Shuffle, L"Surprise map", L"A fair map for 2 or 4 players, ready to play. Each one is different."},
+    {"file.generate", UiIcon::Generate, L"Generate", L"Set the land, water and forest"},
+    {"file.archive", UiIcon::Archive, L"Open from archive", L"A map in the game's own files"},
+    {"file.newModProject", UiIcon::NewProject, L"Mod project", L"For Warcraft II Remastered"},
 };
 constexpr int kCardCount = int(sizeof kCards / sizeof kCards[0]);
+// The first row's cards are large; the second row's are the ways fewer people need, one line each.
+constexpr int kLarge = 3;
 
 constexpr char kGitHubUrl[] = "https://github.com/pudforge/PUDForge";
 
@@ -156,59 +159,84 @@ void StartPage::paint(draw::Canvas& c) {
     spots_.clear();
     rowRects_.clear();
     const int w = width(), h = height();
-    c.fill({0, 0, w, h}, t.bg);
+    c.fill({0, 0, w, h}, t.backdrop);
     const int pad = kit::px(32), gap = kit::px(16);
     const int colW = std::min(w - 2 * pad, kit::px(900));
     const int x1 = std::max(pad, (w - colW) / 2), x2 = x1 + colW;
     int y = pad - scroll_;
 
-    // The game data: which install the maps are drawn with, and the way to change it. None: a warning, with Browse.
+    // The program's name, and at the right the game data in use: a quiet line while there is one.
+    const bool ready = app().data.ready();
     {
-        const bool ready = app().data.ready();
-        const int bh = kit::px(kit::kButtonH), inPad = kit::px(12), is = kit::px(16);
-        const int boxH = kit::px(52);
+        const int h1 = kit::px(44), is = kit::px(16);
+        const draw::Font was = c.setFont(c.font(draw::FontDesc{draw::Face::Ui, kit::px(32), false, false, false, 600}));
+        c.text({x1, y, x2, y + h1}, L"PUDForge", t.text, draw::kMiddle);
+        const int nameR = x1 + c.measure(L"PUDForge") + kit::px(24);
+        c.setFont(was);
+        if (ready) {
+            const std::wstring folder = widen(app().data.folder());
+            const int w1 = std::min(c.measure(folder), std::max(0, x2 - nameR - is - kit::px(28))) + is + kit::px(28), bh = kit::px(kit::kButtonH);
+            const Rect r{x2 - w1, y + (h1 - bh) / 2, x2, y + (h1 + bh) / 2};
+            const bool over = hot(r);
+            if (over) c.roundBox(r, t.rowHot, draw::kNone, float(kit::px(kit::kRadius)));
+            c.icon({r.left + kit::px(8), r.top, r.left + kit::px(8) + is, r.bottom}, int(UiIcon::Folder), over ? t.text : t.dim, is);
+            c.text({r.left + kit::px(16) + is, r.top, r.right - kit::px(8), r.bottom}, folder, over ? t.text : t.dim, draw::kMiddle | draw::kPathEllipsis);
+            spots_.push_back({r, [] { app().later([] { showGameSetup(false); }); }, pfe::tr(L"The Warcraft II data in use. Click to select another installation."),
+                              pfe::tr(L"the Warcraft II data folder")});
+        }
+        y += h1 + kit::px(20);
+    }
+    // No game data: nothing else works before it, so it is a banner over the cards.
+    if (!ready) {
+        const int bh = kit::px(kit::kButtonH), inPad = kit::px(16), is = kit::px(20), boxH = kit::px(64);
         const Rect box{x1, y, x2, y + boxH};
-        c.roundBox(box, t.panel, ready ? t.border : t.warn, float(kit::px(kit::kRadius)));
-        c.icon({box.left + inPad, box.top, box.left + inPad + is, box.bottom}, int(ready ? UiIcon::Folder : UiIcon::Warning), ready ? t.dim : t.warn, is);
-        const std::wstring label = ready ? pfe::tr(L"Change\x2026") : pfe::tr(L"Browse\x2026");
+        c.roundBox(box, t.panel, t.warn, float(kit::px(kit::kPanelRadius)));
+        c.icon({box.left + inPad, box.top, box.left + inPad + is, box.bottom}, int(UiIcon::Warning), t.warn, is);
+        const std::wstring label = pfe::tr(L"Browse\x2026");
         const int bw = std::max(kit::px(kit::kButtonMinW), c.measure(label) + kit::px(28));
         const Rect button{box.right - inPad - bw, box.top + (boxH - bh) / 2, box.right - inPad, box.top + (boxH - bh) / 2 + bh};
-        const int tx = box.left + inPad + is + kit::px(10), tr = button.left - kit::px(12);
-        const std::wstring head = ready ? pfe::tr(L"Warcraft II data") : pfe::tr(L"Warcraft II was not found");
-        const std::wstring sub = ready ? widen(app().data.folder()) : pfe::tr(L"PUDForge draws maps with the game's own artwork. Select the folder the game is in.");
-        c.text({tx, box.top + kit::px(7), tr, box.top + kit::px(26)}, head, t.text, draw::kMiddle | draw::kEllipsis);
-        c.text({tx, box.top + kit::px(26), tr, box.top + kit::px(45)}, sub, t.dim, draw::kMiddle | (ready ? draw::kPathEllipsis : draw::kEllipsis));
-        const bool over = hot(button);
-        if (ready) c.roundBox(button, over ? t.ctlHot : t.ctl, over ? t.borderHot : t.border, float(kit::px(kit::kRadius)));
-        else c.roundBox(button, over ? t.selHot : t.sel, t.accentLine, float(kit::px(kit::kRadius)));
-        c.text(button, label, ready ? t.text : t.onText, draw::kCenter | draw::kMiddle);
-        spots_.push_back({button, [] { app().later([] { showGameSetup(false); }); },
-                          ready ? pfe::tr(L"Select another Warcraft II installation") : pfe::tr(L"Select the folder Warcraft II is installed in"),
+        const int tx = box.left + inPad + is + kit::px(12), tr = button.left - kit::px(12), mid = (box.top + box.bottom) / 2;
+        c.text({tx, mid - kit::px(20), tr, mid}, pfe::tr(L"Warcraft II was not found"), t.text, draw::kMiddle | draw::kEllipsis);
+        c.text({tx, mid, tr, mid + kit::px(20)}, pfe::tr(L"PUDForge draws maps with the game's own artwork. Select the folder the game is in."), t.dim, draw::kMiddle | draw::kEllipsis);
+        c.roundBox(button, hot(button) ? t.selHot : t.sel, t.accentLine, float(kit::px(kit::kRadius)));
+        c.text(button, label, t.accent, draw::kCenter | draw::kMiddle);
+        spots_.push_back({button, [] { app().later([] { showGameSetup(false); }); }, pfe::tr(L"Select the folder Warcraft II is installed in"),
                           pfe::tr(L"the Warcraft II data banner")});
-        y = box.bottom + kit::px(28);
+        y = box.bottom + kit::px(20);
     }
 
-    // The cards, side by side: their icon, name and what they make.
+    // The cards: three large ones, then a row of the other ways.
     {
-        const int inPad = kit::px(16), iconS = kit::px(32);
-        const int cardW = (colW - (kCardCount - 1) * gap) / kCardCount;
+        const int inPad = kit::px(20), iconS = kit::px(32), smallS = kit::px(20);
+        const auto rad = float(kit::px(kit::kPanelRadius));
+        const int perRow = kLarge, cardW = (colW - (perRow - 1) * gap) / perRow;
         int textH = 0;
-        for (const CardDef& k : kCards) textH = std::max(textH, c.measureBox(k.text, cardW - 2 * inPad, draw::kWrap).y);
-        const int cardH = inPad + iconS + kit::px(10) + kit::px(24) + kit::px(4) + textH + inPad;
-        const draw::Font titleFont = c.font(draw::FontDesc{draw::Face::Ui, kit::px(17), true});
+        for (int k = 0; k < kLarge; ++k) textH = std::max(textH, c.measureBox(pfe::tr(kCards[k].text), cardW - 2 * inPad, draw::kWrap).y);
+        const int largeH = inPad + iconS + kit::px(14) + kit::px(26) + kit::px(4) + textH + inPad, smallH = kit::px(60);
+        const draw::Font titleFont = c.font(draw::FontDesc{draw::Face::Ui, kit::px(19), false, false, false, 600});
         for (int k = 0; k < kCardCount; ++k) {
-            const Rect r{x1 + k * (cardW + gap), y, x1 + k * (cardW + gap) + cardW, y + cardH};
+            const bool large = k < kLarge;
+            const int col = k % perRow, top = large ? y : y + largeH + gap;
+            const Rect r{x1 + col * (cardW + gap), top, x1 + col * (cardW + gap) + cardW, top + (large ? largeH : smallH)};
             const bool on = cardEnabled(k), over = on && hot(r), focused = on && hasFocus() && kit::keyboardFocus() && focusRow_ < 0 && card_ == k;
-            if (on) c.roundBox(r, over ? t.ctlHot : t.ctl, over ? t.borderHot : t.border, float(kit::px(kit::kRadius)));
-            else c.roundBox(r, t.readOnly, t.readOnlyLine, float(kit::px(kit::kRadius)));
-            c.icon({r.left + inPad, r.top + inPad, r.left + inPad + iconS, r.top + inPad + iconS}, int(kCards[k].icon), on ? t.accent : t.faint, iconS);
-            int ty = r.top + inPad + iconS + kit::px(10);
-            const draw::Font was = c.setFont(titleFont);
-            c.text({r.left + inPad, ty, r.right - inPad, ty + kit::px(24)}, kCards[k].name, on ? t.text : t.faint, draw::kMiddle | draw::kEllipsis);
-            c.setFont(was);
-            ty += kit::px(28);
-            c.text({r.left + inPad, ty, r.right - inPad, r.bottom - inPad}, kCards[k].text, on ? t.dim : t.faint, draw::kWrap);
-            if (focused) kit::paintFocusRing(c, r);
+            if (on) c.roundBox(r, over ? t.ctlHot : large ? t.ctl : t.panel, over ? t.accentLine : t.border, rad);
+            else c.roundBox(r, t.readOnly, t.readOnlyLine, rad);
+            const std::wstring name = pfe::tr(kCards[k].name), text = pfe::tr(kCards[k].text);
+            const draw::Color ink = on ? t.accent : t.faint, title = on ? t.text : t.faint, note = on ? t.dim : t.faint;
+            if (large) {
+                c.icon({r.left + inPad, r.top + inPad, r.left + inPad + iconS, r.top + inPad + iconS}, int(kCards[k].icon), ink, iconS);
+                const int ty = r.top + inPad + iconS + kit::px(14);
+                const draw::Font was = c.setFont(titleFont);
+                c.text({r.left + inPad, ty, r.right - inPad, ty + kit::px(26)}, name, title, draw::kMiddle | draw::kEllipsis);
+                c.setFont(was);
+                c.text({r.left + inPad, ty + kit::px(30), r.right - inPad, r.bottom - inPad}, text, note, draw::kWrap);
+            } else {
+                const int tx = r.left + inPad + smallS + kit::px(14), mid = (r.top + r.bottom) / 2;
+                c.icon({r.left + inPad, r.top, r.left + inPad + smallS, r.bottom}, int(kCards[k].icon), ink, smallS);
+                c.text({tx, mid - kit::px(20), r.right - kit::px(12), mid}, name, title, draw::kMiddle | draw::kEllipsis);
+                c.text({tx, mid, r.right - kit::px(12), mid + kit::px(20)}, text, note, draw::kMiddle | draw::kEllipsis);
+            }
+            if (focused) kit::paintFocusRing(c, r, kit::px(kit::kPanelRadius));
             if (on) spots_.push_back({r, [k] { runCard(k); }, commandTip(kCards[k].command), std::wstring(L"the ") + kCards[k].name + L" card"});
             else {
                 const std::wstring why = app().whyNot(kCards[k].command);
@@ -216,7 +244,7 @@ void StartPage::paint(draw::Canvas& c) {
                                   std::wstring(L"the ") + kCards[k].name + L" card"});
             }
         }
-        y += cardH + kit::px(32);
+        y += largeH + gap + smallH + kit::px(32);
     }
 
     // The recent maps: a row each, its name, folder and date ("Not found", in the warning color, for a file that is gone).
@@ -244,7 +272,6 @@ void StartPage::paint(draw::Canvas& c) {
             }
         }
         y += kit::px(28);
-        c.fill({x1, y, x2, y + 1}, t.border);
         y += kit::px(6);
         const int lineH = kit::px(32), is = kit::px(16);
         if (rows_.empty()) {
@@ -264,8 +291,8 @@ void StartPage::paint(draw::Canvas& c) {
                 const Rect r{x1 + col * (cw + cgap), y + line * (ch + cgap), x1 + col * (cw + cgap) + cw, y + line * (ch + cgap) + ch};
                 rowRects_.push_back(r);
                 const bool over = hot(r), focused = hasFocus() && kit::keyboardFocus() && focusRow_ == int(i);
-                c.roundBox(r, over ? t.ctlHot : t.ctl, over ? t.borderHot : t.border, float(kit::px(kit::kRadius)));
-                if (focused) kit::paintFocusRing(c, r);
+                c.roundBox(r, over ? t.ctlHot : t.ctl, over ? t.borderHot : t.border, float(kit::px(kit::kPanelRadius)));
+                if (focused) kit::paintFocusRing(c, r, kit::px(kit::kPanelRadius));
                 spots_.push_back({r, [this, i] { openRow(i); }, widen(row.path), pfe::tr(L"the recent map ") + widen(row.name), int(i)});
                 const Rect pic{r.left + inPad, r.top + inPad, r.right - inPad, r.top + inPad + picH};
                 const bool project = pfe::fileNameOf(row.path).find(".w2proj") != std::string::npos;

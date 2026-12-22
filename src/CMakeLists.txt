@@ -131,6 +131,7 @@ add_executable(pf_tests
   Tests/test_pathing.cpp
   Tests/test_overview.cpp
   Tests/test_recovery.cpp
+  Tests/test_surprise.cpp
   Tests/test_shell.cpp
   Tests/test_cli.cpp
   Tests/test_unit_tools.cpp
@@ -155,6 +156,7 @@ add_executable(pf_tests
   PUDForgeEditor/pathing.cpp
   PUDForgeEditor/map_overview.cpp
   PUDForgeEditor/recovery.cpp
+  PUDForgeEditor/surprise_map.cpp
   PUDForgeEditor/map_camera.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp
@@ -207,7 +209,7 @@ target_include_directories(pf_tests PRIVATE PUDForgeEditor)  # (the mods library
 # Register each group separately so `ctest -j` runs them in parallel, in their
 # own processes. Per-test registration would be finer but slower: every process
 # rediscovers the map corpus, and that walk costs more than most single tests.
-foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing overview recovery cli w2r_art mods mod_project mod_install mod_workspaces scenario camera triggers)
+foreach(group format terrain units art api editor update dock custom_terrain immersive shell pathing overview recovery surprise cli w2r_art mods mod_project mod_install mod_workspaces scenario camera triggers)
   add_test(NAME ${group}
            COMMAND pf_tests "${CMAKE_CURRENT_SOURCE_DIR}/.." --group ${group})
 endforeach()
@@ -246,6 +248,7 @@ add_library(pudforge_editor STATIC
   PUDForgeEditor/pathing.cpp
   PUDForgeEditor/map_overview.cpp
   PUDForgeEditor/recovery.cpp
+  PUDForgeEditor/surprise_map.cpp
   PUDForgeEditor/map_camera.cpp
   PUDForgeEditor/unit_tools.cpp
   PUDForgeEditor/recent_files.cpp

@@ -1,8 +1,8 @@
 #pragma once
 // The start page (StarDraft's SHL-64 to SHL-72, apps/editor/core/views_start.inc): what the map's place shows while no
 // map is open, and over an open map after File > Start Page or the + after the tabs (until a card, Esc, a tab or an
-// open). The game data in use at the top (Change...; a warning with Browse... when there is none), the four ways to a
-// map as cards (New map, Open, Generate, Open from archive), the recent maps as pictures or rows (newest first; "Not
+// open). The program's name and the game data in use at the top (a banner with Browse... when there is none), the ways to
+// a map as cards (large: New map, Open, Surprise map; small: Generate, Open from archive, Mod project), the recent maps as pictures or rows (newest first; "Not
 // found" last, with its remove button), and at the bottom the user guide, Discord, GitHub, Report issue and the version.
 //
 // It paints itself and keeps what each paint put under the mouse (spots_): a card, a row, its remove button, a link.

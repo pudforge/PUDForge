@@ -549,6 +549,12 @@ units but fewer than two start locations.
 
 ## Generating a map
 
+**File ▸ Surprise map** (Ctrl+Alt+G, or the card on the start page) makes a map
+without a question: 2 or 4 players, mirrored, with gold near each start and a
+way on foot from each start to each other. Do it again for another one: a map
+that you did not change gives its tab to the next. The map has a name as its
+description, and is not a file until you save it.
+
 **File ▸ Generate map…** (Ctrl+G) builds a map from layered noise. Set the
 proportions of water, coast, forest and rock, the number of clearings to carve
 for bases, and a seed. Every control redraws a preview of the map that
@@ -977,6 +983,7 @@ Every key the editor accepts. **F1** opens this guide.
 | Ctrl+O | Open a map |
 | Ctrl+S | Save |
 | Ctrl+G | Generate a map |
+| Ctrl+Alt+G | Make a surprise map |
 | Ctrl+B | Build the mod project's `.w2mod` |
 | Ctrl+F5 | Save and Test the mod project |
 
