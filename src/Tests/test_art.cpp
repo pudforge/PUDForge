@@ -1029,7 +1029,7 @@ TEST(the_decoder_reads_what_the_encoder_wrote) {
  * Our encoder only ever emits fixed Huffman codes, so a round trip through it
  * never exercises the dynamic codes that every other encoder produces — which
  * is most of what an inflate has to do. The icon atlases (made in a browser by
- * tools/icongen) and the app icon are checked in, so
+ * tools/icongen) and the app icon (tools/make_app_icon.py) are checked in, so
  * this runs on a bare clone with no game and no corpus.
  */
 TEST(the_decoder_reads_pngs_from_other_tools) {

@@ -96,7 +96,8 @@ src/PUDForgeApp/      the program
 src/Tests/            the C++ suite - one file per subject area
 data/                 the retail UDTA/UGRD payloads default_data.cpp is built from
 test/fixtures/        community maps and RuneFoundry's files, so the suite means something without the corpus
-tools/icongen/        every icon of the program
+tools/icongen/        the UI icons
+tools/app-icon/       the program's icon, the pixel-art scroll (tools/make_app_icon.py)
 packaging/            the macOS and Linux packages
 scripts/              the help builder, release preparation and the text checks
 ```

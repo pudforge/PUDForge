@@ -28,7 +28,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 
-# The application icon, inlined as a data URI: the 128 px PNG tools/icongen
+# The application icon, inlined as a data URI: the 128 px PNG tools/make_app_icon.py
 # made with the .ico the program carries, so the page and the program cannot
 # show different marks. A missing file leaves the header text-only rather than
 # failing the build.
@@ -195,8 +195,8 @@ $html = @"
   main { min-width: 0; }
   h1 { font-size: 2rem; margin: 0 0 .25rem; display: flex; gap: .6rem;
        align-items: center; }
-  /* Drawn at 128 px and shown smaller, so the browser's smooth scaling is right. */
-  h1 .mark { width: 2.5rem; height: 2.5rem; flex: none;
+  /* Pixel art: kept sharp at any size. */
+  h1 .mark { width: 2.5rem; height: 2.5rem; flex: none; image-rendering: pixelated;
              background-repeat: no-repeat; background-size: contain;
              background-position: center; }
 $iconCss

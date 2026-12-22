@@ -2,9 +2,9 @@
 //
 //   node tools/icongen/build.mjs
 //
-// It runs index.html (app icon) and ui-icons.html (UI icons) in headless Microsoft Edge, with
-// the settings from app-icon.json and ui-style.json, and writes the files the editor uses (tools/import_icons.py
-// copies them into src/PUDForgeApp/res).
+// It runs ui-icons.html (UI icons) in headless Microsoft Edge, with the settings from ui-style.json, and writes the
+// files the editor uses (tools/import_icons.py copies them into src/PUDForgeApp/res). The app icon is not made here:
+// it is the pixel-art scroll, by tools/make_app_icon.py.
 // See README.md. It uses the first browser that gives an export: the EDGE environment variable (any Chromium
 // browser), Microsoft Edge, then Google Chrome. Each run has its own empty profile, so an open browser does not block it.
 
@@ -39,22 +39,6 @@ const pngOf = cv => new Promise(r => cv.toBlob(r));
 const finish = () => { const pre = document.createElement('pre'); pre.id = 'export'; pre.textContent = JSON.stringify(files); document.body.replaceChildren(pre); };
 const fail = e => { document.body.replaceChildren(Object.assign(document.createElement('pre'), { id: 'export', textContent: JSON.stringify({ error: String(e && e.stack || e) }) })); };
 `;
-
-const appScript = cfg => `${common}
-setTimeout(async () => { try {
-  const c = withPalette(${JSON.stringify(cfg)});
-  const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
-  await put('app/pudforge.ico', await makeIco(px => appSvg(c, px), sizes));
-  await put('app/pudforge-document.ico', await makeIco(px => buildDoc(c, px), sizes));
-  await put('app/app.svg', build(c));
-  await put('app/document.svg', buildDoc(c));
-  for (const s of [16, 32, 48, 256, 512]) {
-    await put('app/png/app-' + s + '.png', await rasterize(appSvg(c, s), s));
-    await put('app/png/document-' + s + '.png', await rasterize(buildDoc(c, s), s));
-  }
-  await put('app/app-icon.json', JSON.stringify(compact(c), null, 1));
-  finish();
-} catch (e) { fail(e); } }, 200);`;
 
 const uiScript = st => `${common}
 setTimeout(async () => { try {
@@ -123,7 +107,7 @@ function run(page, script) {
 
 rmSync(out, { recursive: true, force: true });
 let count = 0;
-for (const [page, script] of [['index.html', appScript(json('app-icon.json'))], ['ui-icons.html', uiScript(json('ui-style.json'))]]) {
+for (const [page, script] of [['ui-icons.html', uiScript(json('ui-style.json'))]]) {
   for (const [name, b64] of Object.entries(run(page, script))) {
     const path = join(out, name);
     mkdirSync(dirname(path), { recursive: true });

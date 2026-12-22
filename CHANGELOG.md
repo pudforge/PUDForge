@@ -37,6 +37,12 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.5.1
+
+**Changed**
+
+- The program icon and the map file icon are the pixel scroll again, on Windows, macOS and Linux.
+
 ## 0.5.0
 
 **New**

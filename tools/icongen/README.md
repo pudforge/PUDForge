@@ -1,16 +1,19 @@
 # PUDForge icons (tools/icongen)
 
-This folder makes the PUDForge app icon, the document icon (`.pud` files) and the UI icons of the SDL3 app
+This folder makes the UI icons of the SDL3 app
 (`src/PUDForgeApp`). The generator comes from StarDraft's editor, so the first 141 UI icons are StarDraft's, cell for
 cell; PUDForge's own icons come after them. Do not draw icons by hand in the editor code.
+
+**The app icon is not made here.** PUDForge's only mark is the pixel-art scroll in `tools/app-icon/`
+(`scroll-16.png`, `scroll-32.png`). `python -I tools/make_app_icon.py` enlarges it with nearest neighbour into
+`src/PUDForgeApp/res/pudforge.ico` and `pudforge-document.ico`, then makes the macOS `.icns` (`tools/make_icns.py`)
+and the Linux icons in `packaging/linux/icons/hicolor` (`tools/make_linux_icons.py`). Never redraw or smooth it.
 
 ## Files
 
 | File | What it is |
 | --- | --- |
-| `index.html` | App icon tool: a Warcraft II map on a forge's anvil, and the document icon. Open it in a browser. |
 | `ui-icons.html` | UI icon tool: all one-colour icons of the editor. Open it in a browser. |
-| `app-icon.json` | App icon colours for `build.mjs` (`{}` is the defaults). Copy them from the Settings box in `index.html`. |
 | `ui-style.json` | UI icon style for `build.mjs` (look, line weight, pixel-perfect, soft edges). |
 | `build.mjs` | Makes all files in `out/` with a headless browser (Edge, else Chrome). No window opens. |
 | `out/` | The files to import (not checked in). `build.mjs` makes them again; do not edit them. |
@@ -22,10 +25,8 @@ node tools/icongen/build.mjs
 python tools/import_icons.py
 ```
 
-`import_icons.py` copies the `.ico` files, `ui_icons.h` and the atlases into `src/PUDForgeApp/res/`, then runs
-`tools/make_icns.py` (the macOS `.icns`) and `tools/make_linux_icons.py` (the Linux icons in
-`packaging/linux/icons/hicolor`), so the three systems show the same picture. Both take `--check`. Build the app
-again after the import.
+`import_icons.py` copies `ui_icons.h` and the atlases into `src/PUDForgeApp/res/`. Build the app again after the
+import.
 
 `build.mjs` uses the first browser that gives an export: the `EDGE` environment variable (any Chromium browser),
 Microsoft Edge, then Google Chrome. Each run has its own empty profile, and a browser that gives an empty page is
@@ -36,19 +37,6 @@ next build removes it, and its lines do not match the others. A new icon goes at
 `UiIcon` values of the other icons do not change (the kit's tests and `sdl_host.cpp` use some of them by number).
 
 ## Contents of out/
-
-### out/app (app icon and document icon)
-
-| File | Use |
-| --- | --- |
-| `pudforge.ico` | App icon: 16, 20, 24, 32, 40, 48, 64, 128 and 256 px. 24 px and smaller are pixel art on a 16 x 16 grid; 32 to 48 px leave the tile out. |
-| `pudforge-document.ico` | Icon for `.pud` files, same sizes. |
-| `app.svg`, `document.svg` | Large versions as SVG (for the website and the README). |
-| `png/app-<size>.png`, `png/document-<size>.png` | PNG versions at 16, 32, 48, 256 and 512 px. |
-| `app-icon.json` | The settings that made these files. |
-
-In the app, `src/PUDForgeApp/res/pudforge.rc` embeds the two `.ico` files (the app icon first: Explorer, the taskbar
-and SDL's window take the first icon), and on macOS `pudforge.icns` goes into the bundle (`CFBundleIconFile`).
 
 ### out/ui (UI icons)
 

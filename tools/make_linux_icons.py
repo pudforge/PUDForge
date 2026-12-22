@@ -50,7 +50,7 @@ def picture(pics: dict, size: int) -> bytes:
     else:
         larger = [s for s in pics if s > size]
         src = pics[min(larger)] if larger else pics[max(pics)]
-        img = src.resize((size, size), Image.LANCZOS)
+        img = src.resize((size, size), Image.NEAREST)  # (the scroll is pixel art: never smoothed)
     buf = io.BytesIO()
     img.save(buf, "PNG", optimize=True)
     return buf.getvalue()

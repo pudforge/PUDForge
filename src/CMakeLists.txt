@@ -441,7 +441,7 @@ if (PF_BUILD_APP)
     target_link_options(PUDForgeApp PRIVATE /SUBSYSTEM:CONSOLE)
     target_compile_definitions(PUDForgeApp PRIVATE NOMINMAX)
   endif()
-  # The app icon (tools/icongen, imported by tools/import_icons.py): the .ico as
+  # The app icon (the pixel-art scroll, tools/make_app_icon.py): the .ico as
   # the exe's first icon on Windows (SDL takes the window's icon from it too),
   # the .icns in the bundle on macOS.
   if (WIN32)
