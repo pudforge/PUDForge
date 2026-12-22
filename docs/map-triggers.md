@@ -421,8 +421,9 @@ to every selected unit, in selection order.
   The limits are a briefing's (BRF-01), and a text may not be empty. A briefing that lists `objectives` sets the
   list too: the document's `briefing` for every player from the start, an `act.briefing` for the player it runs
   for; a briefing that lists none shows the player's list. The HUD shows the first 3 texts in the top-left corner,
-  each cut at 64 bytes (the host gives a plugin 4 HUD lines of 64 bytes, and the countdown keeps one), with the
-  placeholders printed again at every step.
+  each after a dash as the campaign shows them and cut at 64 bytes (the host gives a plugin 4 HUD lines of 64 bytes,
+  and the countdown keeps one), with the placeholders printed again at every step. The game's Objectives dialog
+  shows the whole list, every text in full. The list is cleared when the match ends.
 - BRF-02 The document's `briefing` is shown before the first game step of a single-player match, as a campaign
   mission's briefing; the match starts when the player continues. `act.briefing` shows a briefing during a
   single-player match and pauses the game until the player continues. In a networked match neither is shown and
