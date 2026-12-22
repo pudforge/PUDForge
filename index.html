@@ -75,13 +75,13 @@ footer a { color: var(--accent); }
   <section>
     <h2><span class="n">The release</span>What's new in 0.5</h2>
     <p class="meta">8 minutes: the start page, the new map tools, triggers, mod projects, and building and playing a mod.</p>
-    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/DZdHb1NmiUU?rel=0" title="PUDForge 0.5: what's new" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="frame"><iframe src="https://www.youtube-nocookie.com/embed/AwTCbfqvMtc?rel=0" title="PUDForge 0.5: what's new" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
   </section>
 
   <section>
     <h2><span class="n">The walkthrough</span>Every feature, chapter by chapter</h2>
     <p class="meta">16 minutes. Select a chapter to go to it.</p>
-    <div class="frame" id="player"><iframe src="https://www.youtube-nocookie.com/embed/xc1_jMfXpys?rel=0" title="PUDForge 0.5: the full walkthrough" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    <div class="frame" id="player"><iframe src="https://www.youtube-nocookie.com/embed/rf7D2D1nrp4?rel=0" title="PUDForge 0.5: the full walkthrough" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
     <div class="chapters" id="chapters"></div>
   </section>
 </main>
@@ -103,7 +103,7 @@ chapters.forEach(([n, name, s, at]) => {
   b.onclick = () => {
     list.querySelectorAll(".chapter").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
-    frame.src = `https://www.youtube-nocookie.com/embed/xc1_jMfXpys?rel=0&autoplay=1&start=${at}`;
+    frame.src = `https://www.youtube-nocookie.com/embed/rf7D2D1nrp4?rel=0&autoplay=1&start=${at}`;
     document.getElementById("player").scrollIntoView({behavior: "smooth", block: "start"});
   };
   list.append(b);
