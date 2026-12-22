@@ -1,11 +1,12 @@
 // The inspector: the selected unit up close (what it is, where it stands, whose it is, and the one number the format
-// keeps per unit), or what a selection of several has in common. Changes apply as they are made, each one undo step.
+// keeps per unit), or what a selection of several has in common; with nothing selected, the map (overview_card.h). Changes apply as they are made, each one undo step.
 
 #include <algorithm>
 #include <cwctype>
 #include <set>
 
 #include "map_window.h"
+#include "overview_card.h"
 #include "button.h"
 #include "dropdown.h"
 #include "form.h"
@@ -47,6 +48,7 @@ public:
         };
         add(form_, {});
         add(typeProps_, {});
+        add(overview_, {});
     }
 
     std::string id() const override { return "inspector"; }
@@ -55,6 +57,7 @@ public:
 
     void resized() override { layout(); }
     void layout() {
+        overview_.setFrame({0, 0, width(), height()});
         const int pad = kit::px(8);
         const int top = pad + kit::px(kIconSide) + pad;
         form_.setFrame({pad, top, std::max(pad, width() - pad), top + form_.contentHeight()});
@@ -68,7 +71,7 @@ public:
         Editor* e = app().ed();
         const Rect all{0, 0, width(), height()};
         if (!e) return c.text(all, L"None", t.faint, draw::kCenter | draw::kMiddle);
-        if (units_.empty()) return c.text(all, L"Select a unit first", t.faint, draw::kCenter | draw::kMiddle);
+        if (units_.empty()) return;  // (the overview covers it)
         form_.layout(c);
         layout();
         const int pad = kit::px(8), side = kit::px(kIconSide);
@@ -91,6 +94,8 @@ public:
                 if (pf_map_unit(e->map(), i, &u) == PF_OK) units_.push_back({i, u});
             }
         form_.setVisible(!units_.empty());
+        overview_.setVisible(units_.empty() && e && e->map());
+        overview_.refresh();
         typeProps_.setVisible(false);
         if (units_.empty()) return invalidate();
         first_ = units_.front().u;
@@ -229,6 +234,7 @@ private:
         amount_.setText(std::to_wstring(pf_resource_amount(value)));
     }
 
+    OverviewCard overview_;
     kit::Form form_;
     kit::Dropdown owner_, state_;
     kit::TextField amount_;

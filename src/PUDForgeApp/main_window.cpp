@@ -13,6 +13,7 @@
 #include "display_card.h"
 #include "key_hints.h"
 #include "native_shell.h"
+#include "overview_card.h"
 #include "sdl_host.h"
 #include "text.h"
 #include "theme.h"
@@ -689,7 +690,26 @@ public:
         c.fill({0, 0, width(), height()}, t.backdrop);
         // The cells from the right, each as wide as it needs; the message takes what is left.
         std::vector<std::wstring> cells;
+        spots_.clear();
+        int right = width() - kit::px(16);  // (16 px in the corner for the window's size grip: SHL-116)
         Document* d = app().doc();
+        // Last at the right: whether the map can be played, from the overview. A click shows why.
+        if (d) {
+            const Verdict v = overviewVerdict(currentOverview());
+            const int is = kit::px(16), w = c.measure(v.text) + is + kit::px(22);
+            const Rect r{right - w, kit::px(2), right, height() - kit::px(2)};
+            const draw::Color tone = v.level == 2 ? t.bad : v.level == 1 ? t.warn : t.good;
+            if (hot_ == 0) c.roundBox(r, t.rowHot, draw::kNone, float(kit::px(kit::kRadius)));
+            c.icon({r.left + kit::px(8), r.top, r.left + kit::px(8) + is, r.bottom}, int(v.level == 2 ? UiIcon::Error : v.level == 1 ? UiIcon::Warning : UiIcon::Check), tone, is);
+            c.text({r.left + kit::px(12) + is, r.top, r.right, r.bottom}, v.text, tone, draw::kMiddle);
+            spots_.push_back({r, [] {
+                                  if (Editor* e = app().ed()) e->ClearSelection();
+                                  app().main->showPanel("inspector");
+                                  app().editorChanged();
+                              },
+                              pfe::tr(L"Show what the map needs, in the Inspector")});
+            right = r.left - kit::px(4);
+        }
         if (d) {
             static const wchar_t* const kSets[] = {L"Forest", L"Winter", L"Wasteland", L"Swamp"};
             const int ts = pf_map_tileset(d->map);
@@ -709,8 +729,6 @@ public:
             cells.push_back(modeToolText());
         }
         if (std::wstring diag = diagnosticsCell(); !diag.empty()) cells.insert(cells.begin(), diag);  // (Options > Appearance)
-        // (16 px in the corner for the window's size grip: SHL-116)
-        int right = width() - kit::px(16);
         for (const std::wstring& s : cells) {
             const int w = c.measure(s) + kit::px(16);
             const Rect r{right - w, 1, right, height()};
@@ -725,6 +743,28 @@ public:
         if (d && app().main->keyHintsShown())
             paintKeyHints(c, {msgRight + kit::px(16), 1, right - kit::px(8), height()}, host() ? host()->modifiers() : 0);
     }
+    bool mouse(const draw::MouseEvent& e) override {
+        const int at = e.kind == draw::MouseKind::Leave ? -1 : spotAt(e.pt);
+        if ((e.kind == draw::MouseKind::Move || e.kind == draw::MouseKind::Leave) && at != hot_) hot_ = at, invalidate();
+        if (e.kind == draw::MouseKind::Up && e.button == 0 && at >= 0) app().later(spots_[size_t(at)].run);
+        return e.kind == draw::MouseKind::Move || (at >= 0 && e.button == 0);
+    }
+    draw::Cursor cursor(draw::Point p) override { return spotAt(p) >= 0 ? draw::Cursor::Hand : draw::Cursor::Arrow; }
+    std::wstring tip(draw::Point p) override { return spotAt(p) >= 0 ? spots_[size_t(spotAt(p))].tip : std::wstring(); }
+
+private:
+    struct Spot {
+        Rect r;
+        std::function<void()> run;
+        std::wstring tip;
+    };
+    int spotAt(draw::Point p) const {
+        for (size_t i = 0; i < spots_.size(); ++i)
+            if (spots_[i].r.contains(p)) return int(i);
+        return -1;
+    }
+    std::vector<Spot> spots_;
+    int hot_ = -1;
 };
 
 // ------------------------------------------------------------------ the window
@@ -1486,6 +1526,7 @@ void MainWindow::documentsChanged() {
 
 void MainWindow::forgetDocument(Document* d) {
     work_->forget(d);
+    overviewForget(d);
     if (app().doc() == d) map_.setDocument(nullptr);
     palettes_.forgetDoc(d);
 }
@@ -1496,6 +1537,7 @@ void MainWindow::mapChanged(bool full) {
     rail_->invalidate();
     for (auto& p : panels_) asItself(*p, [&] { p->mapChanged(full); });
     if (full) {
+        overviewStale();
         toolbar_->refresh();
         menusChanged();
         if (app().doc() && app().active < docTabs_.count()) docTabs_.setChanged(app().active, app().doc()->ed->Dirty());
@@ -1546,6 +1588,11 @@ void MainWindow::hoverChanged(int tx, int ty) {
 }
 
 void MainWindow::statusChanged() { status_->invalidate(); }
+
+void MainWindow::overviewChanged() {
+    status_->invalidate();
+    if (Panel* p = panel("inspector")) p->invalidate();
+}
 
 void MainWindow::menusChanged() {
     menuBar_.setMenus(buildMenus());

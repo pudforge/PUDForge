@@ -153,7 +153,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Menu bar and toolbar</td>
-<td>Commands, and the zoom control at the right of the toolbar</td>
+<td>Commands, and the search box that finds each command by its name, menu or key (<strong>Ctrl+P</strong>)</td>
 </tr>
 <tr>
 <td>Terrain panel</td>
@@ -173,7 +173,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Status bar</td>
-<td>Seven cells of state, described below</td>
+<td>Eight cells of state, described below</td>
 </tr>
 </tbody></table>
 <p>Every element except the map can be hidden from the <strong>View</strong> menu. The map takes any space that is freed.</p>
@@ -211,6 +211,10 @@ Path=D:\Games\Warcraft II</pre>
 <td>Size</td>
 <td>The map dimensions in tiles</td>
 </tr>
+<tr>
+<td>Verdict</td>
+<td><em>Ready to play</em>, the steps still to do, or the number of problems. Click it to see them in the Inspector.</td>
+</tr>
 </tbody></table>
 <p>The message cell holds one line and is overwritten by the next message. Messages worth keeping, such as the result of a bulk edit or the number of units a paste could not place, are also written to the log (<strong>Tools ▸ Log…</strong>, or Ctrl+L).</p>
 <h3 id="the-panels">The panels</h3>
@@ -229,7 +233,7 @@ Path=D:\Games\Warcraft II</pre>
 </tr>
 <tr>
 <td>Inspector</td>
-<td>The selected units' properties</td>
+<td>The selected units' properties; with nothing selected, the map (see <a href="#checking-a-map">Checking a map</a>)</td>
 </tr>
 <tr>
 <td>History</td>
@@ -651,6 +655,13 @@ Path=D:\Games\Warcraft II</pre>
 <p><strong>View ▸ Layer</strong> replaces the artwork with the values the file stores: regions or raw tile ids. The movement layer is not here — <strong>View ▸ Mode ▸ Movement</strong> shows it, because that is the mode that edits it, and it puts back whatever layer you had on the way out.</p>
 <p><strong>View ▸ Sight and range of selected units</strong> draws the sight and attack ranges of the selected units as circles around their footprints.</p>
 <h2 id="checking-a-map">Checking a map</h2>
+<p>The <strong>Inspector</strong> shows the state of the map while nothing is selected, and keeps it up to date as you work:</p>
+<ul>
+<li><strong>The steps to a map you can play</strong>: two or more players, a start location for each, gold near each start, and no errors. Click an open step to do it.</li>
+<li><strong>Players</strong>: the slots in play, with the gold in reach of each start. Click a player to go to the start location.</li>
+<li><strong>Resources</strong>: the gold and the oil on the map.</li>
+<li><strong>Findings</strong>: what <strong>Check map</strong> reports. Click one to go to it.</li>
+</ul>
 <p><strong>Map ▸ Check map</strong> reports conditions that make a map unplayable or unusual: players with no start location, units on terrain they cannot occupy, buildings too close to a gold mine, and start locations with no gold within reach. Errors sort before warnings.</p>
 <p>Conditions that are merely unusual are reported as measurements rather than faults. An uneven gold split is reported as a number, because the shipped maps range from even to heavily lopsided.</p>
 <p>The editor makes part of this check when you open a map, and asks once whether to remove the units it finds: units outside the map, units on terrain they cannot occupy, and units on top of each other. It removes them as one step, which <strong>Edit ▸ Undo</strong> reverses. The answer is No until you change it.</p>

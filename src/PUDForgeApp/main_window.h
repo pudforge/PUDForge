@@ -49,6 +49,7 @@ public:
     void viewChanged();
     void hoverChanged(int tx, int ty);
     void statusChanged();
+    void overviewChanged();  // (overview_card.h: the new answer is there)
     void menusChanged();
     void saveLayout();
 

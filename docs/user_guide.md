@@ -62,12 +62,12 @@ files where it does not. There is no unpacking step in either case.
 | Area | Contents |
 |---|---|
 | Start page | With no map open: the game data in use, the ways to a map, the recent maps (as pictures or as a list: the two buttons beside **Recent**), and links to this guide, Discord, GitHub and **Report issue** |
-| Menu bar and toolbar | Commands, and the zoom control at the right of the toolbar |
+| Menu bar and toolbar | Commands, and the search box that finds each command by its name, menu or key (**Ctrl+P**) |
 | Terrain panel | The terrain palette and brush settings |
 | Map | The editing surface |
 | Minimap | The whole map, and the visible region marked on it |
 | Units panel | The player selector, the search box, the filter button (units from all races, unused and special units; also on the palette's right-click menu) and the unit palette |
-| Status bar | Seven cells of state, described below |
+| Status bar | Eight cells of state, described below |
 
 Every element except the map can be hidden from the **View** menu. The map
 takes any space that is freed.
@@ -87,6 +87,7 @@ move it to the other side of the window.
 | Selection | The number of units selected, or the tile count and bounding box |
 | Zoom | The current zoom percentage |
 | Size | The map dimensions in tiles |
+| Verdict | *Ready to play*, the steps still to do, or the number of problems. Click it to see them in the Inspector. |
 
 The message cell holds one line and is overwritten by the next message.
 Messages worth keeping, such as the result of a bulk edit or the number of
@@ -104,7 +105,7 @@ again.
 |---|---|
 | Minimap | The whole map; click or drag to move the view |
 | Terrain, Units, Movement | The palettes of the three modes |
-| Inspector | The selected units' properties |
+| Inspector | The selected units' properties; with nothing selected, the map (see [Checking a map](#checking-a-map)) |
 | History | Every edit; click a step to go back to it |
 | Custom Terrain | Saved pieces of terrain to place again |
 | Log | The messages of this session |
@@ -494,6 +495,16 @@ layer you had on the way out.
 the selected units as circles around their footprints.
 
 ## Checking a map
+
+The **Inspector** shows the state of the map while nothing is selected, and
+keeps it up to date as you work:
+
+- **The steps to a map you can play**: two or more players, a start location for
+  each, gold near each start, and no errors. Click an open step to do it.
+- **Players**: the slots in play, with the gold in reach of each start. Click a
+  player to go to the start location.
+- **Resources**: the gold and the oil on the map.
+- **Findings**: what **Check map** reports. Click one to go to it.
 
 **Map ▸ Check map** reports conditions that make a map unplayable or unusual:
 players with no start location, units on terrain they cannot occupy, buildings
