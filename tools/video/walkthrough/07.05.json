@@ -1,0 +1,8 @@
+{"name": "Unit values", "card": "Hit points, armor, damage, cost and sight of every unit, with the changed ones marked.", "tags": ["new", "release"], "chip": "Unit values", "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [{"wait": 2500},
+  {"text": "Units: the values of each unit", "label": "New", "click": [30, 531], "hold": 1500},
+  {"text": "A Footman with more hit points and armor", "click": [150, 206], "hold": 800},
+  {"click": [630, 306], "hold": 200}, {"click": [630, 306], "hold": 200}, {"key": "^a", "hold": 200}, {"key": "90", "hold": 700},
+  {"click": [630, 722], "hold": 200}, {"key": "^a", "hold": 200}, {"key": "4", "hold": 1200},
+  {"text": "Apply: the change goes to every map of the project", "click": [1436, 966], "hold": 1600},
+  {"text": "Changed shows only what the mod changes", "click": [290, 170], "hold": 2400}]}

@@ -1,0 +1,125 @@
+{
+ "name": "The selection bar",
+ "card": "Next to what you select: its player, its properties, duplicate, same type, delete.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Selection bar",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    164,
+    106
+   ],
+   "hold": 800
+  },
+  {
+   "wheel": [
+    782,
+    300,
+    4
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    97,
+    273
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    560,
+    410
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    630,
+    440
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    1000,
+    400
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    1070,
+    430
+   ],
+   "hold": 600
+  },
+  {
+   "text": "Select units on the map",
+   "click": [
+    87,
+    145
+   ],
+   "hold": 600
+  },
+  {
+   "drag": [
+    500,
+    230,
+    1120,
+    470
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "A bar next to the selection has its commands",
+   "label": "New",
+   "move": [
+    800,
+    220
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Player, properties, duplicate, same type",
+   "move": [
+    708,
+    220
+   ],
+   "hold": 1400
+  },
+  {
+   "move": [
+    785,
+    220
+   ],
+   "hold": 1400
+  },
+  {
+   "move": [
+    863,
+    220
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Delete, then undo",
+   "click": [
+    923,
+    220
+   ],
+   "hold": 1800
+  },
+  {
+   "key": "^z",
+   "hold": 1800
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

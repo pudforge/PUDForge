@@ -1,0 +1,65 @@
+{
+ "name": "Data",
+ "card": "Unit values, upgrades and what each player may build, for this map.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Data: the units' values for this map",
+   "click": [
+    30,
+    183
+   ],
+   "hold": 1800
+  },
+  {
+   "click": [
+    87,
+    212
+   ],
+   "hold": 900
+  },
+  {
+   "text": "A footman with more hit points",
+   "click": [
+    630,
+    354
+   ],
+   "hold": 300
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "9",
+   "hold": 110
+  },
+  {
+   "key": "0",
+   "hold": 110
+  },
+  {
+   "key": "{Tab}",
+   "hold": 1600
+  },
+  {
+   "text": "Upgrades",
+   "click": [
+    196,
+    166
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Restrictions: what each player may build",
+   "click": [
+    300,
+    166
+   ],
+   "hold": 2600
+  }
+ ]
+}

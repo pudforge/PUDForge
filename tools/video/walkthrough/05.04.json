@@ -1,0 +1,49 @@
+{
+ "name": "Properties",
+ "card": "The map's name, tileset and version: Standard opens in every Warcraft II, W2R needs Remastered. Players and statistics.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Properties",
+   "click": [
+    30,
+    241
+   ],
+   "hold": 2000
+  },
+  {
+   "text": "Map version: Standard, or W2R for Remastered",
+   "click": [
+    340,
+    348
+   ],
+   "hold": 2200
+  },
+  {
+   "key": "{Esc}",
+   "hold": 700
+  },
+  {
+   "text": "Players: race, AI and resources",
+   "click": [
+    186,
+    166
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Statistics",
+   "click": [
+    276,
+    166
+   ],
+   "hold": 2600
+  }
+ ]
+}

@@ -1,0 +1,71 @@
+{
+ "name": "Mod graphics on the map",
+ "card": "The map draws the mod's own art: see your units as players will.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Mod art on the map",
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "The project's map: a mission, or a map of the mod",
+   "label": "New",
+   "click": [
+    30,
+    125
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    828,
+    536
+   ],
+   "hold": 900
+  },
+  {
+   "click": [
+    702,
+    644
+   ],
+   "hold": 2500
+  },
+  {
+   "text": "Zoom in past 100%: the mod's art, in place of the game's",
+   "wheel": [
+    800,
+    420,
+    2
+   ],
+   "hold": 1200
+  },
+  {
+   "wheel": [
+    800,
+    420,
+    2
+   ],
+   "hold": 1200
+  },
+  {
+   "wheel": [
+    800,
+    420,
+    2
+   ],
+   "hold": 25000
+  },
+  {
+   "text": "The footmen of the Iron Legion",
+   "move": [
+    1100,
+    700
+   ],
+   "hold": 3000
+  }
+ ]
+}

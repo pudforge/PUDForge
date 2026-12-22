@@ -53,59 +53,60 @@ def main():
         p.error("--version, --category or --feature is needed")
     title_s = FEATURE_S if a.feature else TITLE_S
     with tempfile.TemporaryDirectory() as tmp:
-        inputs, chains, labels, n = [], [], [], 0
+        # each segment is encoded on its own and the segments joined after: one graph of every clip and caption runs
+        # ffmpeg out of memory past about 15 clips
+        segments = []
 
-        def add_input(args):
-            nonlocal n
-            inputs.extend(args)
-            n += 1
-            return n - 1
+        def encode(inputs, chains, last):
+            out = os.path.join(tmp, f"seg{len(segments):03d}.mp4")
+            graph = ";".join(chains)
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", graph, "-map", f"[{last}]",
+                            "-r", str(FPS), "-c:v", "libx264", "-preset", "fast", "-crf", "14", "-pix_fmt", "yuv420p", out], check=True)
+            segments.append(out)
 
         if a.feature:
             # a feature's card: there from the first frame (a video's preview is its first frame), with a slow push in
             title = make_cards.render("feature", os.path.join(tmp, "title.png"), category=a.feature, number=a.number,
                                       text=a.line, label=a.label)
-            i = add_input(["-loop", "1", "-t", f"{title_s}", "-i", title])
-            chains.append(f"[{i}:v]scale={W * 2}:{H * 2},zoompan=z='1+0.035*on/({title_s}*{FPS})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-                          f":d=1:s={W}x{H}:fps={FPS},fade=t=out:st={title_s - FADE}:d={FADE},setsar=1[s0]")
+            encode(["-loop", "1", "-t", f"{title_s}", "-i", title],
+                   [f"[0:v]scale={W * 2}:{H * 2},zoompan=z='1+0.035*on/({title_s}*{FPS})':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                    f":d=1:s={W}x{H}:fps={FPS},fade=t=out:st={title_s - FADE}:d={FADE},setsar=1,format=yuv420p[s]"], "s")
         else:
             # the title card, animated (make_cards.title_frames): the logo comes into focus, then the texts fade up
             frames = os.path.join(tmp, "title")
             os.makedirs(frames)
             pattern = make_cards.title_frames(frames, title_s, FPS, version=a.version, items=a.items, category=a.category,
                                               number=a.number)
-            i = add_input(["-framerate", str(FPS), "-i", pattern])
-            chains.append(f"[{i}:v]scale={W}:{H},fps={FPS},fade=t=out:st={title_s - FADE}:d={FADE},setsar=1[s0]")
-        labels.append("[s0]")
+            encode(["-framerate", str(FPS), "-i", pattern],
+                   [f"[0:v]scale={W}:{H},fps={FPS},fade=t=out:st={title_s - FADE}:d={FADE},setsar=1,format=yuv420p[s]"], "s")
         for k, clip in enumerate(a.clips, 1):
             caps = captions(clip)
             texts = [c for c in caps if c[2]]
             start, stop = max(0.0, texts[0][0] - 0.4), caps[-1][0] + 0.2
             dur = stop - start
-            v = add_input(["-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", clip])
-            base = f"[{v}:v]scale={W}:{H},setsar=1,fps={FPS},setpts=PTS-STARTPTS[c{k}_0]"
-            chains.append(base)
-            cur = f"c{k}_0"
+            inputs = ["-ss", f"{start:.2f}", "-t", f"{dur:.2f}", "-i", clip]
+            chains = [f"[0:v]scale={W}:{H},setsar=1,fps={FPS},setpts=PTS-STARTPTS[c0]"]
+            cur = "c0"
             for j, (t, label, text) in enumerate(texts):
                 t0 = t - start
                 t1 = (texts[j + 1][0] if j + 1 < len(texts) else caps[-1][0]) - start
                 png = make_cards.render("caption", os.path.join(tmp, f"cap{k}_{j}.png"), text=text, label=label)
-                c = add_input(["-loop", "1", "-t", f"{t1 - t0:.2f}", "-i", png])
+                inputs += ["-loop", "1", "-t", f"{t1 - t0:.2f}", "-i", png]
                 fade_out = max(0.0, t1 - t0 - 0.2)
-                chains.append(f"[{c}:v]format=rgba,fade=t=in:d=0.25:alpha=1,fade=t=out:st={fade_out:.2f}:d=0.2:alpha=1,"
-                              f"setpts=PTS-STARTPTS+{t0:.2f}/TB[o{k}_{j}]")
-                chains.append(f"[{cur}][o{k}_{j}]overlay=0:0:eof_action=pass[c{k}_{j + 1}]")
-                cur = f"c{k}_{j + 1}"
-            chains.append(f"[{cur}]fade=t=in:d={FADE},fade=t=out:st={dur - FADE:.2f}:d={FADE},format=yuv420p[s{k}]")
-            labels.append(f"[s{k}]")
+                chains.append(f"[{j + 1}:v]format=rgba,fade=t=in:d=0.25:alpha=1,fade=t=out:st={fade_out:.2f}:d=0.2:alpha=1,"
+                              f"setpts=PTS-STARTPTS+{t0:.2f}/TB[o{j}]")
+                chains.append(f"[{cur}][o{j}]overlay=0:0:eof_action=pass[c{j + 1}]")
+                cur = f"c{j + 1}"
+            chains.append(f"[{cur}]fade=t=in:d={FADE},fade=t=out:st={dur - FADE:.2f}:d={FADE},format=yuv420p[s]")
+            encode(inputs, chains, "s")
         if not a.category and not a.feature:
             end = make_cards.render("end", os.path.join(tmp, "end.png"), version=a.version)
-            e = add_input(["-loop", "1", "-t", f"{END_S}", "-i", end])
-            chains.append(f"[{e}:v]scale={W}:{H},fps={FPS},fade=t=in:d={FADE},setsar=1,format=yuv420p[s{len(a.clips) + 1}]")
-            labels.append(f"[s{len(a.clips) + 1}]")
-        chains = [c if "format=yuv420p" in c else c.replace("setsar=1[s0]", "setsar=1,format=yuv420p[s0]") for c in chains]
-        graph = ";".join(chains) + ";" + "".join(labels) + f"concat=n={len(labels)}:v=1:a=0[out]"
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *inputs, "-filter_complex", graph, "-map", "[out]", "-r", str(FPS),
+            encode(["-loop", "1", "-t", f"{END_S}", "-i", end],
+                   [f"[0:v]scale={W}:{H},fps={FPS},fade=t=in:d={FADE},setsar=1,format=yuv420p[s]"], "s")
+        lst = os.path.join(tmp, "list.txt")
+        with open(lst, "w", encoding="utf-8") as f:
+            f.writelines("file '" + x.replace("\\", "/") + "'\n" for x in segments)
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-r", str(FPS),
                         "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "+faststart", a.out], check=True)
     print(a.out)
 

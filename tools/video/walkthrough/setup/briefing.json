@@ -1,0 +1,51 @@
+{
+ "map": "$DEMO/maps/Objectives.pud",
+ "keep": [
+  "maps"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    400,
+    166
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    440,
+    462
+   ],
+   "hold": 300
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "The gate at Grim Batol",
+   "hold": 500
+  },
+  {
+   "click": [
+    1200,
+    700
+   ],
+   "hold": 300
+  },
+  {
+   "key": "^s",
+   "hold": 3000
+  }
+ ]
+}

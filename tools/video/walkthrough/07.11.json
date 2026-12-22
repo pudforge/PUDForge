@@ -1,0 +1,83 @@
+{
+ "name": "Campaign",
+ "card": "Each mission's name, objectives, briefing and recordings, and its map.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Campaign",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Campaign: every mission of the game",
+   "label": "New",
+   "click": [
+    30,
+    473
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    180,
+    224
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Its name and objectives",
+   "click": [
+    1000,
+    296
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "Iron Legion: Tarren Mill",
+   "hold": 900
+  },
+  {
+   "click": [
+    1000,
+    350
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^{End}{Enter}-Keep Sir Lothar alive",
+   "hold": 1500
+  },
+  {
+   "text": "The briefing and its recordings",
+   "wheel": [
+    1200,
+    700,
+    -5
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Edit map opens the mission's map",
+   "wheel": [
+    1200,
+    500,
+    10
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    416,
+    250
+   ],
+   "hold": 3000
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

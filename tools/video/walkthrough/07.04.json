@@ -1,0 +1,58 @@
+{
+ "name": "Files",
+ "card": "Every game file and every file of the mod, in one list. Copy one into the mod and change it.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Files: every file of the game and of the mod",
+   "label": "New",
+   "click": [
+    30,
+    415
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Find a file by its name",
+   "click": [
+    260,
+    170
+   ],
+   "hold": 300
+  },
+  {
+   "key": "BG_Human",
+   "hold": 1500
+  },
+  {
+   "text": "The preview: pictures, text, sounds and tables",
+   "click": [
+    300,
+    268
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Copy and edit puts the game's copy in the mod",
+   "click": [
+    136,
+    206
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "In this mod: only the mod's own files",
+   "click": [
+    462,
+    170
+   ],
+   "hold": 2400
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

@@ -1,0 +1,65 @@
+{
+ "name": "The project tab",
+ "card": "A rail of workspaces: the map, the files, the campaign, the units, the art.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "A project opens in a tab of its own, with a rail of workspaces",
+   "label": "New",
+   "click": [
+    30,
+    415
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    30,
+    473
+   ],
+   "hold": 1300
+  },
+  {
+   "click": [
+    30,
+    531
+   ],
+   "hold": 1300
+  },
+  {
+   "text": "Ctrl+1 to Ctrl+9 open the first nine",
+   "click": [
+    30,
+    647
+   ],
+   "hold": 1300
+  },
+  {
+   "click": [
+    30,
+    705
+   ],
+   "hold": 1300
+  },
+  {
+   "click": [
+    30,
+    763
+   ],
+   "hold": 1300
+  },
+  {
+   "click": [
+    30,
+    821
+   ],
+   "hold": 1600
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

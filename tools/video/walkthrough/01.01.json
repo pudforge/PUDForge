@@ -1,0 +1,63 @@
+{
+ "name": "The start page",
+ "card": "What people come for: a new map, a map to open, a surprise map, a mod project.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Start page",
+ "settings": {
+  "Recent": [
+   "$DEMO/maps/Objectives.pud",
+   "$DEMO/maps/Frostmarch.pud",
+   "$DEMO/maps/Twin Rivers.pud",
+   "$DEMO/maps/Highlands.pud",
+   "$DEMO/maps/Crossroads.pud"
+  ]
+ },
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "The start page: a new map, a map to open, or a surprise map",
+   "label": "New",
+   "move": [
+    828,
+    240
+   ],
+   "hold": 2800
+  },
+  {
+   "text": "Generate, the game's own maps, and mod projects",
+   "move": [
+    1133,
+    350
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Recent maps, as pictures",
+   "move": [
+    700,
+    560
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "or as a list",
+   "click": [
+    1237,
+    424
+   ],
+   "hold": 2200
+  },
+  {
+   "click": [
+    1265,
+    424
+   ],
+   "hold": 1500
+  }
+ ]
+}

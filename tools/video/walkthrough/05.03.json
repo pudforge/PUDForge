@@ -1,0 +1,126 @@
+{
+ "name": "Pathing and rush distance",
+ "card": "See which ground is joined, and how long a footman walks from one start to the next.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Rush distance: start to start, in tiles and seconds",
+   "label": "Ctrl+P",
+   "key": "^p",
+   "hold": 700
+  },
+  {
+   "key": "r",
+   "hold": 110
+  },
+  {
+   "key": "u",
+   "hold": 110
+  },
+  {
+   "key": "s",
+   "hold": 110
+  },
+  {
+   "key": "h",
+   "hold": 110
+  },
+  {
+   "wait": 900
+  },
+  {
+   "key": "{Enter}",
+   "hold": 3600
+  },
+  {
+   "text": "Walkable ground: what units can reach",
+   "key": "^p",
+   "hold": 700
+  },
+  {
+   "key": "w",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "l",
+   "hold": 110
+  },
+  {
+   "key": "k",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "b",
+   "hold": 110
+  },
+  {
+   "key": "l",
+   "hold": 110
+  },
+  {
+   "key": "e",
+   "hold": 110
+  },
+  {
+   "wait": 900
+  },
+  {
+   "key": "{Enter}",
+   "hold": 3400
+  },
+  {
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "w",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "l",
+   "hold": 110
+  },
+  {
+   "key": "k",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "b",
+   "hold": 110
+  },
+  {
+   "key": "l",
+   "hold": 110
+  },
+  {
+   "key": "e",
+   "hold": 110
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1000
+  }
+ ]
+}

@@ -1,0 +1,75 @@
+{
+ "name": "Apply and Play",
+ "card": "Apply puts the mod in the game, keeping the originals in a backup vault. Play does that and starts the game.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Apply and Play",
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "m",
+   "hold": 90
+  },
+  {
+   "key": "o",
+   "hold": 90
+  },
+  {
+   "key": "d",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1800
+  },
+  {
+   "text": "Select a mod",
+   "click": [
+    54,
+    455
+   ],
+   "hold": 2000
+  },
+  {
+   "text": "Apply: the originals go to a backup vault first",
+   "label": "New",
+   "click": [
+    759,
+    615
+   ],
+   "hold": 5000
+  },
+  {
+   "text": "Start at: the main menu, or straight into a mission",
+   "move": [
+    885,
+    522
+   ],
+   "hold": 2500
+  },
+  {
+   "text": "Play applies and starts the game. Save and Test (Ctrl+F5) does it from the project",
+   "move": [
+    855,
+    615
+   ],
+   "hold": 3500
+  }
+ ]
+}

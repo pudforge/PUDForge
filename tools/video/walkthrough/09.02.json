@@ -1,0 +1,32 @@
+{
+ "name": "Panels",
+ "card": "Panels dock where you put them, float, or close. Drag a panel's title.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Drag a panel's title: dock it somewhere else, or float it",
+   "drag": [
+    1450,
+    106,
+    850,
+    500,
+    8
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Undock and dock again",
+   "drag": [
+    850,
+    500,
+    1450,
+    106,
+    8
+   ],
+   "hold": 2600
+  }
+ ]
+}

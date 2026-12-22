@@ -1,0 +1,6 @@
+{"name": "Upgrade values", "card": "The cost, time and effect of every upgrade.", "tags": ["new"], "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [{"wait": 2500},
+  {"text": "Upgrades: the values of each upgrade", "label": "New", "click": [30, 589], "hold": 1500},
+  {"text": "A cheaper first sword upgrade", "click": [190, 206], "hold": 800},
+  {"click": [628, 242], "hold": 200}, {"key": "^a", "hold": 200}, {"key": "500", "hold": 1000},
+  {"click": [1436, 966], "hold": 2200}]}

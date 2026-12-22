@@ -1,0 +1,116 @@
+{
+ "name": "The units palette",
+ "card": "Every unit and building of the game, by race and kind. Search them, or filter by race, unused and special.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Units palette",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Units: every unit and building, by race and kind",
+   "label": "New",
+   "click": [
+    164,
+    106
+   ],
+   "hold": 2000
+  },
+  {
+   "wheel": [
+    782,
+    300,
+    4
+   ],
+   "hold": 1200
+  },
+  {
+   "text": "Select one, then click the map",
+   "click": [
+    97,
+    273
+   ],
+   "hold": 700
+  },
+  {
+   "click": [
+    560,
+    410
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    630,
+    440
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    700,
+    410
+   ],
+   "hold": 1200
+  },
+  {
+   "text": "Search units by name",
+   "click": [
+    200,
+    208
+   ],
+   "hold": 300
+  },
+  {
+   "key": "k",
+   "hold": 110
+  },
+  {
+   "key": "n",
+   "hold": 110
+  },
+  {
+   "key": "i",
+   "hold": 110
+  },
+  {
+   "key": "g",
+   "hold": 110
+  },
+  {
+   "key": "h",
+   "hold": 110
+  },
+  {
+   "key": "t",
+   "hold": 110
+  },
+  {
+   "wait": 1600
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "{BS}",
+   "hold": 600
+  },
+  {
+   "text": "The filter menu: all races, unused and special units",
+   "click": [
+    344,
+    208
+   ],
+   "hold": 2600
+  },
+  {
+   "key": "{Esc}",
+   "hold": 800
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

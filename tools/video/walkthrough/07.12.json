@@ -1,0 +1,92 @@
+{
+ "name": "Campaign rules",
+ "card": "Decide what wins and loses a mission: conditions, groups, Not.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Campaign rules",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    473
+   ],
+   "hold": 1000
+  },
+  {
+   "click": [
+    180,
+    224
+   ],
+   "hold": 1000
+  },
+  {
+   "text": "Rules of the mod's own decide a mission",
+   "label": "New",
+   "wheel": [
+    1200,
+    700,
+    -20
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Won when: all of these hold, or any one",
+   "click": [
+    420,
+    762
+   ],
+   "hold": 1400
+  },
+  {
+   "click": [
+    902,
+    764
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 150
+  },
+  {
+   "key": "6",
+   "hold": 1200
+  },
+  {
+   "text": "Lost when: Not, so it holds when no unit is left",
+   "click": [
+    421,
+    865
+   ],
+   "hold": 900
+  },
+  {
+   "click": [
+    1392,
+    864
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Checked against the mission's map",
+   "move": [
+    700,
+    900
+   ],
+   "hold": 2200
+  },
+  {
+   "click": [
+    1436,
+    966
+   ],
+   "hold": 1800
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

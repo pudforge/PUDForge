@@ -1,0 +1,60 @@
+{
+ "name": "Locations and variables",
+ "card": "Name a place on the map, count with a variable, show its value in an objective.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1200
+  },
+  {
+   "text": "Variables: numbers the triggers count with",
+   "label": "New",
+   "click": [
+    306,
+    166
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "Used by: the briefing and four triggers",
+   "move": [
+    480,
+    396
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "In an objective, (wave) shows its value: Survive wave 3",
+   "click": [
+    562,
+    396
+   ],
+   "hold": 3000
+  },
+  {
+   "text": "Locations: places on the map that triggers name",
+   "click": [
+    210,
+    166
+   ],
+   "hold": 2400
+  },
+  {
+   "move": [
+    476,
+    236
+   ],
+   "hold": 1800
+  }
+ ],
+ "map": "$DEMO/maps/Objectives.pud"
+}

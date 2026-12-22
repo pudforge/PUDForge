@@ -1,0 +1,62 @@
+{
+ "name": "Objectives and the briefing",
+ "card": "Set each player's objectives, and the briefing before the game: its text, its objectives, its song.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Objectives",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    200,
+    278
+   ],
+   "hold": 1200
+  },
+  {
+   "text": "Set objectives: the first 3 show on the screen in the game",
+   "label": "New",
+   "click": [
+    748,
+    437
+   ],
+   "hold": 3200
+  },
+  {
+   "key": "{Esc}",
+   "hold": 900
+  },
+  {
+   "text": "The briefing before the game starts: its title and text",
+   "click": [
+    400,
+    166
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Its objectives, and the song it plays",
+   "click": [
+    440,
+    866
+   ],
+   "hold": 2600
+  },
+  {
+   "key": "{Esc}",
+   "hold": 900
+  }
+ ],
+ "map": "$DEMO/maps/Objectives.pud"
+}

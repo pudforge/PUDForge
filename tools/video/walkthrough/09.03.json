@@ -1,0 +1,53 @@
+{
+ "name": "Command search",
+ "card": "Ctrl+P: find any command by its name. The ones you used last come first.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Command search",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Ctrl+P: every command, by name",
+   "label": "Ctrl+P",
+   "key": "^p",
+   "hold": 2000
+  },
+  {
+   "key": "g",
+   "hold": 100
+  },
+  {
+   "key": "r",
+   "hold": 100
+  },
+  {
+   "key": "i",
+   "hold": 100
+  },
+  {
+   "key": "d",
+   "hold": 100
+  },
+  {
+   "wait": 1600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1800
+  },
+  {
+   "text": "The commands you used last come first",
+   "key": "^p",
+   "hold": 2600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1800
+  }
+ ]
+}

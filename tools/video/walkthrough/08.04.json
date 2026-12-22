@@ -1,0 +1,130 @@
+{
+ "name": "Campaign rules permission",
+ "card": "A mod's own mission rules need your permission, and the exact game build. Skip is the default.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "A mod with rules of its own asks before it changes the running game",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "c",
+   "hold": 80
+  },
+  {
+   "key": "a",
+   "hold": 80
+  },
+  {
+   "key": "m",
+   "hold": 80
+  },
+  {
+   "key": "p",
+   "hold": 80
+  },
+  {
+   "key": "a",
+   "hold": 80
+  },
+  {
+   "key": "i",
+   "hold": 80
+  },
+  {
+   "key": "g",
+   "hold": 80
+  },
+  {
+   "key": "n",
+   "hold": 80
+  },
+  {
+   "key": " ",
+   "hold": 80
+  },
+  {
+   "key": "r",
+   "hold": 80
+  },
+  {
+   "key": "u",
+   "hold": 80
+  },
+  {
+   "key": "l",
+   "hold": 80
+  },
+  {
+   "key": "e",
+   "hold": 80
+  },
+  {
+   "key": "s",
+   "hold": 80
+  },
+  {
+   "key": " ",
+   "hold": 80
+  },
+  {
+   "key": "p",
+   "hold": 80
+  },
+  {
+   "key": "e",
+   "hold": 80
+  },
+  {
+   "key": "r",
+   "hold": 80
+  },
+  {
+   "key": "m",
+   "hold": 80
+  },
+  {
+   "key": "i",
+   "hold": 80
+  },
+  {
+   "key": "s",
+   "hold": 80
+  },
+  {
+   "key": "s",
+   "hold": 80
+  },
+  {
+   "key": "i",
+   "hold": 80
+  },
+  {
+   "key": "o",
+   "hold": 80
+  },
+  {
+   "key": "n",
+   "hold": 80
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 6000
+  },
+  {
+   "text": "Skip is the default: the game's own rules stay",
+   "key": "{Esc}",
+   "hold": 2000
+  }
+ ]
+}

@@ -1,0 +1,99 @@
+{
+ "name": "Movement mode",
+ "card": "See and paint where units can walk, sail or fly, apart from the terrain.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Movement: where units can walk, sail or fly",
+   "click": [
+    212,
+    106
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Paint a wall nothing can cross",
+   "click": [
+    327,
+    214
+   ],
+   "hold": 800
+  },
+  {
+   "altwheel": [
+    840,
+    420,
+    2
+   ],
+   "hold": 400
+  },
+  {
+   "sweep": [
+    [
+     560,
+     380
+    ],
+    [
+     620,
+     380
+    ],
+    [
+     700,
+     385
+    ],
+    [
+     780,
+     380
+    ]
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Or ground where nobody can build",
+   "click": [
+    213,
+    271
+   ],
+   "hold": 800
+  },
+  {
+   "sweep": [
+    [
+     900,
+     780
+    ],
+    [
+     980,
+     790
+    ],
+    [
+     1060,
+     780
+    ]
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Space: see the whole map",
+   "label": "Space",
+   "key": "{Space down}",
+   "hold": 2200
+  },
+  {
+   "key": "{Space up}",
+   "hold": 1000
+  },
+  {
+   "text": "Undo puts the terrain's own values back",
+   "key": "^z",
+   "hold": 700
+  },
+  {
+   "key": "^z",
+   "hold": 1800
+  }
+ ]
+}

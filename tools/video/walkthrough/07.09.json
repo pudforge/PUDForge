@@ -1,0 +1,70 @@
+{
+ "name": "Media",
+ "card": "Pictures, movies, music and sounds: see them, play them, replace them.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Media: the game's pictures, movies, music and sounds",
+   "label": "New",
+   "click": [
+    30,
+    763
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Replace a picture with a PNG of yours",
+   "click": [
+    748,
+    170
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    126,
+    224
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    126,
+    198
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Sounds play; replace one with a WAV file",
+   "click": [
+    126,
+    432
+   ],
+   "hold": 1000
+  },
+  {
+   "click": [
+    682,
+    170
+   ],
+   "hold": 2000
+  },
+  {
+   "click": [
+    748,
+    170
+   ],
+   "hold": 1500
+  }
+ ],
+ "picks": [
+  "$DEMO/media/loading.png",
+  "$DEMO/media/horn.wav"
+ ]
+}

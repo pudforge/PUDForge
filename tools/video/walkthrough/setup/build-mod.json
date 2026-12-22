@@ -1,0 +1,28 @@
+{
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "keep": [
+  "Projects"
+ ],
+ "picks": [
+  "$DEMO/Projects/Iron Legion/Iron Legion.w2mod"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    357
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    274,
+    584
+   ],
+   "hold": 20000
+  }
+ ]
+}

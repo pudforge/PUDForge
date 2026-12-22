@@ -1,0 +1,120 @@
+{
+ "keep": [
+  "maps"
+ ],
+ "picks": [
+  "$DEMO/maps/Frostmarch.pud",
+  "$DEMO/maps/Twin Rivers.pud",
+  "$DEMO/maps/Highlands.pud"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    1133,
+    230
+   ],
+   "hold": 3000
+  },
+  {
+   "key": "^s",
+   "hold": 2500
+  },
+  {
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "u",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "p",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "i",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 3000
+  },
+  {
+   "key": "^s",
+   "hold": 2500
+  },
+  {
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "u",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "p",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "i",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 3000
+  },
+  {
+   "key": "^s",
+   "hold": 2500
+  }
+ ]
+}

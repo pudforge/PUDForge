@@ -1,0 +1,95 @@
+{
+ "name": "Lasso and magic wand",
+ "card": "Select tiles by drawing around them, or all the tiles of one terrain, then grow or shrink the selection.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Lasso and wand",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Select tiles: rectangle, lasso, magic wand",
+   "label": "New",
+   "click": [
+    88,
+    296
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    117,
+    331
+   ],
+   "hold": 600
+  },
+  {
+   "text": "Lasso: draw around the tiles",
+   "sweep": [
+    [
+     600,
+     400
+    ],
+    [
+     760,
+     380
+    ],
+    [
+     850,
+     480
+    ],
+    [
+     780,
+     600
+    ],
+    [
+     640,
+     580
+    ],
+    [
+     590,
+     480
+    ],
+    [
+     600,
+     400
+    ]
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Magic wand: all the tiles of one terrain area",
+   "click": [
+    88,
+    296
+   ],
+   "hold": 700
+  },
+  {
+   "click": [
+    147,
+    331
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    700,
+    300
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "The selection bar: grow, shrink, fill",
+   "move": [
+    800,
+    250
+   ],
+   "hold": 2600
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

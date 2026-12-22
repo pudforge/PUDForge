@@ -1,0 +1,95 @@
+{
+ "name": "The unit ring",
+ "card": "Space at the mouse: the units you use most, in a ring.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    164,
+    106
+   ],
+   "hold": 800
+  },
+  {
+   "wheel": [
+    782,
+    300,
+    4
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    97,
+    273
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    560,
+    410
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    200,
+    273
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    630,
+    440
+   ],
+   "hold": 800
+  },
+  {
+   "move": [
+    900,
+    420
+   ],
+   "hold": 500
+  },
+  {
+   "text": "Space: the units you use most, in a ring at the mouse",
+   "label": "Space",
+   "key": "{Space down}",
+   "hold": 2400
+  },
+  {
+   "move": [
+    900,
+    330
+   ],
+   "hold": 1300
+  },
+  {
+   "key": "{Space up}",
+   "hold": 900
+  },
+  {
+   "text": "Then place it",
+   "click": [
+    900,
+    420
+   ],
+   "hold": 800
+  },
+  {
+   "click": [
+    960,
+    440
+   ],
+   "hold": 1800
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

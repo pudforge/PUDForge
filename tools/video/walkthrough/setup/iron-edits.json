@@ -1,0 +1,167 @@
+{
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "keep": [
+  "Projects"
+ ],
+ "picks": [
+  "$DEMO/media/cover.png",
+  "$DEMO/Projects/Iron Legion/Iron Legion.w2mod"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Project: the mod's details",
+   "label": "New",
+   "click": [
+    460,
+    378
+   ],
+   "hold": 500
+  },
+  {
+   "key": "Footmen in steel, ogres in iron. A harder Tides of Darkness.",
+   "hold": 1200
+  },
+  {
+   "text": "The cover for the Mods window",
+   "click": [
+    796,
+    427
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Apply writes them to the project",
+   "click": [
+    1436,
+    966
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Units: the values of each unit",
+   "label": "New",
+   "click": [
+    30,
+    531
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "A Footman with more hit points and armor",
+   "click": [
+    150,
+    206
+   ],
+   "hold": 800
+  },
+  {
+   "click": [
+    630,
+    306
+   ],
+   "hold": 200
+  },
+  {
+   "click": [
+    630,
+    306
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "90",
+   "hold": 700
+  },
+  {
+   "click": [
+    630,
+    722
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "4",
+   "hold": 1200
+  },
+  {
+   "text": "Apply: the change goes to every map of the project",
+   "click": [
+    1436,
+    966
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Changed shows only what the mod changes",
+   "click": [
+    290,
+    170
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "Upgrades: the values of each upgrade",
+   "label": "New",
+   "click": [
+    30,
+    589
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "A cheaper first sword upgrade",
+   "click": [
+    190,
+    206
+   ],
+   "hold": 800
+  },
+  {
+   "click": [
+    628,
+    242
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "500",
+   "hold": 1000
+  },
+  {
+   "click": [
+    1436,
+    966
+   ],
+   "hold": 2200
+  },
+  {
+   "click": [
+    30,
+    357
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    274,
+    584
+   ],
+   "hold": 20000
+  }
+ ]
+}

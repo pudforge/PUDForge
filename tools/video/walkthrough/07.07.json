@@ -1,0 +1,53 @@
+{
+ "name": "Icons",
+ "card": "Give a command icon new art, another icon's art, or a new team color.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Icons: the command icons of each tileset",
+   "label": "New",
+   "click": [
+    30,
+    647
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    200,
+    301
+   ],
+   "hold": 1300
+  },
+  {
+   "text": "Give an icon the art of another",
+   "click": [
+    464,
+    170
+   ],
+   "hold": 1400
+  },
+  {
+   "key": "Knight",
+   "hold": 1200
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2400
+  },
+  {
+   "text": "Or draw a picture of yours in it (a PNG)",
+   "move": [
+    492,
+    170
+   ],
+   "hold": 2200
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

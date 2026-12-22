@@ -1,0 +1,118 @@
+{
+ "name": "Surprise map",
+ "card": "A fair map for 2 or 4 players, ready to play. Each one is different.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Surprise map",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Surprise map: a fair map, ready to play",
+   "label": "New",
+   "click": [
+    1133,
+    230
+   ],
+   "hold": 3000
+  },
+  {
+   "text": "The Inspector shows what the map needs before you play it",
+   "move": [
+    1450,
+    470
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Each surprise map is different",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "u",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "p",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "i",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2800
+  },
+  {
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "u",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "p",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "i",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2800
+  }
+ ]
+}

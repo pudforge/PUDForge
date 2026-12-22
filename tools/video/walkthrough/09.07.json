@@ -1,0 +1,83 @@
+{
+ "name": "Updates and safety",
+ "card": "Unsaved maps come back after a crash. Look for updates, or take the alpha builds.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Options",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "o",
+   "hold": 100
+  },
+  {
+   "key": "p",
+   "hold": 100
+  },
+  {
+   "key": "t",
+   "hold": 100
+  },
+  {
+   "key": "i",
+   "hold": 100
+  },
+  {
+   "key": "o",
+   "hold": 100
+  },
+  {
+   "key": "n",
+   "hold": 100
+  },
+  {
+   "key": "s",
+   "hold": 100
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1600
+  },
+  {
+   "text": "Unsaved maps come back after a crash",
+   "move": [
+    557,
+    151
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Updates: stable releases, or the alpha builds",
+   "click": [
+    462,
+    489
+   ],
+   "hold": 2400
+  },
+  {
+   "click": [
+    462,
+    489
+   ],
+   "hold": 1400
+  },
+  {
+   "click": [
+    871,
+    654
+   ],
+   "hold": 1000
+  }
+ ]
+}

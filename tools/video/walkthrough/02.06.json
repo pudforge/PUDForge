@@ -1,0 +1,76 @@
+{
+ "name": "Copy, paste and custom terrain",
+ "card": "Copy part of a map, paste it anywhere, keep it as a custom terrain.",
+ "tags": [
+  "release"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Select tiles, then copy",
+   "click": [
+    88,
+    296
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    88,
+    331
+   ],
+   "hold": 500
+  },
+  {
+   "drag": [
+    560,
+    560,
+    760,
+    720
+   ],
+   "hold": 900
+  },
+  {
+   "key": "^c",
+   "hold": 900
+  },
+  {
+   "text": "Paste: it follows the mouse until you click",
+   "key": "^v",
+   "hold": 400
+  },
+  {
+   "move": [
+    1000,
+    300
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    1000,
+    300
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Custom terrain: keep it for any map",
+   "click": [
+    311,
+    106
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Save the selection as a custom terrain",
+   "move": [
+    82,
+    156
+   ],
+   "hold": 2200
+  }
+ ],
+ "map": "$DEMO/maps/Canvas.pud"
+}

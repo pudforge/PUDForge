@@ -1,0 +1,177 @@
+{
+ "name": "Add a trigger",
+ "card": "When this holds, do that: a trigger from nothing, in a few clicks.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Triggers",
+ "map": "$DEMO/maps/Objectives.pud",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Add trigger: a new trigger, true from the start",
+   "label": "New",
+   "click": [
+    130,
+    250
+   ],
+   "hold": 2000
+  },
+  {
+   "text": "The condition: when no opponent is left",
+   "click": [
+    1410,
+    246
+   ],
+   "hold": 900
+  },
+  {
+   "key": "o",
+   "hold": 110
+  },
+  {
+   "key": "p",
+   "hold": 110
+  },
+  {
+   "key": "p",
+   "hold": 110
+  },
+  {
+   "key": "o",
+   "hold": 110
+  },
+  {
+   "key": "n",
+   "hold": 110
+  },
+  {
+   "key": "e",
+   "hold": 110
+  },
+  {
+   "key": "n",
+   "hold": 110
+  },
+  {
+   "key": "t",
+   "hold": 110
+  },
+  {
+   "key": "s",
+   "hold": 110
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2200
+  },
+  {
+   "text": "Select a value to change it: at most 0",
+   "click": [
+    1500,
+    318
+   ],
+   "hold": 800
+  },
+  {
+   "click": [
+    1304,
+    376
+   ],
+   "hold": 1000
+  },
+  {
+   "click": [
+    1310,
+    390
+   ],
+   "hold": 200
+  },
+  {
+   "click": [
+    1310,
+    390
+   ],
+   "hold": 200
+  },
+  {
+   "key": "^a",
+   "hold": 200
+  },
+  {
+   "key": "0",
+   "hold": 500
+  },
+  {
+   "click": [
+    1450,
+    640
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Add action: what happens then",
+   "click": [
+    474,
+    434
+   ],
+   "hold": 1000
+  },
+  {
+   "key": "v",
+   "hold": 110
+  },
+  {
+   "key": "i",
+   "hold": 110
+  },
+  {
+   "key": "c",
+   "hold": 110
+  },
+  {
+   "key": "t",
+   "hold": 110
+  },
+  {
+   "key": "o",
+   "hold": 110
+  },
+  {
+   "key": "r",
+   "hold": 110
+  },
+  {
+   "key": "y",
+   "hold": 110
+  },
+  {
+   "wait": 600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2400
+  },
+  {
+   "text": "The trigger reads as a sentence",
+   "move": [
+    300,
+    600
+   ],
+   "hold": 2600
+  }
+ ]
+}

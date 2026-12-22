@@ -1,0 +1,105 @@
+{
+ "name": "The Inspector for many units",
+ "card": "Select many units: the Inspector shows what they share, and Mixed where they differ.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    164,
+    106
+   ],
+   "hold": 800
+  },
+  {
+   "wheel": [
+    782,
+    300,
+    4
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    97,
+    273
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    560,
+    410
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    630,
+    440
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    1000,
+    400
+   ],
+   "hold": 400
+  },
+  {
+   "click": [
+    1070,
+    430
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    87,
+    145
+   ],
+   "hold": 600
+  },
+  {
+   "text": "Select units of two players",
+   "drag": [
+    500,
+    230,
+    1120,
+    470
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "The Inspector: Mixed where they differ",
+   "label": "New",
+   "move": [
+    1450,
+    520
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "Set the player of all of them",
+   "click": [
+    1485,
+    520
+   ],
+   "hold": 1600
+  },
+  {
+   "key": "{Down}",
+   "hold": 400
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2400
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

@@ -1,0 +1,135 @@
+{
+ "name": "Locations mode",
+ "card": "Make, move, resize and name the locations triggers use.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Objectives.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Locations: the places triggers talk about",
+   "label": "New",
+   "click": [
+    268,
+    106
+   ],
+   "hold": 1200
+  },
+  {
+   "wheel": [
+    840,
+    540,
+    3
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Drag on the map: a new location",
+   "drag": [
+    560,
+    600,
+    720,
+    720
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Enter: name it",
+   "label": "Enter",
+   "key": "{Enter}",
+   "hold": 700
+  },
+  {
+   "key": "A",
+   "hold": 110
+  },
+  {
+   "key": "m",
+   "hold": 110
+  },
+  {
+   "key": "b",
+   "hold": 110
+  },
+  {
+   "key": "u",
+   "hold": 110
+  },
+  {
+   "key": "s",
+   "hold": 110
+  },
+  {
+   "key": "h",
+   "hold": 110
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1400
+  },
+  {
+   "drag": [
+    900,
+    300,
+    1060,
+    420
+   ],
+   "hold": 800
+  },
+  {
+   "key": "{Enter}",
+   "hold": 500
+  },
+  {
+   "key": "G",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "t",
+   "hold": 110
+  },
+  {
+   "key": "e",
+   "hold": 110
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1200
+  },
+  {
+   "text": "Drag it to move it",
+   "drag": [
+    980,
+    360,
+    1000,
+    520
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Drag a corner to resize it",
+   "drag": [
+    1090,
+    590,
+    1160,
+    650
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "The list: select one and the map shows it",
+   "click": [
+    150,
+    198
+   ],
+   "hold": 2200
+  }
+ ]
+}

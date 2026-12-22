@@ -1,0 +1,70 @@
+{
+ "name": "The map overview",
+ "card": "The Inspector says what a map still needs to be played. Click a line to do it.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Map overview",
+ "map": "$DEMO/maps/Canvas.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "The Inspector: what the map still needs",
+   "label": "New",
+   "move": [
+    1450,
+    520
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "No start locations: Place",
+   "click": [
+    1558,
+    536
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "No gold near the starts: Add",
+   "click": [
+    1560,
+    565
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Then place a gold mine near each start",
+   "click": [
+    800,
+    320
+   ],
+   "hold": 900
+  },
+  {
+   "click": [
+    860,
+    870
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Ready to play: here and in the status bar",
+   "move": [
+    1500,
+    470
+   ],
+   "hold": 1800
+  },
+  {
+   "move": [
+    1530,
+    1005
+   ],
+   "hold": 2200
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 #include "dialogs.h"
 
+#include <deque>
 #include <SDL3/SDL.h>
 
 #include "app.h"
@@ -140,7 +141,21 @@ void message(const std::wstring& title, const std::wstring& text, bool error) {
     ask(title, text, {{pfe::tr(L"OK"), 1, true, true}}, error ? MsgIcon::Error : MsgIcon::Info);
 }
 
+namespace {
+std::deque<std::string> gPicks;  // --pick (main.cpp): the next dialogs' answers, in order
+
+bool takePick(std::string& path) {
+    if (gPicks.empty()) return false;
+    path = gPicks.front();
+    gPicks.pop_front();
+    return true;
+}
+}  // namespace
+
+void queuePick(const std::string& path) { gPicks.push_back(path); }
+
 std::string openFileDialog(const std::vector<FileFilter>& filters, const std::string& folder) {
+    if (std::string path; takePick(path)) return path;
     Pick p;
     const auto f = sdlFilters(filters);
     SDL_ShowOpenFileDialog(picked, &p, parent(), f.data(), int(f.size()), folder.empty() ? nullptr : folder.c_str(), false);
@@ -148,6 +163,7 @@ std::string openFileDialog(const std::vector<FileFilter>& filters, const std::st
 }
 
 std::string saveFileDialog(const std::string& defaultName, const std::vector<FileFilter>& filters) {
+    if (std::string path; takePick(path)) return path;
     Pick p;
     const auto f = sdlFilters(filters.empty() ? kPudFilters : filters);
     SDL_ShowSaveFileDialog(picked, &p, parent(), f.data(), int(f.size()), defaultName.empty() ? nullptr : defaultName.c_str());
@@ -158,6 +174,7 @@ std::string saveFileDialog(const std::string& defaultName, const std::vector<Fil
 }
 
 std::string pickFolder(const std::string& folder) {
+    if (std::string path; takePick(path)) return path;
     Pick p;
     SDL_ShowOpenFolderDialog(picked, &p, parent(), folder.empty() ? nullptr : folder.c_str(), false);
     return waitFor(p);

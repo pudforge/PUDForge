@@ -57,9 +57,10 @@ def main():
     p.add_argument("--label")
     p.add_argument("--category")
     p.add_argument("--number")
+    p.add_argument("--sub", help="the title card's line under the version (default: What's new)")
     a = p.parse_args()
     print(render(a.card, a.out, version=a.version, items=a.items, text=a.text, label=a.label, category=a.category,
-                 number=a.number))
+                 number=a.number, sub=a.sub))
 
 
 if __name__ == "__main__":

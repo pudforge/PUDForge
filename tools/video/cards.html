@@ -73,8 +73,8 @@ if (card === "title") {
   root.innerHTML = `<div class="full"><div class="grid"></div><div class="glow"></div><div class="vignette"></div>
     <div class="title"><img class="logo" src="logo.png"><div class="name">PUDForge</div>
     ${q.get("category")
-      ? `<div class="sub">Feature ${esc(q.get("number") || "")}</div><div class="version category">${esc(q.get("category"))}</div>`
-      : `<div class="version num">${esc(q.get("version") || "")}</div><div class="sub">What's new</div>`}
+      ? `<div class="sub">Chapter ${esc(q.get("number") || "")}</div><div class="version category">${esc(q.get("category"))}</div>`
+      : `<div class="version num">${esc(q.get("version") || "")}</div><div class="sub">${esc(q.get("sub") || "What's new")}</div>`}
     <div class="items">${items.map((t, i) => `<div class="chip"><b>${String(i + 1).padStart(2, "0")}</b>${esc(t)}</div>`).join("")}</div></div></div>`;
 } else if (card === "feature") {
   // a feature's card (the showcase): its number, its name, one line, and New or Experimental

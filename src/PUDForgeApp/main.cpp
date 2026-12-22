@@ -24,6 +24,8 @@
 //   --silent: a run for a recording or a test, in a window: no sound, no question at the start (the game folder comes
 //   from --settings), no update check, no crash recovery, no last maps or session, no handing maps to an open
 //   PUDForge, and the window's place is not kept. --demo: the same (tools/video/demo_video.py passes both).
+//   --pick <path>: the next file or folder dialog returns this path without showing (repeatable, in order): a
+//   recording shows no system dialog, whose side pane names the user's own folders.
 //   --crash-test [<folder>]: crashes on purpose after the crash handler is in, with no window; the report goes to
 //   <folder>/<time>/report.txt (default: the settings folder's crashes/, which the next start asks about).
 //
@@ -302,6 +304,7 @@ int main(int argc, char** argv) {
         else if (a == "--lang") langArg = next();
         else if (a == "--settings") useSettingsFile(next());
         else if (a == "--silent" || a == "--demo") silent = true;
+        else if (a == "--pick") queuePick(next());
         else if (!a.empty() && a[0] != '-') files.push_back(a);
     }
     if (!snapshot.empty() && !std::getenv("SDL_VIDEODRIVER")) SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "offscreen");

@@ -1,0 +1,67 @@
+{
+ "name": "Optional features",
+ "card": "Countdown, score, pings and more: features Warcraft II has no match for, from the Triggers plugin.",
+ "tags": [
+  "new"
+ ],
+ "picks": [
+  "$DEMO/maps/Crossroads.pud"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1000
+  },
+  {
+   "click": [
+    400,
+    166
+   ],
+   "hold": 800
+  },
+  {
+   "text": "Optional features: what Warcraft II has no match for",
+   "label": "New",
+   "wheel": [
+    400,
+    700,
+    -15
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "Turn one on to use its conditions and actions",
+   "click": [
+    86,
+    590
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "A map with triggers needs the Triggers plugin: PUDForge asks first",
+   "key": "^o",
+   "hold": 2500
+  },
+  {
+   "click": [
+    30,
+    295
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    130,
+    250
+   ],
+   "hold": 3500
+  }
+ ],
+ "map": "$DEMO/maps/Objectives.pud"
+}

@@ -33,6 +33,8 @@ struct FileFilter {
 // UTF-8 paths; empty: cancelled.
 std::string openFileDialog(const std::vector<FileFilter>& filters, const std::string& folder = {});
 std::string saveFileDialog(const std::string& defaultName, const std::vector<FileFilter>& filters = {});
+// --pick <path> (a recording, main.cpp): the next file or folder dialog returns this path and does not show.
+void queuePick(const std::string& path);
 std::string pickFolder(const std::string& folder = {});
 
 extern const std::vector<FileFilter> kPudFilters;

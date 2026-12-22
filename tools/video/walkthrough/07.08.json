@@ -1,0 +1,84 @@
+{
+ "name": "Sprites",
+ "card": "Export a unit's frames as one picture, draw on it, import it into every era.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Unit art",
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "picks": [
+  "$DEMO/art/my-footman",
+  "$DEMO/art/grunt-iron"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Sprites: the art of each unit and building",
+   "label": "New",
+   "click": [
+    30,
+    705
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    300,
+    170
+   ],
+   "hold": 300
+  },
+  {
+   "key": "g",
+   "hold": 350
+  },
+  {
+   "key": "r",
+   "hold": 350
+  },
+  {
+   "key": "u",
+   "hold": 350
+  },
+  {
+   "key": "n",
+   "hold": 350
+  },
+  {
+   "key": "t",
+   "hold": 350
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "click": [
+    180,
+    230
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Export art: all its frames as one picture to draw on",
+   "click": [
+    716,
+    170
+   ],
+   "hold": 6000
+  },
+  {
+   "text": "Import art: the Footman in iron, in every era",
+   "click": [
+    744,
+    170
+   ],
+   "hold": 28000
+  }
+ ],
+ "remove": [
+  "Projects/Iron Legion/Iron Legion-content/Art"
+ ]
+}

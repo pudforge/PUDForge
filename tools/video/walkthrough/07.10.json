@@ -1,0 +1,66 @@
+{
+ "name": "AI scripts",
+ "card": "The 84 AI scripts of the game: edit them as rows or as text, add attack waves.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "AI scripts",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "AI Scripts: the 84 slots, each with its room",
+   "label": "New",
+   "click": [
+    30,
+    821
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    120,
+    284
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Edit a script as rows: action, subject, value",
+   "click": [
+    700,
+    340
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Add wave: land, sea and air attackers in one step",
+   "click": [
+    466,
+    170
+   ],
+   "hold": 1800
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2400
+  },
+  {
+   "text": "Or as text, checked while you type",
+   "click": [
+    372,
+    170
+   ],
+   "hold": 2600
+  },
+  {
+   "click": [
+    342,
+    170
+   ],
+   "hold": 1000
+  }
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj"
+}

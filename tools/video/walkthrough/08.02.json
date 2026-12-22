@@ -1,0 +1,76 @@
+{
+ "name": "The Mods window",
+ "card": "Your library of mods: what each one changes, and the game as Blizzard ships it.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Mods window",
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "picks": [
+  "$DEMO/Projects/Iron Legion/Iron Legion.w2mod"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Game ▸ Mods: the library of mods",
+   "label": "New",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "m",
+   "hold": 90
+  },
+  {
+   "key": "o",
+   "hold": 90
+  },
+  {
+   "key": "d",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2200
+  },
+  {
+   "text": "Each mod: its details, its cover and the files it replaces",
+   "click": [
+    91,
+    362
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Vanilla: the game as Blizzard ships it",
+   "click": [
+    41,
+    40
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "Install mod… adds a .w2mod to the library",
+   "click": [
+    61,
+    615
+   ],
+   "hold": 2600
+  },
+  {
+   "text": "Added to the library: the game does not change until Apply or Play",
+   "key": "{Enter}",
+   "hold": 3500
+  }
+ ]
+}

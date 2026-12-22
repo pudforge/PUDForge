@@ -1,0 +1,55 @@
+{
+ "name": "The terrain ring",
+ "card": "Space at the mouse: the terrains in a ring, one move away.",
+ "tags": [
+  "new"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "move": [
+    840,
+    640
+   ],
+   "hold": 600
+  },
+  {
+   "text": "Space: the terrains in a ring at the mouse",
+   "label": "Space",
+   "key": "{Space down}",
+   "hold": 2400
+  },
+  {
+   "move": [
+    860,
+    790
+   ],
+   "hold": 1400
+  },
+  {
+   "key": "{Space up}",
+   "hold": 1200
+  },
+  {
+   "text": "Then paint with it: forest",
+   "sweep": [
+    [
+     700,
+     560
+    ],
+    [
+     760,
+     600
+    ],
+    [
+     820,
+     640
+    ]
+   ],
+   "hold": 2000
+  }
+ ],
+ "map": "$DEMO/maps/Canvas.pud"
+}

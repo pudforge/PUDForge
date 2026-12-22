@@ -1,0 +1,45 @@
+{
+ "name": "Project details and cover",
+ "card": "The mod's name, version, author and description, and the cover the Mods window shows.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Project: the mod's details",
+   "label": "New",
+   "click": [
+    460,
+    378
+   ],
+   "hold": 500
+  },
+  {
+   "key": "Footmen in steel, ogres in iron. A harder Tides of Darkness.",
+   "hold": 1200
+  },
+  {
+   "text": "The cover for the Mods window",
+   "click": [
+    796,
+    427
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Apply writes them to the project",
+   "click": [
+    1436,
+    966
+   ],
+   "hold": 2200
+  }
+ ],
+ "picks": [
+  "$DEMO/media/cover.png"
+ ]
+}

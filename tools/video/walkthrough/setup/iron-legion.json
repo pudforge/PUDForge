@@ -1,0 +1,48 @@
+{
+ "name": "New mod project",
+ "card": "A mod for Warcraft II Remastered, made from the game's own files.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Mod projects",
+ "map": null,
+ "steps": [
+  {
+   "wait": 1000
+  },
+  {
+   "text": "Mod project: a mod for Warcraft II Remastered",
+   "label": "New",
+   "click": [
+    1133,
+    350
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Its name, its id and the author",
+   "key": "Iron Legion",
+   "hold": 1200
+  },
+  {
+   "text": "The page shows each file that Create makes",
+   "move": [
+    800,
+    470
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Create: the project opens in a tab of its own",
+   "click": [
+    1068,
+    964
+   ],
+   "hold": 3200
+  }
+ ],
+ "keep": [
+  "Projects"
+ ]
+}

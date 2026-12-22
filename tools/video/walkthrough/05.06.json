@@ -1,0 +1,57 @@
+{
+ "name": "Resize",
+ "card": "Make a map bigger or smaller, and select which part to keep.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Resize: in Properties",
+   "click": [
+    30,
+    241
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "A new size",
+   "click": [
+    340,
+    522
+   ],
+   "hold": 1400
+  },
+  {
+   "key": "{Down}",
+   "hold": 400
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1000
+  },
+  {
+   "text": "Select which part to keep",
+   "click": [
+    251,
+    555
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Apply",
+   "click": [
+    1437,
+    966
+   ],
+   "hold": 1400
+  },
+  {
+   "click": [
+    30,
+    125
+   ],
+   "hold": 3000
+  }
+ ]
+}

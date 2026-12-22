@@ -1,0 +1,43 @@
+{
+ "name": "Build .w2mod",
+ "card": "One file with everything in the project, ready to share or to install.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Build .w2mod",
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "remove": [
+  "Projects/Iron Legion/Iron Legion.w2mod"
+ ],
+ "picks": [
+  "$DEMO/Projects/Iron Legion/Iron Legion.w2mod"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "The project, with its details and its cover",
+   "click": [
+    30,
+    357
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Ctrl+B builds the .w2mod",
+   "label": "Ctrl+B",
+   "key": "^b",
+   "hold": 5000
+  },
+  {
+   "text": "One file: share it, or install it",
+   "move": [
+    500,
+    560
+   ],
+   "hold": 3000
+  }
+ ]
+}

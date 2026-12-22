@@ -1,0 +1,56 @@
+{
+ "name": "The Triggers workspace",
+ "card": "Triggers read as sentences: when this holds, do that.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Triggers",
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Triggers: the map's triggers, its locations and variables",
+   "label": "New",
+   "click": [
+    30,
+    295
+   ],
+   "hold": 2400
+  },
+  {
+   "text": "When its conditions hold, a trigger's actions run",
+   "click": [
+    200,
+    278
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Conditions and actions read as sentences",
+   "click": [
+    200,
+    370
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Select a value in one to change it",
+   "click": [
+    554,
+    340
+   ],
+   "hold": 1600
+  },
+  {
+   "key": "4",
+   "hold": 900
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2600
+  }
+ ],
+ "map": "$DEMO/maps/Objectives.pud"
+}

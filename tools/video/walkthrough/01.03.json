@@ -1,0 +1,85 @@
+{
+ "name": "New map and Generate",
+ "card": "A blank map, or one generated from the land, water and forest you set.",
+ "tags": [
+  "release"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "New map: blank, or generated",
+   "click": [
+    523,
+    230
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Generate: land, water and forest",
+   "click": [
+    281,
+    31
+   ],
+   "hold": 2000
+  },
+  {
+   "text": "Set the water, the forest and the rock",
+   "drag": [
+    153,
+    141,
+    185,
+    141
+   ],
+   "hold": 1600
+  },
+  {
+   "drag": [
+    167,
+    205,
+    205,
+    205
+   ],
+   "hold": 1600
+  },
+  {
+   "text": "Another seed, another map",
+   "click": [
+    259,
+    397
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    259,
+    397
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Mirror it for a fair map",
+   "click": [
+    145,
+    493
+   ],
+   "hold": 2000
+  },
+  {
+   "click": [
+    259,
+    397
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Create",
+   "click": [
+    717,
+    575
+   ],
+   "hold": 3000
+  }
+ ]
+}

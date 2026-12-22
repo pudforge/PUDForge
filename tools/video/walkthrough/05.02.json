@@ -1,0 +1,74 @@
+{
+ "name": "Check map",
+ "card": "Check map finds what stops a map from working, and shows each problem on the map.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Canvas.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Check map (Ctrl+P, check)",
+   "label": "Ctrl+P",
+   "key": "^p",
+   "hold": 700
+  },
+  {
+   "key": "c",
+   "hold": 110
+  },
+  {
+   "key": "h",
+   "hold": 110
+  },
+  {
+   "key": "e",
+   "hold": 110
+  },
+  {
+   "key": "c",
+   "hold": 110
+  },
+  {
+   "key": "k",
+   "hold": 110
+  },
+  {
+   "key": " ",
+   "hold": 110
+  },
+  {
+   "key": "m",
+   "hold": 110
+  },
+  {
+   "key": "a",
+   "hold": 110
+  },
+  {
+   "key": "p",
+   "hold": 110
+  },
+  {
+   "wait": 900
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2600
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1200
+  },
+  {
+   "text": "Ready to play: in the status bar, always",
+   "move": [
+    1530,
+    1005
+   ],
+   "hold": 2400
+  }
+ ]
+}

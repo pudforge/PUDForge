@@ -1,0 +1,37 @@
+{
+ "name": "Tabs",
+ "card": "Open many maps and projects at once, each in its own tab.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "picks": [
+  "$DEMO/maps/Frostmarch.pud",
+  "$DEMO/maps/Twin Rivers.pud"
+ ],
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Open more maps: each gets a tab",
+   "key": "^o",
+   "hold": 3000
+  },
+  {
+   "key": "^o",
+   "hold": 3000
+  },
+  {
+   "text": "Ctrl+Tab: the next tab",
+   "label": "Ctrl+Tab",
+   "key": "^{Tab}",
+   "hold": 1800
+  },
+  {
+   "key": "^{Tab}",
+   "hold": 1800
+  },
+  {
+   "key": "^{Tab}",
+   "hold": 1800
+  }
+ ]
+}

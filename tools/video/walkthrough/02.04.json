@@ -1,0 +1,124 @@
+{
+ "name": "Symmetry",
+ "card": "Paint once, on every side: mirror or rotate as you draw.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Symmetry",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    157,
+    155
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    120,
+    296
+   ],
+   "hold": 400
+  },
+  {
+   "altwheel": [
+    700,
+    500,
+    2
+   ],
+   "hold": 400
+  },
+  {
+   "text": "Symmetry: mirror or rotate as you paint",
+   "label": "New",
+   "click": [
+    208,
+    367
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    366,
+    402
+   ],
+   "hold": 900
+  },
+  {
+   "sweep": [
+    [
+     560,
+     300
+    ],
+    [
+     620,
+     340
+    ],
+    [
+     680,
+     330
+    ],
+    [
+     740,
+     380
+    ]
+   ],
+   "hold": 1800
+  },
+  {
+   "text": "Paint once, on every side",
+   "sweep": [
+    [
+     520,
+     500
+    ],
+    [
+     580,
+     540
+    ],
+    [
+     660,
+     560
+    ]
+   ],
+   "hold": 2200
+  },
+  {
+   "text": "Jumble: mix the terrains already under the brush",
+   "click": [
+    156,
+    296
+   ],
+   "hold": 900
+  },
+  {
+   "click": [
+    186,
+    331
+   ],
+   "hold": 600
+  },
+  {
+   "sweep": [
+    [
+     800,
+     300
+    ],
+    [
+     860,
+     360
+    ],
+    [
+     900,
+     420
+    ]
+   ],
+   "hold": 2200
+  }
+ ],
+ "map": "$DEMO/maps/Canvas.pud"
+}

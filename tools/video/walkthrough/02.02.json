@@ -1,0 +1,93 @@
+{
+ "name": "Shape tools",
+ "card": "Lines, rectangles and ellipses, filled or not, and a fill.",
+ "tags": [
+  "new",
+  "release"
+ ],
+ "chip": "Shape tools",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "click": [
+    270,
+    155
+   ],
+   "hold": 600
+  },
+  {
+   "text": "The shape tools: line, rectangle, ellipse",
+   "label": "New",
+   "click": [
+    224,
+    296
+   ],
+   "hold": 1600
+  },
+  {
+   "click": [
+    343,
+    331
+   ],
+   "hold": 600
+  },
+  {
+   "drag": [
+    600,
+    400,
+    760,
+    520
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Filled or not",
+   "click": [
+    224,
+    296
+   ],
+   "hold": 900
+  },
+  {
+   "click": [
+    253,
+    331
+   ],
+   "hold": 600
+  },
+  {
+   "drag": [
+    820,
+    600,
+    1000,
+    720
+   ],
+   "hold": 1500
+  },
+  {
+   "text": "Fill: one terrain area, in one click",
+   "click": [
+    100,
+    155
+   ],
+   "hold": 500
+  },
+  {
+   "click": [
+    189,
+    296
+   ],
+   "hold": 600
+  },
+  {
+   "click": [
+    880,
+    660
+   ],
+   "hold": 2200
+  }
+ ],
+ "map": "$DEMO/maps/Crossroads.pud"
+}

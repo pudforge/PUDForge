@@ -1,0 +1,65 @@
+{
+ "map": "$DEMO/Projects/Iron Legion/Iron Legion.w2proj",
+ "keep": [
+  "Projects"
+ ],
+ "picks": [
+  "$DEMO/art/grunt-iron"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "click": [
+    30,
+    705
+   ],
+   "hold": 1200
+  },
+  {
+   "click": [
+    300,
+    170
+   ],
+   "hold": 300
+  },
+  {
+   "key": "g",
+   "hold": 350
+  },
+  {
+   "key": "r",
+   "hold": 350
+  },
+  {
+   "key": "u",
+   "hold": 350
+  },
+  {
+   "key": "n",
+   "hold": 350
+  },
+  {
+   "key": "t",
+   "hold": 350
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "click": [
+    180,
+    230
+   ],
+   "hold": 1500
+  },
+  {
+   "click": [
+    744,
+    170
+   ],
+   "hold": 30000
+  }
+ ]
+}

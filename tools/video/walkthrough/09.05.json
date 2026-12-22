@@ -1,0 +1,149 @@
+{
+ "name": "Themes",
+ "card": "Dark or light, or as the system is. Select an accent color.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Light",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "l",
+   "hold": 100
+  },
+  {
+   "key": "i",
+   "hold": 100
+  },
+  {
+   "key": "g",
+   "hold": 100
+  },
+  {
+   "key": "h",
+   "hold": 100
+  },
+  {
+   "key": "t",
+   "hold": 100
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2400
+  },
+  {
+   "text": "Dark",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "d",
+   "hold": 100
+  },
+  {
+   "key": "a",
+   "hold": 100
+  },
+  {
+   "key": "r",
+   "hold": 100
+  },
+  {
+   "key": "k",
+   "hold": 100
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2000
+  },
+  {
+   "text": "Options, Appearance: the accent color",
+   "key": "^p",
+   "hold": 500
+  },
+  {
+   "key": "o",
+   "hold": 100
+  },
+  {
+   "key": "p",
+   "hold": 100
+  },
+  {
+   "key": "t",
+   "hold": 100
+  },
+  {
+   "key": "i",
+   "hold": 100
+  },
+  {
+   "key": "o",
+   "hold": 100
+  },
+  {
+   "key": "n",
+   "hold": 100
+  },
+  {
+   "key": "s",
+   "hold": 100
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1600
+  },
+  {
+   "click": [
+    99,
+    81
+   ],
+   "hold": 1400
+  },
+  {
+   "text": "Select an accent color",
+   "click": [
+    526,
+    120
+   ],
+   "hold": 1800
+  },
+  {
+   "click": [
+    610,
+    120
+   ],
+   "hold": 1800
+  },
+  {
+   "click": [
+    470,
+    120
+   ],
+   "hold": 1400
+  },
+  {
+   "click": [
+    871,
+    654
+   ],
+   "hold": 1000
+  }
+ ]
+}

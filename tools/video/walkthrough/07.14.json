@@ -1,0 +1,131 @@
+{
+ "name": "Import",
+ "card": "Open a .w2mod or a RuneFoundry project as a project of your own.",
+ "tags": [
+  "new"
+ ],
+ "map": "$DEMO/maps/Crossroads.pud",
+ "remove": [
+  "Projects/Iron Legion"
+ ],
+ "picks": [
+  "$DEMO/media/Iron Legion.w2mod"
+ ],
+ "steps": [
+  {
+   "wait": 2500
+  },
+  {
+   "text": "Import a mod someone made, or a RuneFoundry project",
+   "label": "New",
+   "key": "^p",
+   "hold": 600
+  },
+  {
+   "key": "i",
+   "hold": 90
+  },
+  {
+   "key": "m",
+   "hold": 90
+  },
+  {
+   "key": "p",
+   "hold": 90
+  },
+  {
+   "key": "o",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "t",
+   "hold": 90
+  },
+  {
+   "key": " ",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "key": "m",
+   "hold": 90
+  },
+  {
+   "key": "a",
+   "hold": 90
+  },
+  {
+   "key": "s",
+   "hold": 90
+  },
+  {
+   "key": "t",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "key": "r",
+   "hold": 90
+  },
+  {
+   "key": "e",
+   "hold": 90
+  },
+  {
+   "key": "d",
+   "hold": 90
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 1800
+  },
+  {
+   "text": "Select the .w2mod: the wizard reads its name and author",
+   "click": [
+    610,
+    78
+   ],
+   "hold": 3000
+  },
+  {
+   "text": "Select the parts to take over",
+   "click": [
+    515,
+    454
+   ],
+   "hold": 3000
+  },
+  {
+   "text": "Import: the project opens, ready to edit",
+   "click": [
+    515,
+    454
+   ],
+   "hold": 3000
+  },
+  {
+   "click": [
+    515,
+    454
+   ],
+   "hold": 4000
+  }
+ ]
+}

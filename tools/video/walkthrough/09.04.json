@@ -1,0 +1,133 @@
+{
+ "name": "Keyboard shortcuts",
+ "card": "Give any command a key, or change the keys it has.",
+ "map": "$DEMO/maps/Crossroads.pud",
+ "steps": [
+  {
+   "wait": 3000
+  },
+  {
+   "text": "Keyboard shortcuts: every command and its keys",
+   "key": "^p",
+   "hold": 600
+  },
+  {
+   "key": "k",
+   "hold": 100
+  },
+  {
+   "key": "e",
+   "hold": 100
+  },
+  {
+   "key": "y",
+   "hold": 100
+  },
+  {
+   "key": "b",
+   "hold": 100
+  },
+  {
+   "key": "o",
+   "hold": 100
+  },
+  {
+   "key": "a",
+   "hold": 100
+  },
+  {
+   "key": "r",
+   "hold": 100
+  },
+  {
+   "key": "d",
+   "hold": 100
+  },
+  {
+   "wait": 700
+  },
+  {
+   "key": "{Enter}",
+   "hold": 2200
+  },
+  {
+   "text": "Find a command",
+   "click": [
+    360,
+    31
+   ],
+   "hold": 300
+  },
+  {
+   "key": "w",
+   "hold": 100
+  },
+  {
+   "key": "a",
+   "hold": 100
+  },
+  {
+   "key": "l",
+   "hold": 100
+  },
+  {
+   "key": "k",
+   "hold": 100
+  },
+  {
+   "key": "a",
+   "hold": 100
+  },
+  {
+   "key": "b",
+   "hold": 100
+  },
+  {
+   "key": "l",
+   "hold": 100
+  },
+  {
+   "key": "e",
+   "hold": 100
+  },
+  {
+   "wait": 1200
+  },
+  {
+   "text": "Add key, then press it",
+   "click": [
+    80,
+    94
+   ],
+   "hold": 700
+  },
+  {
+   "click": [
+    70,
+    478
+   ],
+   "hold": 900
+  },
+  {
+   "key": "{F7}",
+   "hold": 1800
+  },
+  {
+   "click": [
+    660,
+    531
+   ],
+   "hold": 1000
+  },
+  {
+   "text": "F7: Walkable ground",
+   "label": "F7",
+   "key": "{F7}",
+   "hold": 2200
+  },
+  {
+   "key": "{F7}",
+   "hold": 1200
+  }
+ ]
+}
