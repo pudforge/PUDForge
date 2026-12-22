@@ -37,10 +37,7 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
-## Unreleased
-
-<!-- The SDL3 program and the RuneFoundry merge, from branch next. When this
-     ships, rename the heading to the version in version.h. -->
+## 0.5.0
 
 **New**
 
