@@ -68,6 +68,8 @@ public:
     void setEnabled(bool e);
     bool enabled() const { return enabled_; }
     void setTip(std::wstring t) { tip_ = std::move(t); }
+    // Shown dim while no item is chosen (setValue(-1)): "Mixed". Empty: nothing.
+    void setPlaceholder(std::wstring t) { placeholder_ = std::move(t), invalidate(); }
     // The green Changed look (a value that differs from the saved one, as the program's pickers show it).
     void setChanged(bool on);
     bool changed() const { return changed_; }
@@ -96,6 +98,7 @@ private:
 
     std::vector<DropdownItem> items_;
     std::wstring tip_;
+    std::wstring placeholder_;
     int value_ = -1;
     bool enabled_ = true, listOpen_ = false, hover_ = false, justClosed_ = false, changed_ = false;
     float wheelAcc_ = 0;

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <utility>
 #include <vector>
 
 #include "app.h"
@@ -28,6 +29,7 @@ struct Item {
     std::string command;  // empty: a line between two groups
     UiIcon icon = UiIcon::Count;
     bool player = false;  // the player chip: a menu of the players
+    std::wstring text;    // a word in place of an icon that would not say it
 };
 
 constexpr int kBarH = 36, kButton = 30, kChip = 44, kLine = 9, kPad = 3;
@@ -36,7 +38,9 @@ class SelectionBar : public draw::View {
 public:
     std::vector<Item> items;
 
-    static int widthOf(const Item& i) { return kit::px(i.player ? kChip : i.command.empty() ? kLine : kButton); }
+    static int widthOf(const Item& i) {
+        if (!i.text.empty()) return ui::kit_sdl::measureText(i.text, 0, 0).x + kit::px(16);
+        return kit::px(i.player ? kChip : i.command.empty() ? kLine : kButton); }
     int wantedWidth() const {
         int w = 2 * kit::px(kPad);
         for (const Item& i : items) w += widthOf(i);
@@ -68,6 +72,10 @@ public:
             if (hot) c.roundBox(r, t.ctlHot, draw::kNone, float(kit::px(kit::kRadius)));
             if (it.player) {
                 paintPlayer(c, r);
+                continue;
+            }
+            if (!it.text.empty()) {
+                c.text(r, it.text, !can ? t.faint : hot ? t.text : t.dim, draw::kCenter | draw::kMiddle);
                 continue;
             }
             const bool danger = it.command == "edit.delete";
@@ -129,6 +137,7 @@ class Notice : public draw::View {
 public:
     std::wstring text;
     int level = 0, timer = 0;
+    bool pressed = false;
     void paint(draw::Canvas& c) override {
         const kit::Theme& t = kit::theme();
         const draw::Color tone = level >= 2 ? t.bad : t.warn;
@@ -139,8 +148,13 @@ public:
         c.text(box, text, t.text, draw::kWrap);
     }
     bool mouse(const draw::MouseEvent& e) override {
-        if (e.kind == draw::MouseKind::Up) app().later([] { showNotice({}, 0); });
-        return e.kind != draw::MouseKind::Wheel;
+        // As the bar: moving and zooming the map go through. And only a click of its own closes it: a refused paste shows
+        // it under a button that is still down.
+        if (e.kind == draw::MouseKind::Wheel || e.kind == draw::MouseKind::Pinch || e.kind == draw::MouseKind::SmartZoom || e.button == 2) return false;
+        if (e.kind == draw::MouseKind::Leave) pressed = false;
+        if (e.kind == draw::MouseKind::Down && e.button == 0) pressed = true;
+        if (e.kind == draw::MouseKind::Up && e.button == 0 && std::exchange(pressed, false)) app().later([] { showNotice({}, 0); });
+        return true;
     }
     draw::Cursor cursor(draw::Point) override { return draw::Cursor::Hand; }
     std::wstring tip(draw::Point) override { return pfe::tr(L"Close"); }
@@ -172,12 +186,12 @@ std::vector<Item> itemsNow(pfwin::TileRect& tiles) {
     if (e->mode() == Mode::kUnit && e->tool() == Tool::kSelect && e->HasSelection()) {
         tiles = e->SelectionBounds();
         return {{"", UiIcon::Count, true}, {}, {"unit.properties", UiIcon::Settings}, {"edit.duplicate", UiIcon::Duplicate}, {"edit.copy", UiIcon::Copy},
-                {"edit.sameType", UiIcon::SelectAll}, {}, {"edit.delete", UiIcon::Delete}};
+                {"edit.sameType", UiIcon::Count, false, pfe::tr(L"Same type")}, {}, {"edit.delete", UiIcon::Delete}};
     }
     if (e->mode() == Mode::kTerrain && Editor::IsTerrainSelectTool(e->tool()) && !e->terrain_selection().empty()) {
         tiles = e->terrain_selection();
         return {{"edit.fill", UiIcon::Fill}, {"edit.copyTerrain", UiIcon::Copy}, {"customTerrain.save", UiIcon::StampSave}, {"map.randomShades", UiIcon::Shuffle}, {},
-                {"select.grow", UiIcon::Add}, {"select.shrink", UiIcon::Remove}, {"edit.selectNone", UiIcon::Close}};
+                {"select.grow", UiIcon::Count, false, pfe::tr(L"Grow")}, {"select.shrink", UiIcon::Count, false, pfe::tr(L"Shrink")}, {"edit.selectNone", UiIcon::Close}};
     }
     return {};
 }
@@ -212,10 +226,10 @@ void selectionBarPlace() {
     } else {
         const Rect r = map.tilesOnScreen(tiles.x, tiles.y, tiles.w, tiles.h);
         if (r.right < 0 || r.bottom < 0 || r.left > map.width() || r.top > map.height()) return o->bar.setVisible(false);
-        // Over the selection; under it when there is no room; inside its top when it fills the view.
+        // Over the selection; under it when there is no room; at the bottom of the view when it fills that.
         const int gap = kit::px(10);
         x = std::clamp((r.left + r.right - w) / 2, edge, map.width() - w - edge);
-        y = r.top - gap - h >= edge ? r.top - gap - h : r.bottom + gap + h <= map.height() - edge ? r.bottom + gap : edge;
+        y = r.top - gap - h >= edge ? r.top - gap - h : r.bottom + gap + h <= map.height() - edge ? r.bottom + gap : y;
     }
     o->bar.setFrame({x, y, x + w, y + h});
     o->bar.setVisible(true);
@@ -227,7 +241,7 @@ void showNotice(const std::wstring& text, int level) {
     if (!o) return;
     Notice& n = o->notice;
     if (n.timer && app().host) app().host->cancelTimer(n.timer), n.timer = 0;
-    n.text = text, n.level = level;
+    n.text = text, n.level = level, n.pressed = false;
     if (!text.empty() && app().host)
         n.timer = app().host->timer(kNoticeMs, [] {
             if (Over* v = over()) v->notice.timer = 0;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <ctime>
+#include <memory>
 
 #include "app.h"
 #include "dialogs.h"
@@ -24,6 +25,16 @@ std::filesystem::path folder() { return shotFolder() ? pathOf(shotFolder()) : pa
 // Options > General: Unsaved maps.
 bool keepsCopies() { return app().settingsOff ? shotFolder() != nullptr : app().number("Save/Recovery", 1) != 0; }
 
+// This run's, from its first copy on (null until then: a snapshot makes no folder).
+std::unique_ptr<pfe::RecoverySession>& session() {
+    static std::unique_ptr<pfe::RecoverySession> s;
+    return s;
+}
+std::string newKey() {
+    if (!session()) session() = std::make_unique<pfe::RecoverySession>(folder(), int64_t(std::time(nullptr)));
+    return session()->newKey();
+}
+
 void tick() {
     app().host->timer(kEveryMs, tick);
     keepRecovery();
@@ -37,21 +48,28 @@ bool restore(const pfe::RecoveryCopy& copy) {
         app().log(format(pfe::tr(L"Could not restore %ls: %ls"), widen(copy.name).c_str(), widen(pf_status_message(st)).c_str()), 2);
         return false;
     }
-    // The last session's tabs may show the file as it was saved: two tabs on one file would save over each other.
-    for (size_t i = 0; i < app().docs.size() && !copy.path.empty(); ++i) {
+    // Two tabs on one file would save over each other. The last session's tab may show the file as it was saved: this one
+    // takes its place. One with changes (a newer copy of the same map) stays, and this one opens as a map of its own.
+    std::string path = copy.path, name = copy.name;
+    for (size_t i = 0; i < app().docs.size() && !path.empty(); ++i) {
         const Document& d = *app().docs[i];
-        if (!d.project && !d.path.empty() && pathOf(d.path) == pathOf(copy.path) && !d.ed->Dirty()) {
-            app().closeDocument(int(i));
-            break;
-        }
+        if (d.project || d.path.empty() || pathOf(d.path) != pathOf(path)) continue;
+        if (d.ed->Dirty()) path.clear(), name = narrow(format(pfe::tr(L"Older copy of %ls"), widen(copy.name).c_str()));
+        else app().closeDocument(int(i));
+        break;
     }
-    app().adoptMap(m, copy.path, copy.name);
+    app().adoptMap(m, path, name);
     Document* d = app().doc();
     if (!d) return false;
     d->ed->MarkMapChanged();  // (not what the file has: the tab shows its dot, and a close asks)
-    d->recoveryKey = copy.key;
-    d->recoveryRevision = d->ed->revision();
     app().mapEdited();
+    // This run's copy first, then the old one goes.
+    const std::string key = newKey();
+    std::string error;
+    if (pfe::writeRecovery(folder(), {key, path, name, copy.time}, bytes, error)) {
+        d->recoveryKey = key, d->recoveryRevision = d->ed->revision();
+        pfe::removeRecovery(folder(), copy.key);
+    }
     return true;
 }
 
@@ -73,7 +91,7 @@ void keepRecovery() {
         uint8_t* bytes = pf_map_save(d->map, &n, &st);
         if (!bytes) continue;
         const int64_t now = int64_t(std::time(nullptr));
-        if (d->recoveryKey.empty()) d->recoveryKey = pfe::newRecoveryKey(now);
+        if (d->recoveryKey.empty()) d->recoveryKey = newKey();
         std::string error;
         const bool ok = pfe::writeRecovery(folder(), {d->recoveryKey, d->path, d->name, now}, {reinterpret_cast<const char*>(bytes), n}, error);
         pf_buffer_free(bytes);
@@ -91,7 +109,11 @@ void forgetRecovery(Document& d) {
 
 void startRecovery() {
     if (app().settingsOff && !shotFolder()) return;
-    if (const std::vector<pfe::RecoveryCopy> copies = pfe::recoveryCopies(folder()); !copies.empty()) {
+    std::vector<pfe::RecoveryCopy> copies = pfe::recoveryCopies(folder());
+    // (another PUDForge that runs keeps its own)
+    copies.erase(std::remove_if(copies.begin(), copies.end(), [](const pfe::RecoveryCopy& c) { return pfe::recoveryInUse(folder(), c.key); }), copies.end());
+    std::reverse(copies.begin(), copies.end());  // the newest first: it is the one that gets its file's name back
+    if (!copies.empty()) {
         std::wstring list;
         constexpr size_t kNamed = 8;
         for (size_t i = 0; i < std::min(kNamed, copies.size()); ++i)

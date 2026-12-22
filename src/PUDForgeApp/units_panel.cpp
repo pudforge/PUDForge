@@ -72,7 +72,7 @@ public:
     // Places the cells at `w` and returns the height they need.
     int place() {
         const int w = width();
-        const int gap = kit::px(kGap), pad = kit::px(4);
+        const int gap = kit::px(kGap), pad = kit::px(8);  // (the edge of the fields over it)
         const int inner = std::max(1, w - 2 * pad);
         const int scaledCell = kit::px(kCellScaled) * zoom / 100;
         const int per = scaled ? std::max(1, (inner + gap) / (scaledCell + gap))

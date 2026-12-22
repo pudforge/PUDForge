@@ -22,11 +22,11 @@ struct Kind {
     const char* menu;
 };
 const Kind kKinds[] = {
-    {PF_CATEGORY_LAND, L"LAND UNITS", "Land units"},
-    {PF_CATEGORY_AIR, L"AIR UNITS", "Air units"},
-    {PF_CATEGORY_WATER, L"WATER UNITS", "Water units"},
-    {PF_CATEGORY_BUILDING, L"BUILDINGS", "Buildings"},
-    {PF_CATEGORY_HERO, L"HEROES", "Heroes"},
+    {PF_CATEGORY_LAND, L"land units", "Land units"},
+    {PF_CATEGORY_AIR, L"air units", "Air units"},
+    {PF_CATEGORY_WATER, L"water units", "Water units"},
+    {PF_CATEGORY_BUILDING, L"buildings", "Buildings"},
+    {PF_CATEGORY_HERO, L"heroes", "Heroes"},
 };
 
 bool haveDoc() { return app().doc() != nullptr; }
@@ -196,11 +196,11 @@ std::wstring unitGroupHeading(int type) {
     const char race = pf_unit_race(type);
     const int kind = pf_unit_category(type);
     // The start locations carry a race but are markers, so they are their own group rather than the tail of their side's.
-    if (kind == PF_CATEGORY_SPECIAL && race != 'n') return pfe::tr(L"MARKERS");
-    if (race == 'n') return pfe::tr(L"NEUTRAL");
+    if (kind == PF_CATEGORY_SPECIAL && race != 'n') return pfe::tr(L"Markers");
+    if (race == 'n') return pfe::tr(L"Neutral");
     for (const Kind& k : kKinds)
-        if (k.category == kind) return std::wstring(race == 'o' ? pfe::tr(L"ORC ") : pfe::tr(L"HUMAN ")) + k.heading;
-    return pfe::tr(L"NEUTRAL");
+        if (k.category == kind) return std::wstring(race == 'o' ? pfe::tr(L"Orc ") : pfe::tr(L"Human ")) + k.heading;
+    return pfe::tr(L"Neutral");
 }
 
 std::wstring& unitPaletteSearch() {

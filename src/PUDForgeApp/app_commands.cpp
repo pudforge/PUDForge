@@ -216,7 +216,8 @@ void registerCommands() {
     def("edit.redo", "&Redo", "Edit", {"Ctrl+Y", "Ctrl+Shift+Z"}, [] { projectEditActive() ? projectStep(true) : undo(true); },
         [] { return projectEditActive() ? projectCanStep(true) : haveDoc() && E().CanRedo(); });
     def("edit.cut", "Cu&t", "Edit", {"Ctrl+X"}, [] { copyOrCut(true, Editor::Grab::kUnits); }, [] { return haveDoc() && E().HasSelection(); });
-    def("edit.copy", "&Copy", "Edit", {"Ctrl+C"}, [] { copyOrCut(false, Editor::Grab::kByMode); });
+    def("edit.copy", "&Copy", "Edit", {"Ctrl+C"}, [] { copyOrCut(false, Editor::Grab::kByMode); },
+        [] { return haveDoc() && (E().HasSelection() || !E().terrain_selection().empty()); });
     def("edit.copyTerrain", "Copy t&errain", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kTerrain); });
     def("edit.copyUnits", "Copy u&nits", "Edit", {}, [] { copyOrCut(false, Editor::Grab::kUnits); });
     def("edit.paste", "&Paste", "Edit", {"Ctrl+V"}, [] {
@@ -426,6 +427,7 @@ void registerCommands() {
         whys().emplace(id, [selectUnits] { return haveDoc() ? selectUnits() : std::string(); });
     for (const char* id : {"edit.flipClip", "edit.mirrorClip", "edit.rotateClip"})
         whys().emplace(id, [clip] { return haveDoc() ? clip() : std::string(); });
+    whys().emplace("edit.copy", [] { return haveDoc() ? std::string("Select tiles or units first") : std::string(); });
     whys().emplace("edit.undo", [] { return haveDoc() ? std::string("Nothing to undo on this map") : std::string(); });
     whys().emplace("edit.redo", [] { return haveDoc() ? std::string("Nothing to redo: Undo something first") : std::string(); });
     whys().emplace("edit.paste", [] {

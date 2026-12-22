@@ -418,11 +418,11 @@ MoreCommands reg(addCommands);
 
 }  // namespace
 
-bool anyOverlayOn() {
+bool anyOverlayOn(bool markers) {
     if (!app().main || !haveDoc()) return false;
     const Editor& e = E();
     const MapView& v = view();
-    return e.mark_special_units || e.show_activity || e.overlay != PF_OVERLAY_NONE || v.showReach || v.showIslands || v.showRoutes ||
+    return (markers && e.mark_special_units) || e.show_activity || e.overlay != PF_OVERLAY_NONE || v.showReach || v.showIslands || v.showRoutes ||
            v.showMineZones || terrainFlagView() >= 0;
 }
 

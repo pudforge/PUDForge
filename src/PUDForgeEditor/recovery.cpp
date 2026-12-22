@@ -8,6 +8,16 @@
 #include "file_write.h"
 #include "json.h"
 
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#else
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+#endif
+
 namespace pfe {
 namespace fs = std::filesystem;
 
@@ -25,9 +35,54 @@ bool goodKey(const std::string& key) {
 
 }  // namespace
 
-std::string newRecoveryKey(int64_t now) {
-    static int count = 0;
-    return std::to_string(now) + "-" + std::to_string(++count);
+// A file held open so that nobody else can hold it.
+struct RecoverySession::Lock {
+#ifdef _WIN32
+    HANDLE h = INVALID_HANDLE_VALUE;
+    explicit Lock(const fs::path& file, bool make) {
+        h = CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, make ? OPEN_ALWAYS : OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        taken = h == INVALID_HANDLE_VALUE && GetLastError() == ERROR_SHARING_VIOLATION;
+    }
+    ~Lock() {
+        if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
+    }
+#else
+    int fd = -1;
+    explicit Lock(const fs::path& file, bool make) {
+        fd = open(file.c_str(), O_RDWR | O_CLOEXEC | (make ? O_CREAT : 0), 0600);
+        taken = fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) != 0;
+    }
+    ~Lock() {
+        if (fd >= 0) close(fd);
+    }
+#endif
+    bool taken = false;  // another holds it
+    static bool held(const fs::path& file) { return Lock(file, false).taken; }
+};
+
+RecoverySession::RecoverySession(const fs::path& folder, int64_t now) {
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    // (two programs started in one second: the next name that nobody holds)
+    for (int n = 1; n < 100; ++n) {
+        name_ = std::to_string(now) + "-" + std::to_string(n);
+        file_ = folder / (name_ + ".lock");
+        lock_ = std::make_unique<Lock>(file_, true);
+        if (!lock_->taken) return;
+    }
+}
+
+RecoverySession::~RecoverySession() {
+    lock_.reset();
+    std::error_code ec;
+    fs::remove(file_, ec);
+}
+
+std::string RecoverySession::newKey() { return name_ + "-" + std::to_string(++count_); }
+
+bool recoveryInUse(const fs::path& folder, const std::string& key) {
+    const size_t dash = key.rfind('-');
+    return goodKey(key) && dash != std::string::npos && RecoverySession::Lock::held(folder / (key.substr(0, dash) + ".lock"));
 }
 
 bool writeRecovery(const fs::path& folder, const RecoveryCopy& copy, std::string_view map, std::string& error) {
@@ -67,6 +122,8 @@ void removeRecovery(const fs::path& folder, const std::string& key) {
     std::error_code ec;
     fs::remove(folder / (key + ".json"), ec);
     fs::remove(folder / (key + ".pud"), ec);
+    // The lock file a crash left goes with its copies (one that is held stays: its program removes it).
+    if (const size_t dash = key.rfind('-'); dash != std::string::npos && !recoveryInUse(folder, key)) fs::remove(folder / (key.substr(0, dash) + ".lock"), ec);
 }
 
 }  // namespace pfe

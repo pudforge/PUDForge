@@ -146,7 +146,8 @@ public:
     int tabCount() const { return int(group().panels.size()); }
     Rect headerRect() const { return {0, 0, width(), kit::px(kHeaderH)}; }
 
-    // The tabs as StarDraft's panel tabs (views_panel_tabs.inc): each its icon and its name, sharing the width. The tab
+    // The tabs as StarDraft's panel tabs (views_panel_tabs.inc): each its icon and its name, sharing the width (by
+    // their names' lengths when equal shares do not hold every name). The tab
     // of the palette in use (its mode is the editor's) is the selected one: filled, with the accent's line under it; the
     // tab that shows in a group gets a quiet line. Too narrow for every name: the shown tab has its name, the others
     // their icons. A click on a palette's tab picks its mode, so the tabs are the modes' switch.
@@ -176,7 +177,13 @@ public:
             widest = std::max(widest, (t.icon >= 0 ? is + gap : 0) + t.textW + kit::px(20));
         }
         const int tw = n > 0 ? room / n : room;
-        const bool names = widest <= tw;
+        // Equal shares, or else each as wide as its name asks with what is left shared: a mode's name says more than its
+        // icon, so the icons alone are the last resort.
+        const int tight = kit::px(12);
+        int total = 0;
+        for (const TabPlace& t : out) total += (t.icon >= 0 ? is + gap : 0) + t.textW + tight;
+        const bool equal = widest <= tw, names = equal || (n > 0 && total <= room);
+        const int spare = names && !equal ? (room - total) / n : 0;
         int named = !names && g.selected >= 0 && g.selected < n ? g.selected : -1;
         const auto namedWidth = [&](int i) {
             const TabPlace& t = out[size_t(i)];
@@ -187,8 +194,8 @@ public:
         if (named >= 0 && n > 1 && restW < is + kit::px(8)) named = -1;
         int left = 0;
         for (int i = 0; i < n; ++i) {
-            const int wk = named < 0 ? tw : i == named ? namedW : restW;
             TabPlace& t = out[size_t(i)];
+            const int wk = names && !equal ? (t.icon >= 0 ? is + gap : 0) + t.textW + tight + spare : named < 0 ? tw : i == named ? namedW : restW;
             t.r = {left, 0, i + 1 == n ? room : left + wk, hh};
             t.named = names || i == named || t.icon < 0;
             left += wk;
@@ -579,14 +586,14 @@ public:
     }
     Toolbar() {
         static const Entry kEntries[] = {
-            {"file.new", UiIcon::New},        {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
+            {"file.new", UiIcon::New},        {"file.generate", UiIcon::Generate}, {"file.open", UiIcon::Open},          {"file.save", UiIcon::Save},      {nullptr, UiIcon::Count},
             {"edit.undo", UiIcon::Undo},      {"edit.redo", UiIcon::Redo},          {nullptr, UiIcon::Count},
             {"edit.cut", UiIcon::Cut},        {"edit.copy", UiIcon::Copy},          {"edit.paste", UiIcon::Paste},    {nullptr, UiIcon::Count},
             {"edit.delete", UiIcon::Delete},  {nullptr, UiIcon::Count},
             {"edit.rotateClip", UiIcon::TurnRight}, {"edit.flipClip", UiIcon::MirrorLeftRight}, {"edit.mirrorClip", UiIcon::MirrorTopBottom},
             {nullptr, UiIcon::Count},
             {"view.grid", UiIcon::Grid},      {"view.display", UiIcon::Show},       {"view.zoomOut", UiIcon::ZoomOut}, {"view.zoomIn", UiIcon::ZoomIn},
-            {"view.fit", UiIcon::Fit},        {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings}, {"tools.generate", UiIcon::Generate},
+            {"view.fit", UiIcon::Fit},        {nullptr, UiIcon::Count},          {"map.properties", UiIcon::Settings},
         };
         for (const Entry& e : kEntries) {
             entries_.push_back(e);
@@ -659,7 +666,7 @@ public:
     }
     // The Display eye has a dot while an overlay is on (StarDraft's OBJ-77), so a map that looks wrong shows why.
     void paintOver(draw::Canvas& c) override {
-        if (!anyOverlayOn()) return;
+        if (!anyOverlayOn(false)) return;
         for (size_t i = 0; i < entries_.size(); ++i)
             if (buttons_[i] && std::string(entries_[i].command) == "view.display") {
                 const Rect f = buttons_[i]->frame();
@@ -694,16 +701,19 @@ public:
         spots_.clear();
         int right = width() - kit::px(16);  // (16 px in the corner for the window's size grip: SHL-116)
         Document* d = app().doc();
+        const bool mapWs = mapAreaShown() && !app().main->startShown();
         // Last at the right: whether the map can be played, from the overview. A click shows why.
         if (d) {
             const Verdict v = overviewVerdict(currentOverview());
             const int is = kit::px(16), w = c.measure(v.text) + is + kit::px(22);
             const Rect r{right - w, kit::px(2), right, height() - kit::px(2)};
-            const draw::Color tone = v.level == 2 ? t.bad : v.level == 1 ? t.warn : t.good;
+            const draw::Color tone = v.setup ? t.dim : v.level == 2 ? t.bad : v.level == 1 ? t.warn : t.good;
             if (hot_ == 0) c.roundBox(r, t.rowHot, draw::kNone, float(kit::px(kit::kRadius)));
-            c.icon({r.left + kit::px(8), r.top, r.left + kit::px(8) + is, r.bottom}, int(v.level == 2 ? UiIcon::Error : v.level == 1 ? UiIcon::Warning : UiIcon::Check), tone, is);
+            c.icon({r.left + kit::px(8), r.top, r.left + kit::px(8) + is, r.bottom}, int(v.setup ? UiIcon::CheckMap : v.level == 2 ? UiIcon::Error : v.level == 1 ? UiIcon::Warning : UiIcon::Check), tone, is);
             c.text({r.left + kit::px(12) + is, r.top, r.right, r.bottom}, v.text, tone, draw::kMiddle);
             spots_.push_back({r, [] {
+                                  if (app().main->startShown()) app().main->showStart(false);
+                                  if (!mapAreaShown()) showWorkspace(pfe::Workspace::Map);
                                   if (Editor* e = app().ed()) e->ClearSelection();
                                   app().main->showPanel("inspector");
                                   app().editorChanged();
@@ -717,8 +727,9 @@ public:
             cells.push_back(plural(pf_map_unit_count(d->map), L"unit", L"units"));
             cells.push_back(ts >= 0 && ts < 4 ? kSets[ts] : L"?");
             cells.push_back(format(L"%d x %d", pf_map_width(d->map), pf_map_height(d->map)));
-            cells.push_back(format(L"%d%%", app().main->mapView().zoomPercent()));
-            if (hx >= 0) {
+            // The zoom, the pointer, the selection and the tool are the Map workspace's.
+            if (mapWs) cells.push_back(format(L"%d%%", app().main->mapView().zoomPercent()));
+            if (mapWs && hx >= 0) {
                 std::wstring where = format(L"%d, %d", hx, hy);
                 pf_unit u{};
                 const int under = pf_map_unit_at(d->map, hx, hy);
@@ -726,8 +737,8 @@ public:
                     if (const char* n = pf_unit_name(u.type)) where += L"  " + widen(n) + format(L" (P%d)", u.owner + 1);
                 cells.push_back(where);
             }
-            if (std::wstring sel = selectionText(); !sel.empty()) cells.push_back(sel);
-            cells.push_back(modeToolText());
+            if (std::wstring sel = selectionText(); mapWs && !sel.empty()) cells.push_back(sel);
+            if (mapWs) cells.push_back(modeToolText());
         }
         if (std::wstring diag = diagnosticsCell(); !diag.empty()) cells.insert(cells.begin(), diag);  // (Options > Appearance)
         for (const std::wstring& s : cells) {
@@ -741,7 +752,7 @@ public:
         // The message first; the key hints in the room it leaves.
         const int msgRight = std::min(right - kit::px(8), kit::px(10) + c.measure(app().statusText()));
         c.text({kit::px(10), 1, msgRight, height()}, app().statusText(), col, draw::kLeft | draw::kMiddle | draw::kEllipsis);
-        if (d && app().main->keyHintsShown())
+        if (d && mapWs && app().main->keyHintsShown())
             paintKeyHints(c, {msgRight + kit::px(16), 1, right - kit::px(8), height()}, host() ? host()->modifiers() : 0);
     }
     bool mouse(const draw::MouseEvent& e) override {
@@ -1520,6 +1531,7 @@ void MainWindow::documentsChanged() {
     map_.setDocument(app().doc());
     for (auto& p : panels_) asItself(*p, [&] { p->documentChanged(); });
     layout();
+    selectionBarPlace();  // (the view's size is the same, so no layout of its own puts the other map's bar away)
     toolbar_->refresh();
     menusChanged();
     status_->invalidate();

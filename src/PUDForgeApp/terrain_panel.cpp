@@ -20,6 +20,7 @@
 #include "scroll_view.h"
 #include "slider.h"
 #include "symmetry_window.h"
+#include "key_hints.h"
 #include "text.h"
 #include "tips.h"
 #include "theme.h"
@@ -598,6 +599,13 @@ public:
         const kit::Theme& t = kit::theme();
         c.fill({0, 0, width(), height()}, t.panel);
         if (!app().doc()) c.text({0, 0, width(), height()}, L"None", t.faint, draw::kCenter | draw::kMiddle);
+        // The tool in hand by its name, at the right of the terrain's: the tools below are icons.
+        if (app().doc() && app().ed()->mode() == ownMode()) {
+            std::wstring tool = modeToolText();
+            if (const size_t at = tool.find(L": "); at != std::wstring::npos) tool.erase(0, at + 2);
+            const Rect n = name_.frame();
+            c.text({n.right, n.top, width() - kit::px(8), n.bottom}, tool, t.dim, draw::kMiddle | draw::kRight | draw::kEllipsis);
+        }
         // A hairline between the palette and the rows under it: two parts, as StarDraft's panels have them.
         if (app().doc() && sepY_ > 0) c.fill({kit::px(8), sepY_, width() - kit::px(8), sepY_ + 1}, t.border);
     }
@@ -832,7 +840,7 @@ protected:
         scroll_.setFrame({pad, pad, pad + w, pad + ph});
         scroll_.refresh();
         int y = pad + ph + kit::px(4);
-        name_.setFrame({pad, y, pad + w, y + nameH});
+        name_.setFrame({pad, y, pad + w * 3 / 5, y + nameH});  // (the tool's name after it: paint)
         y += nameH + kit::px(4);
         sepY_ = y;
         y += kit::px(8);
@@ -855,10 +863,12 @@ protected:
             link_.setFrame({fieldL + half + kit::px(2), y, fieldL + half + linkW - kit::px(2), y + h});
             height_.setFrame({fieldL + half + linkW, y, fieldR, y + h});
         } else {
+            // The value beside its slider, then the link: after the link it read as the link's.
             size_.setFrame({fieldL, y, fieldR - linkW, y + h});
-            link_.setFrame({fieldR - linkW + kit::px(4), y, fieldR, y + h});
+            link_.setFrame({pad + w - linkW + kit::px(4), y, pad + w, y + h});
         }
-        sizeValue_.setFrame({fieldR + kit::px(4), y, pad + w, y + h});
+        const bool valueFirst = hasHeight() && placedLinked_;
+        sizeValue_.setFrame({valueFirst ? fieldR - linkW + kit::px(6) : fieldR + kit::px(4), y, valueFirst ? pad + w - linkW : pad + w, y + h});
         const int c = coverHeight(w);
         sizeArea_ = {pad, y, pad + w, y + (c > 0 ? c : h)};
         y += (c > 0 ? c : h) + rowGap();

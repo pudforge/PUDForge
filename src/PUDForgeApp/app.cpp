@@ -113,14 +113,15 @@ pf_tileset_art* App::art() {
     return d ? data.tileset(pf_map_tileset(d->map)) : nullptr;
 }
 
-void App::adoptMap(pf_map* map, const std::string& path, const std::string& name) {
+void App::adoptMap(pf_map* map, const std::string& path, const std::string& name, bool surprise) {
     if (!map) return;
     auto d = std::make_unique<Document>();
     d->path = path;
     d->name = name.empty() ? (path.empty() ? std::string("Untitled") : nameOf(path)) : name;
+    d->surprise = surprise;
     attachMap(*d, map, d->name);
     // An untouched blank map gives its tab to the map that opens (SHL-50): File > New then Open is one tab, not two.
-    if (Document* cur = doc(); cur && cur->blank && cur->path.empty() && !cur->ed->Dirty() && !cur->ed->CanUndo() && !cur->ed->CanRedo()) {
+    if (Document* cur = doc(); cur && (cur->blank || (surprise && cur->surprise)) && cur->path.empty() && !cur->ed->Dirty() && !cur->ed->CanUndo() && !cur->ed->CanRedo()) {
         if (main) main->forgetDocument(cur);
         docs[size_t(active)] = std::move(d);
         activate(active);

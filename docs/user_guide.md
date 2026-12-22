@@ -958,6 +958,9 @@ you save, the next start lists the maps and asks what to do:
 - **Delete copies** removes the copies.
 - **Ask again later** keeps them for the next start.
 
+If there are two copies of one map, the newest one opens with the map's name, and
+the older one opens as a new map.
+
 The copy of a map goes when you save the map or close it. To keep no copies,
 clear **Tools ▸ Options… ▸ General ▸ Unsaved maps**.
 

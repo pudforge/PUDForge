@@ -17,6 +17,7 @@ void overviewForget(const Document* d);
 // "Ready to play", "2 problems", "Setup: 2 of 4 done": what the status bar says, and its color.
 struct Verdict {
     std::wstring text;
+    bool setup = false;  // steps are still open and nothing is wrong: work to do, not a warning
     int level = 0;  // 0: ready; 1: something is missing or odd; 2: an error
 };
 Verdict overviewVerdict(const pfe::MapOverview& o);

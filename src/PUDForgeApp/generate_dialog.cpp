@@ -461,7 +461,7 @@ public:
         form_.addRow(pfe::tr(L"Tileset"), set_);
         form_.addRow(pfe::tr(L"Size"), size_);
         note_.setTone(kit::LabelTone::Dim);
-        note_.setText(pfe::tr(L"Every tile the tileset's plain ground; no units."));
+        note_.setText(pfe::tr(L"Plain ground everywhere, 2 players and no units."));
         pane_.add(form_, {});
         pane_.add(note_, {});
         pane_.place = [this](Pane& p) {
@@ -545,9 +545,8 @@ void surprise() {
     if (!s.map) return app().status(pfe::tr(L"Did not find a map this time: try again"), 1);
     fitToArtwork(s.map);
     const int size = pf_map_width(s.map), set = pf_map_tileset(s.map);
-    app().adoptMap(s.map, {}, s.name);
     // Untouched, it gives its tab to the next one: rolling until one appeals leaves one tab, not ten.
-    if (Document* d = app().doc()) d->blank = true;
+    app().adoptMap(s.map, {}, s.name, true);
     app().status(format(pfe::tr(L"Made %ls: %d players, %d x %d, %ls"), widen(s.name).c_str(), s.players, size, size, tilesetName(set)));
 }
 

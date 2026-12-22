@@ -105,7 +105,7 @@ void overviewForget(const Document* d) {
 Verdict overviewVerdict(const pfe::MapOverview& o) {
     Verdict v;
     if (o.faults > 0) v.level = 2, v.text = format(o.faults == 1 ? pfe::tr(L"%d problem") : pfe::tr(L"%d problems"), o.faults);
-    else if (!o.ready()) v.level = 1, v.text = format(pfe::tr(L"Setup: %d of %d done"), o.stepsDone(), pfe::kReadySteps);
+    else if (!o.ready()) v.level = 1, v.setup = true, v.text = format(pfe::tr(L"Setup: %d of %d done"), o.stepsDone(), pfe::kReadySteps);
     else if (o.warnings > 0) v.level = 1, v.text = format(o.warnings == 1 ? pfe::tr(L"%d warning") : pfe::tr(L"%d warnings"), o.warnings);
     else v.text = pfe::tr(L"Ready to play");
     return v;
@@ -147,7 +147,7 @@ void OverviewCard::paint(draw::Canvas& c) {
 
     // The verdict: how far the map is, as a bar of the steps, then the steps.
     const Verdict v = overviewVerdict(o);
-    const draw::Color tone = v.level == 2 ? t.bad : v.level == 1 ? t.warn : t.good;
+    const draw::Color tone = v.setup ? t.text : v.level == 2 ? t.bad : v.level == 1 ? t.warn : t.good;
     {
         const draw::Font was = c.setFont(bold);
         c.text({x0, y, x1, y + kit::px(22)}, v.text, tone, draw::kMiddle | draw::kEllipsis);
@@ -163,13 +163,14 @@ void OverviewCard::paint(draw::Canvas& c) {
     struct Step {
         std::wstring text, todo;  // what it asks for; what a click does about it while it is open
         std::string command;
+        std::wstring action;  // its button's word
     };
     const Step steps[pfe::kReadySteps] = {
-        {pfe::tr(L"Two or more players"), pfe::tr(L"Set who plays, in Player properties"), "map.players"},
+        {pfe::tr(L"Two or more players"), pfe::tr(L"Set who plays, in Player properties"), "map.players", pfe::tr(L"Set up")},
         {o.startsWanted ? format(pfe::tr(L"Start locations: %d of %d"), o.startsPlaced, o.startsWanted) : std::wstring(pfe::tr(L"Start locations")),
-         pfe::tr(L"Place the missing start locations on open ground, near gold"), "map.placeStarts"},
-        {pfe::tr(L"Gold near each start"), pfe::tr(L"Place gold mines: click on the map"), "units.place." + std::to_string(goldMineType())},
-        {pfe::tr(L"No errors"), pfe::tr(L"Show what Check map found"), "map.check"},
+         pfe::tr(L"Place the missing start locations on open ground, near gold"), "map.placeStarts", pfe::tr(L"Place")},
+        {pfe::tr(L"Gold near each start"), pfe::tr(L"Place gold mines: click on the map"), "units.place." + std::to_string(goldMineType()), pfe::tr(L"Add")},
+        {pfe::tr(L"No errors"), pfe::tr(L"Show what Check map found"), "map.check", pfe::tr(L"Show")},
     };
     for (int i = 0; i < pfe::kReadySteps; ++i) {
         const Step& s = steps[i];
@@ -179,8 +180,13 @@ void OverviewCard::paint(draw::Canvas& c) {
         const Rect mark{x0, y + (rowH - is) / 2, x0 + is, y + (rowH + is) / 2};
         if (done) c.icon(mark, int(UiIcon::Check), t.good, is);
         else c.ring({mark.left + kit::px(2), mark.top + kit::px(2), mark.right - kit::px(2), mark.bottom - kit::px(2)}, t.borderStrong, std::max(1, kit::px(1)));
-        c.text({x0 + is + kit::px(8), y, x1 - is, y + rowH}, s.text, done ? t.dim : t.text, draw::kMiddle | draw::kEllipsis);
-        if (!done) c.icon({x1 - is, y, x1, y + rowH}, int(UiIcon::ChevronRight), t.dim, is);
+        const int aw = done ? 0 : c.measure(s.action) + kit::px(20);
+        c.text({x0 + is + kit::px(8), y, x1 - aw - kit::px(4), y + rowH}, s.text, done ? t.dim : t.text, draw::kMiddle | draw::kEllipsis);
+        if (!done) {
+            const Rect b{x1 - aw, y + kit::px(3), x1, y + rowH - kit::px(3)};
+            c.roundBox(b, hot_ == i ? t.selHot : t.sel, t.accentLine, rad);
+            c.text(b, s.action, t.accent, draw::kMiddle | draw::kCenter);
+        }
         y += rowH;
     }
 
@@ -199,9 +205,9 @@ void OverviewCard::paint(draw::Canvas& c) {
         std::wstring note;
         draw::Color noteColor = t.dim;
         if (p.owner == PF_OWNER_NOBODY) note = pfe::tr(L"Not in play"), noteColor = t.warn;
-        else if (p.needsStart && !start) note = pfe::tr(L"No start"), noteColor = t.warn;
+        else if (p.needsStart && !start) note = pfe::tr(L"No start");
         else if (start && p.goldInReach <= 0) note = pfe::tr(L"No gold near"), noteColor = t.warn;
-        else if (start) note = format(pfe::tr(L"%ls gold"), thousands(p.goldInReach).c_str());
+        else if (start) note = format(pfe::tr(L"%ls gold near"), thousands(p.goldInReach).c_str());
         else note = plural(p.units, L"unit", L"units");
         const draw::Font was = c.setFont(small);
         const int nw = c.measure(note);

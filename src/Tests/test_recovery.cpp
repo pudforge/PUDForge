@@ -29,7 +29,8 @@ TEST(a_copy_comes_back_as_it_was_written) {
     CHECK(pfe::recoveryCopies(t.path).empty());  // no folder yet
     std::string error;
     const std::string bytes("a\0b\r\n\x1a!", 7);
-    const pfe::RecoveryCopy c{pfe::newRecoveryKey(100), "C:\\maps\\\"q\" \xC3\xA5.pud", "\xC3\xA5.pud", 100};
+    pfe::RecoverySession session(t.path, 100);
+    const pfe::RecoveryCopy c{session.newKey(), "C:\\maps\\\"q\" \xC3\xA5.pud", "\xC3\xA5.pud", 100};
     CHECK(pfe::writeRecovery(t.path, c, bytes, error));
     const auto found = pfe::recoveryCopies(t.path);
     CHECK_EQ(int(found.size()), 1);
@@ -41,7 +42,8 @@ TEST(a_copy_comes_back_as_it_was_written) {
 TEST(each_map_has_one_copy) {
     TempFolder t;
     std::string error;
-    const std::string a = pfe::newRecoveryKey(50), b = pfe::newRecoveryKey(50);
+    pfe::RecoverySession session(t.path, 50);
+    const std::string a = session.newKey(), b = session.newKey();
     CHECK(a != b);
     CHECK(pfe::writeRecovery(t.path, {a, "", "Untitled", 50}, "one", error));
     CHECK(pfe::writeRecovery(t.path, {b, "", "Untitled", 60}, "two", error));
@@ -67,6 +69,26 @@ TEST(half_a_copy_is_not_offered) {
     std::ofstream(t.path / "1-4.pud");
     std::ofstream(t.path / "1-4.json") << "{\"name\": \"empty map\"}";
     CHECK(pfe::recoveryCopies(t.path).empty());
+}
+
+// Two programs share the folder: the copies of the one that runs are its own, and those of the one that ended are left
+// over, also when both started in the same second.
+TEST(a_running_program_keeps_its_copies) {
+    TempFolder t;
+    std::string error, a, b;
+    pfe::RecoverySession one(t.path, 50);
+    a = one.newKey();
+    CHECK(pfe::writeRecovery(t.path, {a, "", "one", 50}, "1", error));
+    {
+        pfe::RecoverySession two(t.path, 50);
+        b = two.newKey();
+        CHECK(a != b);
+        CHECK(pfe::writeRecovery(t.path, {b, "", "two", 50}, "2", error));
+        CHECK(pfe::recoveryInUse(t.path, a) && pfe::recoveryInUse(t.path, b));
+    }
+    CHECK(pfe::recoveryInUse(t.path, a));
+    CHECK(!pfe::recoveryInUse(t.path, b));
+    CHECK_EQ(int(pfe::recoveryCopies(t.path).size()), 2);
 }
 
 // A key is only ever a name in the folder.

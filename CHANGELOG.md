@@ -100,6 +100,10 @@ section therefore covers all the commits after the previous tag.
 - A new look: the panels, the map and the workspaces are round cards on a darker window, in the dark and the light theme.
 - Menus, buttons, titles and undo steps use sentence case and "…", by StarDraft's text rules. Some names are shorter: **Copy terrain**, **Generate map**, **Report issue**, **Release notes**, **Install mod**.
 - The editor is tighter: the Terrain panel takes only the height it needs and the Units palette gets the rest. Bars and panel headers are lower, and the palettes show 5 terrains and 5 units in a row.
+- Icons have the correct size at a display scale of 125% and 150%.
+- The Terrain, Movement and Locations tabs show their names. The Terrain panel shows the name of the tool in use.
+- The Inspector says **Mixed** when the selected units have different players or states.
+- The status bar shows the tool, the zoom and the key hints only with the map.
 - The start page has large cards for a new map, an open and a surprise map, and small cards for the other ways to a map.
 - The start page shows the recent maps as pictures, or as a list: the two buttons beside **Recent** switch. It also has a Discord link, as does **Help ▸ Discord**.
 - The Units panel's **Units from all races** and **Unused and special units** are in the menu of the new filter button beside the search box, and in the palette's right-click menu.
@@ -123,6 +127,7 @@ section therefore covers all the commits after the previous tag.
 
 **Fixed**
 
+- The Generate button in the tool bar works.
 - Place start locations adds no start location for Neutral.
 - A mod that PUDForge builds gives each map the correct campaign allow
   section. RuneFoundry 0.6.5 and earlier wrote it one block off.

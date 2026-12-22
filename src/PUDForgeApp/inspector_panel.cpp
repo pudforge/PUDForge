@@ -35,6 +35,8 @@ public:
         state_.onChange = [this](int row) { setActive(row == 0); };
         state_.setTip(pfe::tr(L"Active units act on their own, passive units wait"));
         owner_.setTip(pfe::tr(L"The player that owns the selected units"));
+        owner_.setPlaceholder(pfe::tr(L"Mixed"));
+        state_.setPlaceholder(pfe::tr(L"Mixed"));
         amount_.setTip(pfe::tr(L"The gold or oil that the selected mines and patches hold (Enter applies it)"));
         typeProps_.setTip(pfe::tr(L"The properties of every unit of this type, in Map Properties"));
         amount_.setFilter([](wchar_t ch) { return std::iswdigit(ch) != 0; });

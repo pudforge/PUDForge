@@ -548,9 +548,10 @@ const FontEntry* fontEntry(const draw::FontDesc& d) {
 }
 
 TextTranslator gTranslator = nullptr;  // setTextTranslator
-// The size that Canvas::icon draws an icon of `px` pixels at: up to 32 px, the Win32 editor's (its uiIconSize: 32 from
-// 32 px, 24 from 28, else 16); larger, px itself.
-int iconDrawnPx(int px) { return px >= 33 ? px : px >= 32 ? 32 : px >= 28 ? 24 : 16; }
+// The size that Canvas::icon draws an icon of `px` pixels at: up to 32 px, the largest atlas that fits (each is drawn at
+// its own size, so it stays sharp); larger, px itself. (The Win32 editor's rule had no 20 and took 24 from 28 px only, so
+// at 125 % and 150 % every icon of the tool bar stayed at its 100 % size beside text that had grown.)
+int iconDrawnPx(int px) { return px >= 33 ? px : px >= 32 ? 32 : px >= 24 ? 24 : px >= 20 ? 20 : 16; }
 // The atlas that an icon drawn at `want` pixels comes from: the smallest that has the icon and is as large, else the
 // largest that has it (an icon newer than the large atlases); null: none.
 const Atlas* iconAtlas(int icon, int want) {
@@ -1274,9 +1275,8 @@ void ImguiCanvas::bitmapQuad(draw::Bitmap& b, const PointF* p, const PointF* uv,
 
 void ImguiCanvas::icon(Rect r, int icon, Color c, int px) {
     if (c == kNone || icon < 0 || gAtlases.empty()) return;
-    // Up to 32 px, the atlas of the size the Win32 editor draws at px (its uiIconSize): 32 from 32 px, 24 from 28, else
-    // 16; each at its own size (a 16 px icon at scale 2 is the 32 px atlas: sharp on a Retina display). Larger (a card's
-    // icon at scale 2, 64 px): the smallest atlas that is as large (40, 48, 64), drawn at px; a larger px, the largest.
+    // Up to 32 px, the largest atlas that fits px (iconDrawnPx), at its own size (a 16 px icon at scale 2 is the 32 px
+    // atlas: sharp on a Retina display). Larger (a card's icon at scale 2, 64 px): the smallest atlas that is as large (40, 48, 64), drawn at px; a larger px, the largest.
     // An icon that an atlas does not have (it is newer than the atlas): the largest atlas that has it, at that size.
     const int want = iconDrawnPx(px);
     const Atlas* a = iconAtlas(icon, want);

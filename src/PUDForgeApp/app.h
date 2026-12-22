@@ -52,6 +52,8 @@ struct Document {
     bool placed = false;  // the camera was set (a new map fits itself first)
     // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
     bool blank = false;
+    // File > Surprise map made it: the next surprise takes its place while it is untouched; an open does not.
+    bool surprise = false;
     // Its copy for a crash (recovery_app.h), and the revision the copy has.
     std::string recoveryKey;
     int recoveryRevision = -1;
@@ -110,7 +112,7 @@ public:
         return d ? d->ed.get() : nullptr;
     }
     // Adopts a map (takes it), shows it, and makes it the active document.
-    void adoptMap(pf_map* map, const std::string& path, const std::string& name);
+    void adoptMap(pf_map* map, const std::string& path, const std::string& name, bool surprise = false);
     // Gives `d` a map (takes it) with its editor and sprites: a new tab's, or a mod project's (mods/project_map.cpp).
     // `symmetryName` keys the map's symmetry settings.
     void attachMap(Document& d, pf_map* map, const std::string& symmetryName);
