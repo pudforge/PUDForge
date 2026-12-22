@@ -247,7 +247,7 @@ SDL_WindowID windowOf(const SDL_Event& e) {
     case SDL_EVENT_KEY_DOWN: case SDL_EVENT_KEY_UP: return e.key.windowID;
     case SDL_EVENT_TEXT_INPUT: return e.text.windowID;
     case SDL_EVENT_TEXT_EDITING: return e.edit.windowID;
-    case SDL_EVENT_WINDOW_MOUSE_LEAVE: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: case SDL_EVENT_WINDOW_EXPOSED:
+    case SDL_EVENT_WINDOW_MOUSE_ENTER: case SDL_EVENT_WINDOW_MOUSE_LEAVE: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: case SDL_EVENT_WINDOW_EXPOSED:
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: case SDL_EVENT_WINDOW_RESIZED: case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED:
     case SDL_EVENT_WINDOW_FOCUS_LOST:
         return e.window.windowID;
@@ -1304,6 +1304,12 @@ void SdlHost::dispatch(const SDL_Event& e) {
         return;
     case SDL_EVENT_WINDOW_EXPOSED:
         if (Win* w = findWin(wid)) w->dirty = w->whole = true;
+        return;
+    case SDL_EVENT_WINDOW_MOUSE_ENTER:
+        // A floating panel's window takes the click that focuses it, so its strip drags at once. The main window and
+        // the dialogs do not: a click from another program does not paint on the map. SDL reads the hint when the
+        // window is activated, which is after the pointer came in.
+        if (Win* w = findWin(wid)) SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, w->kind == WindowKind::Tool ? "1" : "0");
         return;
     case SDL_EVENT_WINDOW_MOUSE_LEAVE: {
         Win* w = findWin(wid);

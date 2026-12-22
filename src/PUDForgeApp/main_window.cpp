@@ -291,7 +291,8 @@ public:
             const std::string id = g.panels[size_t(i)];
             if (e.button == 1) {
                 win_.layoutModel().select(id);
-                win_.applyLayout();
+                place();
+                win_.tabSelected();
                 return true;
             }
             if (e.kind == draw::MouseKind::DoubleClick) {
@@ -307,7 +308,10 @@ public:
             if (Panel* p = win_.panel(id); p && pfe::paletteKindOf(id) != pfe::PaletteKind::None) win_.panelTouched(*p);
             pressing_ = true, pressTab_ = i, pressAt_ = e.pt;
             host()->capture(*this, true);
-            win_.applyLayout();
+            // This view shows the tab itself: applyLayout would make the group views again, this one with them, and
+            // the press (the drag it may start) went with it, so no tab and no minimap could be dragged.
+            place();
+            win_.tabSelected();
             return true;
         }
         case draw::MouseKind::Up:
@@ -1030,6 +1034,12 @@ void MainWindow::rebuildDocks() {
         }
         raw->resized();
     }
+}
+
+void MainWindow::tabSelected() {
+    layout();
+    menusChanged();
+    invalidate();
 }
 
 void MainWindow::applyLayout() {

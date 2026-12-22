@@ -37,6 +37,13 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.5.2
+
+**Fixed**
+
+- You can drag a panel's tab again: to the other column, above or below a group (the minimap to the top left, for example), or out of the window.
+- A floating panel's window moves on the first drag. You do not have to click it first.
+
 ## 0.5.1
 
 **Changed**

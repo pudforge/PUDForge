@@ -70,6 +70,8 @@ public:
     void togglePanel(const std::string& id);
     void resetLayout();
     void applyLayout();
+    // A group showed another of its tabs: the layout, not the group views (one of them may hold a press).
+    void tabSelected();
     bool barsShown() const { return barsShown_; }
     void setBarsShown(bool on);
     // View > Map Only (F11, StarDraft's SHL-10): the map fills the window; the menus, the bars, the tabs and the docked
