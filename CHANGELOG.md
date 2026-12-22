@@ -87,6 +87,7 @@ section therefore covers all the commits after the previous tag.
   ring of unit groups.
 - A trackpad moves the map with two fingers and zooms with a pinch.
 - The title bar shows the version, the commit and the build date.
+- PUDForge keeps a copy of each map with unsaved changes. After a crash or a power loss, the next start offers to restore them. You can turn this off in Options.
 - With nothing selected, the Inspector shows the map: what it needs before you can play it, its players, its gold and oil, and what Check map found. Click a line to do the step or to go there.
 - The status bar shows if the map is ready to play.
 - A search box in the tool bar finds each command. The commands that you used last are first.
@@ -118,6 +119,7 @@ section therefore covers all the commits after the previous tag.
 
 **Fixed**
 
+- Place start locations adds no start location for Neutral.
 - A mod that PUDForge builds gives each map the correct campaign allow
   section. RuneFoundry 0.6.5 and earlier wrote it one block off.
 

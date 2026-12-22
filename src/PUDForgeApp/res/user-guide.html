@@ -111,6 +111,7 @@
 <li><a href="#options">Options</a></li>
 <li><a href="#updates">Updates</a></li>
 <li><a href="#reporting-an-issue">Reporting an issue</a></li>
+<li><a href="#unsaved-maps-after-a-crash">Unsaved maps after a crash</a></li>
 <li><a href="#resetting-the-editor">Resetting the editor</a></li>
 <li><a href="#keyboard-reference">Keyboard reference</a></li>
 <li class="sub"><a href="#file">File</a></li>
@@ -918,6 +919,14 @@ Path=D:\Games\Warcraft II</pre>
 <p><strong>Help ▸ Report issue…</strong> sends what you type to the PUDForge issue list on GitHub. The reply gives a link to the issue. Reports are public, so do not include personal information.</p>
 <p>Every right-click menu ends with <strong>Report issue with …</strong>, which names the thing you clicked: a unit, a palette entry, a button or a panel. Where a right click opens no menu of its own, it opens one with only this item. The report starts with that name.</p>
 <p>When PUDForge stops because of an error, it keeps a report in <code>%LOCALAPPDATA%\PUDForge\crashes</code>. At the next start it asks whether to send it; <strong>Show the report</strong> shows exactly what goes. <strong>Do not send</strong> keeps the report off the list for good; closing the window asks again next time.</p>
+<h2 id="unsaved-maps-after-a-crash">Unsaved maps after a crash</h2>
+<p>PUDForge keeps a copy of each open map that has unsaved changes, and writes it again every half minute while you work. If PUDForge or the computer stops before you save, the next start lists the maps and asks what to do:</p>
+<ul>
+<li><strong>Restore</strong> opens each one with its unsaved changes. Your own file stays as it is until you save.</li>
+<li><strong>Delete copies</strong> removes the copies.</li>
+<li><strong>Ask again later</strong> keeps them for the next start.</li>
+</ul>
+<p>The copy of a map goes when you save the map or close it. To keep no copies, clear <strong>Tools ▸ Options… ▸ General ▸ Unsaved maps</strong>.</p>
 <h2 id="resetting-the-editor">Resetting the editor</h2>
 <p><strong>Tools ▸ Options… ▸ General ▸ Reset all settings</strong> discards everything PUDForge has stored: the options, the window size and layout, the view settings, the list of recent maps, and the game installation path. The command lists what will be discarded and asks for confirmation.</p>
 <p>No map file is affected and the open map stays open. The defaults apply from the next start, and the editor asks again which installation to use.</p>

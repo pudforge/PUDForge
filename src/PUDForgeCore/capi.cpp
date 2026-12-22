@@ -1976,10 +1976,12 @@ int pf_map_place_start_locations(pf_map* map, int mirrors) {
   pf::Map& m = *map->map;
 
   // Which slots need one. A player nobody controls needs no start location,
-  // and one that already has a start location is left where it was put.
+  // and one that already has a start location is left where it was put. Only the
+  // eight players: Neutral (slot 15) is in play on most maps, and a start
+  // location of its own is what pf_map_validate then reports.
   bool wanted[pf::kPlayerCount] = {};
   int need = 0;
-  for (int p = 0; p < pf::kPlayerCount; p++) {
+  for (int p = 0; p < 8; p++) {
     if (pf_map_owner(map, p) == PF_OWNER_NOBODY) continue;
     wanted[p] = true;
     need++;

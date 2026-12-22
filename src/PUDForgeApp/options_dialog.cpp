@@ -418,6 +418,7 @@ void showOptionsAt(int tab) {
     general.addRow(pfe::tr(L"Maps"), tick(pfe::tr(L"Open the last session's maps on start"), sessionReopenOn(), 0, [](bool v) { setSessionReopenOn(v); }));
     // (after the last session's maps when both are on and the session had none: SHL-125's order)
     general.addRow(L"", tick(pfe::tr(L"Open the last map on start"), lastMapOn(), 0, [](bool v) { setLastMapOn(v); }));
+    general.addRow(pfe::tr(L"Unsaved maps"), settingTick("Save/Recovery", 1, pfe::tr(L"Keep a copy to restore after a crash")));
     // The system's program for maps (StarDraft's SHL-85, General > Maps).
     ButtonCell fileTypes(pfe::tr(L"Set as default app"), kit::Tone::Normal, [] { app().later([] { app().run("tools.fileTypes"); }); });
     fileTypes.button.setTip(pfe::tr(L"Make PUDForge the program that opens .pud maps"));

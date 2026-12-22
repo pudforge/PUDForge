@@ -52,6 +52,9 @@ struct Document {
     bool placed = false;  // the camera was set (a new map fits itself first)
     // File > New made it and nothing was done to it yet: an open takes its place (StarDraft's SHL-50).
     bool blank = false;
+    // Its copy for a crash (recovery_app.h), and the revision the copy has.
+    std::string recoveryKey;
+    int recoveryRevision = -1;
     // The triggers as the file has them: a save that leaves them alone is not held up by what is wrong with them.
     std::string triggersInFile;
     // The units last picked for this map, newest first (the Units palette's Recent row; pfe::recentPicked).

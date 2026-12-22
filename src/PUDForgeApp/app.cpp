@@ -20,6 +20,7 @@
 #include "native_shell.h"
 #include "options.h"
 #include "recent_files.h"
+#include "recovery_app.h"
 #include "sdl_host.h"
 #include "sound.h"
 #include "terrain_panel.h"
@@ -220,6 +221,7 @@ bool App::save(Document& d, const std::string& path) {
     d.path = path;
     d.name = nameOf(path);
     d.ed->MarkClean();
+    forgetRecovery(d);
     addRecent(path);
     status(format(pfe::tr(L"Saved %ls"), widen(d.name).c_str()));
     log(format(L"Saved %ls", widen(path).c_str()));
@@ -244,6 +246,7 @@ bool App::confirmDiscard(Document& d) {
 void App::closeDocument(int index) {
     if (index < 0 || index >= int(docs.size())) return;
     if (!confirmDiscard(*docs[size_t(index)])) return;
+    forgetRecovery(*docs[size_t(index)]);
     if (main) main->forgetDocument(docs[size_t(index)].get());
     docs.erase(docs.begin() + index);
     activate(std::min(index, int(docs.size()) - 1));

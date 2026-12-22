@@ -61,6 +61,7 @@
 #include "theme.h"
 #include "appearance.h"
 #include "options.h"
+#include "recovery_app.h"
 #include "updates.h"
 #include "tips.h"
 #include "window_place.h"
@@ -404,6 +405,7 @@ int main(int argc, char** argv) {
                 host.snapshotInput(win, width, height, {});
                 win.reopenFloats();  // (the floating panels' windows as the input window's: the mouse reaches them)
             }
+            startRecovery();  // (only with PUDFORGE_RECOVERY)
             for (const std::string& id : runs)
                 if (!a.commands.run(id)) std::fprintf(stderr, "--run %s: no such command, or it cannot run now\n", id.c_str());
             a.runLater();
@@ -453,6 +455,7 @@ int main(int argc, char** argv) {
                 std::printf("tip: %s\n", narrow(shownTip()).c_str());
             }
             a.runLater();  // (what the work put off above put off itself: a window runs that at its next turn)
+            keepRecovery();
             if (waitMs >= 0) {
                 host.snapshot(win, tex, width, height, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
                 advanceImmersive(waitMs);
@@ -484,11 +487,14 @@ int main(int argc, char** argv) {
                 a.setNumber("Game/SetupSeen", 1);
                 if (firstRun) offerFileTypesOnce();
                 askAboutCrashes();
+                startRecovery();
                 removeOldUpdateFiles();
                 startQuietUpdateCheck();
                 completeInstall();  // (Windows: after the Win32 client's updater, which brings only the exe)
                 if (a.docs.empty()) a.status(a.data.ready() ? L"Warcraft II data: " + widen(a.data.folder()) : L"");
                 host.run();
+                // An end the user chose: each map was saved or its changes dropped.
+                for (auto& d : a.docs) forgetRecovery(*d);
                 saveWindowPlace(host.mainWindow());
             }
         }

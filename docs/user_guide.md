@@ -925,6 +925,20 @@ When PUDForge stops because of an error, it keeps a report in
 it; **Show the report** shows exactly what goes. **Do not send** keeps the
 report off the list for good; closing the window asks again next time.
 
+## Unsaved maps after a crash
+
+PUDForge keeps a copy of each open map that has unsaved changes, and writes it
+again every half minute while you work. If PUDForge or the computer stops before
+you save, the next start lists the maps and asks what to do:
+
+- **Restore** opens each one with its unsaved changes. Your own file stays as it
+  is until you save.
+- **Delete copies** removes the copies.
+- **Ask again later** keeps them for the next start.
+
+The copy of a map goes when you save the map or close it. To keep no copies,
+clear **Tools ▸ Options… ▸ General ▸ Unsaved maps**.
+
 ## Resetting the editor
 
 **Tools ▸ Options… ▸ General ▸ Reset all settings** discards everything PUDForge has

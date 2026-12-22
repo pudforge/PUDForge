@@ -107,6 +107,16 @@ TEST(a_slot_not_in_play_is_listed_while_it_owns_a_unit) {
     pf_map_free(map);
 }
 
+// The step's own command must finish it, and give Neutral, which is in play on most maps, no start location.
+TEST(placing_start_locations_does_the_step_and_no_more) {
+    pf_map* map = twoPlayers();
+    pf_map_set_owner(map, 15, PF_OWNER_PASSIVE_COMPUTER);
+    CHECK_EQ(pf_map_place_start_locations(map, PF_MIRROR_NONE), 2);
+    CHECK(pfe::mapOverview(map).step(pfe::ReadyStep::Starts));
+    CHECK_EQ(pf_map_place_start_locations(map, PF_MIRROR_NONE), 0);
+    pf_map_free(map);
+}
+
 TEST(no_map_has_an_empty_overview) {
     const pfe::MapOverview o = pfe::mapOverview(nullptr);
     CHECK(o.players.empty());

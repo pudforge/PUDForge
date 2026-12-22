@@ -1082,7 +1082,8 @@ PF_API int pf_symmetry_points(const pf_map *map, int x, int y, int w, int h,
 /**
  * Give every active player a start location.
  *
- * A player is active when its `OWNR` is anything but "nobody". Slots that
+ * A player is active when it is one of the eight and its `OWNR` is anything but
+ * "nobody". Slots that
  * already have one are left alone, so this fills gaps rather than rearranging a
  * map somebody has laid out. Positions are chosen on open ground, away from the
  * edge, and as far from each other as a coarse search manages.
