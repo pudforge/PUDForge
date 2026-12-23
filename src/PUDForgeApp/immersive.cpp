@@ -13,7 +13,7 @@
 #include "edit_watch.h"
 #include "sound.h"
 #include "theme.h"
-#include "unit_icons.h"
+#include "res/app_icon.h"
 
 namespace pfapp {
 namespace kit = ui::kit;
@@ -356,12 +356,33 @@ struct AboutLogo::State {
 };
 
 namespace {
-constexpr int kLogoType = 0x52;  // the human blacksmith: a forge
 constexpr uint64_t kPopMs = 420, kMessageMs = 2000;
 
 draw::Rect logoBox(const draw::View& v) {
     const int side = std::min(v.height(), kit::px(48));
     return {0, (v.height() - side) / 2, side, (v.height() - side) / 2 + side};
+}
+
+// The app icon, the pixel-art scroll: of its two pictures the one that a whole-number enlargement makes the largest
+// in `side` pixels (the 32 px one on a tie), as tools/make_app_icon.py picks them for the icon files.
+draw::Bitmap& appIcon(int side) {
+    static draw::Bitmap small = [] {
+        draw::Bitmap b(16, 16);
+        std::copy(std::begin(kAppIcon16), std::end(kAppIcon16), b.pixels());
+        return b;
+    }();
+    static draw::Bitmap large = [] {
+        draw::Bitmap b(32, 32);
+        std::copy(std::begin(kAppIcon32), std::end(kAppIcon32), b.pixels());
+        return b;
+    }();
+    return (side / 16) * 16 > std::max(side / 32, 1) * 32 ? small : large;
+}
+
+// The icon's place in `box`: a whole-number enlargement, centered on the box's bottom edge.
+int appIconSide(int side) {
+    const draw::Bitmap& b = appIcon(side);
+    return b.width() * std::max(1, side / b.width());
 }
 }  // namespace
 
@@ -389,8 +410,8 @@ void AboutLogo::click() {
     const uint64_t now = nowMs();
     s_->popStart = s_->unlockedAt = now, s_->last = now;
     // Bits of the logo fly out.
-    const UnitIcon icon = unitIcon(kLogoType, 0);
     const draw::Rect box = logoBox(*this);
+    const draw::Bitmap& icon = appIcon(box.width());
     for (int i = 0; i < 28; ++i) {
         Particle p;
         const float a = 6.2831853f * rand01();
@@ -400,9 +421,9 @@ void AboutLogo::click() {
         p.gravity = 380, p.life = 0.7f + 0.4f * rand01(), p.size = float(kit::px(3 + int(rand01() * 3)));
         p.angle = 0;
         p.color = kit::theme().accentBright;
-        if (i % 2 && icon.bitmap && icon.bitmap->width() > 0) {  // (half its own colors, half the accent's sparks)
-            const uint32_t px = icon.bitmap->pixels()[size_t(int(rand01() * float(icon.bitmap->height() - 1))) * size_t(icon.bitmap->width()) +
-                                                      size_t(int(rand01() * float(icon.bitmap->width() - 1)))];
+        if (i % 2) {  // (half its own colors, half the accent's sparks)
+            const uint32_t px = icon.pixels()[size_t(int(rand01() * float(icon.height() - 1))) * size_t(icon.width()) +
+                                              size_t(int(rand01() * float(icon.width() - 1)))];
             if (px >> 24) p.color = draw::rgb(int(px & 255), int(px >> 8 & 255), int(px >> 16 & 255));
         }
         s_->bits.push_back(p);
@@ -430,11 +451,11 @@ void AboutLogo::paint(draw::Canvas& c) {
         a = 0.38f * std::exp(-ms / 95.0f) * std::cos(ms * 6.2831853f / 210.0f);
     }
     const draw::Rect box = logoBox(*this);
-    const int w = int(float(box.width()) * (1 + a * 0.6f)), h = int(float(box.height()) * (1 - a));
-    const draw::Rect icon{box.left + (box.width() - w) / 2, box.bottom - h, box.left + (box.width() - w) / 2 + w, box.bottom};
-    const UnitIcon u = unitIcon(kLogoType, 0);
-    if (u.bitmap && u.bitmap->width() > 0) c.bitmap(*u.bitmap, {0, 0, u.bitmap->width(), u.bitmap->height()}, icon, false);
-    else c.roundBox(icon, t.accentLine, t.accent, float(kit::px(6)));
+    const int side = appIconSide(box.width()), pad = (box.height() - side) / 2;
+    const int w = int(float(side) * (1 + a * 0.6f)), h = int(float(side) * (1 - a));
+    const draw::Rect icon{box.left + (box.width() - w) / 2, box.bottom - pad - h, box.left + (box.width() - w) / 2 + w, box.bottom - pad};
+    draw::Bitmap& art = appIcon(box.width());
+    c.bitmap(art, {0, 0, art.width(), art.height()}, icon, false);
     const draw::Font before = c.setFont(c.font({draw::Face::Ui, kit::px(22), true}));
     const draw::Rect title{box.right + kit::px(10), 0, width(), height()};
     c.text(title, L"PUDForge", t.text, draw::kLeft | draw::kMiddle);

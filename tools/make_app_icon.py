@@ -1,6 +1,7 @@
 """The program's icons from the pixel-art scroll in tools/app-icon (scroll-16.png, scroll-32.png): the Windows app icon
 and .pud file icon (src/PUDForgeApp/res/pudforge.ico, pudforge-document.ico), then the macOS .icns and the Linux
-icons from them (tools/make_icns.py, tools/make_linux_icons.py).
+icons from them (tools/make_icns.py, tools/make_linux_icons.py), and src/PUDForgeApp/res/app_icon.h, the pixels of the two pictures
+pixels for the About window.
 
 usage: python -I tools/make_app_icon.py
 
@@ -54,6 +55,17 @@ def main() -> int:
     for name in ("pudforge.ico", "pudforge-document.ico"):
         (RES / name).write_bytes(data)
         print(f"wrote {(RES / name).relative_to(ROOT)} ({len(data)} bytes)")
+    lines = ["// The app icon's pixel art (tools/app-icon), for the About window. Made by tools/make_app_icon.py. Do not edit.",
+             "#pragma once", "#include <cstdint>", "", "namespace pfapp {", ""]
+    for size, img in art.items():
+        px = [r | g << 8 | b << 16 | a << 24 for r, g, b, a in img.getdata()]  # (0xAABBGGRR, as draw::Bitmap)
+        lines.append(f"inline constexpr uint32_t kAppIcon{size}[{size} * {size}] = {{")
+        for i in range(0, len(px), 8):
+            lines.append("    " + ", ".join(f"0x{v:08x}" for v in px[i:i + 8]) + ",")
+        lines += ["};", ""]
+    lines += ["}  // namespace pfapp", ""]
+    (RES / "app_icon.h").write_text("\n".join(lines), encoding="utf-8", newline="\n")
+    print(f"wrote {(RES / 'app_icon.h').relative_to(ROOT)}")
     for tool in ("make_icns.py", "make_linux_icons.py"):
         subprocess.run([sys.executable, "-I", str(ROOT / "tools" / tool)], check=True)
     return 0
