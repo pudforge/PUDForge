@@ -47,6 +47,9 @@ cmake --build build --config Release -- -m      # build/Release/PUDForge.exe
 ctest --test-dir build -C Release -j4
 ```
 
+On Windows, `.\scripts\run.ps1 [map.pud]` builds and starts it in one step (it
+closes a PUDForge running from `build` first, which would block the link).
+
 ```sh
 cmake -S src -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build && ctest --test-dir build -j4

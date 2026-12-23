@@ -455,7 +455,9 @@ void AboutLogo::paint(draw::Canvas& c) {
     const int w = int(float(side) * (1 + a * 0.6f)), h = int(float(side) * (1 - a));
     const draw::Rect icon{box.left + (box.width() - w) / 2, box.bottom - pad - h, box.left + (box.width() - w) / 2 + w, box.bottom - pad};
     draw::Bitmap& art = appIcon(box.width());
+    c.nearest(true);  // (pixel art: this canvas filters a bitmap whatever `smooth` says)
     c.bitmap(art, {0, 0, art.width(), art.height()}, icon, false);
+    c.nearest(false);
     const draw::Font before = c.setFont(c.font({draw::Face::Ui, kit::px(22), true}));
     const draw::Rect title{box.right + kit::px(10), 0, width(), height()};
     c.text(title, L"PUDForge", t.text, draw::kLeft | draw::kMiddle);
