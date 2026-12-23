@@ -37,28 +37,12 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
-## 0.5.4
-
-**Changed**
-
-- The About window shows the program icon.
-
-**Fixed**
-
-- You can drag a panel's tab again: to the other column, above or below a group (the minimap to the top left, for example), or out of the window.
-- A floating panel's window moves on the first drag. You do not have to click it first.
-
-## 0.5.1
-
-**Changed**
-
-- The program icon and the map file icon are the pixel scroll again, on Windows, macOS and Linux.
-
 ## 0.5.0
 
 **New**
 
 - PUDForge runs on Windows, macOS and Linux.
+- The program icon is the pixel scroll again, on Windows, macOS and Linux, and in the About window.
 - The Triggers workspace edits a map's triggers, locations, variables and
   switches. A map with triggers needs the Triggers plugin for Remastered.
 - Maps with compressed triggers open.

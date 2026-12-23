@@ -175,6 +175,23 @@ void titleBarTheme(SDL_Window* sdl) {
     (void)sdl;
 #endif
 }
+
+// Windows: the window's own icons, from the program's icon resource 1 (none: nothing is set). Without them the taskbar
+// and Alt+Tab show the shell's cached picture of the exe, which kept a replaced icon after the program changed it.
+void windowIcon(SDL_Window* sdl) {
+#ifdef _WIN32
+    HWND hwnd = sdl ? static_cast<HWND>(SDL_GetPointerProperty(SDL_GetWindowProperties(sdl), SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr)) : nullptr;
+    if (!hwnd) return;
+    const UINT dpi = GetDpiForWindow(hwnd);
+    for (const auto [which, metric] : {std::pair{ICON_BIG, SM_CXICON}, std::pair{ICON_SMALL, SM_CXSMICON}}) {
+        const int px = GetSystemMetricsForDpi(metric, dpi ? dpi : 96);
+        if (HANDLE icon = LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(1), IMAGE_ICON, px, px, LR_SHARED))
+            SendMessageW(hwnd, WM_SETICON, WPARAM(which), LPARAM(icon));
+    }
+#else
+    (void)sdl;
+#endif
+}
 }  // namespace
 
 // The keys held down now, for a mouse event. SDL's state is of the window with the keyboard: on macOS a click in
@@ -408,6 +425,7 @@ bool SdlHost::show(draw::View& root, const std::wstring& title, int w, int h) {
     }
     setTyping(*win, true);
     titleBarTheme(sdl);
+    windowIcon(sdl);
     if (windowMade_) windowMade_(sdl);
     SDL_ShowWindow(sdl);
     if (!mainId_) mainId_ = win->id;
@@ -1011,7 +1029,7 @@ void SdlHost::openWindow(draw::View& from, draw::View& content, const draw::Wind
         return;
     }
     if (spec.kind == WindowKind::Dialog || spec.kind == WindowKind::Popup || spec.kind == WindowKind::Tool) setTyping(*w, true);  // (a menu's keys are keys)
-    if (spec.kind == WindowKind::Dialog || spec.kind == WindowKind::Tool) titleBarTheme(sdl);
+    if (spec.kind == WindowKind::Dialog || spec.kind == WindowKind::Tool) titleBarTheme(sdl), windowIcon(sdl);
     if (spec.kind != WindowKind::Tooltip && windowMade_) windowMade_(sdl);  // (the title bar; a menu's corners)
     if (spec.kind == WindowKind::Tool) {
         // A tool window does not take the keyboard when it shows (the user's keys stay in the window they type in).
