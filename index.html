@@ -33,6 +33,9 @@ header { display: flex; flex-direction: column; align-items: center; text-align:
 .sub, h2 .n { font-family: "IM Fell English SC"; letter-spacing: .22em; text-transform: uppercase; color: var(--accent); }
 .sub { font-size: 24px; }
 .lede { font-size: 22px; max-width: 720px; color: var(--text); }
+.note { font-size: 15px; color: var(--muted); }
+.note a { color: var(--muted); text-decoration: none; }
+.note a:hover { color: var(--accent); }
 .actions { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
 .btn { font-weight: 700; font-size: 18px; text-decoration: none; padding: 12px 26px; border-radius: 12px; border: 1px solid rgba(224,170,72,.35); color: var(--accent); background: rgba(224,170,72,.06); }
 .btn.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); box-shadow: 0 0 24px rgba(224,170,72,.35); }
@@ -67,9 +70,10 @@ footer a { color: var(--accent); }
     <div class="sub">What's new</div>
     <p class="lede">The Warcraft II map editor and mod tools, now on Windows, macOS and Linux. Make maps and triggers, and mods for Warcraft II Remastered.</p>
     <div class="actions">
-      <a class="btn primary" href="https://github.com/pudforge/PUDForge/releases/latest">Download PUDForge</a>
+      <a class="btn primary" id="download" href="https://github.com/pudforge/PUDForge/releases/latest">Download for Windows</a>
       <a class="btn" href="https://github.com/pudforge/PUDForge">Source on GitHub</a>
     </div>
+    <p class="note"><a href="https://github.com/pudforge/PUDForge/releases/latest"><span id="version"></span>All downloads: Windows, macOS and Linux (AppImage)</a></p>
   </header>
 
   <section>
@@ -90,6 +94,26 @@ footer a { color: var(--accent); }
   Music: Warcraft II remixes by Frontline Tales. Warcraft is a trademark of Blizzard Entertainment; PUDForge is not made by Blizzard.
 </footer>
 <script>
+// The download button: the newest release's file for the viewer's system (the Windows zip, the macOS zip or the Linux
+// AppImage), with its version and date from GitHub's API. Without it (offline, a rate limit, a file not uploaded yet),
+// the button opens the newest release's page.
+const SYSTEM = (() => {
+  const p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent || "").toLowerCase();
+  if (/iphone|ipad|android/.test(navigator.userAgent.toLowerCase())) return "win";
+  return p.includes("mac") ? "mac" : p.includes("linux") ? "linux" : "win";
+})();
+const download = document.getElementById("download");
+download.textContent = {win: "Download for Windows", mac: "Download for macOS", linux: "Download for Linux"}[SYSTEM];
+fetch("https://api.github.com/repos/pudforge/PUDForge/releases/latest")
+  .then(r => r.ok ? r.json() : Promise.reject(r.status))
+  .then(rel => {
+    const ends = {win: "-windows.zip", mac: "-macos.zip", linux: ".appimage"}[SYSTEM];
+    const file = (rel.assets || []).find(a => a.name.toLowerCase().endsWith(ends));
+    if (file) download.href = file.browser_download_url;
+    document.getElementById("version").textContent =
+      [rel.tag_name, (rel.published_at || "").slice(0, 10)].filter(Boolean).join(" · ") + " · ";
+  })
+  .catch(() => {});
 // [number, name, length, where it starts in the walkthrough, in seconds]
 const chapters = [["01", "Start", 66, 4], ["02", "Terrain", 123, 69], ["03", "Units", 71, 192], ["04", "Movement and locations", 59, 264],
   ["05", "Checking a map", 90, 323], ["06", "Triggers", 99, 413], ["07", "Mod projects", 311, 513], ["08", "Build and play", 69, 824],
