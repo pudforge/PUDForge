@@ -739,6 +739,10 @@ int pf_alow_bit_unit(int block, int bit) { return pf::alow_bit_unit(block, bit);
 
 int pf_alow_bit_upgrade(int block, int bit) { return pf::alow_bit_upgrade(block, bit); }
 
+int pf_alow_unit_bit(int unit_id) { return pf::alow_unit_bit(unit_id); }
+
+int pf_alow_upgrade_bit(int upgrade_id) { return pf::alow_upgrade_bit(upgrade_id); }
+
 const char* pf_ai_name(int value) {
   if (value < 0 || value >= pf::kAiNameCount) return nullptr;
   // The game's own, which is the difference between naming a script and

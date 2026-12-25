@@ -288,14 +288,14 @@ struct Rows {
             Field& f = row(Field::Kind::Choice, a.label, indent, set);
             if (a.type == T::UnitFilter) words(f, kFilterWords);
             for (int u = 0; u < kUnitTypes; ++u)
-                if (!pf_unit_is_unused(u)) f.options.push_back({unitText(u), Value::number(u), -1});
+                if (!pf_unit_is_unused(u) && (a.type != T::UnitType || !a.flag || pf_alow_unit_bit(u) >= 0)) f.options.push_back({unitText(u), Value::number(u), -1});
             choose(f, v, now);
             break;
         }
         case T::Upgrade: {
             Field& f = row(Field::Kind::Choice, a.label, indent, set);
             for (int u = 0; u < kUpgrades; ++u)
-                if (pf_upgrade_name(u)) f.options.push_back({upgradeText(u), Value::number(u), -1});
+                if (pf_alow_upgrade_bit(u) >= 0) f.options.push_back({upgradeText(u), Value::number(u), -1});
             choose(f, v, now);
             break;
         }

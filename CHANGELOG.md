@@ -37,6 +37,18 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.5.1
+
+**Fixed**
+
+- Allow or forbid, a trigger action, shows only the units and upgrades that the game can allow or forbid.
+- An error shows for a unit, an upgrade or a spell that the action cannot use.
+
+**New**
+
+- Allow or forbid can use the wall.
+- Restrictions shows the name of the wall.
+
 ## 0.5.0
 
 **New**

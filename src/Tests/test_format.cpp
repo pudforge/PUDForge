@@ -4,6 +4,8 @@
 
 #include "harness.hpp"
 
+#include <map>
+
 TEST_GROUP("format")
 
 namespace pft {
@@ -367,9 +369,9 @@ TEST(alow_bits_are_named_consistently) {
       CHECK(found);
     }
   }
-  CHECK_EQ(named_units, 30);        // 32 bits, two with no recovered meaning
+  CHECK_EQ(named_units, 31);        // 32 bits, one with no recovered meaning
   CHECK(pf_alow_bit_name(0, 13) == nullptr);
-  CHECK(pf_alow_bit_name(0, 31) == nullptr);
+  CHECK(std::string(pf_alow_bit_name(0, 31)) == "Wall");
 
   // The upgrade blocks are named now, from UGRD's flags field. Both index the
   // same bits, so they must agree with each other exactly.
@@ -461,6 +463,21 @@ TEST(alow_bits_resolve_to_the_thing_they_name) {
   CHECK(std::string(pf_upgrade_name(pf_alow_bit_upgrade(4, 1))) == "Throwing Axe 2");
   CHECK(pf_alow_bit_upgrade(0, 0) < 0);
   CHECK(pf_alow_bit_upgrade(4, 32) < 0);
+}
+TEST(alow_bits_are_found_from_the_unit_or_the_upgrade) {
+  // w2r-triggers 0.16.0's own table, which act.allow goes through in the game (src/doc.rs, allow_bit): the two have to
+  // agree on what has a bit, or a map saves here and is refused there.
+  const std::map<int, int> human = {{0x00, 0}, {0x02, 1}, {0x04, 2}, {0x06, 3}, {0x08, 4}, {0x0a, 5}, {0x1a, 6}, {0x1e, 7},
+                                    {0x1c, 8}, {0x20, 9}, {0x26, 10}, {0x28, 11}, {0x2a, 12}, {0x0e, 14}, {0x46, 15}, {0x3a, 16},
+                                    {0x3c, 17}, {0x4c, 18}, {0x42, 19}, {0x50, 20}, {0x4e, 21}, {0x54, 22}, {0x44, 23}, {0x3e, 24},
+                                    {0x40, 25}, {0x4a, 26}, {0x58, 27}, {0x5a, 28}, {0x52, 29}, {0x48, 30}};
+  for (int unit = -1; unit <= pf::kUnitCount; unit++) {
+    const auto it = human.find(unit & ~1);
+    const int want = unit == 103 || unit == 104 ? 31 : unit >= 0 && it != human.end() ? it->second : -1;
+    CHECK_EQ(pf_alow_unit_bit(unit), want);
+  }
+  const int upgrades[34] = {2, 3, 2, 3, 0, 0, 0, 1, 4, 5, 4, 5, 6, 7, 6, 7, 8, 9, 8, 9, 12, 13, 12, 13, 16, 17, 18, 19, 16, 17, 18, 19, 20, 20};
+  for (int id = -1; id <= pf::kUpgradeCount; id++) CHECK_EQ(pf_alow_upgrade_bit(id), id >= 0 && id < 34 ? upgrades[id] : -1);
 }
 TEST(udta_layout_sums_to_the_section_size) {
   // Every offset is derived by summing the widths before it, so if the table

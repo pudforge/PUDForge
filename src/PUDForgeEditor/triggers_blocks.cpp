@@ -346,7 +346,7 @@ std::vector<Arg> argsOf(const Names& n, const Block& b, const Value& v) {
             const std::string_view what = textOf(v, "what");
             if (what == "spell") a.type = T::Choice, a.words = &kSpellWords, a.label = L"Spell";
             else if (what == "upgrade") a.type = T::Upgrade, a.label = L"Upgrade";
-            else a.type = T::UnitType, a.label = L"Unit type";
+            else a.type = T::UnitType, a.label = L"Unit type", a.flag = true;
             break;
         }
         // (the numbers a variable is compared with or changed by are in its own range; a source's random range too)

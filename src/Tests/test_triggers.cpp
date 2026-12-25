@@ -429,8 +429,13 @@ TEST(a_blocks_arguments_are_checked) {
   is(R"({"type":"act.var.copy","var":"wave","from":{"unit":"Hero","field":"hp"}})", "ok");
   is(R"({"type":"act.var.copy","var":"wave","from":{"mem":"race","player":"P3"}})", "ok");
   is(R"({"type":"act.var.copy","var":"wave","from":{}})", "missing_field /from");
-  is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":51,"allow":false})", "ok");
+  is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":33,"allow":false})", "ok");
+  is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":34,"allow":false})", "bad_value /id");  // a spell
   is(R"({"type":"act.allow","player":"P1","what":"upgrade","id":52,"allow":false})", "bad_value /id");
+  is(R"({"type":"act.allow","player":"P1","what":"spell","id":"bloodlust","allow":false})", "ok");
+  is(R"({"type":"act.allow","player":"P1","what":"unit","id":103,"allow":false})", "ok");  // the wall
+  for (const char* id : {"57", "96", "98", "110"})  // a critter, a guard tower, a cannon tower, no unit
+    is((std::string(R"({"type":"act.allow","player":"P1","what":"unit","id":)") + id + R"(,"allow":false})").c_str(), "bad_value /id");
   is(R"({"type":"act.nextScenario","map":"two.pud"})", "ok");
   is(R"({"type":"act.nextScenario","map":"..\\two.pud"})", "bad_value /map");
 }
@@ -688,6 +693,25 @@ TEST(another_type_keeps_what_both_have) {
       if (p) std::fprintf(stderr, "    %s to %s: %s\n", from.type, to.type, trig::codeName(p->code));
       CHECK(!p);
     }
+}
+
+TEST(allow_offers_what_the_game_has_a_bit_for) {
+  const trig::Document d = documentOf(around(""));
+  Value b = trig::makeBlock(d, "act.allow");
+  const auto ids = [&] {
+    std::set<int64_t> out;
+    for (const trig::Field& f : trig::fields(d, b))
+      if (f.path == "id")
+        for (const trig::Option& o : f.options) out.insert(o.value.integer().value_or(-1));
+    return out;
+  };
+  const std::set<int64_t> units = ids();
+  CHECK_EQ(int(units.size()), 62);  // 31 bits, two races
+  CHECK(units.count(103) && units.count(104) && !units.count(57) && !units.count(96));
+  choose(d, b, L"Kind", L"Upgrade");
+  const std::set<int64_t> upgrades = ids();
+  CHECK_EQ(int(upgrades.size()), 34);
+  CHECK(!upgrades.empty() && *upgrades.begin() == 0 && *upgrades.rbegin() == 33);
 }
 
 TEST(a_changed_row_puts_right_what_hangs_on_it) {

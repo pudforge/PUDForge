@@ -552,7 +552,7 @@ const char* const kAlowUnitBits[32] = {
     "Mage Tower / Temple", "Foundry", "Refinery", "Inventor / Alchemist",
     "Church / Altar of Storms", "Tower", "Town Hall / Great Hall",
     "Keep / Stronghold", "Castle / Fortress", "Blacksmith", "Shipyard",
-    nullptr,
+    "Wall",
 };
 
 const char* const kAlowSpellBits[32] = {

@@ -25,9 +25,9 @@ enum class T {
     Bool,         // `words`, if any: what true and false read as
     Player,       // `flag`: Neutral is refused (PLY-02)
     Players,
-    UnitType,
+    UnitType,     // `flag`: only one the game has an allowed bit for (act.allow)
     UnitFilter,
-    Upgrade,
+    Upgrade,      // one with an allowed bit: the researches, not the spells
     Location,     // from `lo`: 0 allows Anywhere
     Switch,
     Small,        // a whole number lo to hi, never a variable

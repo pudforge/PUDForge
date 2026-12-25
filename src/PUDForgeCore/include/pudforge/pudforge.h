@@ -121,7 +121,7 @@ PF_API const char *pf_upgrade_name(int upgrade_id);
  * What one bit of an `ALOW` block restricts, or NULL when nothing is known.
  *
  * Block 0 is units, blocks 1-3 are spells, blocks 4-5 are upgrades. Fifteen
- * upgrade bits and two unit bits are unused by the game and return NULL; treat
+ * upgrade bits and one unit bit are unused by the game and return NULL; treat
  * an unnamed bit as data to preserve, never as a bit to clear. Provenance is in
  * overrides/alow_upgrade_bits.cpp.
  */
@@ -141,6 +141,15 @@ PF_API const char *pf_alow_bit_name(int block, int bit);
  */
 PF_API int pf_alow_bit_unit(int block, int bit);
 PF_API int pf_alow_bit_upgrade(int block, int bit);
+
+/**
+ * The reverse: which bit restricts a unit (of either race) in block 0, or a
+ * research (upgrade ids 0 to 33) in blocks 4 and 5. -1 when the game keeps no
+ * bit for it: heroes, critters, guard and cannon towers, and the spells (34 up),
+ * which blocks 1 to 3 hold. Arrow 1 and Arrow 2 share bit 0, as in the game.
+ */
+PF_API int pf_alow_unit_bit(int unit_id);
+PF_API int pf_alow_upgrade_bit(int upgrade_id);
 
 PF_API const char *pf_ai_name(int value);
 PF_API int pf_ai_name_count(void);

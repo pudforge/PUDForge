@@ -4,6 +4,7 @@
 
 #include <algorithm>
 
+#include "pudforge/pudforge.h"
 #include "triggers_schema.h"
 #include "ui_text.h"
 
@@ -127,8 +128,17 @@ struct Checker {
         case T::UnitFilter:
             if (v.is(Kind::String)) return wordOf(kFilterWords, v.text) || fail(Code::BadValue, at, say(tr(L"%ls must be a unit type"), {label}));
             return whole(v, 0, kUnitTypes - 1, at, label);
-        case T::UnitType: return whole(v, 0, kUnitTypes - 1, at, label);
-        case T::Upgrade: return whole(v, 0, kUpgrades - 1, at, label);
+        case T::UnitType:
+            if (!whole(v, 0, kUnitTypes - 1, at, label)) return false;
+            if (a.flag && pf_alow_unit_bit(int(*v.integer())) < 0)
+                return fail(Code::BadValue, at, say(tr(L"The game cannot allow or forbid %ls"), {wide(pf_unit_name(int(*v.integer())))}));
+            return true;
+        case T::Upgrade:
+            if (!whole(v, 0, kUpgrades - 1, at, label)) return false;
+            // (the ids without a bit are the spells, 34 up)
+            if (const int id = int(*v.integer()); pf_alow_upgrade_bit(id) < 0)
+                return fail(Code::BadValue, at, say(tr(L"%ls is a spell. Set Kind to Spell."), {wide(pf_upgrade_name(id))}));
+            return true;
         case T::Location:
             if (!whole(v, a.lo, a.hi, at, label)) return false;
             if (const int id = int(*v.integer()); id && !n.locations.count(id))

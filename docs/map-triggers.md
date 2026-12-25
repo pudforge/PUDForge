@@ -458,7 +458,7 @@ to every selected unit, in selection order.
 | `act.alliance` | `player` (Players), `with` (Players), `do`: `ally` / `enemy`, `mutual` (bool) = true | sets how each of `player` treats each of `with` (both ways when `mutual`) | W/C |
 | `act.vision` | `player` (Players), `with` (Players), `do`: `share` / `unshare`, `mutual` (bool) = true | shares `player`'s vision with `with` (both ways when `mutual`) | W/C |
 | `act.reveal` | `players` (Players), `location` | reveals the location's tiles (explored and seen this moment) for those players | C |
-| `act.allow` | `player` (Players), `what`: `unit` / `upgrade` / `spell`, `id`, `allow` (bool) | changes whether the player may build the unit, research the upgrade, or use the spell (`spell` with `allow` true also counts it as researched) | W |
+| `act.allow` | `player` (Players), `what`: `unit` / `upgrade` / `spell`, `id`, `allow` (bool) | changes whether the player may build the unit, research the upgrade, or use the spell (`spell` with `allow` true also counts it as researched). `id` is a unit type for `unit`, an upgrade id (0–33) for `upgrade` and a spell name (§9.3) for `spell`; one the game keeps no allowed bit for is `bad_value`. Both races share a bit, and Arrow 1 and Arrow 2 share one, so a change to one changes the other | W |
 | `act.terrain` | `location`, `remove`: `trees` / `rocks` / `walls` | clears that terrain in the location, as if chopped or destroyed (optional feature `terrain`) | C |
 
 ### 9.3 Spells

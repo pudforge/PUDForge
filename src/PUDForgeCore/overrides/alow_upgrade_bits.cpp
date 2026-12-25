@@ -91,7 +91,7 @@ const int kAlowUnitBitUnits[32] = {
     0x5a,  // 28 Castle / Fortress
     0x52,  // 29 Blacksmith
     0x48,  // 30 Shipyard
-    -1,    // 31 unused
+    0x67,  // 31 Wall. Remastered only offers it in a networked match, and only with the bit set.
 };
 
 /// Upgrade ids 34 to 51 are the spells; 0 to 33 are the researches. The two
@@ -149,6 +149,25 @@ int alow_bit_upgrade(int block, int bit) {
   const uint32_t want = uint32_t(1) << bit;
   for (int i = first; i < last; i++) {
     if (default_upgrade_flags(i) == want) return i;
+  }
+  return -1;
+}
+
+int alow_unit_bit(int unit) {
+  if (unit < 0) return -1;
+  const int other = unit_counterpart(unit);
+  for (int bit = 0; bit < 32; bit++) {
+    const int human = kAlowUnitBitUnits[bit];
+    if (human >= 0 && (human == unit || human == other)) return bit;
+  }
+  return -1;
+}
+
+int alow_upgrade_bit(int upgrade) {
+  if (upgrade < 0 || upgrade >= kFirstSpellUpgrade) return -1;
+  const uint32_t flags = default_upgrade_flags(upgrade);
+  for (int bit = 0; bit < 32; bit++) {
+    if (flags == uint32_t(1) << bit) return bit;
   }
   return -1;
 }

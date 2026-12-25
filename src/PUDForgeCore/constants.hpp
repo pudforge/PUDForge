@@ -223,6 +223,9 @@ extern const char* const kAlowSpellBits[32];
 int alow_bit_unit(int block, int bit);
 /// The upgrade a spell or upgrade block's bit restricts, or -1.
 int alow_bit_upgrade(int block, int bit);
+/// The other way round: the bit that restricts a unit (either race's) or a research, or -1.
+int alow_unit_bit(int unit);
+int alow_upgrade_bit(int upgrade);
 /// Payload lengths the field list sums to, without and with `swampFrames`.
 constexpr int kUdtaSize = 5696;
 constexpr int kUdtaSizeWithSwamp = 5950;
