@@ -1,6 +1,6 @@
 # The rewrite: PUDForge on SDL3
 
-Branch `next`. The goal was one program for Windows, macOS and Linux, built the
+Built on the branch `next`, now on `master`. The goal was one program for Windows, macOS and Linux, built the
 way StarDraft's SDL editor is built, with **feature parity** with the Win32
 client before the Win32 client is deleted.
 

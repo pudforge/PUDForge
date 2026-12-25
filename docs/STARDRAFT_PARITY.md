@@ -1,6 +1,6 @@
 # StarDraft parity: UI treatments and user-facing features
 
-StarDraft's SDL editor is the model for the new PUDForge app on `next` (see [REWRITE.md](REWRITE.md)). This audit
+StarDraft's SDL editor is the model for the new PUDForge app (see [REWRITE.md](REWRITE.md)). This audit
 lists every UI treatment and user-facing feature in StarDraft's specs (`docs/spec/shell.md`, `UX.md`, `map-view.md`,
 `terrain.md`, `map-objects.md`, `rendering.md`, `services.md`, `assets.md`, `TRADEOFFS.md`) and its editor sources
 (`apps/editor`, `apps/kit`). For each one it records whether the new app (`src/PUDForgeApp`, `src/kit`, `src/kit_sdl`,
@@ -237,7 +237,7 @@ should confirm it. Sizes in the last section: S (a day or less), M (a few days),
 | "Send feedback about this page" in help | SHL-113 | MISSING | Low priority while help is in the browser. |
 | About window: logo, version, build time, thanks, links | SHL-80 | HAVE | - |
 | Check for updates on request | SVC-23 | HAVE | - |
-| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | HAVE | The alpha track (`alpha.yml`, every three hours from `next`): Options > General > Alpha builds, on by default in an alpha build. Stable: at the start, once a day. Alpha: at every start, then every three hours. |
+| Quiet update check at the start and each hour; preview track option | SVC-19 to SVC-22 | HAVE | The alpha track (`alpha.yml`, every three hours from `master`): Options > General > Alpha builds, on by default in an alpha build. Stable: at the start, once a day. Alpha: at every start, then every three hours. |
 | Install the update in place and restart | SVC-24 to SVC-26 | PARTIAL | Windows: the release's `-windows.zip` asset, SHA-256 from GitHub, files swapped with `.old` roll-back, elevated `--install-update` when the folder needs it, restart with the open maps. macOS and Linux open the release page. |
 | Tooltips as the main help | UX-71 | HAVE | The panel controls have tips: the Inspector's fields, the History and Log lists (`kit::ListView::setTip`, `rowTip`), the Custom Terrain pieces, the text fields (`kit::TextField::setTip`). The palettes and the tool bar had theirs. |
 

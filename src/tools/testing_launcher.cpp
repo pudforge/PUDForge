@@ -1,4 +1,4 @@
-// PUDForge Testing: runs the newest test build at once; `--build` first builds the newest commit of `next` into it, so
+// PUDForge Testing: runs the newest test build at once; `--build` first builds the newest commit of `master` into it, so
 // the tester only waits for a build when the maintainer did not make one. It builds in a checkout of its own (<repo>/.testing/tree, a git worktree), not the working tree: work in
 // progress there must not break the tester's build, and whatever build folder compiled this launcher must not matter.
 // It runs a copy of the build (.testing/run): a running PUDForge.exe blocks the next link (CLAUDE.md), and the copy
@@ -47,9 +47,9 @@ int wmain(int argc, wchar_t** argv) {
 
     int built = 0;
     if (build_first) {
-        std::printf("Getting the newest version of next...\n");
-        built = fs::exists(tree / L".git") ? run(L"git -C " + q + tree.wstring() + q + L" checkout -q -f --detach next")
-                                                : run(L"git -C " + q + repo.wstring() + q + L" worktree add -f --detach " + q + tree.wstring() + q + L" next");
+        std::printf("Getting the newest version of master...\n");
+        built = fs::exists(tree / L".git") ? run(L"git -C " + q + tree.wstring() + q + L" checkout -q -f --detach master")
+                                                : run(L"git -C " + q + repo.wstring() + q + L" worktree add -f --detach " + q + tree.wstring() + q + L" master");
         if (built == 0 && !fs::exists(build / L"CMakeCache.txt")) {
             std::printf("\nSetting up the build. The first time takes several minutes (it fetches SDL and the other libraries).\n\n");
             built = run(L"cmake -S " + q + (tree / L"src").wstring() + q + L" -B " + q + build.wstring() + q + L" -G \"Visual Studio 17 2022\" -A x64");

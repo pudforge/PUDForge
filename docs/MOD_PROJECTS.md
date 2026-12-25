@@ -1,6 +1,6 @@
 # Mod Projects: bringing RuneFoundry into PUDForge
 
-Status: phases 1 to 8 built (December 2026); the sunset (section 5) is the owner's. Branch `next`.
+Status: phases 1 to 8 built (December 2026); the sunset (section 5) is the owner's. Branch `master`.
 
 RuneFoundry (the `pudforge/RuneFoundry` repository, C# and .NET 8, about 41,600 lines) is a pair of
 Windows programs for Warcraft II Remastered: a **Launcher** that installs `.w2mod` files and plays

@@ -13,8 +13,8 @@ Say what you did, what you saw and what you expected. Attach the map if the prob
 
 ## Try the alpha builds and review changes
 
-The next version of PUDForge (the SDL3 rewrite, for Windows, macOS and Linux) is on the branch `next`. Each change
-on it that builds and passes the tests is an **alpha build** on the
+PUDForge is developed on the branch `master`. A new version there is a release. A change that is not in a release yet,
+and that builds and passes the tests, is an **alpha build** on the
 [releases page](https://github.com/pudforge/PUDForge/releases): a pre-release named `v<version>-alpha.<time>`. An alpha
 build updates itself to the next one (**Tools ▸ Options ▸ General ▸ Alpha builds**).
 [docs/REWRITE.md](docs/REWRITE.md) says what is done and what is not.

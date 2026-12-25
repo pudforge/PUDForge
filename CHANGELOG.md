@@ -37,6 +37,12 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.5.2
+
+**Changed**
+
+- Alpha builds come from the branch `master`.
+
 ## 0.5.1
 
 **Fixed**

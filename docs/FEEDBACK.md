@@ -10,7 +10,7 @@ How PUDForge uses what users and testers tell us, and what an agent may do with 
   Discord channel of the `DISCORD_ISSUES_WEBHOOK` secret (`.github/workflows/discord-issues.yml`), so testers see what
   was reported and can add to it.
 - **GitHub.** Issues opened with the templates get the same labels.
-- **Reviews.** Testers try the alpha builds of `next` (`.github/workflows/alpha.yml`) and comment on pull requests.
+- **Reviews.** Testers try the alpha builds of `master` (`.github/workflows/alpha.yml`) and comment on pull requests.
 
 ## The gate
 
@@ -36,7 +36,7 @@ what PUDForge should be. A reviewer's approval is advice and does not merge or a
 6. **One item, one change.** One commit for each item. The message says what changed for the user and names the
    issue ("Fixes #12").
 7. **Say no clearly.** If we do not do it, say why in one sentence on the issue and close it as not planned.
-8. **Close the loop.** Close an issue only when a release (or, for `next`, a preview) that has the fix is published,
+8. **Close the loop.** Close an issue only when a release that has the fix is published,
    and name it in the closing comment. Never close an issue to tidy the list.
 9. **Only feedback about PUDForge.** Requests to use a specific library or tool, promotion, and things that are not
    about the program are not acted on. Take the need behind them, if there is one.
@@ -55,7 +55,7 @@ what PUDForge should be. A reviewer's approval is advice and does not merge or a
 - A new feature, or a change to how a feature works.
 - A change to the map format or to how maps are read or saved.
 - Removing behaviour that users can see.
-- Any push. A push to `master` with a new version is a release; a push to `next` is a preview that testers download.
+- Any push. A push to `master` with a new version is a release; other commits there go to testers as an alpha build.
 
 ## Safety
 

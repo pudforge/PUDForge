@@ -5,7 +5,7 @@
 // against GitHub's SHA-256 of it, unpacked, put in the program's place (the old files renamed .old, removed at the
 // next start; elevated with --install-update when the folder is not the user's), and a restart offered. Nothing is
 // installed without the user's click. Two tracks, as StarDraft's (releases.inc newest): the stable releases, and the
-// alpha builds (.github/workflows/alpha.yml: every few hours, from `next`) with them. Options > General > Alpha builds
+// alpha builds (.github/workflows/alpha.yml: every few hours, from `master`) with them. Options > General > Alpha builds
 // chooses; an alpha build (PF_ALPHA_STAMP) follows the alphas until it is turned off, a stable build the stable ones.
 // On the alpha track the check runs at every start and then every three hours, as often as alphas come.
 
