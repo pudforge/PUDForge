@@ -81,7 +81,7 @@ const Words kFinishedWords = {{"true", L"finished"}, {"false", L"under construct
 const Words kKillsOf = {{"units", L"units"}, {"buildings", L"buildings"}, {"both", L"units and buildings"}};
 const Words kTextColor = {{"default", L"the default color"}, {"yellow", L"yellow"}};
 const Words kSwitchDo = {{"set", L"set"}, {"clear", L"clear"}, {"toggle", L"toggle"}, {"random", L"set at random"}};
-const Words kOrder = {{"stop", L"stop"}, {"stand", L"stand ground"}, {"move", L"move"}, {"patrol", L"patrol"}, {"attack", L"attack"}, {"follow", L"follow"}};
+const Words kOrder = {{"stop", L"stop"}, {"stand", L"stand ground"}, {"move", L"move"}, {"patrol", L"patrol"}, {"attack", L"attack"}, {"follow", L"follow"}, {"board", L"board"}, {"unload", L"unload"}};
 const Words kOnOff = {{"on", L"on"}, {"off", L"off"}, {"toggle", L"toggle"}};
 const Words kPick = {{"first", L"the first"}, {"random", L"a random one"}, {"nearest", L"the nearest"},
                      {"mostHp", L"the one with the most hit points"}, {"leastHp", L"the one with the fewest hit points"}};
@@ -330,7 +330,7 @@ std::vector<Arg> argsOf(const Names& n, const Block& b, const Value& v) {
         }
         case T::OrderTarget: {
             const std::string_view order = textOf(v, "order");
-            if (order != "follow" && !(order == "attack" && v.get("target"))) continue;
+            if (order != "follow" && order != "board" && !(order == "attack" && v.get("target"))) continue;
             a.type = T::UnitRef;
             break;
         }

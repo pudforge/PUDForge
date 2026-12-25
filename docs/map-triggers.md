@@ -442,7 +442,7 @@ to every selected unit, in selection order.
 | `act.remove` | `units` | removes them, with no death | C |
 | `act.give` | `units`, `to` (Player) | changes their owner through the game | C |
 | `act.move` | `units`, `location` | teleports them to the free tiles nearest the location's center; a unit with no room stays | C |
-| `act.order` | `units`, `order`, then by order: `stop`, `stand`: nothing; `move`, `patrol`: `location`; `attack`: exactly one of `location` (attack-move) and `target` (UnitRef); `follow`: `target` | gives each unit the order; game order ids `stop` 2, `stand` 13, `move` 3, `patrol` 5, `attack` 8, `follow` 6. An empty `target` gives no order | C |
+| `act.order` | `units`, `order`, then by order: `stop`, `stand`: nothing; `move`, `patrol`: `location`; `attack`: exactly one of `location` (attack-move) and `target` (UnitRef); `follow`, `board`: `target`; `unload`: nothing. `board`: land units get into the target, a transport of their owner. `unload`: a transport puts out everyone aboard where it is, so move it to the shore first | gives each unit the order; game order ids `stop` 2, `stand` 13, `move` 3, `patrol` 5, `attack` 8, `follow` 6, `board` 3, `unload` 29. An empty `target` gives no order | C |
 | `act.cast` | `caster` (UnitRef), `spell`, `target` (UnitRef) or `location` as §9.3 says, `free` (bool) = false | the caster casts as a player order would, spending mana; nothing without enough mana or the research. `free`: no mana spent, no research needed | C |
 | `act.hp` | `units`, `mod`, `n` (Int), `percent` (bool) = false | changes hit points (UNI-03), kept in 1..max (use `act.kill` to kill) | W |
 | `act.mana` | `units`, `mod`, `n` (Int) | changes mana (VAR-04); units without mana are skipped | W |
