@@ -289,6 +289,30 @@ PF_API int pf_resource_value(int64_t amount);
 PF_API int pf_unit_default_value(int unit_id);
 
 /**
+ * The active/passive flag, as the file stores it. Nothing else in PUDForge
+ * writes these as bare numbers.
+ *
+ * 0 is active and 1 is passive. The format specification says the reverse
+ * ("0 passive 1 active") and is wrong; both of Blizzard's programs agree:
+ *
+ *   Warcraft II Map Editor.exe  labels a unit "(Passive)" when the value is 1
+ *                               and "(Active)" otherwise (0x4111D2)
+ *   Warcraft II.exe             `UNIT` handler: 0 leaves the unit alone; any
+ *                               other value takes it out of the counts the
+ *                               computer player works from, sets bit 2 of
+ *                               unit+0x5F and posts it where it stands
+ *                               (0x4D2295, Remastered)
+ */
+typedef enum pf_unit_activity {
+  PF_UNIT_ACTIVE = 0,
+  PF_UNIT_PASSIVE = 1,
+} pf_unit_activity;
+
+/** Non-zero when a unit's `value` means passive: anything but 0, as the game
+ *  reads it. Meaningless where pf_unit_value_is_amount. */
+PF_API int pf_unit_value_is_passive(int value);
+
+/**
  * Frame in the portrait artwork for a unit, or -1 when none is known.
  *
  * Warcraft II keeps its command-button icons in `art/unit/portrait`, one GRP
@@ -616,7 +640,8 @@ typedef struct pf_unit {
   uint16_t y;
   uint8_t type;
   uint8_t owner;
-  /** Gold mines and oil: amount / 2500. Otherwise 0 passive, 1 active. */
+  /** Gold mines and oil: amount / 2500. Otherwise pf_unit_activity: 0 active,
+   *  1 passive. */
   uint16_t value;
 } pf_unit;
 
@@ -948,13 +973,8 @@ PF_API int pf_map_convert_unit(pf_map *map, int index, int type, int owner, int 
  * Set a placed unit's `value`.
  *
  * Gold mines and oil patches store the resource amount divided by 2500;
- * everything else stores 0 for passive and 1 for active. The format gives the
- * field one name and two meanings, so the caller decides which it is writing.
- *
- * "0 passive 1 active" is the format specification's own wording, and the maps
- * agree with it the only way they can: 92% of the units the game's own editor
- * placed hold 1, which is the value a unit gets by default, and a unit is
- * active by default. See units_carry_one_for_the_value_the_editor_writes.
+ * everything else stores a pf_unit_activity. The format gives the field one
+ * name and two meanings, so the caller decides which it is writing.
  *
  * Nothing here is about rescuable units. That was written down once as a
  * restriction on which units read the field and is not in the specification.

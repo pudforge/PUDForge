@@ -482,6 +482,8 @@ int pf_unit_default_value(int unit_id) {
   return pf::unit_default_value(unit_id, pf_unit_resource(unit_id));
 }
 
+int pf_unit_value_is_passive(int value) { return value != PF_UNIT_ACTIVE ? 1 : 0; }
+
 int pf_unit_icon(int unit_id) { return pf::unit_icon(unit_id); }
 
 int pf_unit_icon_count(void) { return pf::unit_icon_count(); }
@@ -2122,7 +2124,7 @@ int pf_map_place_start_locations(pf_map* map, int mirrors) {
           if (q >= pf::kPlayerCount) break;
           const int type = pf_map_race(map, q) == PF_RACE_ORC ? 95 : 94;
           const int x = set[k * 2], y = set[k * 2 + 1];
-          if (pf_map_add_unit(map, x, y, type, q, 0) < 0) continue;
+          if (pf_map_add_unit(map, x, y, type, q, pf_unit_default_value(type)) < 0) continue;
           wanted[q] = false;
           taken.push_back({x, y});
           placed++;
@@ -4865,7 +4867,7 @@ int pf_map_compose_region(const pf_map* map, const pf_render_options* o,
       // red and blue swapped, and green survives the mistake unchanged.
       if (o->mark_activity && !pf_unit_resource(u->type)) {
         outline_unit_px(out, width, height, *u, fw, fh, o->x0, o->y0, tile,
-                        pack_rgb(u->value ? 0x40e040u : 0x4080ffu));
+                        pack_rgb(pf_unit_value_is_passive(u->value) ? 0x4080ffu : 0x40e040u));
       }
 
       pf_sprite* sprite = nullptr;

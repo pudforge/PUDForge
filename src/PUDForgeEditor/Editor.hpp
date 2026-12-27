@@ -611,7 +611,8 @@ class Editor {
   /// when nothing is selected or every selection already holds that state.
   bool SetSelectedActivity(int active);
 
-  /// 1 active, 0 passive, -1 when the selection is mixed, empty or all
+  /// 1 active, 0 passive (the answer, not the file's number, which is the other
+  /// way round: see pf_unit_activity), -1 when the selection is mixed, empty or all
   /// resources - which is what the menu reads to put a mark against one item.
   int SelectedActivity() const;
 

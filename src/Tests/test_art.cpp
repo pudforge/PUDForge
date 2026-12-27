@@ -449,6 +449,39 @@ TEST(changing_tileset_leaves_no_tile_without_artwork) {
   CHECK(repaired > 0);
   for (int era = 0; era < 4; era++) pf_tileset_art_free(art[era]);
 }
+
+// A green box for the file's 0 (active), a blue one for its 1 (passive). Drawn
+// over flat colours, so it runs without the game's artwork.
+TEST(the_activity_overlay_colours_a_unit_by_what_the_game_does_with_it) {
+  pf_status st = PF_OK;
+  pf_map* map = pf_map_create(32, 32, 0, &st);
+  CHECK(map != nullptr);
+  if (!map) return;
+  pf_sprite_set* none = pf_sprite_set_create();
+  pf_render_options o = {};
+  o.cols = 8;
+  o.rows = 8;
+  o.sprites = none;
+  o.mark_activity = 1;
+  const int size = pf_map_compose_region(map, &o, nullptr, 0);
+  CHECK(size > 0);
+  std::vector<uint32_t> px(size_t(size > 0 ? size : 0));
+  for (int value : {int(PF_UNIT_ACTIVE), int(PF_UNIT_PASSIVE)}) {
+    const int unit = pf_map_add_unit(map, 2, 2, 0x00, 0, value);
+    CHECK(unit >= 0);
+    CHECK_EQ(pf_map_compose_region(map, &o, px.data(), px.size()), size);
+    int green = 0, blue = 0;
+    for (uint32_t p : px) {
+      green += int((p & 0xffffffu) == 0x40e040u);
+      blue += int((p & 0xffffffu) == 0xff8040u);   // the buffer is 0xAABBGGRR
+    }
+    CHECK_EQ(int(green > 0), int(value == PF_UNIT_ACTIVE));
+    CHECK_EQ(int(blue > 0), int(value == PF_UNIT_PASSIVE));
+    CHECK_EQ(pf_map_remove_unit(map, unit), PF_OK);
+  }
+  pf_sprite_set_free(none);
+  pf_map_free(map);
+}
 TEST(compose_region_draws_the_map) {
   // The renderer moved out of the clients and into here. This is the cheap
   // check that it composes at all and respects its options; the pixel-for-pixel

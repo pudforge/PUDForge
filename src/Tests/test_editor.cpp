@@ -499,14 +499,14 @@ TEST(a_selection_turns_active_or_passive_in_one_step) {
   CHECK_EQ(ed.SelectedActivity(), 1);
   pf_unit unit{};
   CHECK_EQ(pf_map_unit(map, pf_map_unit_at(map, 10, 10), &unit), PF_OK);
-  CHECK_EQ(int(unit.value), 1);
+  CHECK_EQ(int(unit.value), 0);   // the file's number for active, as the game reads it
   // Already active, so there is nothing to do and it says so rather than
   // stacking an undo step that changes nothing.
   CHECK(!ed.SetSelectedActivity(1));
 
   CHECK(ed.SetSelectedActivity(0));
   CHECK_EQ(pf_map_unit(map, pf_map_unit_at(map, 10, 10), &unit), PF_OK);
-  CHECK_EQ(int(unit.value), 0);
+  CHECK_EQ(int(unit.value), 1);   // and for passive
 
   // Two units in different states read as mixed, which is what leaves both
   // menu entries unticked.

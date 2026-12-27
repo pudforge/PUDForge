@@ -468,10 +468,19 @@ TEST(a_resource_says_which_one_it_is_and_what_it_starts_with) {
   // And what the editor fills a freshly placed one with.
   CHECK_EQ(pf_unit_default_value(0x5c), 16);   // 40,000 gold
   CHECK_EQ(pf_unit_default_value(0x5d), 8);    // 20,000 oil
-  // "0 passive 1 active" is the format specification's wording, so a footman
-  // the editor places is active. It used to be placed at 0, which made every
-  // unit PUDForge ever put down passive.
-  CHECK_EQ(pf_unit_default_value(0x00), 0);   // passive, by choice
+  // Passive is 1, not the 0 the format specification claims, and it is what
+  // Blizzard's own editor gives every unit and building. A start location is
+  // active: the computer player needs the unit that appears there.
+  CHECK_EQ(int(PF_UNIT_ACTIVE), 0);
+  CHECK_EQ(int(PF_UNIT_PASSIVE), 1);
+  CHECK_EQ(pf_unit_default_value(0x00), 1);   // footman
+  CHECK_EQ(pf_unit_default_value(0x4a), 1);   // town hall
+  CHECK_EQ(pf_unit_default_value(0x5e), 0);   // human start location
+  CHECK_EQ(pf_unit_default_value(0x5f), 0);   // orc start location
+  // The game tests for zero, so every other number is passive too.
+  CHECK_EQ(pf_unit_value_is_passive(0), 0);
+  CHECK_EQ(pf_unit_value_is_passive(1), 1);
+  CHECK_EQ(pf_unit_value_is_passive(2), 1);
 }
 
 TEST(unit_sounds_name_files_the_game_actually_ships) {
@@ -1566,26 +1575,14 @@ TEST(the_zeroed_units_are_the_expansion_heroes) {
 /**
  * 1 is the value a unit gets, and 0 is the exception.
  *
- * The specification calls the field "0 passive 1 active" for everything that is
- * not a mine or an oil patch. The maps cannot confirm that wording - nothing in
- * them separates the two values by meaning:
+ * 1 is passive (see pf_unit_activity: Blizzard's editor and the game both say
+ * so, and the format specification has it backwards). The maps agree:
  *
- *   critters, which never fight in any map ever made, are 1,706 to 35 for 1
- *   footmen, which always do, are 454 to 161 for 1 - the same way
+ *   critters, which never fight, are 1,706 to 35 for 1
  *   units under a passive computer are 1,722 to 35 for 1
- *   units under a human player are 5,672 to 366 for 1
- *   units under a Rescue (passive) player are 301 to 0 for 1, and under a
- *   Rescue (active) player 90 to 8 - the same way again
- *
- * No unit type and no owner prefers 0. What the maps do settle is which value
- * is the default: of 239 maps by the game's own editor, 215 hold nothing but 1
- * and not one holds nothing but 0.
- *
- * That is enough for unit_default_value without settling the polarity at all.
- * PUDForge placed units at 0, the value no map is made of; it places them at 1,
- * the value nearly every unit in every map holds. The label on the two buttons
- * rests on the specification, and this test is what a later answer has to argue
- * with if that label turns out to be backwards.
+ *   units under a Rescue (passive) player are 301 to 0 for 1
+ *   of 239 maps by the game's own editor, 215 hold nothing but 1, the value
+ *   that editor gives every unit it places, and none holds nothing but 0
  */
 TEST(units_carry_one_for_the_value_the_editor_writes) {
   if (pft::g_corpus.empty()) { skip("no corpus"); return; }
@@ -1648,9 +1645,7 @@ TEST(units_carry_one_for_the_value_the_editor_writes) {
   // The critter is the control: a unit that never fights holds the same value
   // as a footman, so the field is not telling them apart.
   if (critter[0] + critter[1]) CHECK(critter[1] > critter[0]);
-  // What the shipped maps hold, which is 1. unit_default_value no longer
-  // follows them - the editor places 0 by choice - but the measurement is the
-  // reason that choice is a choice, so it stays asserted.
+  // What the shipped maps hold is what unit_default_value places.
   if (editor_maps) {
     CHECK(maps_all_one > 0);
     CHECK_EQ(maps_all_zero, 0);

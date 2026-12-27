@@ -1761,7 +1761,7 @@ bool Editor::SetSelectedOwner(int owner) {
 bool Editor::SetSelectedActivity(int active) {
   if (!map_ || selected_.empty()) return false;
   Checkpoint(active ? "Set active" : "Set passive");
-  const uint16_t want = uint16_t(active ? 1 : 0);
+  const uint16_t want = uint16_t(active ? PF_UNIT_ACTIVE : PF_UNIT_PASSIVE);
   bool changed = false;
   for (int index : selected_) {
     pf_unit unit{};
@@ -1769,7 +1769,7 @@ bool Editor::SetSelectedActivity(int active) {
     // A gold mine or an oil patch keeps an amount in this field rather than a
     // flag, so the same write that turns a footman passive would empty a mine.
     if (pf_unit_resource(unit.type) != 0) continue;
-    if (unit.value == want) continue;
+    if (pf_unit_value_is_passive(unit.value) == pf_unit_value_is_passive(want)) continue;
     if (pf_map_set_unit_value(map_, index, want) == PF_OK) changed = true;
   }
   if (changed) Bump();
@@ -1783,7 +1783,7 @@ int Editor::SelectedActivity() const {
     pf_unit unit{};
     if (pf_map_unit(map_, index, &unit) != PF_OK) continue;
     if (pf_unit_resource(unit.type) != 0) continue;
-    const int state = unit.value ? 1 : 0;
+    const int state = pf_unit_value_is_passive(unit.value) ? 0 : 1;
     if (seen < 0) seen = state;
     else if (seen != state) return -1;      // a mixed selection ticks neither
   }

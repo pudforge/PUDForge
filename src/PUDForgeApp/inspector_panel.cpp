@@ -112,7 +112,7 @@ public:
         std::set<int> types, owners, states;
         for (const Sel& s : units_) {
             types.insert(s.u.type), owners.insert(s.u.owner);
-            if (!pf_unit_value_is_amount(s.u.type)) states.insert(s.u.value ? 1 : 0);
+            if (!pf_unit_value_is_amount(s.u.type)) states.insert(pf_unit_value_is_passive(s.u.value) ? 0 : 1);
         }
         const char* name = pf_unit_name(first_.type);
         if (single) {
@@ -212,7 +212,7 @@ private:
     void setActive(bool active) {
         Editor* e = app().ed();
         if (!e || units_.empty()) return;
-        if (units_.size() == 1) return updated(e->SetUnitOwnerAndValue(units_[0].index, units_[0].u.owner, active ? 1 : 0));
+        if (units_.size() == 1) return updated(e->SetUnitOwnerAndValue(units_[0].index, units_[0].u.owner, active ? PF_UNIT_ACTIVE : PF_UNIT_PASSIVE));
         // Resources are left alone: their value is an amount, not a flag.
         if (e->SetSelectedActivity(active ? 1 : 0)) {
             app().status(active ? pfe::tr(L"Set the units active") : pfe::tr(L"Set the units passive"));

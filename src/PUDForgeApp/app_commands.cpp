@@ -253,7 +253,7 @@ void registerCommands() {
         int moved = 0;
         for (int index : E().selected()) {
             pf_unit u{};
-            if (pf_map_unit(E().map(), index, &u) == PF_OK && pf_unit_resource(u.type) == 0 && (u.value != 0) != active) ++moved;
+            if (pf_map_unit(E().map(), index, &u) == PF_OK && pf_unit_resource(u.type) == 0 && (pf_unit_value_is_passive(u.value) == 0) != active) ++moved;
         }
         if (!E().SetSelectedActivity(active ? 1 : 0)) return;
         app().status(format(pfe::tr(active ? (moved == 1 ? L"Made %d unit active" : L"Made %d units active")

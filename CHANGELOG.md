@@ -37,6 +37,18 @@ section therefore covers all the commits after the previous tag.
 `scripts/prep-release.ps1` collects those commits as a start. See
 `docs/releasing.md`.
 
+## 0.5.3
+
+**Fixed**
+
+- Active and passive are no longer the wrong way around. Set Active makes a unit active in the game, and Set Passive makes it passive.
+- The Inspector and View, Active and Passive show the state that the game uses.
+- A unit that you place is passive in the game.
+
+**Changed**
+
+- Units that you placed with an earlier version show as active, because the game reads them as active. To change them, select them and use Set Passive.
+
 ## 0.5.2
 
 **Changed**
