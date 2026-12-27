@@ -405,6 +405,10 @@ TEST(a_blocks_arguments_are_checked) {
   is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack"})", "missing_field /location");
   is(R"({"type":"act.order","units":{"var":"Hero"},"order":"attack","location":1,"target":"Scout"})", "unknown_field /location");
   is(R"({"type":"act.order","units":{"var":"Hero"},"order":"follow"})", "missing_field /target");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"board","target":"Scout"})", "ok");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"board"})", "missing_field /target");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"unload"})", "ok");
+  is(R"({"type":"act.order","units":{"var":"Hero"},"order":"unload","location":1})", "unknown_field /location");
   // A spell's.
   is(R"({"type":"act.cast","caster":"Hero","spell":"raiseDead"})", "ok");
   is(R"({"type":"act.cast","caster":"Hero","spell":"healing","target":{"var":"Scout","player":"P2"},"free":true})", "ok");
