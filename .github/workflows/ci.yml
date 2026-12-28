@@ -57,7 +57,7 @@ jobs:
         run: cmake -S src -B build -DCMAKE_BUILD_TYPE=Release ${{ runner.os == 'Linux' && '-G Ninja' || '-DCMAKE_OSX_DEPLOYMENT_TARGET=11.0' }}
 
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
 
       - name: Test
         run: ctest --test-dir build -j4 --output-on-failure
@@ -288,7 +288,7 @@ jobs:
           "-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64"
 
       - name: Build
-        run: cmake --build build --parallel
+        run: cmake --build build --parallel 4
 
       - name: Test
         run: ctest --test-dir build -j4 --output-on-failure
